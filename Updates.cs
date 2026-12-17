@@ -77,8 +77,14 @@ partial class Launcher
         var temp=target+"."+Guid.NewGuid().ToString("N")+".download";
         var backup=target+"."+Installed+"."+Guid.NewGuid().ToString("N")+".bak";
         try {
-            if(!string.Equals(Path.GetFileName(target),Asset,StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Сохраните файл под именем "+Asset);
+            // Asset identifies the signed download. The local single-file executable can be renamed.
+#pragma warning disable IL3000 // An empty location is required here to exclude a shared dotnet host.
+            bool bundled=typeof(Launcher).Assembly.Location.Length==0;
+#pragma warning restore IL3000
+            if(!bundled ||
+                !string.Equals(Path.GetExtension(target),".exe",StringComparison.OrdinalIgnoreCase) ||
+                (File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0)
+                throw new InvalidDataException("Запустите автономную сборку EXE из обычной папки с доступом на запись.");
             Send(new {progress=0});
             using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(8));
             using var downloader=new HttpClient {Timeout=Timeout.InfiniteTimeSpan};
