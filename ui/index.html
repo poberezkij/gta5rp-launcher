@@ -2,7 +2,7 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';img-src 'self' https://storage.gta5rp.com;style-src 'self' 'unsafe-inline'">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="layout.css"><link rel="stylesheet" href="identity.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="layout.css"><link rel="stylesheet" href="identity.css"><link rel="stylesheet" href="redesign.css">
 <div id="intro"><div class="guide"></div><div id="introLogo"></div><div class="startup"></div></div>
 <aside>
   <strong><img id="brand" src="logo.svg" alt="GTA5RP" hidden><span id="fallback">GTA5<span>RP</span></span></strong>
@@ -23,7 +23,7 @@
   <button id="settings"><i data-icon="gear"></i>Настройки</button>
 </aside>
 <header>
-  <span class="caption">GTA5RP Launcher · Неофициальный</span>
+  <span class="caption">GTA5RP Launcher <small>Неофициальный</small></span>
   <span id="status">Получаем данные…</span>
   <button id="updateNow" hidden></button><button id="notices" title="Уведомления"><i data-icon="bell"></i><b id="badge"></b></button>
   <button data-go="min" title="Свернуть">─</button>
@@ -39,8 +39,9 @@
   <button id="latest"></button><div class="social"><button data-go="discord">Discord ↗</button><button data-go="telegram">Telegram ↗</button></div>
 </main>
 <footer>
-  <button id="select"><small>Сервер</small><b id="name">—</b></button>
+  <button id="select"><small>Сервер</small><b id="name">—</b><i data-icon="chevron-up"></i></button>
   <button id="mode"></button>
+  <div id="editions"></div>
   <button id="play">ИГРАТЬ</button>
 </footer>
 <dialog><div class="line"><h2 id="title"></h2><button id="dismiss">✕</button></div><div id="body"></div></dialog>

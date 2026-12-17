@@ -11,22 +11,63 @@ function readyIcons(){
  for(const [name,id] of [['min','minus'],['max','square'],['close','x']])
   document.querySelector('[data-go='+name+']').replaceChildren(icon(id))
  $('dismiss').replaceChildren(icon('x'))
- $('notices').onclick=()=>{
-  const entries=(project||news).slice(0,3)
-  if(entries.length)localStorage.lastNews=entries[0].id
-  popup('Уведомления',[
-   ...(available?[button('Обновить до '+available,()=>{dialog.close();$('updateNow').click()})]:[]),
-   ...entries.map(article=>button(clean(article.title)+'  ↗',()=>post(article.id))),
-   button('Все обновления',()=>{dialog.close();navigate('updates')})
-  ])
+ const bell=$('notices')
+ const tray=node('section','','notices')
+ tray.id='noticeTray'
+ tray.hidden=true
+ document.body.append(tray)
+ bell.setAttribute('aria-controls',tray.id)
+ bell.setAttribute('aria-expanded','false')
+ function hide(){tray.hidden=true;bell.setAttribute('aria-expanded','false')}
+ bell.onclick=()=>{
+  if(!tray.hidden)return hide()
+  tray.hidden=false
+  bell.setAttribute('aria-expanded','true')
   noticeCount()
  }
+ document.addEventListener('pointerdown',e=>{if(!tray.contains(e.target)&&!bell.contains(e.target))hide()})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tray.hidden){e.stopImmediatePropagation();hide();bell.focus()}},true)
+ window.addEventListener('resize',()=>{if(!tray.hidden)noticeCount()})
 }
 function noticeCount(){
- const items=(project||news).slice(0,3)
- const read=items.findIndex(a=>a.id===localStorage.lastNews)
- const count=(read<0?items.length:read)+Number(!!available)
+ const tray=$('noticeTray')
+ const read=new Set(JSON.parse(localStorage.readItems||'[]'))
+ const entries=(project||news).slice(0,3).map(a=>({id:a.id,title:clean(a.title),date:a.date,kind:'newspaper',open:()=>post(a.id)}))
+ const latest=available||version
+ if(latest){
+  const release=historyData?.find(r=>r.tag==='v'+latest)
+  entries.unshift({id:(available?'new':'installed')+latest,title:available?'Доступна версия '+latest:'Установлена версия '+latest,kind:'download',date:release?.date,
+   desc:available?'Скачать с GitHub и перезапустить':release?.body?.split('\n')[0],
+   open:()=>{if(available)$('updateNow').click();else{tab='launcher';navigate('updates')}}})
+ }
+ function mark(items){
+  for(const entry of items)read.add(entry.id)
+  localStorage.readItems=JSON.stringify([...read].slice(-100))
+  noticeCount()
+ }
+ const count=entries.filter(e=>!read.has(e.id)).length
  $('badge').textContent=count||''
+ if(tray.hidden)return
+ const bounds=$('notices').getBoundingClientRect()
+ tray.style.right=Math.max(8,innerWidth-bounds.right)+'px'
+ tray.style.top=document.querySelector('header').getBoundingClientRect().bottom+'px'
+ const top=heading('Уведомления','Прочитать все',()=>mark(entries))
+ top.querySelector('button').disabled=!count
+ tray.replaceChildren(top)
+ for(const entry of entries){
+  const row=button('',()=>{mark([entry]);$('notices').click();entry.open()},'notice '+(read.has(entry.id)?'':'unread'))
+  const text=node('div'), label=node('b',entry.title)
+  label.title=entry.title
+  text.append(label)
+  if(entry.desc)text.append(node('small',entry.desc))
+  const time=node('small','')
+  if(entry.date){
+   const date=new Date(entry.date.replace(' ','T')),mins=Math.max(0,Math.floor((Date.now()-date)/60000))
+   time.textContent=mins<1?'только что':mins<60?mins+' мин назад':mins<1440?Math.floor(mins/60)+' ч назад':date.toLocaleDateString('ru',{day:'numeric',month:'short'})
+  }
+  row.append(icon(entry.kind),text,time)
+  tray.append(row)
+ }
 }
 function opening(replay=false){
  const veil=$('intro'), scene=$('introLogo'), brand=$('brand')

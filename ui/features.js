@@ -1,4 +1,4 @@
-let version='',available='',unsigned=false,progress=null,project=null,system={},tab='launcher',slide=0
+let version='',available='',unsigned=false,progress=null,project=null,system={},tab='game',slide=0
 const excerpts={},expanded=new Map()
 const clean=t=>t.replace(/\p{Extended_Pictographic}|\ufe0f/gu,'').trim()
 const stamp=s=>new Date(s.includes('T')?s:s.slice(0,10)+'T12:00').toLocaleDateString('ru',{day:'numeric',month:'long',year:'numeric'})
@@ -44,18 +44,22 @@ function segments(values,active,select){
 function checkUpdates(){
  if(progress!==null)return
  historyData=null
+ updateBar()
  post('history')
  render()
 }
 function updateBar(){
  const btn=$('updateNow')
- btn.hidden=!available&&progress===null
+ btn.hidden=false
  btn.disabled=progress!==null
- btn.textContent=progress===null?'↓  Обновить до '+available:progress<100?'Загрузка  '+progress+'%':'Перезапуск…'
- btn.onclick=()=>popup('Обновить до '+available+'?',[
+ btn.classList.toggle('available',!!available)
+ btn.textContent=progress===null?(available?'Обновить до '+available:'Проверить обновления'):progress<100?'Загрузка  '+progress+'%':'Перезапуск…'
+ btn.prepend(icon(available?'download':'refresh-cw'))
+ btn.title=updateNote()
+ btn.onclick=()=>available?popup('Обновить до '+available+'?',[
   node('p','Лаунчер загрузит подписанную версию с GitHub и перезапустится. Игра останется открытой.'),
   button('Обновить и перезапустить',()=>{dialog.close();post('install')}),
-  button('Позже',()=>dialog.close())])
+  button('Позже',()=>dialog.close())]):manualCheck()
 }
 function updateNote(){
  return progress!==null?'Обновление…':!historyData?'Проверяем GitHub…':!historyData.length?'GitHub недоступен':unsigned?'Новый выпуск без проверенной подписи':available?'Доступна версия '+available:'Установлена актуальная версия'
@@ -75,10 +79,10 @@ function showUpdates(){
  const gameTab=tab==='game'
  const top=node('div','','line top')
  const title=node('div')
- title.append(node('h2','Обновления'),node('small',gameTab?'Публикации GTA5RP об игре и событиях':'Релизы лаунчера с GitHub'))
+ title.append(node('h2','Обновления'),node('small',gameTab?'Сводка игровых обновлений GTA5RP':'Релизы лаунчера с GitHub'))
  top.append(title,segments({game:'Игра',launcher:'Лаунчер'},tab,id=>{tab=id;render();content.scrollTop=0}))
  content.append(top)
- const data=gameTab?project:historyData
+ const data=gameTab?gameArticles():historyData
  if(!data?.length){
   content.append(node('p',data?'Не удалось загрузить список':'Загружаем историю…'))
   if(data)content.append(button('Повторить',()=>post(gameTab?'projects':'history')))
@@ -92,23 +96,29 @@ function showUpdates(){
   box.open=expanded.get(key)??index===0
   const summary=node('summary')
   const flag=node('div','','flags')
-  flag.append(node('b',item.tag||'GTA5RP'))
+  flag.append(node('b',item.tag||item.date.slice(5,10).split('-').reverse().join('.')))
+  if(gameTab)flag.append(node('span','Обновление','kind'))
   if(item.tag==='v'+version)flag.append(node('span','Установлена'))
   const {intro,groups}=changes(item.body||'')
   const count=Object.values(groups).flat().length
-  flag.append(node('small',count?count+' изм.':''))
+  flag.append(node('small',count?count+' изм.':''),icon('chevron-down'))
   summary.append(flag,node('h3',gameTab?clean(item.title):'GTA5RP Launcher '+item.tag.slice(1)))
   if(intro)summary.append(node('small',intro.split('. ')[0]))
   box.append(summary)
   if(gameTab){
-   const text=node('p',excerpts[key]??'Загрузка…')
+   const text=node('div','','patch')
    text.id='excerpt'+key
-   box.append(text,button('Открыть публикацию ↗',()=>post(key),'read'))
+   box.append(text)
+   if(key in excerpts)fillGame(text,key)
+   else text.textContent='Загружаем изменения…'
 
   }else if(count){
    const grid=node('div','','changes')
    for(const [label,lines] of Object.entries(groups)){
     const col=node('div'), head=node('b',label)
+    const glyph={'Добавлено':'plus','Изменено':'refresh-cw','Исправлено':'wrench'}[label]
+    col.dataset.type=glyph
+    head.prepend(icon(glyph))
     head.append(node('small',String(lines.length)))
     col.append(head)
     for(const text of lines)col.append(node('p',text))
@@ -140,7 +150,7 @@ function showSettings(){
    const row=node('div','','pref'),text=node('div')
    text.append(node('b',key),node('small',desc))
    if(control?.tagName==='BUTTON'){
-    const symbol={'Найти':'search','Выбрать':'folder','Изменить':'folder','Проверить':'refresh-cw','Обновить':'download'}[control.textContent]
+    const symbol={'Указать папку':'folder','Изменить':'folder','Проверить':'refresh-cw','Обновить':'download'}[control.textContent]
     if(symbol)control.prepend(icon(symbol))
    }
    if(desc&&/^[a-z]:/i.test(desc))text.classList.add('path')
@@ -154,8 +164,15 @@ function showSettings(){
   return sw
  }
  const gameRows=group('Игра','gamepad-2')
- for(const g of system.games||[])gameRows('GTA V '+g.edition,g.dir,node('small',g.active?'В RAGE MP':'Найдена'))
- gameRows('Поиск GTA V','Установки Steam и путь в RAGE MP',button('Найти',()=>{post('system');toast('Проверяем папки игры')}))
+ if(!games.length)gameRows('GTA V не найдена','Выберите папку с GTA5.exe или GTA5_Enhanced.exe',button('Указать папку',()=>post('pickGame')))
+ for(const g of games){
+  const platform={steam:'Steam',egs:'Epic Games',rgl:'Rockstar'}[g.platform]
+  const title='GTA V '+g.edition+(platform?' · '+platform:'')
+  const active=selectedGame()?.edition===g.edition
+  const control=active?node('small',game?'Следующий запуск':'Выбрана'):button('Выбрать',()=>selectEdition(g.edition))
+  if(active)control.prepend(icon('check'))
+  gameRows(title,g.dir,direct()?control:node('small','Найдена'))
+ }
  gameRows('Официальный клиент',official?system.official:'Укажите GTA5RPLauncher.exe',button('Изменить',()=>post('choose')))
  gameRows('RAGE Multiplayer',system.ragePath||'Путь не найден',button(rage?'Изменить':'Выбрать',()=>post('pickRage')))
  gameRows('Подключение',direct()?'Играть сразу на выбранном сервере':'Выбор сервера в официальном клиенте',segments({rage:'RAGE MP',official:'GTA5RP'},direct()?'rage':'official',id=>{
@@ -188,7 +205,79 @@ function showSettings(){
 }
 function appearance(){
  if(/^#[a-f0-9]{6}$/i.test(localStorage.tint))document.body.style.setProperty('--accent',localStorage.tint)
+ const hex=localStorage.tint||'#ff943e'
+ const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))
+ document.body.style.setProperty('--ink',rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>135?'#161419':'#fff')
  document.body.dataset.accent=localStorage.accent||'orange'
  document.body.classList.toggle('still',localStorage.motion==='false'||(localStorage.motion==='system'&&matchMedia('(prefers-reduced-motion: reduce)').matches))
  document.body.classList.toggle('plain',localStorage.covers==='false')
+}
+
+
+let requested=false
+function manualCheck(){
+ if(requested)return
+ requested=true
+ checkUpdates()
+ $('updateNow').textContent='Проверяем…'
+}
+function gameArticles(){
+ return project?.filter(a=>!/розыгрыш|ч[её]рная пятница|скидк|распродаж|конкурс/i.test(a.title))
+}
+function topicIcon(title){
+ for(const [pattern,name] of [
+  [/зима|сезонный|езонный/i,'snowflake'],[/задани|контракт/i,'list-checks'],[/наград|приз/i,'gift'],
+  [/бонус|преми|эконом/i,'coins'],[/рейтинг|соревн/i,'trophy'],[/кейс|предложени/i,'package-check'],
+  [/оруж|ганпле|войн/i,'crosshair'],[/сем|фракц|перк/i,'shield'],[/мест|точк|карта/i,'map-pin'],
+  [/транспорт|авто/i,'car-front'],[/бизнес/i,'briefcase-business'],[/сервер/i,'server'],
+  [/исправл/i,'wrench'],[/интерфейс/i,'monitor']])if(pattern.test(title))return name
+ return 'sparkles'
+}
+function fillGame(root,key){
+ const lines=excerpts[key].map(clean).filter(Boolean)
+ const topics=[]
+ const intro=[]
+ let active=null
+ const bullet=/^[•●▪–—-]\s*/
+ for(const [i,line] of lines.entries()){
+  if(!bullet.test(line)&&line.length<100&&bullet.test(lines[i+1]||'')){
+   active={title:line,items:[]}
+   topics.push(active)
+  }else if(active&&bullet.test(line))active.items.push(line.replace(bullet,''))
+  else if(!active)intro.push(line)
+ }
+ const summary=root.parentElement.querySelector('summary')
+ const counts=summary.querySelector('.flags small')
+ const total=topics.reduce((s,t)=>s+t.items.length,0)
+ counts.textContent=total?total+' изм.':''
+ root.replaceChildren()
+ if(intro.length)summary.append(node('small',intro[0]))
+ if(topics.length){
+  const tags=node('div','','tags'), columns=node('div','','topicGrid')
+  const sides=[node('div'),node('div')],weights=[0,0]
+  columns.append(...sides)
+  for(const topic of topics){
+   const panel=node('div','','topic'),head=node('b',topic.title)
+   head.prepend(icon(topicIcon(topic.title)))
+   head.append(node('small',String(topic.items.length)))
+   panel.append(head)
+   const side=weights[0]<=weights[1]?0:1
+   weights[side]+=135
+   for(const line of topic.items){
+    const p=node('p')
+    weights[side]+=line.length+35
+    for(const [i,part] of line.split(/(\$?\d+(?:[.,:]\d+)*(?:\s\d{3})*(?:%|\s(?:уровней|дней|часов|минут|секунд|главы))?)/gu).entries())
+     p.append(i%2?node('mark',part):part)
+    panel.append(p)
+   }
+   sides[side].append(panel)
+   tags.append(node('span',topic.title))
+  }
+  summary.append(tags)
+  root.append(columns)
+ }else if(lines.length>1)root.append(node('p',lines.slice(1).join(' ')))
+ else if(!lines.length)root.append(node('p','Текст доступен на сайте GTA5RP.'))
+ const source=button('Открыть на GTA5RP',()=>post(key),'source')
+ source.append(icon('external-link'))
+ root.append(source)
 }

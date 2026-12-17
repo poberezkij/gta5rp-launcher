@@ -35,7 +35,8 @@ partial class Launcher : Form
 
     Launcher() {
         Text = "GTA5RP Launcher · Неофициальный";
-        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        try { if(File.Exists(Config)) official=File.ReadAllText(Config); } catch(IOException) {}
+        ApplyIcon();
         BackColor = view.DefaultBackgroundColor;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
@@ -48,7 +49,6 @@ partial class Launcher : Form
         Shown += async (_,_) => {
             try {
                 Directory.CreateDirectory(folder);
-                if(File.Exists(Config)) official = File.ReadAllText(Config);
                 theme = ClientTheme.Read(official);
                 var env = await CoreWebView2Environment.CreateAsync(null,Path.Combine(folder,Preview?"Preview":"WebView"));
                 await view.EnsureCoreWebView2Async(env);
@@ -76,6 +76,14 @@ partial class Launcher : Form
         };
     }
 
+    void ApplyIcon() {
+        try {
+            Icon = Icon.ExtractAssociatedIcon(File.Exists(official)?official:Environment.ProcessPath!);
+        } catch (Exception ex) when (ex is IOException or ArgumentException or System.ComponentModel.Win32Exception) {
+            Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        }
+    }
+
     void Send(object message) => view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
     static string Edition() {
         var path = Registry.GetValue(@"HKEY_CURRENT_USER\Software\RAGE-MP","game_v_path",null) as string;
@@ -100,8 +108,10 @@ partial class Launcher : Form
             case "close": Close(); break;
             case "min": WindowState=FormWindowState.Minimized; break;
             case "max": WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized; break;
-            case "ready": State(); SignalStartup(); _ = ProjectHistory(); await RefreshPortal(); break;
+            case "ready": ScanGames(); State(); SignalStartup(); _ = ProjectHistory(); await RefreshPortal(); break;
             case "install": await Install(); break;
+            case "pickGame": ChooseGameDirectory(); break;
+            case "scan": ScanGames(); break;
             case "system": SystemInfo(); break;
             case "projects": await ProjectHistory(); break;
             case "game": GameState(); break;
@@ -113,6 +123,7 @@ partial class Launcher : Form
                     if(dialog.ShowDialog(this)==DialogResult.OK && Path.GetFileName(dialog.FileName).Equals("GTA5RPLauncher.exe",StringComparison.OrdinalIgnoreCase)){
                         official=dialog.FileName;
                         File.WriteAllText(Config,official);
+                        ApplyIcon();
                         theme = ClientTheme.Read(official);
                         view.CoreWebView2.Reload();
                         return;
@@ -126,7 +137,11 @@ partial class Launcher : Form
             case "preview" when Preview:
                 bool checkLaunch=Environment.GetCommandLineArgs().Contains("--test-connect");
                 if(checkLaunch) {
-                    try { CheckLaunch(); }
+                    try {
+                        CheckLaunch();
+                        using var bitmap=Icon!.ToBitmap();
+                        bitmap.Save("window-icon.png",System.Drawing.Imaging.ImageFormat.Png);
+                    }
                     catch(Exception ex) {
                         File.WriteAllText("launch-test.txt",ex.Message);
                         Environment.ExitCode=1; Close(); break;
@@ -138,6 +153,22 @@ partial class Launcher : Form
                         if(!list.length || !news.length) return "offline";
                         const saved = [localStorage.server, localStorage.favorites];
                         try {
+                            const old=localStorage.edition,oldMode=localStorage.launchMode;
+                            try {
+                                localStorage.launchMode="rage";
+                                launchStatus();
+                                if(games.length>1){
+                                    for(const g of games){
+                                        const option=[...$("editions").querySelectorAll("button")].find(b=>b.textContent===g.edition);
+                                        option.click();
+                                        if(selectedGame()?.edition!==g.edition)return "edition";
+                                    }
+                                }
+                            } finally {
+                                if(old==null)localStorage.removeItem("edition");else localStorage.edition=old;
+                                if(oldMode==null)localStorage.removeItem("launchMode");else localStorage.launchMode=oldMode;
+                            }
+                            clearTimeout(timer);out.hidden=true;
                             $("servers").click();
                             const count = document.querySelectorAll(".row").length;
                             if(count !== list.length) return "rows";
@@ -150,7 +181,7 @@ partial class Launcher : Form
                             if(choosing || $("name").textContent !== label) return "selection";
                             if(!list.some(s=>s.id===localStorage.server&&s.name===label))return "wrong server";
                             $("settings").click();
-                            if(!content.querySelector(".prefs")) return "settings";
+                            if([...content.querySelectorAll(".pref button")].some(b=>b.textContent==="Найти") || !content.querySelector(".prefs")) return "settings";
                             $("dismiss").click();
                             $("profile").click();
                             if(!content.querySelector("h2")) return "profile";
@@ -168,6 +199,11 @@ partial class Launcher : Form
                 await Task.Delay(1700);
                 using(var file=File.Create("preview.png"))
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+                await view.CoreWebView2.ExecuteScriptAsync("document.getElementById('notices').click()");
+                await Task.Delay(350);
+                using(var tray=File.Create("notifications.png"))
+                    await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,tray);
+                await view.CoreWebView2.ExecuteScriptAsync("document.getElementById('notices').click();tab='launcher'");
                 foreach(var screen in new[]{"settings","updates","gameHistory"}) {
                     await view.CoreWebView2.ExecuteScriptAsync(screen=="gameHistory"?"tab=\u0027game\u0027;render()":$"navigate(\u0027{screen}\u0027)");
                     await Task.Delay(1300);

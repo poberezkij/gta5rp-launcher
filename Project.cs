@@ -32,39 +32,26 @@ partial class Launcher
 
     async Task Article(string id) {
         if(!links.TryGetValue(id,out var url) || !url.StartsWith(Portal+"/news/"))return;
-        string excerpt="";
+        string[] lines=[];
         try {
             using var doc=ReadPortal(await http.GetStringAsync(url));
             foreach(var pair in Values(doc).EnumerateObject()) {
                 if(pair.Value.ValueKind!=JsonValueKind.Object || !pair.Value.TryGetProperty("text",out var text)) continue;
-                var clean=System.Net.WebUtility.HtmlDecode(Regex.Replace(text.GetString()??"","<[^>]+>"," "));
-                clean=Regex.Replace(clean,@"\s+"," ").Trim();
-                if(clean.Length>0) { excerpt=clean.Length<=320?clean:clean[..320]+"…"; break; }
+                var source=Regex.Replace(text.GetString()??"",@"</(?:p|li|h[1-6]|div)>|<br[^>]*>","\n",RegexOptions.IgnoreCase);
+                var plain=System.Net.WebUtility.HtmlDecode(Regex.Replace(source,"<[^>]*>",""));
+                lines=plain.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)
+                    .Select(line=>Regex.Replace(line,@"\s+"," ")).Take(300).ToArray();
+                if(lines.Length>0) break;
             }
         } catch { }
-        if(!IsDisposed)Send(new {articleId=id,excerpt});
+        if(!IsDisposed)Send(new {articleId=id,lines});
     }
 
     [DllImport("kernel32.dll")]
     static extern bool GetPhysicallyInstalledSystemMemory(out ulong kilobytes);
 
     void SystemInfo() {
-        string path=Registry.GetValue(@"HKEY_CURRENT_USER\Software\RAGE-MP","game_v_path","") as string??"";
-        var dirs=new HashSet<string>(StringComparer.OrdinalIgnoreCase){path};
-        var steam=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam","SteamPath","") as string;
-        if(!string.IsNullOrEmpty(steam)){
-            var libraries=new List<string>{steam};
-            try {
-                var manifest=Path.Combine(steam,"steamapps","libraryfolders.vdf");
-                if(File.Exists(manifest))foreach(Match m in Regex.Matches(File.ReadAllText(manifest),"\"path\"\\s*\"([^\"]+)\""))
-                    libraries.Add(m.Groups[1].Value.Replace(@"\\",@"\"));
-            } catch(IOException){}
-            foreach(var lib in libraries)foreach(var name in new[]{"Grand Theft Auto V","Grand Theft Auto V Enhanced"})
-                dirs.Add(Path.GetFullPath(Path.Combine(lib,"steamapps","common",name)));
-        }
-        var games=dirs.Where(Path.IsPathFullyQualified).SelectMany(dir=>new[]{"GTA5.exe","GTA5_Enhanced.exe"}
-            .Where(file=>File.Exists(Path.Combine(dir,file))).Select(file=>new {dir,active=dir.Equals(path,StringComparison.OrdinalIgnoreCase),
-                edition=file=="GTA5.exe"?"Legacy":"Enhanced"})).ToArray();
+        ScanGames();
         var cpu=Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0","ProcessorNameString","") as string;
         var drive=new DriveInfo(Path.GetPathRoot(folder)!);
         var ram=GetPhysicallyInstalledSystemMemory(out var kb)?Math.Round(kb/1048576d,1):0;
@@ -74,7 +61,7 @@ partial class Launcher
             using var card=cards.OpenSubKey(name);
             if(card?.GetValue("DriverDesc") is string model)gpu.Add(model);
         }
-        Send(new {system=new {games,cpu,ram,gpu,drive=drive.Name,free=drive.AvailableFreeSpace>>30,official,
+        Send(new {system=new {games=library,cpu,ram,gpu,drive=drive.Name,free=drive.AvailableFreeSpace>>30,official,
             ragePath=RageExe()}});
     }
 }

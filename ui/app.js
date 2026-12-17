@@ -25,17 +25,29 @@ $('community').onclick=()=>popup('Сообщество',[
  ['Форум','forum'],['Вики','wiki'],['Discord','discord'],['Telegram','telegram'],['ВКонтакте','vk'],['YouTube','youtube']
 ].map(([label,key])=>button(label+' ↗',()=>post(key))))
 function settings(){navigate('settings')}
+let games=[]
+function selectedGame(){
+ return games.find(g=>g.edition===localStorage.edition)||games.find(g=>g.active)||games[0]
+}
+function selectEdition(value){
+ if(pending)return toast('Дождитесь запуска игры')
+ if(!games.some(g=>g.edition===value))return
+ localStorage.edition=value
+ render()
+ if(game)toast(value+' выбрана для следующего запуска')
+}
 let pending=''
 function direct(){return localStorage.launchMode!=='official'}
 $('mode').onclick=$('settings').onclick=settings
 $('play').onclick=()=>{
  if(game||pending)return
  if(direct()){
+  if(!selectedGame())return post("pickGame")
   if(!rage){settings();return toast('Укажите ragemp_v.exe в настройках игры')}
   if(!current()?.online||offline)return toast('Нет актуального адреса доступного сервера')
   pending=current().name
   launchStatus()
-  post(current().id)
+  post(current().id+":"+selectedGame().edition)
  }else if(official)post('official')
  else settings()
 }
@@ -61,11 +73,13 @@ document.onkeydown=e=>{if(e.key==='Escape'&&!dialog.open)toggle(false)}
 function choose(item){if(pending)return toast('Идёт запуск '+pending);localStorage.server=item.id;navigate('home')}
 function starFor(item){
  const active=fav.has(item.id)
- const star=button(active?'★':'☆',()=>{
+ const star=button('',()=>{
   if(!fav.delete(item.id))fav.add(item.id)
   localStorage.favorites=JSON.stringify([...fav])
   render()
  },active?'star marked':'star')
+ star.append(icon('star'))
+ star.setAttribute('aria-pressed',String(active))
  star.title=active?'Убрать из избранного':'В избранное'
  return star
 }
@@ -86,11 +100,12 @@ function showServers(){
  const tools=node('div','','tools'),input=node('input'),rows=node('div')
  input.type='search';input.placeholder='Поиск сервера';input.value=filter
  input.oninput=()=>{filter=input.value;draw()}
- const favorites=button('☆ Избранное',()=>{
+ const favorites=button('Избранное',()=>{
   favoritesOnly=!favoritesOnly
   favorites.classList.toggle('active',favoritesOnly)
   draw()
  },favoritesOnly?'active':'')
+ favorites.prepend(icon('star'))
  favorites.id='favorites'
  tools.append(input,favorites)
  content.append(heading('Выбор сервера','Назад  ·  Esc',()=>toggle(false)),tools,rows)
@@ -124,7 +139,7 @@ function showProfile(){
  content.append(heading('Локальный профиль','Кабинет GTA5RP ↗',()=>post('profile')))
  const rows=[
   ['Сервер',current()?.name||'—'],
-  ['GTA V в RAGE MP',edition||'Не определена'],
+  ['Выбрана версия',selectedGame()?.edition||'Не определена'],
   ['Состояние игры',game?'Запущена · '+game:'Не запущена'],
   ['Клиент GTA5RP',official?'Найден':'Не найден'],
   ['Запуск',direct()?'RAGE MP':'Официальный клиент']
@@ -140,12 +155,30 @@ function showProfile(){
  for(const item of saved)content.append(button(item.name,()=>choose(item),'article'))
 }
 function launchStatus(){
- const ready=current()?.online&&!offline
- $('play').disabled=!!game||!!pending||(direct()&&rage&&!ready)
- $('play').textContent=game?'В ИГРЕ':pending?'ЗАПУСК…':direct()&&!rage?'НАСТРОИТЬ':'ИГРАТЬ'
- const label=game?'GTA V '+game+' запущена':pending?'Запуск · '+pending:direct()?(rage?'Прямой вход · RAGE MP':'Указать ragemp_v.exe'):official?'Клиент GTA5RP найден':'Настроить запуск'
- const hint=game?'Выбран для следующего входа · '+(current()?.name||'—'):direct()?(pending?'Ожидаем запуск GTA V':!rage?'Настройки игры':!ready?'Нет доступного сервера':('GTA V '+edition+' · '+current().name)):official?'Официальный лаунчер':'Указать путь к клиенту'
- $('mode').replaceChildren(node('b',label),node('small',hint+' ›'))
+ const ready=current()?.online&&!offline, choice=selectedGame()
+ const missing=direct()?(!choice||!rage):!official
+ const dock=$('editions'),play=$('play')
+ dock.replaceChildren()
+ dock.hidden=!direct()||!choice
+ if(direct()&&choice){
+  if(games.length>1){
+   const picker=segments({Legacy:'Legacy',Enhanced:'Enhanced'},choice.edition,selectEdition)
+   picker.setAttribute('role','group')
+   picker.setAttribute('aria-label','Версия GTA V для следующего запуска')
+   for(const b of picker.children){
+    b.disabled=!!pending
+    b.setAttribute('aria-pressed',String(b.classList.contains('chosen')))
+   }
+   dock.append(picker)
+  }else dock.append(node('b',choice.edition))
+ }
+ play.disabled=!!game||!!pending||(direct()&&!missing&&!ready)
+ play.classList.toggle('running',!!game)
+ play.textContent=game?'В игре':pending?'Запуск…':direct()&&!choice?'Указать папку':missing?'Настроить':'Играть'
+ if(!play.disabled&&!missing)play.prepend(icon('play'))
+ const label=game?'GTA V '+game+' запущена':pending?'Запуск · '+pending:missing?'Настроить игру':direct()?'Прямой вход':'Официальный клиент'
+ const hint=game?'Выбор для следующего входа':pending?'Ожидаем GTA V':direct()?(!choice?'GTA V не найдена':!rage?'Укажите ragemp_v.exe':!ready?'Сервер недоступен':'RAGE MP'):'GTA5RP'
+ $('mode').replaceChildren(node('b',label),node('small',hint))
 }
 function render(){
  noticeCount()
@@ -156,16 +189,17 @@ function render(){
  $('status').textContent=offline?'Данные недоступны':s?num(list.reduce((a,b)=>a+b.players,0))+' онлайн':'Получаем данные…'
  for(const id of pages)$(id).classList.toggle('active',id===page)
  $('short').replaceChildren()
- for(const item of list){
+ for(const item of [...list].sort((a,b)=>Number(fav.has(b.id))-Number(fav.has(a.id)))){
   const quick=button('',()=>choose(item),'quick'+(item.id===s.id?' selected':''))
   quick.append(node('b',item.name),node('span',offline||!item.online?'—':num(item.players)),track(item))
+  if(fav.has(item.id))quick.firstChild.prepend(icon('star'))
   $('short').append(quick)
  }
  const scroll=content.scrollTop
  content.onscroll=null
  document.querySelector('main').classList.toggle('wide',['updates','settings','profile','news'].includes(page))
  const latest=$('latest')
- const item=(project||[]).find(x=>/обновлен|фракци|организац/i.test(x.title))||news[0]
+ const item=gameArticles()?.[0]||news[0]
  latest.hidden=!item
  if(item){
   latest.replaceChildren(node('small','Проект · '+stamp(item.date)),node('b',clean(item.title)),node('small','История обновлений  ›'))
@@ -181,12 +215,18 @@ function render(){
 }
 chrome.webview.addEventListener('message',({data:d})=>{
  if(d.version)version=d.version
+ if('games' in d){
+  games=d.games
+  system.games=games
+  if(page==='settings')render();else launchStatus()
+  return
+ }
  if('system' in d){system=d.system;if(page==='settings')render();return}
  if('project' in d){project=d.project;render();return}
  if('articleId' in d){
-  excerpts[d.articleId]=d.excerpt||'Подробности на сайте GTA5RP.'
+  excerpts[d.articleId]=d.lines
   const p=$('excerpt'+d.articleId)
-  if(p)p.textContent=excerpts[d.articleId]
+  if(p)fillGame(p,d.articleId)
   return
  }
  if('progress' in d){progress=d.progress;updateBar();return}
@@ -194,6 +234,7 @@ chrome.webview.addEventListener('message',({data:d})=>{
  if('history' in d){
   historyData=d.history;available=d.available;unsigned=d.unsigned
   updateBar();noticeCount()
+  if(requested){requested=false;toast(updateNote())}
   if(['settings','updates'].includes(page))render()
   return
  }
@@ -219,7 +260,7 @@ chrome.webview.addEventListener('message',({data:d})=>{
  }
  render()
 })
-appearance();opening();render();post('ready');if(localStorage.check!=='false')post('history');setInterval(()=>post('refresh'),120000)
+appearance();opening();updateBar();render();post('ready');if(localStorage.check!=='false')post('history');setInterval(()=>post('refresh'),120000)
 setInterval(()=>post('game'),2500)
 const brand=$('brand')
 brand.decode().then(()=>{
@@ -243,3 +284,6 @@ async function loadIcons(){
  }
 }
 loadIcons().catch(()=>{})
+
+
+window.addEventListener("focus",()=>{if(!pending)post("scan")})

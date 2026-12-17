@@ -26,6 +26,20 @@ partial class Launcher
                 });
             }
             if(passed==0) throw new Exception("No available server");
+            foreach(var install in library) {
+                key.SetValue("game_v_path","before");
+                key.SetValue("type","before");
+                try {
+                    StartClient(key,exe,servers.Values.First(s=>s.Online),_=>{
+                        if(!Equals(key.GetValue("game_v_path"),install.dir) ||
+                           (install.platform!=""&&!Equals(key.GetValue("type"),install.platform)))
+                            throw new Exception("Wrong game selected");
+                        throw new IOException("test");
+                    },install);
+                } catch(IOException ex) when(ex.Message=="test") {}
+                if(!Equals(key.GetValue("game_v_path"),"before") || !Equals(key.GetValue("type"),"before"))
+                    throw new Exception("Game path rollback failed");
+            }
             key.SetValue("launch.ip","previous");
             key.SetValue("launch.password","test");
             key.DeleteValue("launch.port");
@@ -42,7 +56,7 @@ partial class Launcher
                     throw new Exception("Missing validation");
                 } catch(InvalidDataException){}
             }
-            File.WriteAllText("launch-test.txt",$"{passed} endpoints OK, rollback OK, validation OK");
+            File.WriteAllText("launch-test.txt",$"{library.Length} editions OK, {passed} endpoints OK, rollback OK, validation OK");
         } finally { Registry.CurrentUser.DeleteSubKey(path,false); }
     }
 }

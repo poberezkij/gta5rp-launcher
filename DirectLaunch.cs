@@ -38,7 +38,7 @@ partial class Launcher
         SystemInfo();
     }
 
-    static void StartClient(RegistryKey key,string exe,Endpoint server,Action<ProcessStartInfo> start) {
+    static void StartClient(RegistryKey key,string exe,Endpoint server,Action<ProcessStartInfo> start, Installation? game=null) {
         if(!server.Online || server.Port is <1 or >65535 ||
            !Regex.IsMatch(server.Host,@"^[a-z0-9-]+\.gta5rp\.com\z"))
             throw new InvalidDataException("Сервер недоступен. Обновите список.");
@@ -48,6 +48,11 @@ partial class Launcher
             ["launch.port"]=server.Port.ToString(CultureInfo.InvariantCulture),
             ["launch.password"]="", ["rage_path"]=directory
         };
+        if(game!=null) {
+            if(!game.Exists()) throw new FileNotFoundException("Установка GTA V больше не доступна.");
+            values["game_v_path"]=game.dir;
+            if(game.platform is "steam" or "egs" or "rgl")values["type"]=game.platform;
+        }
         var previous=values.Keys.ToDictionary(k=>k,k=>key.GetValue(k,null,RegistryValueOptions.DoNotExpandEnvironmentNames));
         var kinds=previous.Where(x=>x.Value!=null).ToDictionary(x=>x.Key,x=>key.GetValueKind(x.Key));
         try {
@@ -62,8 +67,15 @@ partial class Launcher
         }
     }
 
-    void Connect(string id) {
+    void Connect(string command) {
         if(Preview) throw new InvalidOperationException("В предпросмотре запуск отключён.");
+        var parts=command.Split(':');
+        var id=parts[0];
+        var selected=parts.Length==2 ? library.FirstOrDefault(g=>g.edition==parts[1]) : null;
+        if(selected==null || !selected.Exists()) {
+            ScanGames();
+            throw new InvalidOperationException("Проверьте выбранную версию GTA V.");
+        }
         if(!servers.TryGetValue(id,out var server) || Environment.TickCount64-lastRefresh>180000)
             throw new InvalidOperationException("Обновите список и выберите доступный сервер.");
         using var gate=new Mutex(false,@"Local\GTA5RP-Launcher-Connect");
@@ -77,7 +89,7 @@ partial class Launcher
             using var key=Registry.CurrentUser.CreateSubKey(RageKey);
             StartClient(key,exe,server,info=>{
                 using var process=Process.Start(info)??throw new InvalidOperationException("RAGE MP не запустился.");
-            });
+            },selected);
             pendingUntil=Environment.TickCount64+90000;
             pendingServer=server.Name;
             GameState();

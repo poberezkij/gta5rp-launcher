@@ -70,17 +70,12 @@ summary{list-style:none;cursor:pointer}
 details[open] .flags b{background:var(--accent);color:#111}
 .flags span{background:#49e4a012;color:#69daa9}
 .flags small,.changes small{margin-left:auto;font-size:11px}
-.flags:after{content:'⌄';color:#999}
-details[open] .flags:after{transform:rotate(180deg)}
 summary h3{margin:11px 0 3px;font-size:16px}
 summary small,.changes p,details p{font-size:12px;line-height:1.6}
 .changes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border-top:1px solid #2b2b2e;padding-top:14px;margin-top:18px}
 .changes>div{background:#1c1c1f;border:1px solid #29292d;border-radius:7px;padding:14px;--key:#52d399}
 .changes>div:nth-child(2){--key:var(--accent)}
 .changes>div:nth-child(3){--key:#70b6ff}
-.changes b:before{content:'+';color:var(--key);border:1px solid color-mix(in srgb,var(--key) 30%,transparent);width:24px;height:24px;text-align:center;line-height:24px;border-radius:6px}
-.changes>div:nth-child(2) b:before{content:'↻'}
-.changes>div:nth-child(3) b:before{content:'✓'}
 .changes p{padding-left:13px;position:relative}
 .changes p:before{content:'•';color:var(--key);position:absolute;left:0}
 .prefs{display:grid;grid-template-columns:clamp(145px,14vw,184px) minmax(0,1fr);gap:22px;align-items:start}
