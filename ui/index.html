@@ -1,25 +1,48 @@
-<!doctype html><html lang="ru"><meta charset="utf-8">
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'self' 'unsafe-inline'">
 <link rel="stylesheet" href="style.css">
+<aside>
+  <strong>GTA5<span>RP</span></strong>
+  <nav>
+    <button id="home"><i data-icon="home"></i>Главная</button>
+    <button id="servers"><i data-icon="server"></i>Серверы</button>
+    <button id="news"><i data-icon="news"></i>Новости</button>
+    <button data-go="release"><i data-icon="changes"></i>Обновления</button>
+    <button data-go="profile"><i data-icon="person"></i>Профиль</button>
+  </nav>
+  <div class="links">
+    <button data-go="forum">Форум</button>
+    <button data-go="donate">Пополнение</button>
+    <button data-go="music">Бумбокс</button>
+    <button data-go="support">Поддержка</button>
+  </div>
+  <button id="community"><i data-icon="chat"></i>Сообщество</button>
+  <button id="settings"><i data-icon="gear"></i>Настройки</button>
+</aside>
 <header>
-<strong><svg viewBox="0 0 42 38" width="42" fill="#ff753e"><circle cx="21" cy="19" r="13"/><ellipse cx="21" cy="19" rx="22" ry="6" transform="rotate(-35 21 19)" stroke="#101116" stroke-width="5" fill="none"/><ellipse cx="21" cy="19" rx="22" ry="6" transform="rotate(-35 21 19)" stroke="#ff753e" stroke-width="2.7" fill="none"/></svg>ORBIT</strong>
-<nav><button id="home" class="active">Главная</button><button id="servers">Серверы</button><button id="community">Сообщество</button></nav>
-<button data-go="donate" class="wallet"><i data-icon="wallet"></i>Пополнить</button>
-<button id="settings" title="Настройки"><i data-icon="gear"></i></button>
-<span class="divider"></span><button data-go="min" title="Свернуть">─</button><button data-go="max" title="Размер окна">□</button><button data-go="close" title="Закрыть">✕</button>
+  <button data-go="release">Orbit 0.2.0</button>
+  <span id="status">Получаем данные…</span>
+  <button id="refresh" title="Обновить список"><i data-icon="refresh"></i></button>
+  <button data-go="min" title="Свернуть">─</button>
+  <button data-go="max" title="Размер окна">□</button>
+  <button data-go="close" title="Закрыть">✕</button>
 </header>
 <main>
-<section>
-<div class="label"><span></span> GTA5RP &nbsp; / &nbsp; ВЫБРАННЫЙ СЕРВЕР</div>
-<h1 id="name">MIRROR</h1>
-<div id="online">Загружаем данные…</div>
-<div class="actions"><button id="play"><i data-icon="play"></i>Играть</button><button id="select"><i data-icon="server"></i>Сменить сервер</button></div>
-<button id="mode"></button>
-</section>
-<div class="line"><h2 id="heading">Новости проекта</h2><button id="more">Все новости ↗</button></div>
-<div id="cards"></div>
-<footer><span id="status">Подключение к GTA5RP…</span><button data-go="support">Поддержка ↗</button><button data-go="release">Orbit v0.1.0 ↗</button></footer>
+  <section id="content"></section>
+  <section class="summary">
+    <div class="line"><h2>Серверы</h2><button id="all">Все ↗</button></div>
+    <div id="short"></div>
+  </section>
+  <div class="social"><button data-go="discord">Discord ↗</button><button data-go="telegram">Telegram ↗</button></div>
 </main>
+<footer>
+  <button id="select"><small>Сервер</small><b id="name">—</b></button>
+  <button id="mode"></button>
+  <button id="play">ИГРАТЬ</button>
+</footer>
 <dialog><div class="line"><h2 id="title"></h2><button id="dismiss">✕</button></div><div id="body"></div></dialog>
 <output hidden></output>
-<script src="app.js"></script></html>
+<script src="app.js"></script>
+</html>

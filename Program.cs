@@ -39,7 +39,7 @@ class Orbit : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         var area = Screen.PrimaryScreen!.WorkingArea;
-        ClientSize = new Size(Math.Min(area.Width, 1240 * DeviceDpi / 96), Math.Min(area.Height, 800 * DeviceDpi / 96));
+        ClientSize = new Size(Math.Min(area.Width, 1100 * DeviceDpi / 96), Math.Min(area.Height, 710 * DeviceDpi / 96));
         Controls.Add(view);
         Shown += async (_,_) => {
             try {
@@ -112,7 +112,7 @@ class Orbit : Form
                             const pick = document.querySelector(".row:not(.selected) button");
                             const label = pick.firstChild.textContent;
                             pick.click();
-                            if(choosing || $("name").textContent !== label.toUpperCase()) return "selection";
+                            if(choosing || $("name").textContent !== label) return "selection";
                             $("settings").click();
                             if(!dialog.open) return "settings";
                             $("dismiss").click();
@@ -174,5 +174,6 @@ class Orbit : Form
         finally { refreshing=false; }
     }
 }
+
 
 

@@ -1,5 +1,11 @@
 const $=id=>document.getElementById(id), post=message=>chrome.webview.postMessage(message)
 const paths={
+ home:'M3 10L12 2L21 10V21H15V14H9V21H3Z',
+ news:'M5 4H21V20H5Q2 20 2 17V9H5M5 4V17M9 8H17M9 12H17M9 16H14',
+ person:'M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 21V19Q4 14 12 14T20 19V21',
+ changes:'M6 4H19V17H8V20H22V17H19M6 4Q2 4 2 8H6V20H8M10 8H15M10 12H15',
+ chat:'M3 4H21V17H10L4 21V17H3ZM7 10H17',
+ refresh:'M20 5V11H14M20 11A8 8 0 1 0 19 16',
  wallet:'M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8m0 4h-5v4h5',
  gear:'M9 5l1-3h4l1 3 3 1 2 0 2 4-2 2v1l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  play:'M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z',
@@ -52,51 +58,113 @@ $('play').onclick=()=>{
  }else if(official)post('official')
  else settings()
 }
-function toggle(value){choosing=value;render()}
-$('home').onclick=()=>toggle(false)
-$('select').onclick=$('servers').onclick=()=>toggle(!choosing)
-$('more').onclick=()=>choosing?toggle(false):post(offline?'ready':'news')
+
+let page='home',filter='',favoritesOnly=false
+const content=$('content')
+function navigate(value){
+ page=value
+ choosing=value==='servers'
+ filter=''
+ favoritesOnly=false
+ render()
+ content.scrollTop=0
+}
+function toggle(value){navigate(value?'servers':'home')}
+for(const id of ['home','servers','news']) $(id).onclick=()=>navigate(id)
+$('select').onclick=$('all').onclick=()=>toggle(!choosing)
+$('refresh').onclick=()=>{post('refresh');$('status').textContent='Обновляем…'}
 document.onkeydown=e=>{if(e.key==='Escape'&&!dialog.open)toggle(false)}
-function render(){
- const s=current(), cards=$('cards')
- $('mode').textContent=(direct()?'RAGE MP · экспериментально':official?'Через официальный лаунчер':'Указать путь к клиенту')+'  ›'
- if(s){
-  $('name').textContent=s.name.toUpperCase()
-  $('online').replaceChildren(...(offline?[node('span','Данные устарели')]:s.online?[node('span','','dot'),node('b',num(s.players)),node('span','из '+num(s.max)+' игроков')]:[node('span','Сервер недоступен')]))
-  $('status').replaceChildren(node('span','','dot'),node('span','Онлайн на '+list.length+' серверах  ·  '+num(list.reduce((a,b)=>a+b.players,0))+' игроков'))
- }
- if(offline){
-  $('status').textContent='Нет свежих данных с сайта'
-  $('online').textContent='Онлайн недоступен'
- }
- $('home').classList.toggle('active',!choosing)
- $('servers').classList.toggle('active',choosing)
- $('heading').textContent=choosing?'Выбор сервера':'Новости проекта'
- $('more').textContent=choosing?'К новостям  ·  Esc':offline?'Повторить':'Все новости ↗'
- cards.replaceChildren();cards.classList.toggle('grid',choosing)
- if(choosing){
+function choose(item){localStorage.server=item.id;navigate('home')}
+function starFor(item){
+ const active=fav.has(item.id)
+ const star=button(active?'★':'☆',()=>{
+  if(!fav.delete(item.id))fav.add(item.id)
+  localStorage.favorites=JSON.stringify([...fav])
+  render()
+ },active?'star marked':'star')
+ star.title=active?'Убрать из избранного':'В избранное'
+ return star
+}
+function track(item){
+ const percent=offline||!item.online?0:Math.min(100,item.players/Math.max(1,item.max)*100)
+ const el=node('div','',percent>=80?'track high':'track')
+ const bar=node('i')
+ bar.style.width=percent+'%'
+ el.append(bar)
+ return el
+}
+function heading(title,action,fn){
+ const line=node('div','','line')
+ line.append(node('h2',title),button(action,fn))
+ return line
+}
+function showServers(){
+ const tools=node('div','','tools'),input=node('input'),rows=node('div')
+ input.type='search';input.placeholder='Поиск сервера';input.value=filter
+ input.oninput=()=>{filter=input.value;draw()}
+ const favorites=button('☆ Избранное',()=>{
+  favoritesOnly=!favoritesOnly
+  favorites.classList.toggle('active',favoritesOnly)
+  draw()
+ },favoritesOnly?'active':'')
+ favorites.id='favorites'
+ tools.append(input,favorites)
+ content.append(heading('Выбор сервера','Назад  ·  Esc',()=>toggle(false)),tools,rows)
+ function draw(){
+  rows.replaceChildren()
   for(const item of [...list].sort((a,b)=>Number(fav.has(b.id))-Number(fav.has(a.id)))){
-   const row=node('div','','row'+(item.id===s.id?' selected':''))
-   const choose=button(item.name,()=>{localStorage.server=item.id;toggle(false)})
-   choose.append(node('small',offline?'—':item.online?num(item.players)+' / '+num(item.max):'Недоступен'))
-   const star=button(fav.has(item.id)?'★':'☆',()=>{
-    if(!fav.delete(item.id))fav.add(item.id)
-    localStorage.favorites=JSON.stringify([...fav]);render()
-   },'star')
-   star.title='Избранное';row.append(choose,star);cards.append(row)
+   if(favoritesOnly&&!fav.has(item.id)||!item.name.toLowerCase().includes(filter.trim().toLowerCase()))continue
+   const row=node('div','','row'+(item.id===current().id?' selected':''))
+   const pick=button(item.name,()=>choose(item))
+   pick.append(node('small',offline?'—':item.online?num(item.players)+' / '+num(item.max):'Недоступен'))
+   row.append(pick,starFor(item));rows.append(row)
   }
-  if(!list.length)cards.append(button('Обновить список',()=>post('ready')))
- }else{
-  const fallback=[['Личный кабинет','profile'],['С чего начать','wiki'],['Все новости','news']]
-  for(let i=0;i<3;i++){
-   const article=news[i], title=article?.title||fallback[i][0]
-   const art=/приз|подар|розыг/i.test(title)?2:/зим|снег/i.test(title)?1:i===2?0:i
-   const card=button('',()=>post(article?.id||fallback[i][1]),'card')
-   card.style.setProperty('--x',art*50+'%');card.style.setProperty('--y',art===1?'14%':'55%')
-   const date=article?new Date(article.date.slice(0,10)+'T12:00').toLocaleDateString('ru',{day:'numeric',month:'long'}):'GTA5RP'
-   card.append(node('small',date),node('span',title.replace(/\p{Extended_Pictographic}|\ufe0f/gu,'').trim()),node('span','↗','arrow'));cards.append(card)
-  }
+  if(!rows.childElementCount)rows.append(node('p',list.length?'Нет подходящих серверов':'Список недоступен'))
  }
+ draw()
+}
+function showNews(){
+ const line=heading('Новости проекта','Все новости ↗',()=>post('news'))
+ if(page==='home')line.classList.add('feed')
+ content.append(line)
+ for(const article of news){
+  const title=article.title.replace(/\p{Extended_Pictographic}|\ufe0f/gu,'').trim()
+  const date=new Date(article.date.slice(0,10)+'T12:00').toLocaleDateString('ru',{day:'numeric',month:'short'})
+  const link=button(title,()=>post(article.id),'article')
+  link.append(node('small',date+'  ↗'))
+  content.append(link)
+ }
+ if(!news.length)content.append(node('p',offline?'Нет связи с сайтом GTA5RP':'Загрузка…'))
+}
+function render(){
+ const s=current(),live=s?.online&&!offline
+ $('name').textContent=s?.name||'—'
+ $('mode').replaceChildren(node('b',direct()?'Запуск через RAGE MP':official?'Клиент GTA5RP найден':'Настроить запуск'),node('small',direct()?'Экспериментальный режим ›':official?'Официальный лаунчер ›':'Указать путь к клиенту ›'))
+ $('status').classList.toggle('on',!!s&&!offline)
+ $('status').textContent=offline?'Данные недоступны':s?num(list.reduce((a,b)=>a+b.players,0))+' онлайн':'Получаем данные…'
+ for(const id of ['home','servers','news'])$(id).classList.toggle('active',id===page)
+ $('short').replaceChildren()
+ for(const item of list){
+  const quick=button('',()=>choose(item),'quick'+(item.id===s.id?' selected':''))
+  quick.append(node('b',item.name),node('span',offline||!item.online?'—':num(item.players)),track(item))
+  $('short').append(quick)
+ }
+ content.replaceChildren()
+ if(choosing)return showServers()
+ if(page==='home'){
+  const hero=node('div','','hero')
+  if(s){
+   const line=node('div','','line')
+   line.append(node('span',offline?'Нет свежих данных':live?'Сервер доступен':'Сервер недоступен',live?'live':''),starFor(s))
+   const stats=node('div','','stats')
+   for(const [label,value] of [['В игре',s.players],['Свободно мест',Math.max(0,s.max-s.players)],['Вместимость',s.max]]){
+    const stat=node('span',label);stat.append(node('b',live?num(value):'—'));stats.append(stat)
+   }
+   hero.append(line,node('h1',s.name),track(s),stats)
+  }else hero.append(offline?button('Обновить список серверов',()=>post('refresh')):node('h2','Получаем список серверов…'))
+  content.append(hero)
+ }
+ showNews()
 }
 chrome.webview.addEventListener('message',({data:d})=>{
  if(d.error||d.started)return toast(d.error||d.started)
@@ -109,4 +177,6 @@ chrome.webview.addEventListener('message',({data:d})=>{
  render()
 })
 render();post('ready');setInterval(()=>post('refresh'),120000)
+
+
 
