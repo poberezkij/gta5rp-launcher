@@ -80,3 +80,14 @@ output{position:fixed;bottom:94px;left:50%;transform:translateX(-50%);background
 @media(max-width:930px){main{padding:12px;gap:9px}aside{padding:0 6px}aside button{font-size:13px;gap:7px;padding:0 7px}.stats span,small{font-size:12px}.social button{padding:0 4px}footer button{padding-left:12px}.article{flex-wrap:wrap;gap:4px}.links{margin-top:5px}}
 @media(max-height:650px){strong{margin:10px}aside button{height:36px}.links{padding:4px}.article{min-height:40px}}
 
+@font-face{font-family:Client;src:url(fonts/Gotham-Medium.woff2);font-weight:400 500;font-display:swap}
+@font-face{font-family:Client;src:url(fonts/Gotham-Bold.woff2);font-weight:600 700;font-display:swap}
+@font-face{font-family:Client;src:url(fonts/Gotham-Black.woff2);font-weight:800 900;font-display:swap}
+body{font-family:Client,'Segoe UI',sans-serif;line-height:1.35}
+#brand{width:min(136px,15vw);vertical-align:middle}
+#fallback{color:white}
+.social button{gap:7px;padding:0 6px}
+.social svg{width:15px;height:15px}
+aside button{font-size:14px}
+body{font-variant-numeric:normal} .quick span,.stats b,#status{white-space:nowrap}
+#play:disabled{background:#363638;color:#bbb;cursor:default}#content p{overflow-wrap:anywhere;margin:12px 0}

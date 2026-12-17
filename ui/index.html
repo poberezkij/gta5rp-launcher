@@ -4,13 +4,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'self' 'unsafe-inline'">
 <link rel="stylesheet" href="style.css">
 <aside>
-  <strong>GTA5<span>RP</span></strong>
+  <strong><img id="brand" src="logo.svg" alt="GTA5RP" hidden><span id="fallback">GTA5<span>RP</span></span></strong>
   <nav>
     <button id="home"><i data-icon="home"></i>Главная</button>
     <button id="servers"><i data-icon="server"></i>Серверы</button>
     <button id="news"><i data-icon="news"></i>Новости</button>
-    <button data-go="release"><i data-icon="changes"></i>Обновления</button>
-    <button data-go="profile"><i data-icon="person"></i>Профиль</button>
+    <button id="updates"><i data-icon="changes"></i>Обновления</button>
+    <button id="profile"><i data-icon="person"></i>Профиль</button>
   </nav>
   <div class="links">
     <button data-go="forum">Форум</button>
@@ -22,7 +22,7 @@
   <button id="settings"><i data-icon="gear"></i>Настройки</button>
 </aside>
 <header>
-  <button data-go="release">Orbit 0.2.0</button>
+  <button data-go="release">Orbit 0.3.0</button>
   <span id="status">Получаем данные…</span>
   <button id="refresh" title="Обновить список"><i data-icon="refresh"></i></button>
   <button data-go="min" title="Свернуть">─</button>
@@ -46,3 +46,5 @@
 <output hidden></output>
 <script src="app.js"></script>
 </html>
+
+

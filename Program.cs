@@ -25,6 +25,7 @@ class Orbit : Form
     string official = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),"GTA5RP","GTA5RPLauncher.exe");
     string Config => Path.Combine(folder,"client.txt");
     bool refreshing;
+    Dictionary<string,byte[]> theme = new();
     bool Preview => Environment.GetCommandLineArgs().Contains("--preview");
 
     [STAThread]
@@ -45,6 +46,7 @@ class Orbit : Form
             try {
                 Directory.CreateDirectory(folder);
                 if(File.Exists(Config)) official = File.ReadAllText(Config);
+                theme = ClientTheme.Read(official);
                 var env = await CoreWebView2Environment.CreateAsync(null,Path.Combine(folder,Preview?"Preview":"WebView"));
                 await view.EnsureCoreWebView2Async(env);
                 var core = view.CoreWebView2;
@@ -55,9 +57,11 @@ class Orbit : Form
                 core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
                 core.WebResourceRequested += (_,e) => {
                     var path = e.Request.Uri == Home ? "index.html" : new Uri(e.Request.Uri).AbsolutePath.TrimStart('/');
-                    var stream = typeof(Orbit).Assembly.GetManifestResourceStream(path);
-                    var mime = Path.GetExtension(path) switch { ".js"=>"application/javascript", ".css"=>"text/css", ".png"=>"image/png", _=>"text/html; charset=utf-8" };
-                    e.Response = env.CreateWebResourceResponse(stream,stream==null?404:200,"OK","Content-Type: "+mime);
+                    var stream = theme.TryGetValue(path, out var bytes)
+                        ? new MemoryStream(bytes, writable:false)
+                        : typeof(Orbit).Assembly.GetManifestResourceStream(path);
+                    var mime = Path.GetExtension(path) switch { ".js"=>"application/javascript", ".css"=>"text/css", ".svg"=>"image/svg+xml", ".woff2"=>"font/woff2", _=>"text/html; charset=utf-8" };
+                    e.Response = env.CreateWebResourceResponse(stream,stream==null?404:200,"OK","Cache-Control: no-store\r\nContent-Security-Policy: script-src 'self'; object-src 'none'\r\nContent-Type: "+mime);
                 };
                 core.WebMessageReceived += async (_,e) => {
                     if(e.Source!=Home) return;
@@ -74,7 +78,37 @@ class Orbit : Form
         var cmd = Registry.GetValue(@"HKEY_CLASSES_ROOT\rage\shell\open\command","","") as string;
         return cmd!=null && File.Exists(cmd.Split('"').ElementAtOrDefault(1));
     }
-    void State() => Send(new { official=File.Exists(official), rage=RageAvailable() });
+    static string Edition() {
+        var path = Registry.GetValue(@"HKEY_CURRENT_USER\Software\RAGE-MP","game_v_path",null) as string;
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) return "";
+        if (File.Exists(Path.Combine(path,"GTA5_Enhanced.exe"))) return "Enhanced";
+        return File.Exists(Path.Combine(path,"GTA5.exe")) ? "Legacy" : "";
+    }
+
+    static bool Running(string name) {
+        var processes = Process.GetProcessesByName(name);
+        foreach (var process in processes) process.Dispose();
+        return processes.Length > 0;
+    }
+    static string ActiveGame() => Running("GTA5_Enhanced") ? "Enhanced" : Running("GTA5") ? "Legacy" : "";
+    void State() => Send(new { official=File.Exists(official), rage=RageAvailable(), edition=Edition(), game=ActiveGame() });
+
+    async Task Releases() {
+        try {
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                "https://api.github.com/repos/poberezkij/gta5rp-launcher/releases?per_page=5");
+            request.Headers.UserAgent.ParseAdd("Orbit/0.3.0");
+            using var response = await http.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var history = doc.RootElement.EnumerateArray().Select(r => new {
+                tag = r.GetProperty("tag_name").GetString(),
+                date = r.GetProperty("published_at").GetString(),
+                body = r.GetProperty("body").GetString()
+            }).ToArray();
+            if (!IsDisposed) Send(new {history});
+        } catch { if (!IsDisposed) Send(new {history=Array.Empty<object>()}); }
+    }
     static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute=true });
 
     async Task Command(string cmd) {
@@ -83,12 +117,17 @@ class Orbit : Form
             case "min": WindowState=FormWindowState.Minimized; break;
             case "max": WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized; break;
             case "ready": State(); await RefreshPortal(); break;
+            case "game": Send(new {game=ActiveGame()}); break;
+            case "history": await Releases(); break;
             case "refresh": await RefreshPortal(); break;
             case "choose":
                 using(var dialog=new OpenFileDialog { Filter="GTA5RP Launcher|GTA5RPLauncher.exe",Title="Укажите официальный клиент" }) {
                     if(dialog.ShowDialog(this)==DialogResult.OK && Path.GetFileName(dialog.FileName).Equals("GTA5RPLauncher.exe",StringComparison.OrdinalIgnoreCase)){
                         official=dialog.FileName;
                         File.WriteAllText(Config,official);
+                        theme = ClientTheme.Read(official);
+                        view.CoreWebView2.Reload();
+                        return;
                     }
                 }
                 State(); break;
@@ -116,6 +155,10 @@ class Orbit : Form
                             $("settings").click();
                             if(!dialog.open) return "settings";
                             $("dismiss").click();
+                            $("profile").click();
+                            if(!content.querySelector("h2")) return "profile";
+                            $("home").click();
+                            if(["short","content","status"].some(id => $(id).scrollWidth > $(id).clientWidth + 2)) return "overflow";
                             return "ok";
                         } finally {
                             ["server","favorites"].forEach((key,i)=>saved[i]==null?localStorage.removeItem(key):localStorage.setItem(key,saved[i]));
@@ -174,6 +217,7 @@ class Orbit : Form
         finally { refreshing=false; }
     }
 }
+
 
 
 
