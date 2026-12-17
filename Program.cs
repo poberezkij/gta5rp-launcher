@@ -1,0 +1,178 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+
+class Orbit : Form
+{
+    const string Home = "https://orbit.invalid/";
+    const string Portal = "https://gta5rp.com";
+    readonly string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbitGTA5RP");
+    readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(15,16,21) };
+    readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(12) };
+    readonly Dictionary<string,string> servers = new();
+    readonly Dictionary<string,string> links = new() {
+        ["donate"]=Portal+"/donate", ["profile"]=Portal+"/login", ["news"]=Portal+"/news",
+        ["support"]=Portal+"/user/report", ["music"]=Portal+"/user/boombox",
+        ["download"]=Portal+"/download", ["wiki"]="https://wiki.gta5rp.com",
+        ["forum"]="https://forum.gta5rp.com", ["discord"]="https://discord.gg/gta5roleplay",
+        ["vk"]="https://vk.com/gta5rp", ["telegram"]="https://t.me/gta5rp",
+        ["youtube"]="https://www.youtube.com/@GTA5RP", ["buy"]="https://gtav.playkeys.com/purchase",
+        ["release"]="https://github.com/poberezkij/gta5rp-launcher/releases/latest"
+    };
+    string official = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),"GTA5RP","GTA5RPLauncher.exe");
+    string Config => Path.Combine(folder,"client.txt");
+    bool refreshing;
+    bool Preview => Environment.GetCommandLineArgs().Contains("--preview");
+
+    [STAThread]
+    static void Main() {
+        ApplicationConfiguration.Initialize();
+        Application.Run(new Orbit());
+    }
+
+    Orbit() {
+        Text = "Orbit • GTA5RP";
+        BackColor = view.DefaultBackgroundColor;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterScreen;
+        var area = Screen.PrimaryScreen!.WorkingArea;
+        ClientSize = new Size(Math.Min(area.Width, 1240 * DeviceDpi / 96), Math.Min(area.Height, 800 * DeviceDpi / 96));
+        Controls.Add(view);
+        Shown += async (_,_) => {
+            try {
+                Directory.CreateDirectory(folder);
+                if(File.Exists(Config)) official = File.ReadAllText(Config);
+                var env = await CoreWebView2Environment.CreateAsync(null,Path.Combine(folder,Preview?"Preview":"WebView"));
+                await view.EnsureCoreWebView2Async(env);
+                var core = view.CoreWebView2;
+                core.Settings.IsNonClientRegionSupportEnabled = true; core.Settings.AreDefaultContextMenusEnabled = false;
+                core.Settings.IsZoomControlEnabled = false;
+                core.NewWindowRequested += (_,e) => e.Handled = true;
+                core.NavigationStarting += (_,e) => e.Cancel = e.Uri != Home;
+                core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+                core.WebResourceRequested += (_,e) => {
+                    var path = e.Request.Uri == Home ? "index.html" : new Uri(e.Request.Uri).AbsolutePath.TrimStart('/');
+                    var stream = typeof(Orbit).Assembly.GetManifestResourceStream(path);
+                    var mime = Path.GetExtension(path) switch { ".js"=>"application/javascript", ".css"=>"text/css", ".png"=>"image/png", _=>"text/html; charset=utf-8" };
+                    e.Response = env.CreateWebResourceResponse(stream,stream==null?404:200,"OK","Content-Type: "+mime);
+                };
+                core.WebMessageReceived += async (_,e) => {
+                    if(e.Source!=Home) return;
+                    try { await Command(e.TryGetWebMessageAsString()); }
+                    catch(Exception ex) { if(!IsDisposed) Send(new { error=ex.Message }); }
+                };
+                core.Navigate(Home);
+            } catch(Exception ex) { MessageBox.Show(ex.Message,"Orbit • WebView2"); Close(); }
+        };
+    }
+
+    void Send(object message) => view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
+    static bool RageAvailable() {
+        var cmd = Registry.GetValue(@"HKEY_CLASSES_ROOT\rage\shell\open\command","","") as string;
+        return cmd!=null && File.Exists(cmd.Split('"').ElementAtOrDefault(1));
+    }
+    void State() => Send(new { official=File.Exists(official), rage=RageAvailable() });
+    static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute=true });
+
+    async Task Command(string cmd) {
+        switch(cmd) {
+            case "close": Close(); break;
+            case "min": WindowState=FormWindowState.Minimized; break;
+            case "max": WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized; break;
+            case "ready": State(); await RefreshPortal(); break;
+            case "refresh": await RefreshPortal(); break;
+            case "choose":
+                using(var dialog=new OpenFileDialog { Filter="GTA5RP Launcher|GTA5RPLauncher.exe",Title="Укажите официальный клиент" }) {
+                    if(dialog.ShowDialog(this)==DialogResult.OK && Path.GetFileName(dialog.FileName).Equals("GTA5RPLauncher.exe",StringComparison.OrdinalIgnoreCase)){
+                        official=dialog.FileName;
+                        File.WriteAllText(Config,official);
+                    }
+                }
+                State(); break;
+            case "official":
+                if(!File.Exists(official)) { State(); Send(new {error="Укажите GTA5RPLauncher.exe в настройках"}); break; }
+                Process.Start(new ProcessStartInfo(official){WorkingDirectory=Path.GetDirectoryName(official)!,UseShellExecute=true});
+                Send(new {started="Запрос отправлен в GTA5RP. Выберите сервер в официальном окне."}); break;
+            case "preview" when Preview:
+                await Task.Delay(600);
+                var result = await view.CoreWebView2.ExecuteScriptAsync("""
+                    (() => {
+                        if(!list.length || !news.length) return "offline";
+                        const saved = [localStorage.server, localStorage.favorites];
+                        try {
+                            $("servers").click();
+                            const count = document.querySelectorAll(".row").length;
+                            if(count !== list.length) return "rows";
+                            const first = document.querySelector(".star");
+                            first.click();
+                            if(JSON.stringify([...fav]) === saved[1]) return "favorite";
+                            const pick = document.querySelector(".row:not(.selected) button");
+                            const label = pick.firstChild.textContent;
+                            pick.click();
+                            if(choosing || $("name").textContent !== label.toUpperCase()) return "selection";
+                            $("settings").click();
+                            if(!dialog.open) return "settings";
+                            $("dismiss").click();
+                            return "ok";
+                        } finally {
+                            ["server","favorites"].forEach((key,i)=>saved[i]==null?localStorage.removeItem(key):localStorage.setItem(key,saved[i]));
+                            fav=new Set(JSON.parse(localStorage.favorites||"[]"));
+                            dialog.close(); toggle(false);
+                        }
+                    })()
+                    """);
+                Environment.ExitCode = result == "\"ok\"" ? 0 : 1;
+                await Task.Delay(400);
+                using(var file=File.Create("preview.png"))
+                    await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+                Close(); break;
+            default:
+                if(links.TryGetValue(cmd,out var url)) Open(url);
+                else if(servers.TryGetValue(cmd,out var address) && RageAvailable()) {
+                    Open("rage://v/connect?ip="+address);
+                    Send(new {started="Адрес передан RAGE MP"});
+                }
+                break;
+        }
+    }
+
+    async Task RefreshPortal() {
+        if(refreshing) return;
+        refreshing=true;
+        try {
+            var html=await http.GetStringAsync(Portal);
+            var json=Regex.Match(html,@"<script id=""__NEXT_DATA__""[^>]*>(.*?)</script>",RegexOptions.Singleline).Groups[1].Value;
+            using var doc=JsonDocument.Parse(json);
+            var values=doc.RootElement.GetProperty("props").GetProperty("pageProps").GetProperty("values");
+            var list=new List<object>();
+            var news=new List<object>();
+            foreach(var item in values.EnumerateObject()) {
+                var value=item.Value;
+                if(value.ValueKind==JsonValueKind.Array) foreach(var s in value.EnumerateArray()) {
+                    if(s.ValueKind!=JsonValueKind.Object || !s.TryGetProperty("host",out var field)) continue;
+                    var host=field.GetString()!;
+                    int port=s.GetProperty("port").GetInt32();
+                    if(!Regex.IsMatch(host,@"^[a-z0-9-]+\.gta5rp\.com\z") || port is <1 or >65535) continue;
+                    var id="server"+s.GetProperty("id").GetInt32();
+                    servers[id]=host+":"+port;
+                    list.Add(new {id,name=s.GetProperty("name"),players=s.GetProperty("players"),max=s.GetProperty("max_players"),online=s.GetProperty("status")});
+                }
+                if(value.ValueKind==JsonValueKind.Object && value.TryGetProperty("data",out var data) && data.ValueKind==JsonValueKind.Array)
+                    foreach(var n in data.EnumerateArray()) {
+                        if(!n.TryGetProperty("alias",out var alias) || !Regex.IsMatch(alias.GetString()!,@"^[a-zA-Z0-9_-]+$")) continue;
+                        var id="article"+n.GetProperty("id").GetInt32();
+                        links[id]=Portal+"/news/"+alias.GetString();
+                        news.Add(new {id,title=n.GetProperty("title"),date=n.GetProperty("published_at")});
+                    }
+            }
+            if(list.Count==0) throw new InvalidDataException();
+            Send(new {list,news});
+        } catch { if(!IsDisposed) Send(new {offline=true}); }
+        finally { refreshing=false; }
+    }
+}
+
+
