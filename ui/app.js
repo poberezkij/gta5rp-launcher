@@ -38,18 +38,8 @@ $('dismiss').onclick=()=>dialog.close()
 $('community').onclick=()=>popup('Сообщество',[
  ['Форум','forum'],['Вики','wiki'],['Discord','discord'],['Telegram','telegram'],['ВКонтакте','vk'],['YouTube','youtube']
 ].map(([label,key])=>button(label+' ↗',()=>post(key))))
-function settings(){
- popup('Настройки',[
- button((official?'✓ Клиент GTA5RP найден':'Указать GTA5RPLauncher.exe')+'  ·  Выбрать файл',()=>post('choose')),
- button((!direct()?'● ':'○ ')+'Официальный лаунчер',()=>setMode('official')),
- button((direct()?'● ':'○ ')+'RAGE MP  ·  экспериментально',()=>rage?setMode('rage'):toastMissing()),
- node('p',rage?'В официальном клиенте выберите сервер повторно. RAGE MP получает адрес напрямую, но вход зависит от версии клиента.':'Ссылка RAGE MP недоступна. Установите клиент или используйте официальный лаунчер.'),
- ...[['Личный кабинет','profile'],['Бумбокс','music'],['Обращения','support'],['Скачать клиент','download'],['Купить GTA V','buy'],['Проверить обновления Orbit','release']].map(([label,key])=>button(label+' ↗',()=>post(key)))
- ])
-}
-function toastMissing(){dialog.close();toast('Обработчик RAGE MP не найден')}
+function settings(){navigate('settings')}
 function direct(){return rage&&localStorage.mode==='rage'}
-function setMode(mode){localStorage.mode=mode;dialog.close();render()}
 $('mode').onclick=$('settings').onclick=settings
 $('play').onclick=()=>{
  if(direct()){
@@ -60,11 +50,12 @@ $('play').onclick=()=>{
 }
 
 let page='home',filter='',favoritesOnly=false,edition='',game='',historyData=null
-const pages=['home','servers','news','profile','updates']
+const pages=['home','servers','news','profile','updates','settings']
 const content=$('content')
 function navigate(value){
  page=value
- if(page==='updates'){historyData=null;post('history')}
+ if(page==='updates'&&!historyData)post('history')
+ if(page==='settings')post('system')
  choosing=value==='servers'
  filter=''
  favoritesOnly=false
@@ -129,7 +120,7 @@ function showNews(){
  const line=heading('Новости проекта','Все новости ↗',()=>post('news'))
  if(page==='home')line.classList.add('feed')
  content.append(line)
- for(const article of news){
+ for(const article of project?.length?project:news){
   const title=article.title.replace(/\p{Extended_Pictographic}|\ufe0f/gu,'').trim()
   const date=new Date(article.date.slice(0,10)+'T12:00').toLocaleDateString('ru',{day:'numeric',month:'short'})
   const link=button(title,()=>post(article.id),'article')
@@ -157,15 +148,6 @@ function showProfile(){
  if(!saved.length)content.append(node('p','Нажмите звезду рядом с названием сервера, чтобы добавить его сюда.'))
  for(const item of saved)content.append(button(item.name,()=>choose(item),'article'))
 }
-function showUpdates(){
- content.append(heading('Обновления Orbit','Скачать с GitHub ↗',()=>post('release')))
- content.append(node('p','Установлена версия 0.3.0'))
- if(!historyData?.length)content.append(node('p',historyData?'Список версий недоступен':'Загрузка…'))
- for(const release of historyData||[]){
-  const stamp=new Date(release.date).toLocaleDateString('ru')
-  content.append(node('h3',release.tag+'  ·  '+stamp),node('p',(release.body||'').split('SHA-256')[0]))
- }
-}
 function launchStatus(){
  $('play').disabled=!!game
  $('play').textContent=game?'В ИГРЕ':'ИГРАТЬ'
@@ -186,32 +168,48 @@ function render(){
   quick.append(node('b',item.name),node('span',offline||!item.online?'—':num(item.players)),track(item))
   $('short').append(quick)
  }
+ const scroll=content.scrollTop
+ content.onscroll=null
+ document.querySelector('main').classList.toggle('wide',['updates','settings','profile','news'].includes(page))
+ const latest=$('latest')
+ const item=(project||[]).find(x=>/обновлен|фракци|организац/i.test(x.title))||news[0]
+ latest.hidden=!item
+ if(item){
+  latest.replaceChildren(node('small','Проект · '+stamp(item.date)),node('b',clean(item.title)),node('small','История обновлений  ›'))
+  latest.onclick=()=>{tab='game';navigate('updates')}
+ }
  content.replaceChildren()
+ if(page==='settings'){showSettings();content.scrollTop=scroll;return}
  if(page==='profile')return showProfile()
  if(page==='updates')return showUpdates()
  if(choosing)return showServers()
- if(page==='home'){
-  const hero=node('div','','hero')
-  if(s){
-   const line=node('div','','line')
-   line.append(node('span',offline?'Нет свежих данных':live?'Сервер доступен':'Сервер недоступен',live?'live':''),starFor(s))
-   const stats=node('div','','stats')
-   for(const [label,value] of [['В игре',s.players],['Свободно мест',Math.max(0,s.max-s.players)],['Вместимость',s.max]]){
-    const stat=node('span',label);stat.append(node('b',live?num(value):'—'));stats.append(stat)
-   }
-   hero.append(line,node('h1',s.name),track(s),stats)
-  }else hero.append(offline?button('Обновить список серверов',()=>post('refresh')):node('h2','Получаем список серверов…'))
-  content.append(hero)
- }
+ if(page==='home')return homepage()
  showNews()
 }
 chrome.webview.addEventListener('message',({data:d})=>{
- if('history' in d){historyData=d.history;if(page==='updates')render();return}
+ if(d.version)version=d.version
+ if('system' in d){system=d.system;if(page==='settings')render();return}
+ if('project' in d){project=d.project;render();return}
+ if('articleId' in d){
+  excerpts[d.articleId]=d.excerpt||'Подробности на сайте GTA5RP.'
+  const p=$('excerpt'+d.articleId)
+  if(p)p.textContent=excerpts[d.articleId]
+  return
+ }
+ if('progress' in d){progress=d.progress;updateBar();return}
+ if(d.installError){progress=null;updateBar();toast(d.installError);return}
+ if('history' in d){
+  historyData=d.history;available=d.available;unsigned=d.unsigned
+  updateBar()
+  if(['settings','updates'].includes(page))render()
+  return
+ }
  if('edition' in d)edition=d.edition
  if('game' in d){
   const changed=game!==d.game
   game=d.game
   if(!('official' in d)){
+   if(changed&&game&&localStorage.minimize==='true')post('min')
    if(changed)page==='profile'?render():launchStatus()
    return
   }
@@ -225,7 +223,7 @@ chrome.webview.addEventListener('message',({data:d})=>{
  }
  render()
 })
-render();post('ready');setInterval(()=>post('refresh'),120000)
+appearance();render();post('ready');if(localStorage.check!=='false')post('history');setInterval(()=>post('refresh'),120000)
 setInterval(()=>post('game'),5000)
 const brand=$('brand')
 brand.decode().then(()=>{
@@ -254,7 +252,3 @@ async function loadIcons(){
  }
 }
 loadIcons().catch(()=>{})
-
-
-
-

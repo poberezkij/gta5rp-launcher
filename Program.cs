@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-class Orbit : Form
+partial class Launcher : Form
 {
     const string Home = "https://orbit.invalid/";
     const string Portal = "https://gta5rp.com";
@@ -31,17 +31,21 @@ class Orbit : Form
     [STAThread]
     static void Main() {
         ApplicationConfiguration.Initialize();
-        Application.Run(new Orbit());
+        Application.Run(new Launcher());
     }
 
-    Orbit() {
-        Text = "Orbit • GTA5RP";
+    Launcher() {
+        Text = "GTA5RP Launcher · Неофициальный";
+        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         BackColor = view.DefaultBackgroundColor;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         var area = Screen.PrimaryScreen!.WorkingArea;
-        ClientSize = new Size(Math.Min(area.Width, 1100 * DeviceDpi / 96), Math.Min(area.Height, 710 * DeviceDpi / 96));
+        bool full = Preview && Environment.GetCommandLineArgs().Contains("--full");
+        ClientSize = full ? area.Size : new Size(Math.Min(area.Width, 1320 * DeviceDpi / 96), Math.Min(area.Height, 820 * DeviceDpi / 96));
         Controls.Add(view);
+        FormClosing += (_, e) => { if(installing) e.Cancel=true; };
+        MaximizedBounds = area;
         Shown += async (_,_) => {
             try {
                 Directory.CreateDirectory(folder);
@@ -54,12 +58,12 @@ class Orbit : Form
                 core.Settings.IsZoomControlEnabled = false;
                 core.NewWindowRequested += (_,e) => e.Handled = true;
                 core.NavigationStarting += (_,e) => e.Cancel = e.Uri != Home;
-                core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+                core.AddWebResourceRequestedFilter(Home+"*",CoreWebView2WebResourceContext.All);
                 core.WebResourceRequested += (_,e) => {
                     var path = e.Request.Uri == Home ? "index.html" : new Uri(e.Request.Uri).AbsolutePath.TrimStart('/');
                     var stream = theme.TryGetValue(path, out var bytes)
                         ? new MemoryStream(bytes, writable:false)
-                        : typeof(Orbit).Assembly.GetManifestResourceStream(path);
+                        : typeof(Launcher).Assembly.GetManifestResourceStream(path);
                     var mime = Path.GetExtension(path) switch { ".js"=>"application/javascript", ".css"=>"text/css", ".svg"=>"image/svg+xml", ".woff2"=>"font/woff2", _=>"text/html; charset=utf-8" };
                     e.Response = env.CreateWebResourceResponse(stream,stream==null?404:200,"OK","Cache-Control: no-store\r\nContent-Security-Policy: script-src 'self'; object-src 'none'\r\nContent-Type: "+mime);
                 };
@@ -69,7 +73,7 @@ class Orbit : Form
                     catch(Exception ex) { if(!IsDisposed) Send(new { error=ex.Message }); }
                 };
                 core.Navigate(Home);
-            } catch(Exception ex) { MessageBox.Show(ex.Message,"Orbit • WebView2"); Close(); }
+            } catch(Exception ex) { MessageBox.Show(ex.Message,"GTA5RP Launcher • WebView2"); Close(); }
         };
     }
 
@@ -91,32 +95,20 @@ class Orbit : Form
         return processes.Length > 0;
     }
     static string ActiveGame() => Running("GTA5_Enhanced") ? "Enhanced" : Running("GTA5") ? "Legacy" : "";
-    void State() => Send(new { official=File.Exists(official), rage=RageAvailable(), edition=Edition(), game=ActiveGame() });
+    void State() => Send(new { official=File.Exists(official), rage=RageAvailable(), edition=Edition(), game=ActiveGame(), version=Installed.ToString() });
 
-    async Task Releases() {
-        try {
-            using var request = new HttpRequestMessage(HttpMethod.Get,
-                "https://api.github.com/repos/poberezkij/gta5rp-launcher/releases?per_page=5");
-            request.Headers.UserAgent.ParseAdd("Orbit/0.3.0");
-            using var response = await http.SendAsync(request);
-            response.EnsureSuccessStatusCode();
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            var history = doc.RootElement.EnumerateArray().Select(r => new {
-                tag = r.GetProperty("tag_name").GetString(),
-                date = r.GetProperty("published_at").GetString(),
-                body = r.GetProperty("body").GetString()
-            }).ToArray();
-            if (!IsDisposed) Send(new {history});
-        } catch { if (!IsDisposed) Send(new {history=Array.Empty<object>()}); }
-    }
     static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute=true });
 
     async Task Command(string cmd) {
+        if(cmd.StartsWith("excerpt:")) { await Article(cmd[8..]); return; }
         switch(cmd) {
             case "close": Close(); break;
             case "min": WindowState=FormWindowState.Minimized; break;
             case "max": WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized; break;
-            case "ready": State(); await RefreshPortal(); break;
+            case "ready": State(); SignalStartup(); _ = ProjectHistory(); await RefreshPortal(); break;
+            case "install": await Install(); break;
+            case "system": SystemInfo(); break;
+            case "projects": await ProjectHistory(); break;
             case "game": Send(new {game=ActiveGame()}); break;
             case "history": await Releases(); break;
             case "refresh": await RefreshPortal(); break;
@@ -153,7 +145,7 @@ class Orbit : Form
                             pick.click();
                             if(choosing || $("name").textContent !== label) return "selection";
                             $("settings").click();
-                            if(!dialog.open) return "settings";
+                            if(!content.querySelector(".prefs")) return "settings";
                             $("dismiss").click();
                             $("profile").click();
                             if(!content.querySelector("h2")) return "profile";
@@ -168,9 +160,15 @@ class Orbit : Form
                     })()
                     """);
                 Environment.ExitCode = result == "\"ok\"" ? 0 : 1;
-                await Task.Delay(400);
+                await Task.Delay(1700);
                 using(var file=File.Create("preview.png"))
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+                foreach(var screen in new[]{"settings","updates","gameHistory"}) {
+                    await view.CoreWebView2.ExecuteScriptAsync(screen=="gameHistory"?"tab=\u0027game\u0027;render()":$"navigate(\u0027{screen}\u0027)");
+                    await Task.Delay(1300);
+                    using var shot=File.Create(screen+".png");
+                    await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,shot);
+                }
                 Close(); break;
             default:
                 if(links.TryGetValue(cmd,out var url)) Open(url);
@@ -208,7 +206,7 @@ class Orbit : Form
                         if(!n.TryGetProperty("alias",out var alias) || !Regex.IsMatch(alias.GetString()!,@"^[a-zA-Z0-9_-]+$")) continue;
                         var id="article"+n.GetProperty("id").GetInt32();
                         links[id]=Portal+"/news/"+alias.GetString();
-                        news.Add(new {id,title=n.GetProperty("title"),date=n.GetProperty("published_at")});
+                        news.Add(new {id,title=n.GetProperty("title"),date=n.GetProperty("published_at"),image=n.GetProperty("img_link"),large=n.TryGetProperty("game_img_link",out var big)?big.GetString():null});
                     }
             }
             if(list.Count==0) throw new InvalidDataException();
@@ -217,7 +215,3 @@ class Orbit : Form
         finally { refreshing=false; }
     }
 }
-
-
-
-
