@@ -221,10 +221,10 @@ function render(){
  content.onscroll=null
  document.querySelector('main').classList.toggle('wide',['updates','settings','profile','news'].includes(page))
  const latest=$('latest')
- const item=gameArticles()?.[0]||news[0]
+ const item=gameArticles()?.[0]
  latest.hidden=!item
  if(item){
-  latest.replaceChildren(node('small','Проект · '+stamp(item.date)),node('b',clean(item.title)),node('small','История обновлений  ›'))
+  latest.replaceChildren(node('small',(item.lines?'Dev Blog · ':'Новости · ')+stamp(item.date)),node('b',clean(item.title),'lastPatch'),node('small',item.count?item.count+' изм.   ›':'История обновлений  ›'))
   latest.onclick=()=>{tab='game';navigate('updates')}
  }
  content.replaceChildren()
@@ -248,6 +248,14 @@ chrome.webview.addEventListener('message',({data:d})=>{
  if('compact' in d)return setMini(d.compact)
  if(d.desktop){desktop=d.desktop;if(page==='settings')render();return}
  if(d.ping){timings[d.ping]=d.ms;launchStatus();return}
+ if('patches' in d){
+  if(d.patches.length||!patches?.length)patches=d.patches
+  else toast('Не удалось обновить Dev Blog. Показаны предыдущие записи.')
+  for(const item of patches)excerpts[item.id]=item.lines
+  if(page==='home'||page==='updates')render()
+  else if(page==='servers')render()
+  return
+ }
  if(d.version)version=d.version
  if('games' in d){
   games=d.games

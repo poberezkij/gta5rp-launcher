@@ -67,3 +67,10 @@ aside button.active{position:relative}
 .sessions>small{display:block;margin-bottom:14px}
 .sessions h3{margin:14px 0}
 .light .sessions .article{border-color:var(--line)}
+.blogTools{display:flex;margin-left:auto;gap:4px;margin-right:12px}
+.blogTools button{height:34px;color:var(--hint);border-radius:8px;background:var(--surface)}
+details[open] .previewPatch{display:none}
+.lastPatch,.previewPatch{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.topicGrid.single{display:block}
+.light .topic>b,.light #content .topic p{color:#222834}
+.light .topic mark{color:#995000}

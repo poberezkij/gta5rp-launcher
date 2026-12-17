@@ -15,7 +15,7 @@ partial class Launcher : Form
     readonly Dictionary<string,string> links = new() {
         ["donate"]=Portal+"/donate", ["profile"]=Portal+"/login", ["news"]=Portal+"/news",
         ["support"]=Portal+"/user/report", ["music"]=Portal+"/user/boombox",
-        ["download"]=Portal+"/download", ["wiki"]="https://wiki.gta5rp.com",
+        ["download"]=Portal+"/download", ["devblog"]=DevBlogUrl, ["wiki"]="https://wiki.gta5rp.com",
         ["forum"]="https://forum.gta5rp.com", ["discord"]="https://discord.gg/gta5roleplay",
         ["vk"]="https://vk.com/gta5rp", ["telegram"]="https://t.me/gta5rp",
         ["youtube"]="https://www.youtube.com/@GTA5RP", ["buy"]="https://gtav.playkeys.com/purchase",
@@ -118,7 +118,7 @@ partial class Launcher : Form
                 ScanGames(); State(); DesktopState(); SignalStartup();
                 if(!gameMonitor.Enabled && Environment.GetCommandLineArgs().Contains("--tray"))HideInTray();
                 gameMonitor.Start();
-                _ = ProjectHistory(); await RefreshPortal(); break;
+                _ = DevBlog(); _ = ProjectHistory(); await RefreshPortal(); break;
             case "autoOn": Startup(true); break;
             case "autoOff": Startup(false); break;
             case "profit": Profit(false); break;
@@ -130,6 +130,7 @@ partial class Launcher : Form
             case "pickGame": ChooseGameDirectory(); break;
             case "scan": ScanGames(); break;
             case "system": SystemInfo(); break;
+            case "devRefresh": await DevBlog(); break;
             case "projects": await ProjectHistory(); break;
             case "game": GameState(); break;
             case "pickRage": PickRage(); break;
@@ -224,6 +225,17 @@ partial class Launcher : Form
                 foreach(var screen in new[]{"settings","updates","gameHistory","profile"}) {
                     await view.CoreWebView2.ExecuteScriptAsync(screen=="gameHistory"?"tab=\u0027game\u0027;render()":$"navigate(\u0027{screen}\u0027)");
                     await Task.Delay(1300);
+                    if(screen=="gameHistory"){
+                        var stats=await view.CoreWebView2.ExecuteScriptAsync("""
+                            (()=>{
+                                const entries=document.querySelectorAll('.entry');
+                                const valid=patches?.length>0 && entries.length===patches.length &&
+                                    patches.every(p=>document.getElementById('excerpt'+p.id)?.querySelectorAll('.topic p').length===p.count);
+                                return {entries:entries.length,valid};
+                            })()
+                            """);
+                        File.WriteAllText("blog-test.json",stats);
+                    }
                     using var shot=File.Create(screen+".png");
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,shot);
                 }

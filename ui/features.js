@@ -1,3 +1,4 @@
+let patches=null
 let version='',available='',unsigned=false,progress=null,project=null,system={},tab='game',slide=0
 const excerpts={},expanded=new Map()
 const clean=t=>t.replace(/\p{Extended_Pictographic}|\ufe0f/gu,'').trim()
@@ -79,13 +80,20 @@ function showUpdates(){
  const gameTab=tab==='game'
  const top=node('div','','line top')
  const title=node('div')
- title.append(node('h2','Обновления'),node('small',gameTab?'Сводка игровых обновлений GTA5RP':'Релизы лаунчера с GitHub'))
- top.append(title,segments({game:'Игра',launcher:'Лаунчер'},tab,id=>{tab=id;render();content.scrollTop=0}))
+ title.append(node('h2','Обновления'),node('small',gameTab?(patches===null?'Загружаем Dev Blog…':patches.length?'Dev Blog GTA5RP · последние записи':'Dev Blog недоступен · новости проекта'):'Релизы лаунчера с GitHub'))
+ if(gameTab){
+  const tools=node('div','','blogTools')
+  const refresh=button('',()=>post('devRefresh'))
+  refresh.append(icon('refresh-cw'));refresh.title='Обновить журнал'
+  tools.append(button('Dev Blog ↗',()=>post('devblog')),refresh)
+  top.append(title,tools)
+ }else top.append(title)
+ top.append(segments({game:'Игра',launcher:'Лаунчер'},tab,id=>{tab=id;render();content.scrollTop=0}))
  content.append(top)
  const data=gameTab?gameArticles():historyData
  if(!data?.length){
   content.append(node('p',data?'Не удалось загрузить список':'Загружаем историю…'))
-  if(data)content.append(button('Повторить',()=>post(gameTab?'projects':'history')))
+  if(data)content.append(button('Повторить',()=>post(gameTab?'devRefresh':'history')))
   return
  }
  data.forEach((item,index)=>{
@@ -97,12 +105,15 @@ function showUpdates(){
   const summary=node('summary')
   const flag=node('div','','flags')
   flag.append(node('b',item.tag||item.date.slice(5,10).split('-').reverse().join('.')))
-  if(gameTab)flag.append(node('span','Обновление','kind'))
+  if(gameTab)flag.append(node('span',item.lines?'Dev Blog':'Новость','kind'))
   if(item.tag==='v'+version)flag.append(node('span','Установлена'))
   const {intro,groups}=changes(item.body||'')
   const count=Object.values(groups).flat().length
   flag.append(node('small',count?count+' изм.':''),icon('chevron-down'))
-  summary.append(flag,node('h3',gameTab?clean(item.title):'GTA5RP Launcher '+item.tag.slice(1)))
+  const categories=item.lines?.filter(line=>!line.startsWith('- '))
+  const heading=categories?.length>1?'Обновление GTA5RP':categories?.[0]
+  summary.append(flag,node('h3',gameTab?heading||clean(item.title):'GTA5RP Launcher '+item.tag.slice(1)))
+  if(item.lines)summary.append(node('small',clean(item.title),'previewPatch'))
   if(intro)summary.append(node('small',intro.split('. ')[0]))
   box.append(summary)
   if(gameTab){
@@ -237,6 +248,7 @@ function manualCheck(){
  $('updateNow').textContent='Проверяем…'
 }
 function gameArticles(){
+ if(patches===null||patches.length)return patches
  return project?.filter(a=>!/розыгрыш|ч[её]рная пятница|скидк|распродаж|конкурс/i.test(a.title))
 }
 function topicIcon(title){
@@ -275,7 +287,7 @@ function fillGame(root,key){
    const panel=node('div','','topic'),head=node('b',topic.title)
    head.prepend(icon(topicIcon(topic.title)))
    head.append(node('small',String(topic.items.length)))
-   panel.append(head)
+   if(!key.startsWith('p-')||topics.length>1)panel.append(head)
    const side=weights[0]<=weights[1]?0:1
    weights[side]+=135
    for(const line of topic.items){
@@ -288,11 +300,12 @@ function fillGame(root,key){
    sides[side].append(panel)
    tags.append(node('span',topic.title))
   }
-  summary.append(tags)
+  if(!key.startsWith("p-"))summary.append(tags)
+  if(topics.length===1)columns.classList.add("single")
   root.append(columns)
  }else if(lines.length>1)root.append(node('p',lines.slice(1).join(' ')))
  else if(!lines.length)root.append(node('p','Текст доступен на сайте GTA5RP.'))
- const source=button('Открыть на GTA5RP',()=>post(key),'source')
+ const source=button(key.startsWith('p-')?'Открыть в Dev Blog':'Открыть на GTA5RP',()=>post(key),'source')
  source.append(icon('external-link'))
  root.append(source)
 }
