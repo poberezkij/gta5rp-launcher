@@ -2,7 +2,8 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';img-src 'self' https://storage.gta5rp.com;style-src 'self' 'unsafe-inline'">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="layout.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="layout.css"><link rel="stylesheet" href="identity.css">
+<div id="intro"><div class="guide"></div><div id="introLogo"></div><div class="startup"></div></div>
 <aside>
   <strong><img id="brand" src="logo.svg" alt="GTA5RP" hidden><span id="fallback">GTA5<span>RP</span></span></strong>
   <nav>
@@ -24,7 +25,7 @@
 <header>
   <span class="caption">GTA5RP Launcher · Неофициальный</span>
   <span id="status">Получаем данные…</span>
-  <button id="updateNow" hidden></button><button id="refresh" title="Обновить список"><i data-icon="refresh"></i></button>
+  <button id="updateNow" hidden></button><button id="notices" title="Уведомления"><i data-icon="bell"></i><b id="badge"></b></button>
   <button data-go="min" title="Свернуть">─</button>
   <button data-go="max" title="Размер окна">□</button>
   <button data-go="close" title="Закрыть">✕</button>
@@ -32,7 +33,7 @@
 <main>
   <section id="content"></section>
   <section class="summary">
-    <div class="line"><h2>Серверы</h2><button id="all">Все ↗</button></div>
+    <div class="line"><h2>Серверы</h2><button id="refresh" title="Обновить список"><i data-icon="refresh"></i></button></div>
     <div id="short"></div>
   </section>
   <button id="latest"></button><div class="social"><button data-go="discord">Discord ↗</button><button data-go="telegram">Telegram ↗</button></div>
@@ -44,5 +45,5 @@
 </footer>
 <dialog><div class="line"><h2 id="title"></h2><button id="dismiss">✕</button></div><div id="body"></div></dialog>
 <output hidden></output>
-<script src="features.js"></script><script src="app.js"></script>
+<script src="icons.js"></script><script src="identity.js"></script><script src="features.js"></script><script src="app.js"></script>
 </html>

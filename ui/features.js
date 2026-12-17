@@ -128,14 +128,22 @@ function showSettings(){
  shell.append(nav,panels);content.append(shell)
  nav.append(node('h2','Настройки'))
  const links=[]
- function group(title){
+ function group(title,symbol){
   const block=node('div','','block')
   const h=node('h3',title)
-  const link=button(title,()=>h.scrollIntoView({block:'start'}))
+  const link=button(title,()=>h.scrollIntoView({block:'start',behavior:document.body.classList.contains('still')?'instant':'smooth'}))
+  link.prepend(icon(symbol))
   links.push([link,h]);nav.append(link);panels.append(h,block)
+  if(symbol==='monitor'){block.append(diagnostics());return}
+  if(symbol==='paintbrush'){block.append(themePanel());return}
   return (key,desc,control)=>{
    const row=node('div','','pref'),text=node('div')
    text.append(node('b',key),node('small',desc))
+   if(control?.tagName==='BUTTON'){
+    const symbol={'Найти':'search','Выбрать':'folder','Изменить':'folder','Проверить':'refresh-cw','Обновить':'download'}[control.textContent]
+    if(symbol)control.prepend(icon(symbol))
+   }
+   if(desc&&/^[a-z]:/i.test(desc))text.classList.add('path')
    row.append(text);if(control)row.append(control)
    block.append(row)
   }
@@ -145,28 +153,29 @@ function showSettings(){
   sw.onchange=()=>{localStorage[name]=sw.checked;appearance()}
   return sw
  }
- const gameRows=group('Игра')
+ const gameRows=group('Игра','gamepad-2')
  for(const g of system.games||[])gameRows('GTA V '+g.edition,g.dir,node('small',g.active?'В RAGE MP':'Найдена'))
  gameRows('Поиск GTA V','Установки Steam и путь в RAGE MP',button('Найти',()=>{post('system');toast('Проверяем папки игры')}))
  gameRows('Официальный клиент',official?system.official:'Укажите GTA5RPLauncher.exe',button('Изменить',()=>post('choose')))
- gameRows('RAGE Multiplayer',system.ragePath||'Путь не найден',node('small',rage?'Доступен':'Не найден'))
- gameRows('Подключение',direct()?'Прямой вход экспериментальный':'В клиенте нужно выбрать сервер повторно',segments({official:'GTA5RP',rage:'RAGE MP'},direct()?'rage':'official',id=>{
-  if(id==='rage'&&!rage)return toast('Обработчик RAGE MP не найден')
-  localStorage.mode=id;render()
+ gameRows('RAGE Multiplayer',system.ragePath||'Путь не найден',button(rage?'Изменить':'Выбрать',()=>post('pickRage')))
+ gameRows('Подключение',direct()?'Играть сразу на выбранном сервере':'Выбор сервера в официальном клиенте',segments({rage:'RAGE MP',official:'GTA5RP'},direct()?'rage':'official',id=>{
+  if(pending)return toast('Дождитесь запуска игры')
+  localStorage.launchMode=id;render()
  }))
- const launcher=group('Лаунчер')
+ const launcher=group('Лаунчер','rocket')
  launcher('Сворачивать после запуска','При обнаружении запущенной GTA V',togglePref('minimize'))
  launcher('Проверять обновления','Проверка GitHub при запуске. Установка по кнопке.',togglePref('check',true))
  launcher('Версия '+version,updateNote(),button(available?'Обновить':'Проверить',()=>available?$('updateNow').click():checkUpdates()))
- const ui=group('Интерфейс')
+ group('Оформление','paintbrush')
+ const ui=group('Интерфейс','palette')
+ ui('Заставка','Показывать логотип при запуске',togglePref('intro',true))
+ ui('Предпросмотр заставки','Нажмите Esc, чтобы пропустить',button('Показать',()=>opening(true)))
  ui('Обложки новостей','Изображения с сайта GTA5RP',togglePref('covers',true))
- ui('Плавные переходы','Анимации элементов интерфейса',togglePref('motion',true))
- ui('Цвет акцента','Выделение и кнопка запуска',segments({orange:'Оранжевый',gold:'Золотой',blue:'Синий'},localStorage.accent||'orange',id=>{localStorage.accent=id;appearance();render()}))
- const pc=group('Компьютер')
- pc('Процессор',system.cpu||'Нет данных');pc('Видеокарта',system.gpu?.join(' · ')||'Нет данных')
- pc('Оперативная память',system.ram?system.ram+' ГБ':'Нет данных')
- pc('Диск '+(system.drive||''),system.free!=null?'Свободно '+system.free+' ГБ':'Нет данных')
- const about=group('О лаунчере')
+ ui('Анимации','Движение логотипа и переходы между разделами',segments({system:'Как в системе',true:'Все',false:'Минимум'},localStorage.motion||'true',value=>{
+  localStorage.motion=value;appearance();render()
+ }))
+ group('Компьютер','monitor')
+ const about=group('О лаунчере','info')
  about('GTA5RP Launcher '+version,'Неофициальное приложение для Windows x64',button('GitHub ↗',()=>post('release')))
  about('Поддержка', 'Обращения на сайте GTA5RP',button('Открыть ↗',()=>post('support')))
  about('Установка','Загрузка официального клиента',button('Скачать ↗',()=>post('download')))
@@ -178,7 +187,8 @@ function showSettings(){
  content.onscroll()
 }
 function appearance(){
+ if(/^#[a-f0-9]{6}$/i.test(localStorage.tint))document.body.style.setProperty('--accent',localStorage.tint)
  document.body.dataset.accent=localStorage.accent||'orange'
- document.body.classList.toggle('still',localStorage.motion==='false')
+ document.body.classList.toggle('still',localStorage.motion==='false'||(localStorage.motion==='system'&&matchMedia('(prefers-reduced-motion: reduce)').matches))
  document.body.classList.toggle('plain',localStorage.covers==='false')
 }

@@ -1,0 +1,46 @@
+#intro{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 49%,#1e1814 0%,#101013 47%,#08080a 85%);z-index:99;display:grid;place-items:center;overflow:hidden}
+#introLogo{width:min(36vw,480px);aspect-ratio:125/41;position:relative}
+#introLogo>*{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;font:italic 1000 7vw 'Arial Black';color:var(--accent)}
+.guide{position:absolute;inset:0;mask-image:radial-gradient(ellipse at center,black,transparent 71%);background:repeating-linear-gradient(102deg,#ffffff06 0 1px,transparent 1px 68px),repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 68px);animation:gridIn 1.7s ease both}
+.guide:before,.guide:after{content:'';position:absolute;top:50%;left:0;width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.28;animation:draw .7s ease-out both}
+.guide:after{rotate:102deg;animation-delay:.1s}
+.startup{position:absolute;bottom:13%;width:135px;height:2px;overflow:hidden;background:#ffffff0d;animation:gridIn 2s both}
+.startup:after{content:'';display:block;width:60%;height:100%;background:var(--accent);animation:glow 1.2s ease-in-out infinite}
+@keyframes gridIn{0%,100%{opacity:0}30%,73%{opacity:1}}
+@keyframes glow{from{transform:translateX(-105%)}to{transform:translateX(170%)}}
+@keyframes draw{from{scale:0 1}to{scale:1}}
+body.still #intro *{animation:none}
+#notices{position:relative;border-right:1px solid var(--border);width:56px;margin-left:6px;border-radius:0}
+#badge:not(:empty){position:absolute;top:8px;right:9px;font-size:10px;font-weight:bold;color:#111;background:var(--accent);border-radius:3px;padding:1px 3px}
+#refresh{border:0;margin:0;padding:5px}
+#refresh svg,.pref button svg,.links svg{width:14px;height:14px}
+.links button:after,.subnav button:before{display:none}
+header button svg{width:16px;height:16px}
+aside button,.subnav button{gap:12px}
+aside button i,.subnav button i{color:#85858d}
+aside button.active i,.subnav button.chosen i{color:var(--accent)}
+.subnav button{font-size:13px;font-weight:600;gap:10px}
+.subnav button svg{width:16px;height:16px}
+.prefs{gap:24px}
+.block,.subnav button,.pref button,.segments,.segments button{border-radius:4px}
+.pref button{gap:8px;padding:6px 11px}
+.pref>button{background:#1b1b1d}
+.pref>button:hover{background:#28282b}
+.path small{font-family:Consolas,monospace;font-size:13px}
+.panels h3{margin:8px 0 10px;font-size:13px}
+.pref>small{font-size:11px;color:#44c58e;border:1px solid #2a5a45;border-radius:3px;padding:1px 6px}
+.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:8px;padding:15px 0}
+.themes button,.themes label{display:flex;align-items:center;font-size:12px;gap:8px;background:#1f1f22;min-height:38px;justify-content:start;padding:8px 10px;border:1px solid transparent;border-radius:5px}
+.themes button:before{content:'';border-radius:50%;width:13px;height:13px;background:var(--swatch)}
+.themes .picked{border-color:var(--accent)}
+.themes input{width:20px;padding:0;cursor:pointer}
+.diagnostics{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:18px 0}
+.machine,.component{display:flex;align-items:center;gap:12px}
+.machine{grid-column:1/3;padding-bottom:12px}
+.machine svg{width:42px;height:42px;color:var(--accent);stroke-width:1.35}
+.machine b{font-size:16px}
+.machine button{margin-left:auto;background:#242427;padding:8px 14px}
+.component{background:#1c1c1f;padding:14px;border-radius:5px;align-items:start}
+.component svg{color:#a7a7ae;width:16px;height:16px}
+.component small,.machine small{display:block;color:var(--muted);margin-top:5px;font-size:12px}
+@media(max-width:980px){.prefs{gap:12px}.diagnostics{display:flex;flex-direction:column}}

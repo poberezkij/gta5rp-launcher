@@ -1,19 +1,5 @@
 const $=id=>document.getElementById(id), post=message=>chrome.webview.postMessage(message)
-const paths={
- home:'M3 10L12 2L21 10V21H15V14H9V21H3Z',
- news:'M5 4H21V20H5Q2 20 2 17V9H5M5 4V17M9 8H17M9 12H17M9 16H14',
- person:'M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7M4 21V19Q4 14 12 14T20 19V21',
- changes:'M6 4H19V17H8V20H22V17H19M6 4Q2 4 2 8H6V20H8M10 8H15M10 12H15',
- chat:'M3 4H21V17H10L4 21V17H3ZM7 10H17',
- refresh:'M20 5V11H14M20 11A8 8 0 1 0 19 16',
- wallet:'M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8m0 4h-5v4h5',
- gear:'M9 5l1-3h4l1 3 3 1 2 0 2 4-2 2v1l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
- play:'M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z',
- server:'M3 4H21V10H3ZM3 14H21V20H3ZM6 7H7M6 17H7'}
-for(const i of document.querySelectorAll('i')){
- const key=i.dataset.icon
- i.innerHTML='<svg viewBox="0 0 24 24" fill="'+(key==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'
-}
+readyIcons()
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>post(b.dataset.go))
 const dialog=document.querySelector('dialog'), out=document.querySelector('output')
 let list=[],news=[],choosing=false,offline=false,official=false,rage=false,timer,first=true
@@ -39,11 +25,16 @@ $('community').onclick=()=>popup('Сообщество',[
  ['Форум','forum'],['Вики','wiki'],['Discord','discord'],['Telegram','telegram'],['ВКонтакте','vk'],['YouTube','youtube']
 ].map(([label,key])=>button(label+' ↗',()=>post(key))))
 function settings(){navigate('settings')}
-function direct(){return rage&&localStorage.mode==='rage'}
+let pending=''
+function direct(){return localStorage.launchMode!=='official'}
 $('mode').onclick=$('settings').onclick=settings
 $('play').onclick=()=>{
+ if(game||pending)return
  if(direct()){
+  if(!rage){settings();return toast('Укажите ragemp_v.exe в настройках игры')}
   if(!current()?.online||offline)return toast('Нет актуального адреса доступного сервера')
+  pending=current().name
+  launchStatus()
   post(current().id)
  }else if(official)post('official')
  else settings()
@@ -64,10 +55,10 @@ function navigate(value){
 }
 function toggle(value){navigate(value?'servers':'home')}
 for(const id of pages) $(id).onclick=()=>navigate(id)
-$('select').onclick=$('all').onclick=()=>toggle(!choosing)
+$('select').onclick=()=>toggle(!choosing)
 $('refresh').onclick=()=>{post('refresh');$('status').textContent='Обновляем…'}
 document.onkeydown=e=>{if(e.key==='Escape'&&!dialog.open)toggle(false)}
-function choose(item){localStorage.server=item.id;navigate('home')}
+function choose(item){if(pending)return toast('Идёт запуск '+pending);localStorage.server=item.id;navigate('home')}
 function starFor(item){
  const active=fav.has(item.id)
  const star=button(active?'★':'☆',()=>{
@@ -149,13 +140,15 @@ function showProfile(){
  for(const item of saved)content.append(button(item.name,()=>choose(item),'article'))
 }
 function launchStatus(){
- $('play').disabled=!!game
- $('play').textContent=game?'В ИГРЕ':'ИГРАТЬ'
- const label=game?'GTA V '+game+' запущена':direct()?'RAGE MP · экспериментально':official?'Клиент GTA5RP найден':'Настроить запуск'
- const hint=direct()?('GTA V '+(edition||'· версия неизвестна')):official?'Официальный лаунчер':'Указать путь к клиенту'
+ const ready=current()?.online&&!offline
+ $('play').disabled=!!game||!!pending||(direct()&&rage&&!ready)
+ $('play').textContent=game?'В ИГРЕ':pending?'ЗАПУСК…':direct()&&!rage?'НАСТРОИТЬ':'ИГРАТЬ'
+ const label=game?'GTA V '+game+' запущена':pending?'Запуск · '+pending:direct()?(rage?'Прямой вход · RAGE MP':'Указать ragemp_v.exe'):official?'Клиент GTA5RP найден':'Настроить запуск'
+ const hint=game?'Выбран для следующего входа · '+(current()?.name||'—'):direct()?(pending?'Ожидаем запуск GTA V':!rage?'Настройки игры':!ready?'Нет доступного сервера':('GTA V '+edition+' · '+current().name)):official?'Официальный лаунчер':'Указать путь к клиенту'
  $('mode').replaceChildren(node('b',label),node('small',hint+' ›'))
 }
 function render(){
+ noticeCount()
  const s=current(),live=s?.online&&!offline
  $('name').textContent=s?.name||'—'
  launchStatus()
@@ -200,13 +193,15 @@ chrome.webview.addEventListener('message',({data:d})=>{
  if(d.installError){progress=null;updateBar();toast(d.installError);return}
  if('history' in d){
   historyData=d.history;available=d.available;unsigned=d.unsigned
-  updateBar()
+  updateBar();noticeCount()
   if(['settings','updates'].includes(page))render()
   return
  }
  if('edition' in d)edition=d.edition
  if('game' in d){
-  const changed=game!==d.game
+  const changed=game!==d.game||pending!==(d.pending||'')
+  pending=d.pending||''
+  if(d.timedOut)toast('GTA V пока не обнаружена. Проверьте окно RAGE MP.')
   game=d.game
   if(!('official' in d)){
    if(changed&&game&&localStorage.minimize==='true')post('min')
@@ -214,7 +209,8 @@ chrome.webview.addEventListener('message',({data:d})=>{
    return
   }
  }
- if(d.error||d.started)return toast(d.error||d.started)
+ if(d.error){pending='';launchStatus();return toast(d.error)}
+ if(d.started)return toast(d.started)
  if('official' in d){official=d.official;rage=d.rage;if(dialog.open&&$('title').textContent==='Настройки')settings()}
  if(d.list||d.offline){
   offline=!!d.offline
@@ -223,8 +219,8 @@ chrome.webview.addEventListener('message',({data:d})=>{
  }
  render()
 })
-appearance();render();post('ready');if(localStorage.check!=='false')post('history');setInterval(()=>post('refresh'),120000)
-setInterval(()=>post('game'),5000)
+appearance();opening();render();post('ready');if(localStorage.check!=='false')post('history');setInterval(()=>post('refresh'),120000)
+setInterval(()=>post('game'),2500)
 const brand=$('brand')
 brand.decode().then(()=>{
  brand.hidden=false
@@ -235,16 +231,11 @@ async function loadIcons(){
  const res=await fetch('sprite.svg')
  if(!res.ok)return
  const sprite=new DOMParser().parseFromString(await res.text(),'image/svg+xml')
- const keys={home:'house',server:'list-disc',news:'megaphone',changes:'tablet-document',person:'user',chat:'globe',gear:'cogwheel'}
  function icon(name){
   if(!name||!sprite.getElementById(name))return null
   const el=node('i')
   el.innerHTML='<svg><use href="sprite.svg#'+name+'"/></svg>'
   return el
- }
- for(const i of document.querySelectorAll('i[data-icon]')){
-  const replacement=icon(keys[i.dataset.icon])
-  if(replacement)i.replaceWith(replacement)
  }
  for(const [key,name] of [['discord','social-discord'],['telegram','social-tg']]){
   const el=icon(name)

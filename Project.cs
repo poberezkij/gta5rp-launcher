@@ -75,6 +75,6 @@ partial class Launcher
             if(card?.GetValue("DriverDesc") is string model)gpu.Add(model);
         }
         Send(new {system=new {games,cpu,ram,gpu,drive=drive.Name,free=drive.AvailableFreeSpace>>30,official,
-            ragePath=Registry.GetValue(@"HKEY_CURRENT_USER\Software\RAGE-MP","rage_path","") as string}});
+            ragePath=RageExe()}});
     }
 }

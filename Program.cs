@@ -12,7 +12,6 @@ partial class Launcher : Form
     readonly string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbitGTA5RP");
     readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(15,16,21) };
     readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(12) };
-    readonly Dictionary<string,string> servers = new();
     readonly Dictionary<string,string> links = new() {
         ["donate"]=Portal+"/donate", ["profile"]=Portal+"/login", ["news"]=Portal+"/news",
         ["support"]=Portal+"/user/report", ["music"]=Portal+"/user/boombox",
@@ -78,10 +77,6 @@ partial class Launcher : Form
     }
 
     void Send(object message) => view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
-    static bool RageAvailable() {
-        var cmd = Registry.GetValue(@"HKEY_CLASSES_ROOT\rage\shell\open\command","","") as string;
-        return cmd!=null && File.Exists(cmd.Split('"').ElementAtOrDefault(1));
-    }
     static string Edition() {
         var path = Registry.GetValue(@"HKEY_CURRENT_USER\Software\RAGE-MP","game_v_path",null) as string;
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) return "";
@@ -95,7 +90,7 @@ partial class Launcher : Form
         return processes.Length > 0;
     }
     static string ActiveGame() => Running("GTA5_Enhanced") ? "Enhanced" : Running("GTA5") ? "Legacy" : "";
-    void State() => Send(new { official=File.Exists(official), rage=RageAvailable(), edition=Edition(), game=ActiveGame(), version=Installed.ToString() });
+    void State() => Send(new { official=File.Exists(official), rage=RageExe()!=null, edition=Edition(), game=ActiveGame(), version=Installed.ToString() });
 
     static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute=true });
 
@@ -109,7 +104,8 @@ partial class Launcher : Form
             case "install": await Install(); break;
             case "system": SystemInfo(); break;
             case "projects": await ProjectHistory(); break;
-            case "game": Send(new {game=ActiveGame()}); break;
+            case "game": GameState(); break;
+            case "pickRage": PickRage(); break;
             case "history": await Releases(); break;
             case "refresh": await RefreshPortal(); break;
             case "choose":
@@ -128,6 +124,14 @@ partial class Launcher : Form
                 Process.Start(new ProcessStartInfo(official){WorkingDirectory=Path.GetDirectoryName(official)!,UseShellExecute=true});
                 Send(new {started="Запрос отправлен в GTA5RP. Выберите сервер в официальном окне."}); break;
             case "preview" when Preview:
+                bool checkLaunch=Environment.GetCommandLineArgs().Contains("--test-connect");
+                if(checkLaunch) {
+                    try { CheckLaunch(); }
+                    catch(Exception ex) {
+                        File.WriteAllText("launch-test.txt",ex.Message);
+                        Environment.ExitCode=1; Close(); break;
+                    }
+                }
                 await Task.Delay(600);
                 var result = await view.CoreWebView2.ExecuteScriptAsync("""
                     (() => {
@@ -144,6 +148,7 @@ partial class Launcher : Form
                             const label = pick.firstChild.textContent;
                             pick.click();
                             if(choosing || $("name").textContent !== label) return "selection";
+                            if(!list.some(s=>s.id===localStorage.server&&s.name===label))return "wrong server";
                             $("settings").click();
                             if(!content.querySelector(".prefs")) return "settings";
                             $("dismiss").click();
@@ -169,13 +174,21 @@ partial class Launcher : Form
                     using var shot=File.Create(screen+".png");
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,shot);
                 }
+                await view.CoreWebView2.ExecuteScriptAsync("opening(true)");
+                await Task.Delay(1380);
+                using(var intro=File.Create("intro.png"))
+                    await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,intro);
+                await Task.Delay(1050);
+                await view.CoreWebView2.ExecuteScriptAsync("navigate('settings')");
+                await Task.Delay(500);
+                await view.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('.subnav button')[4].click()");
+                await Task.Delay(1150);
+                using(var system=File.Create("computer.png"))
+                    await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,system);
                 Close(); break;
             default:
                 if(links.TryGetValue(cmd,out var url)) Open(url);
-                else if(servers.TryGetValue(cmd,out var address) && RageAvailable()) {
-                    Open("rage://v/connect?ip="+address);
-                    Send(new {started="Адрес передан RAGE MP"});
-                }
+                else if(cmd.StartsWith("server",StringComparison.Ordinal)) Connect(cmd);
                 break;
         }
     }
@@ -188,6 +201,7 @@ partial class Launcher : Form
             var json=Regex.Match(html,@"<script id=""__NEXT_DATA__""[^>]*>(.*?)</script>",RegexOptions.Singleline).Groups[1].Value;
             using var doc=JsonDocument.Parse(json);
             var values=doc.RootElement.GetProperty("props").GetProperty("pageProps").GetProperty("values");
+            var endpoints=new Dictionary<string,Endpoint>();
             var list=new List<object>();
             var news=new List<object>();
             foreach(var item in values.EnumerateObject()) {
@@ -198,7 +212,7 @@ partial class Launcher : Form
                     int port=s.GetProperty("port").GetInt32();
                     if(!Regex.IsMatch(host,@"^[a-z0-9-]+\.gta5rp\.com\z") || port is <1 or >65535) continue;
                     var id="server"+s.GetProperty("id").GetInt32();
-                    servers[id]=host+":"+port;
+                    endpoints.Add(id,new Endpoint(host,port,s.GetProperty("name").GetString()!,s.GetProperty("status").GetBoolean()));
                     list.Add(new {id,name=s.GetProperty("name"),players=s.GetProperty("players"),max=s.GetProperty("max_players"),online=s.GetProperty("status")});
                 }
                 if(value.ValueKind==JsonValueKind.Object && value.TryGetProperty("data",out var data) && data.ValueKind==JsonValueKind.Array)
@@ -210,8 +224,10 @@ partial class Launcher : Form
                     }
             }
             if(list.Count==0) throw new InvalidDataException();
+            servers=endpoints;
+            lastRefresh=Environment.TickCount64;
             Send(new {list,news});
-        } catch { if(!IsDisposed) Send(new {offline=true}); }
+        } catch { servers.Clear(); if(!IsDisposed) Send(new {offline=true}); }
         finally { refreshing=false; }
     }
 }
