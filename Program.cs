@@ -44,6 +44,7 @@ partial class Launcher : Form
         bool full = Preview && Environment.GetCommandLineArgs().Contains("--full");
         ClientSize = full ? area.Size : new Size(Math.Min(area.Width, 1320 * DeviceDpi / 96), Math.Min(area.Height, 820 * DeviceDpi / 96));
         Controls.Add(view);
+        InitDesktop();
         FormClosing += (_, e) => { if(installing) e.Cancel=true; };
         MaximizedBounds = area;
         Shown += async (_,_) => {
@@ -103,12 +104,28 @@ partial class Launcher : Form
     static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute=true });
 
     async Task Command(string cmd) {
+        if(cmd.StartsWith("ping:")) { await Latency(cmd[5..]); return; }
+        if(cmd.StartsWith("scale:") && int.TryParse(cmd[6..],out int scale)) {
+            view.ZoomFactor=Math.Clamp(scale,85,120)/100d;
+            return;
+        }
         if(cmd.StartsWith("excerpt:")) { await Article(cmd[8..]); return; }
         switch(cmd) {
             case "close": Close(); break;
             case "min": WindowState=FormWindowState.Minimized; break;
             case "max": WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized; break;
-            case "ready": ScanGames(); State(); SignalStartup(); _ = ProjectHistory(); await RefreshPortal(); break;
+            case "ready":
+                ScanGames(); State(); DesktopState(); SignalStartup();
+                if(!gameMonitor.Enabled && Environment.GetCommandLineArgs().Contains("--tray"))HideInTray();
+                gameMonitor.Start();
+                _ = ProjectHistory(); await RefreshPortal(); break;
+            case "autoOn": Startup(true); break;
+            case "autoOff": Startup(false); break;
+            case "profit": Profit(false); break;
+            case "pickProfit": Profit(true); break;
+            case "mini": Compact(true); break;
+            case "full": Compact(false); break;
+            case "tray": HideInTray(); break;
             case "install": await Install(); break;
             case "pickGame": ChooseGameDirectory(); break;
             case "scan": ScanGames(); break;
@@ -123,7 +140,7 @@ partial class Launcher : Form
                     if(dialog.ShowDialog(this)==DialogResult.OK && Path.GetFileName(dialog.FileName).Equals("GTA5RPLauncher.exe",StringComparison.OrdinalIgnoreCase)){
                         official=dialog.FileName;
                         File.WriteAllText(Config,official);
-                        ApplyIcon();
+                        ApplyIcon(); trayIcon.Icon=Icon;
                         theme = ClientTheme.Read(official);
                         view.CoreWebView2.Reload();
                         return;
@@ -204,7 +221,7 @@ partial class Launcher : Form
                 using(var tray=File.Create("notifications.png"))
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,tray);
                 await view.CoreWebView2.ExecuteScriptAsync("document.getElementById('notices').click();tab='launcher'");
-                foreach(var screen in new[]{"settings","updates","gameHistory"}) {
+                foreach(var screen in new[]{"settings","updates","gameHistory","profile"}) {
                     await view.CoreWebView2.ExecuteScriptAsync(screen=="gameHistory"?"tab=\u0027game\u0027;render()":$"navigate(\u0027{screen}\u0027)");
                     await Task.Delay(1300);
                     using var shot=File.Create(screen+".png");
@@ -221,6 +238,24 @@ partial class Launcher : Form
                 await Task.Delay(1150);
                 using(var system=File.Create("computer.png"))
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,system);
+                var searchTest=await view.CoreWebView2.ExecuteScriptAsync("""
+                    (()=>{
+                        const input=document.querySelector('.subnav input');
+                        input.focus();input.value='пинг';input.oninput();render();
+                        const rows=document.querySelectorAll('.block:not([hidden]) .pref:not([hidden])');
+                        return rows.length===1 && rows[0].textContent.includes('Пинг') && document.activeElement.matches('.subnav input');
+                    })()
+                    """);
+                File.WriteAllText("search-test.txt",searchTest);
+                await view.CoreWebView2.ExecuteScriptAsync("navigate('home');document.body.classList.add('light')");
+                await Task.Delay(600);
+                using(var light=File.Create("light.png"))
+                    await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,light);
+                await view.CoreWebView2.ExecuteScriptAsync("document.body.classList.remove('light')");
+                Compact(true);
+                await Task.Delay(600);
+                using(var small=File.Create("compact.png"))
+                    await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,small);
                 Close(); break;
             default:
                 if(links.TryGetValue(cmd,out var url)) Open(url);

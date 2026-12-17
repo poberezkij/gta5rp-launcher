@@ -145,7 +145,7 @@ function showSettings(){
   link.prepend(icon(symbol))
   links.push([link,h]);nav.append(link);panels.append(h,block)
   if(symbol==='monitor'){block.append(diagnostics());return}
-  if(symbol==='paintbrush'){block.append(themePanel());return}
+  if(symbol==='paintbrush'){block.append(themePanel())}
   return (key,desc,control)=>{
    const row=node('div','','pref'),text=node('div')
    text.append(node('b',key),node('small',desc))
@@ -160,7 +160,7 @@ function showSettings(){
  }
  function togglePref(name,def=false){
   const sw=node('input');sw.type='checkbox';sw.checked=(localStorage[name]??String(def))==='true'
-  sw.onchange=()=>{localStorage[name]=sw.checked;appearance()}
+  sw.onchange=()=>{localStorage[name]=sw.checked;appearance();noticeCount();refreshPing();launchStatus()}
   return sw
  }
  const gameRows=group('Игра','gamepad-2')
@@ -180,11 +180,22 @@ function showSettings(){
   localStorage.launchMode=id;render()
  }))
  const launcher=group('Лаунчер','rocket')
+ launcher('Автозапуск с Windows','Открывать в трее при входе в систему',customSwitch(!!desktop.startup,on=>post(on?'autoOn':'autoOff')))
+ launcher('Скрывать в трей','При автоматическом сворачивании после запуска игры',togglePref('tray'))
+ launcher('Компактный режим','Вернуться в полное окно можно клавишей Esc',button('Открыть',()=>post('mini')))
+ launcher('GTA5RP Profit',desktop.profit||'Выберите GTA5RP Profit.exe',button('Изменить',()=>post('pickProfit')))
  launcher('Сворачивать после запуска','При обнаружении запущенной GTA V',togglePref('minimize'))
  launcher('Проверять обновления','Проверка GitHub при запуске. Установка по кнопке.',togglePref('check',true))
  launcher('Версия '+version,updateNote(),button(available?'Обновить':'Проверить',()=>available?$('updateNow').click():checkUpdates()))
- group('Оформление','paintbrush')
+ gameRows('Пинг сервера','Время ответа по ICMP, если хост отвечает. В игре задержка может отличаться.',togglePref('ping'))
+ const look=group('Оформление','paintbrush')
+ look('Тема','Цвет фона и панелей',options('scheme',{auto:'Как в системе',dark:'Тёмная',light:'Светлая'},'dark'))
+ look('Прозрачность','Размытие под всплывающими окнами',togglePref('glass',true))
+ look('Зимнее оформление','Автоматически с декабря по февраль',options('season',{auto:'Авто',on:'Вкл',off:'Выкл'},'off'))
  const ui=group('Интерфейс','palette')
+ ui('Масштаб','Размер интерфейса',options('scale',{90:'90%',100:'100%',110:'110%',120:'120%'},'100'))
+ ui('Счётчик уведомлений','Показывать число непрочитанных событий',togglePref('alerts',true))
+ ui('Смена новостей','Менять обложку каждые 11 секунд',togglePref('rotate',true))
  ui('Заставка','Показывать логотип при запуске',togglePref('intro',true))
  ui('Предпросмотр заставки','Нажмите Esc, чтобы пропустить',button('Показать',()=>opening(true)))
  ui('Обложки новостей','Изображения с сайта GTA5RP',togglePref('covers',true))
@@ -193,17 +204,21 @@ function showSettings(){
  }))
  group('Компьютер','monitor')
  const about=group('О лаунчере','info')
- about('GTA5RP Launcher '+version,'Неофициальное приложение для Windows x64',button('GitHub ↗',()=>post('release')))
+ about('GTA5RP Launcher '+version,'Разработчик · poberezkij  /  Windows x64',button('GitHub ↗',()=>post('release')))
  about('Поддержка', 'Обращения на сайте GTA5RP',button('Открыть ↗',()=>post('support')))
  about('Установка','Загрузка официального клиента',button('Скачать ↗',()=>post('download')))
  about('GTA V','Магазин по ссылке с сайта GTA5RP',button('Купить ↗',()=>post('buy')))
+ about('Сброс настроек','Сохранить пути, избранное и историю',button('Восстановить',resetPreferences))
+ searchSettings(nav,links,panels)
  content.onscroll=()=>{
-  const active=content.scrollHeight-content.clientHeight-content.scrollTop<3?links.at(-1):links.filter(([,h])=>h.getBoundingClientRect().top<=content.getBoundingClientRect().top+42).at(-1)||links[0]
+  const visible=links.filter(([el])=>!el.hidden)
+  const active=content.scrollHeight-content.clientHeight-content.scrollTop<3?visible.at(-1):visible.filter(([,h])=>h.getBoundingClientRect().top<=content.getBoundingClientRect().top+42).at(-1)||visible[0]
   for(const entry of links)entry[0].classList.toggle('chosen',entry===active)
  }
  content.onscroll()
 }
 function appearance(){
+ configureExtras()
  if(/^#[a-f0-9]{6}$/i.test(localStorage.tint))document.body.style.setProperty('--accent',localStorage.tint)
  const hex=localStorage.tint||'#ff943e'
  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))

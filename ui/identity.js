@@ -7,7 +7,7 @@ function icon(name){
 function readyIcons(){
  const names={home:'house',news:'newspaper',changes:'scroll-text',person:'user',gear:'settings',chat:'users',server:'server',refresh:'refresh-cw'}
  for(const el of document.querySelectorAll('[data-icon]'))el.replaceWith(icon(names[el.dataset.icon]||el.dataset.icon))
- for(const el of document.querySelectorAll('.links button'))el.append(icon('external-link'))
+ for(const el of document.querySelectorAll('.links button'))el.append(icon(el.id==='profit'?'coins':'external-link'))
  for(const [name,id] of [['min','minus'],['max','square'],['close','x']])
   document.querySelector('[data-go='+name+']').replaceChildren(icon(id))
  $('dismiss').replaceChildren(icon('x'))
@@ -40,13 +40,14 @@ function noticeCount(){
    desc:available?'Скачать с GitHub и перезапустить':release?.body?.split('\n')[0],
    open:()=>{if(available)$('updateNow').click();else{tab='launcher';navigate('updates')}}})
  }
+ entries.unshift(...storedArray('failures').map(item=>({...item,open:()=>showFailure(item.desc)})))
  function mark(items){
   for(const entry of items)read.add(entry.id)
   localStorage.readItems=JSON.stringify([...read].slice(-100))
   noticeCount()
  }
  const count=entries.filter(e=>!read.has(e.id)).length
- $('badge').textContent=count||''
+ $('badge').textContent=localStorage.alerts==='false'?'':count||''
  if(tray.hidden)return
  const bounds=$('notices').getBoundingClientRect()
  tray.style.right=Math.max(8,innerWidth-bounds.right)+'px'

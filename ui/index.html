@@ -2,7 +2,7 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';img-src 'self' https://storage.gta5rp.com;style-src 'self' 'unsafe-inline'">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="layout.css"><link rel="stylesheet" href="identity.css"><link rel="stylesheet" href="redesign.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="layout.css"><link rel="stylesheet" href="identity.css"><link rel="stylesheet" href="redesign.css"><link rel="stylesheet" href="desktop.css">
 <div id="intro"><div class="guide"></div><div id="introLogo"></div><div class="startup"></div></div>
 <aside>
   <strong><img id="brand" src="logo.svg" alt="GTA5RP" hidden><span id="fallback">GTA5<span>RP</span></span></strong>
@@ -14,6 +14,7 @@
     <button id="profile"><i data-icon="person"></i>Профиль</button>
   </nav>
   <div class="links">
+    <button id="profit">GTA5RP Profit</button>
     <button data-go="forum">Форум</button>
     <button data-go="donate">Пополнение</button>
     <button data-go="music">Бумбокс</button>
@@ -26,6 +27,8 @@
   <span class="caption">GTA5RP Launcher <small>Неофициальный</small></span>
   <span id="status">Получаем данные…</span>
   <button id="updateNow" hidden></button><button id="notices" title="Уведомления"><i data-icon="bell"></i><b id="badge"></b></button>
+  <button id="compact" title="Компактный режим"><i data-icon="panel-top"></i></button>
+  <button id="hideTray" title="Скрыть в трей"><i data-icon="arrow-down-to-line"></i></button>
   <button data-go="min" title="Свернуть">─</button>
   <button data-go="max" title="Размер окна">□</button>
   <button data-go="close" title="Закрыть">✕</button>
@@ -38,6 +41,7 @@
   </section>
   <button id="latest"></button><div class="social"><button data-go="discord">Discord ↗</button><button data-go="telegram">Telegram ↗</button></div>
 </main>
+<div id="miniView"></div>
 <footer>
   <button id="select"><small>Сервер</small><b id="name">—</b><i data-icon="chevron-up"></i></button>
   <button id="mode"></button>
@@ -46,5 +50,5 @@
 </footer>
 <dialog><div class="line"><h2 id="title"></h2><button id="dismiss">✕</button></div><div id="body"></div></dialog>
 <output hidden></output>
-<script src="icons.js"></script><script src="identity.js"></script><script src="features.js"></script><script src="app.js"></script>
+<script src="icons.js"></script><script src="identity.js"></script><script src="features.js"></script><script src="desktop.js"></script><script src="app.js"></script>
 </html>
