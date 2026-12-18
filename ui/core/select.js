@@ -1,15 +1,19 @@
 import { state } from './state.js'
 
-const current = () =>
-  state.servers.find((s) => s.id === localStorage.server) ||
-  state.servers.find((s) => s.name === 'Mirror') ||
-  state.servers[0]
+import { resolveServer, gameForServer } from '../domain/launch.js'
+
+const current = () => resolveServer(state.servers, localStorage.server)
+function editionKey() {
+  const id = current()?.id
+  return /^server\d+$/.test(id) ? 'gameFor.' + id : null
+}
+export function rememberEdition(value) {
+  const key = editionKey()
+  if (key) localStorage.setItem(key, value)
+}
 function selectedGame() {
-  return (
-    state.games.find((g) => g.edition === localStorage.edition) ||
-    state.games.find((g) => g.active) ||
-    state.games[0]
-  )
+  const key = editionKey()
+  return gameForServer(state.games, key && localStorage.getItem(key), localStorage.edition)
 }
 function direct() {
   return localStorage.launchMode !== 'official'

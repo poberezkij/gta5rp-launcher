@@ -1,4 +1,4 @@
-import { collect } from './screens/servers.js'
+import { collect, displayLatency } from './screens/servers.js'
 import { state } from './core/state.js'
 import { receiveArticle, stopPlayback } from './screens/news.js'
 import { render, settings } from './core/navigation.js'
@@ -67,6 +67,7 @@ function receive(d) {
   if (d.ping) {
     state.measuredAt[d.ping] = Date.now()
     state.timings[d.ping] = d.ms
+    if (state.page === 'servers') displayLatency(d.ping)
     if (!state.pendingServer && !state.runningEdition) launchStatus()
     return
   }
@@ -206,9 +207,9 @@ function receive(d) {
     state.pendingServer = d.pending || ''
     recordSession(d.game, Date.now(), startedOn)
     if (startedOn) {
-      const target = state.servers.find((i) => i.name === startedOn)
-      if (target && localStorage.lastServer !== target.id) localStorage.lastServer = target.id
+      if (state.pendingId) localStorage.lastServer = state.pendingId
     }
+    if (!d.pending) state.pendingId = ''
     if (d.game) state.retry = false
     if (d.timedOut) {
       state.retry = true
@@ -249,6 +250,7 @@ function receive(d) {
       state.launchChecking = false
       post('scan')
       state.pendingServer = ''
+      state.pendingId = ''
       state.retry = true
     }
     launchStatus()

@@ -60,3 +60,21 @@ export function populationSummary(samples, id, now) {
     values.length
   )
 }
+
+export function recentChange(samples, id, players, now) {
+  const cutoff = now - 15 * 60000
+  const nearby = samples.filter(row => Number.isFinite(row?.counts?.[id]) &&
+    Math.abs(row.time - cutoff) <= 120000)
+  const closest = nearby.sort((a,b) => Math.abs(a.time - cutoff) - Math.abs(b.time - cutoff))[0]
+  return closest && Number.isFinite(players) ? players - closest.counts[id] : null
+}
+
+export function reorder(ids, id, target) {
+  const items = [...ids]
+  const at = items.indexOf(id)
+  const index = items.indexOf(target)
+  if (index === at || index < 0 || at < 0) return ids
+  items.splice(at, 1)
+  items.splice(index, 0, id)
+  return new Set(items)
+}

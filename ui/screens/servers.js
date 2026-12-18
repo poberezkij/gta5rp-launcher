@@ -1,6 +1,7 @@
+import { grip } from './reorder.js'
 import { storedArray } from '../core/storage.js'
 import { post } from '../core/bridge.js'
-import { sample, hourly, free, byFavorite, populationSummary } from '../domain/population.js'
+import { sample, hourly, free, byFavorite, populationSummary, recentChange } from '../domain/population.js'
 import { state } from '../core/state.js'
 import { num } from '../core/format.js'
 import { button, content, heading, icon, node, toast, segments } from '../core/dom.js'
@@ -98,6 +99,18 @@ function track(item) {
 }
 let order = 'favorites'
 let lastProbe = 0
+const wantsPing = () => order === 'ping' || localStorage.ping === 'true'
+export function displayLatency(id) {
+  for (const badge of content.querySelectorAll('[data-latency]')) {
+    if (badge.dataset.latency !== id) continue
+    const item = state.servers.find(s => s.id === id)
+    const value = !state.offline && item?.online && Date.now() - state.measuredAt[id] < 90000
+      ? state.timings[id] : null
+    badge.textContent = value == null ? '—' : value + ' мс'
+    badge.style.color = value == null ? 'var(--hint)' : value < 70 ? 'var(--good)' : value < 140 ? 'var(--warn)' : 'var(--bad)'
+    badge.dataset.measured = state.measuredAt[id] || ''
+  }
+}
 const watched = new Set(storedArray('watchSlots'))
 export function collect(list) {
   try {
@@ -124,8 +137,9 @@ function syncWatch() {
   localStorage.watchSlots = JSON.stringify([...watched])
   post(watched.size ? 'watchSlots' : 'stopSlots')
 }
-function probe() {
-  if (Date.now() - lastProbe < 30000 || state.offline) return
+export function probe() {
+  if (!wantsPing() || state.inTray || state.page !== 'servers' || !state.servers.length ||
+      Date.now() - lastProbe < 29000 || state.offline) return
   lastProbe = Date.now()
   Promise.all(state.servers.filter((s) => s.online).map((s) => post('ping:' + s.id))).then(() => {
     if (state.page === 'servers' && order === 'ping') render()
@@ -168,14 +182,14 @@ function showServers() {
     render()
   })
   sort.firstChild.setAttribute('aria-label', 'Избранные сверху')
-  if (order === 'ping') probe()
+  probe()
   tools.append(input, sort, slots, favorites)
   const samples = storedArray('population')
   const now = Date.now()
   content.append(
     heading('Выбор сервера', 'Назад  ·  Esc', () => toggle(false)),
     tools,
-    node('small', 'Средний онлайн за 24 часа · короткие серые отметки означают пропуски', 'sparkHelp'),
+    node('small', 'Онлайн за 24 часа · изменение за 15 минут · наведите на график для подробностей', 'sparkHelp'),
     rows,
   )
   function draw() {
@@ -194,24 +208,20 @@ function showServers() {
         !item.name.toLowerCase().includes(state.serverFilter.trim().toLowerCase())
       )
         continue
-      const row = node('div', '', 'row' + (item.id === current().id ? ' selected' : ''))
+      const row = node('div', '', 'row' + (item.id === current()?.id ? ' selected' : ''))
       const pick = button(item.name, () => choose(item))
       pick.prepend(serverBadge(item))
       const pct = item.max ? Math.min(100, Math.round((100 * item.players) / item.max)) : 0
       const bars = node('span', '', 'spark')
       const points = hourly(samples, item.id, now)
-      for (const [i, val] of points.entries()) {
+      bars.dataset.tip = populationSummary(samples, item.id, now)
+      bars.dataset.graph = JSON.stringify(points)
+      bars.dataset.capacity = item.max
+      for (const val of points) {
         const tick = node('span')
         tick.style.height =
           val == null ? '2px' : Math.max(3, Math.min(100, (val * 100) / Math.max(item.max, 1))) + '%'
         tick.classList.toggle('unknown', val == null)
-        tick.dataset.tip =
-          23 -
-          i +
-          '–' +
-          (24 - i) +
-          ' ч назад · ' +
-          (val == null ? 'нет данных' : val + ' игроков в среднем')
         bars.append(tick)
       }
       const status = node(
@@ -226,18 +236,25 @@ function showServers() {
         status.style.color = pct >= 95 ? 'var(--bad)' : 'var(--warn)'
       const remaining = free(item) && !state.offline ? 'Свободно мест: ' + num(item.max - item.players) + ' · ' : ''
       status.dataset.tip = remaining + populationSummary(samples, item.id, now)
-      pick.append(bars, status)
-      if (order === 'ping') {
-        const latency = node(
-          'span',
-          state.offline || !item.online || state.timings[item.id] == null ? '—' : state.timings[item.id] + ' мс',
-          'latency',
-        )
+      const delta = !state.offline && item.online ? recentChange(samples, item.id, item.players, now) : null
+      const trend = node('span', delta === null ? '—' : (delta > 0 ? '+' : '') + num(delta), 'trend')
+      trend.dataset.tip = delta === null ? 'Недостаточно данных за 15 минут' : 'Изменение онлайна за 15 минут'
+      if (delta) trend.style.color = delta > 0 ? 'var(--good)' : 'var(--warn)'
+      const count = node('span', '', 'serverCount')
+      const places = !state.offline && item.online && item.max
+        ? 'Свободно ' + num(Math.max(0, item.max - item.players)) : ''
+      count.append(status)
+      if (places) count.append(node('span', places))
+      pick.append(bars, trend, count)
+      if (wantsPing()) {
+        const latency = node('span', '', 'latency')
         latency.dataset.tip = 'ICMP · время ответа узла'
-        latency.dataset.measured = state.measuredAt[item.id] || ''
+        latency.dataset.latency = item.id
         pick.append(latency)
       }
       row.append(pick)
+      if (order === 'favorites' && state.favorites.has(item.id) && state.favorites.size > 1)
+        row.append(grip(item, row, rows))
       if (watched.has(item.id) || (!state.offline && item.online && item.max && !free(item))) {
         const bell = button(
           '',
@@ -257,6 +274,7 @@ function showServers() {
       }
       row.append(starFor(item))
       rows.append(row)
+      if (wantsPing()) displayLatency(item.id)
     }
     if (!rows.childElementCount) {
       const unavailable = !state.servers.length || (state.offline && state.slotsOnly)

@@ -106,7 +106,7 @@ function showSettings() {
   )
   gameRows(
     'Подключение',
-    direct() ? 'Играть сразу на выбранном сервере' : 'Выбор сервера в официальном клиенте',
+    direct() ? 'Выбор Legacy или Enhanced сохраняется отдельно для каждого сервера' : 'Выбор сервера в официальном клиенте',
     segments({ rage: 'RAGE MP', official: 'GTA5RP' }, direct() ? 'rage' : 'official', (id) => {
       if (state.pendingServer) return toast('Дождитесь запуска игры')
       localStorage.launchMode = id
@@ -317,6 +317,7 @@ function resetPreferences() {
     ),
     button('Восстановить', () => {
       for (const k of settingKeys) localStorage.removeItem(k)
+      for (const k of Object.keys(localStorage)) if (/^gameFor\.server\d+$/.test(k)) localStorage.removeItem(k)
       if (state.desktop.startup) post('autoOff')
       clearThemeHistory()
       state.settingsQuery = ''

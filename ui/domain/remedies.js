@@ -12,6 +12,8 @@ export function remedy(message, source = '') {
       'Проверить обновления',
       'history',
     ]
+  if (source === 'timeout' && message.includes('окно RAGE MP'))
+    return ['GTA-02', 'GTA V не запустилась', 'Откройте RAGE MP и проверьте, нет ли запроса на вход в магазин игры.', 'Открыть RAGE MP', 'focusRage']
   if (source === 'timeout' || /90 секунд/.test(message))
     return [
       'GTA-02',

@@ -1,5 +1,6 @@
 // lucide-static 1.73.0, see LUCIDE-LICENSE.txt
 const glyphs = {
+  grip: '<path stroke-width="3.5" d="M8 5h.01M16 5h.01M8 12h.01M16 12h.01M8 19h.01M16 19h.01"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   'arrow-right': '<path d="M4 12h16m-6-6 6 6-6 6"/>',
   activity:

@@ -2,11 +2,11 @@ import { confirmDirect } from '../screens/legal.js'
 import { elapsed } from '../domain/population.js'
 let sessionClock
 import { launchView } from '../domain/launch.js'
-import { current, direct, selectedGame } from '../core/select.js'
+import { current, direct, selectedGame, rememberEdition } from '../core/select.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { $, icon, node, segments, toast, popup, button, dialog } from '../core/dom.js'
-import { render, settings } from '../core/navigation.js'
+import { render, settings, navigate } from '../core/navigation.js'
 
 function refreshPing() {
   const selected = current()
@@ -23,6 +23,7 @@ function pingText() {
 function selectEdition(value) {
   if (state.pendingServer) return toast('Дождитесь запуска игры')
   if (!state.games.some((g) => g.edition === value)) return
+  rememberEdition(value)
   localStorage.edition = value
   render()
   if (state.runningEdition) toast(value + ' выбрана для следующего запуска')
@@ -30,7 +31,8 @@ function selectEdition(value) {
 function launchStatus() {
   const ready = current()?.online && !state.offline,
     choice = selectedGame()
-  const view = launchView(state, direct(), choice, ready)
+  const missing = !state.offline && state.servers.length > 0 && !current()
+  const view = launchView(state, direct(), choice, ready, missing)
   const dock = $('editions'),
     play = $('play')
   dock.replaceChildren()
@@ -53,6 +55,7 @@ function launchStatus() {
   play.disabled = !!view.disabled
   play.classList.toggle('running', view.phase === 'running')
   play.dataset.phase = view.phase
+  play.dataset.step = state.launchChecking ? 'check' : state.rageRunning ? 'game' : 'client'
   if (view.phase === 'pending' && play.dataset.stage === view.label + view.hint && play.lastChild?.nodeType === Node.TEXT_NODE) {
     play.lastChild.data = view.action
     return
@@ -83,7 +86,7 @@ function launchStatus() {
     const clock = $('mode').lastChild
     const tick = () => {
       if (!state.inTray && !document.hidden)
-        clock.textContent = 'В игре · ' + elapsed(Date.now() - state.sessionStart)
+        clock.textContent = 'GTA V · ' + elapsed(Date.now() - state.sessionStart)
     }
     tick()
     sessionClock = setInterval(tick, 1000)
@@ -115,7 +118,7 @@ function confirmExit() {
 export { launchStatus, refreshPing, selectEdition }
 
 export function bindLaunch() {
-  $('mode').onclick = $('settings').onclick = settings
+  $('mode').onclick = settings
   $('focusRage').onclick = () => post('focusRage')
   $('stopWait').onclick = async () => {
     if (!state.waitId) return
@@ -127,6 +130,7 @@ export function bindLaunch() {
     if (state.runningEdition && state.gamePid) return confirmExit()
     if (state.runningEdition || state.pendingServer || state.launchChecking) return
     if ($('play').dataset.phase === 'waiting') return post('focusRage')
+    if ($('play').dataset.phase === 'choose') return navigate('servers')
     if ($('play').dataset.phase === 'refresh') {
       post('refresh')
       return toast('Обновляем список серверов…')
@@ -138,12 +142,20 @@ export function bindLaunch() {
         return toast('Укажите ragemp_v.exe в настройках игры')
       }
       if (!current()?.online || state.offline) return toast('Нет актуального адреса доступного сервера')
-      if (localStorage.directNoticeV1 !== 'seen') return confirmDirect(() => $('play').click())
+      const target = current()
+      const edition = selectedGame().edition
+      if (localStorage.directNoticeV1 !== 'seen') return confirmDirect(() => {
+        if (target.id !== current()?.id || edition !== selectedGame()?.edition || !direct() || state.offline)
+          return toast('Параметры изменились. Проверьте выбор перед запуском.')
+        $('play').click()
+      })
+      rememberEdition(edition)
+      state.pendingId = target.id
       state.launchChecking = true
       state.launchElapsed = 0
-      state.pendingServer = current().name
+      state.pendingServer = target.name
       launchStatus()
-      post(current().id + ':' + selectedGame().edition)
+      post(target.id + ':' + edition)
     } else if (state.official) post('official')
     else settings()
   }

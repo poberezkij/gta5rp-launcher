@@ -1,15 +1,25 @@
-export function launchView(s, direct, choice, ready) {
+export function resolveServer(servers, id) {
+  if (id) return servers.find((item) => item.id === id)
+  return servers.find((item) => item.name === 'Mirror') || servers.find((item) => item.online) || servers[0]
+}
+
+export function gameForServer(games, preferred, fallback) {
+  return games.find((g) => g.edition === preferred) ||
+    games.find((g) => g.edition === fallback) || games.find((g) => g.active) || games[0]
+}
+
+export function launchView(s, direct, choice, ready, missing = false) {
   if (s.runningEdition)
     return {
       label: 'GTA V ' + s.runningEdition + ' запущена',
-      hint: 'Выбор для следующего входа',
+      hint: 'GTA V запущена · вход на сервер не подтверждён',
       action: s.gamePid ? 'Закрыть игру' : 'В игре',
       disabled: !s.gamePid,
       phase: 'running',
     }
   if (s.pendingServer)
     return {
-      label: s.pendingServer + ' · ' + (s.launchChecking ? 'Проверка' : 'Запуск'),
+      label: s.pendingServer + ' · ' + (s.launchChecking ? 'Проверка' : s.rageRunning ? 'Ожидание GTA V' : 'Запуск клиента'),
       hint: s.launchChecking
         ? 'Проверяем файлы и сервер'
         : s.launchElapsed >= 45
@@ -41,6 +51,13 @@ export function launchView(s, direct, choice, ready) {
       hint: s.retry ? 'GTA V не запустилась · проверьте окно клиента' : 'Закройте клиент перед повторным запуском',
       action: 'Открыть RAGE MP',
       phase: 'waiting',
+    }
+  if (missing)
+    return {
+      label: 'Сервер пропал из списка',
+      hint: 'Выбор сохранён. Можно выбрать другой сервер',
+      action: 'Серверы',
+      phase: 'choose',
     }
   if (!ready)
     return {

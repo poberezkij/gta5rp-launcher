@@ -1,3 +1,4 @@
+import { probe } from '../screens/servers.js'
 import { pingAge } from '../domain/population.js'
 import { $, content, dialog, node } from '../core/dom.js'
 import { saveSession } from '../domain/sessions.js'
@@ -41,6 +42,18 @@ function initTips() {
       tip.textContent = el.dataset.tip || el.getAttribute('aria-label') || el.textContent
       if (el.dataset.measured)
         tip.textContent += ' · ' + pingAge(Number(el.dataset.measured), Date.now())
+      if (el.dataset.graph) {
+        const graph = node('div', '', 'tipGraph')
+        for (const v of JSON.parse(el.dataset.graph)) {
+          const bar = node('span')
+          bar.style.height = (v == null ? 3 : Math.max(5, Math.min(100, 100 * v / Math.max(1, Number(el.dataset.capacity))))) + '%'
+          if (v == null) bar.className = 'unknown'
+          graph.append(bar)
+        }
+        const axis = node('div', '', 'tipAxis')
+        axis.append(node('span','24 ч назад'), node('span','Сейчас'))
+        tip.append(graph, axis)
+      }
       tip.hidden = false
       const rect = el.getBoundingClientRect()
       tip.style.left =
@@ -90,7 +103,10 @@ function initDesktop() {
     document.body.classList.toggle('backgrounded', document.hidden),
   )
   setInterval(() => {
-    if (!state.inTray && !document.hidden) refreshPing()
+    if (!state.inTray && !document.hidden) {
+      if (state.page === 'servers') probe()
+      else refreshPing()
+    }
   }, 30000)
   setInterval(() => {
     if (

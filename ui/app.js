@@ -58,7 +58,7 @@ export async function start() {
   if (!(await connect(receive))) return
   await welcome(window.orbitPreview ? await import('./preview.js') : null)
   const repaired = repairPreferences(localStorage)
-  if (localStorage.lastServer) localStorage.server = localStorage.lastServer
+  if (!localStorage.server && localStorage.lastServer) localStorage.server = localStorage.lastServer
   state.favorites = new Set(storedArray('favorites'))
   readyIcons()
   document
@@ -71,7 +71,9 @@ export async function start() {
   $('dismiss').onclick = () => dialog.close()
   bindCommunity()
   bindLaunch()
-  for (const id of pages) $(id).onclick = () => navigate(id)
+  for (const id of pages) $(id).onclick = () => {
+    if (state.page !== id) navigate(id)
+  }
   $('select').onclick = () => toggle(!state.choosing)
   $('refresh').onclick = () => {
     post('refresh')

@@ -214,6 +214,14 @@ function runPreview() {
     for (const name of pages) {
       navigate(name)
       screens[name] = content.children.length
+      const first = content.firstElementChild
+      const position = content.scrollTop
+      const animation = content.getAnimations()[0]
+      const marker = document.querySelector('.movingMark')
+      for (let i = 0; i < 4; i++) $(name).click()
+      if (first !== content.firstElementChild || content.scrollTop !== position ||
+          content.getAnimations()[0] !== animation || marker !== document.querySelector('.movingMark'))
+        throw Error('Repeated sidebar click changed ' + name)
       if (['home', 'settings', 'updates', 'servers', 'profile'].includes(name)) {
         await new Promise((resolve) => setTimeout(resolve, 450))
         await window.__TAURI__.core.invoke('capture', { name })
@@ -329,6 +337,13 @@ function runPreview() {
       await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + scale })
       await new Promise((resolve) => setTimeout(resolve, 140))
       widths.push(innerWidth)
+      const selectedDot = hero.querySelector('.current')
+      const progress = selectedDot?.getAnimations({ subtree:true })[0]
+      const box = hero.getBoundingClientRect()
+      $('home').click()
+      if (!hero.isConnected || hero.getBoundingClientRect().top !== box.top || content.getAnimations().length ||
+          hero.querySelector('.current') !== selectedDot || selectedDot?.getAnimations({ subtree:true })[0] !== progress)
+        throw Error('Home restarted at ' + scale)
       checkServerSwitches()
       if (links.some((b) => b.scrollWidth > b.clientWidth + 1))
         throw Error('Sidebar link overflow at ' + scale)

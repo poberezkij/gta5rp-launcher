@@ -17,7 +17,12 @@ import { showProfile } from '../screens/profile.js'
 
 const positions = new Map()
 function navigate(value) {
-  if (state.page !== value) positions.set(state.page, content.scrollTop)
+  if (state.page === value) {
+    // Programmatic links may change the article or tab inside the same section.
+    if (value !== 'home') render()
+    return
+  }
+  positions.set(state.page, content.scrollTop)
   document.querySelectorAll('.movingMark').forEach((el) => el.remove())
   const previous = $(state.page).getBoundingClientRect()
   state.settingsQuery = ''
@@ -53,11 +58,12 @@ function render(chromeOnly = false) {
   const cursor = restoreFocus ? document.activeElement.selectionStart : 0
   noticeCount()
   const s = current()
-  $('name').textContent = s?.name || '—'
+  $('name').textContent = s?.name || (localStorage.server && state.servers.length ? 'Недоступен' : '—')
+  const hasData = !!state.servers.length && !state.offline
   $('select').querySelector('.serverBadge')?.remove()
   if (s) $('select').prepend(serverBadge(s))
   launchStatus()
-  $('status').classList.toggle('on', !!s && !state.offline)
+  $('status').classList.toggle('on', hasData)
   const time = $('serverTime')
   const checkedAt = state.lastRefresh && new Date(state.lastRefresh).toLocaleTimeString('ru')
   time.textContent = state.offline ? 'Нет связи' : checkedAt || ''
@@ -66,13 +72,17 @@ function render(chromeOnly = false) {
   const oldCount = $('status').textContent
   $('status').textContent = state.offline
     ? 'Данные недоступны'
-    : s
+    : hasData
       ? num(state.servers.reduce((a, b) => a + b.players, 0)) + ' онлайн'
       : 'Получаем данные…'
   if (oldCount !== $('status').textContent && !document.body.classList.contains('still'))
     $('status').animate([{ opacity: 0.3 }, { opacity: 1 }], 220)
-  for (const id of pages) $(id).classList.toggle('active', id === state.page)
-  if (s && !state.offline)
+  for (const id of pages) {
+    $(id).classList.toggle('active', id === state.page)
+    if (id === state.page) $(id).setAttribute('aria-current','page')
+    else $(id).removeAttribute('aria-current')
+  }
+  if (hasData)
     counter(
       $('status'),
       state.servers.reduce((a, b) => a + b.players, 0),
@@ -91,7 +101,7 @@ function render(chromeOnly = false) {
     )
     $('short').replaceChildren()
     for (const item of [...state.servers].sort(byFavorite(state.favorites))) {
-      const quick = button('', () => choose(item), 'quick' + (item.id === s.id ? ' selected' : ''))
+      const quick = button('', () => choose(item), 'quick' + (item.id === s?.id ? ' selected' : ''))
       quick.append(
         node('b', item.name),
         node('span', state.offline || !item.online ? '—' : num(item.players) + ' / ' + num(item.max)),
