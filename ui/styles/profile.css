@@ -110,3 +110,12 @@
 .personalForm small{color:var(--hint);line-height:1.55}
 .personalForm .releaseActions{margin:0}
 @media(max-width:1060px){.profileHead .profileFilters{margin-left:0}.personalGoal b{grid-column:1/-1}}
+
+.playerProfile .playCompare{display:block;color:var(--hint);margin-top:7px;line-height:1.45;font-size:11px}
+.playerProfile .statsHidden{display:grid;justify-items:center;gap:8px;text-align:center;padding:clamp(36px,8vh,100px)}
+.statsHidden .profileHead{margin-bottom:0}
+.serverRank .personalBar div{min-width:2px}
+.historyBackup p{line-height:1.55;margin:0 0 12px;color:var(--hint)}
+.historyBackup small{display:block;color:var(--text);line-height:1.5;font-size:13px;font-weight:600}
+#body .historyBackup .releaseActions{display:flex;flex-wrap:wrap;gap:10px}
+#body .historyBackup .releaseActions button{width:auto;gap:7px;justify-content:center}

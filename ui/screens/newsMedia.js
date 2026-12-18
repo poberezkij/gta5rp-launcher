@@ -13,6 +13,10 @@ function picture() {
 
 const bundled = { article138: 'media/vice-city-138.png' }
 
+export function hasCover(article) {
+  return Object.hasOwn(bundled, article.id) || !!(article.large || article.image)
+}
+
 function loadPicture(img, article, small = false) {
   const local = Object.hasOwn(bundled, article.id) && bundled[article.id]
   const url = small ? article.image || article.large : article.large || article.image
@@ -29,6 +33,7 @@ function loadPicture(img, article, small = false) {
     if (!local && enabled() && img.src !== url) img.src = url
     else img.classList.add('failed')
   }
+  if (local) img.classList.add('bundledCover')
   img.src = local || cache(url)
 }
 
@@ -73,7 +78,11 @@ async function poster(video) {
 }
 
 async function loadPoster(slot, article, video) {
-  const posterImage = Object.hasOwn(bundled, article.id) ? null : await poster(video)
+  if (Object.hasOwn(bundled, article.id)) {
+    if (enabled() && !slot.querySelector('img')) slot.append(cover(article))
+    return
+  }
+  const posterImage = await poster(video)
   if (!slot.isConnected || !enabled()) return
   // Never expand a list thumbnail to fill the desktop banner.
   if (!posterImage || (posterImage.naturalWidth < 720 && article.large)) {

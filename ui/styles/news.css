@@ -30,7 +30,8 @@
 
 .newsIndex{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
 .newsSearch{display:flex;align-items:center;gap:9px;padding:0 12px;color:var(--hint);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line);min-height:38px}
-.newsSearch:focus-within{border-color:var(--accent)}
+.newsSearch:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#content .newsSearch input:focus-visible{outline:none}
 .newsSearch input{background:none;border:0;padding:0;width:100%;min-width:0;color:var(--text);outline:none;font-size:13px}
 .newsList button{position:relative;padding-right:24px}
 .readMark{position:absolute;right:7px;top:calc(50% - 8px);color:var(--accent)}
@@ -55,3 +56,4 @@ body:not(.still) .headline .bannerArt img.loaded,body:not(.still) :is(.articleCo
 .articleCover:has(.failed){cursor:default}
 
 .bannerArt img.lowRes,.newsMovie img.lowRes,.articleCover img.lowRes{object-fit:scale-down;background:#101115}
+.newsColumn img.bundledCover,.headline .bannerArt img.bundledCover{object-fit:contain;object-position:center}

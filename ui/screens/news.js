@@ -3,7 +3,7 @@ import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { clean, stamp } from '../core/format.js'
 import { bindBanner, bindFreshStrip } from './carousel.js'
-import { cover, showBannerArt, thumbnail, videoPoster, zoomCover } from './newsMedia.js'
+import { cover, hasCover, showBannerArt, thumbnail, videoPoster, zoomCover } from './newsMedia.js'
 import { navigate } from '../core/navigation.js'
 
 import { storedArray } from '../core/storage.js'
@@ -190,7 +190,7 @@ function fillReader(article) {
   const text = column.querySelector('.newsText')
   if (lines || video) column.querySelector(':scope > .waiting')?.remove()
   if (showCover && !column.querySelector('.zoomCover')) zoomCover(column)
-  if (showCover && lines && !video && (article.large || article.image) &&
+  if (showCover && lines && !video && hasCover(article) &&
       !column.querySelector('.articleCover, .newsMovie, iframe')) {
     const photo = button('', () => column.querySelector('.zoomCover').click(), 'articleCover')
     photo.setAttribute('aria-label', 'Открыть изображение')

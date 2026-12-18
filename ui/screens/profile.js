@@ -1,3 +1,5 @@
+import { comparePlaytime, playStreak } from '../domain/activityInsights.js'
+import { backupButton } from './profileBackup.js'
 import { profilePrivacy } from './legal.js'
 import { byFavorite, moveFavorite } from '../domain/population.js'
 import { storedArray } from '../core/storage.js'
@@ -109,13 +111,27 @@ function activity(history, now) {
   const monday = new Date(today)
   monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
   const stats = node('div', '', 'profileStats')
-  for (const [label, start] of [
+  const before = comparePlaytime(history, now)
+  for (const [label, start, previous, title] of [
     ['Сегодня', today],
-    ['Эта неделя', monday],
-    ['Этот месяц', new Date(now.getFullYear(), now.getMonth(), 1)],
+    ['Эта неделя', monday, before.week, 'С понедельника до этого же времени на прошлой неделе'],
+    ['Этот месяц', new Date(now.getFullYear(), now.getMonth(), 1), before.month,
+      'С 1-го числа до этого же времени в прошлом месяце или до его конца'],
   ]) {
     const tile = node('div')
-    tile.append(node('small', label), timeValue(label, timeSince(history, +start, +now)))
+    const value = timeSince(history, +start, +now)
+    tile.append(node('small', label), timeValue(label, value))
+    const note = node('small', '', 'playCompare')
+    if (previous == null) {
+      note.textContent = 'Дней подряд · ' + playStreak(history, now)
+      note.dataset.tip = 'Серия продолжается, если вы играли сегодня или вчера'
+    } else {
+      const diff = value - previous
+      const delta = diff === 0 ? 'без изменений' : (diff > 0 ? '+' : '−') + duration(Math.abs(diff))
+      note.textContent = 'Ранее · ' + duration(previous)
+      note.dataset.tip = title + ' · ' + duration(previous) + '. Разница · ' + delta
+    }
+    tile.append(note)
     stats.append(tile)
   }
   const chart = node('div', '', 'activityChart')
@@ -174,6 +190,7 @@ function activity(history, now) {
 }
 function recent(history) {
   const panel = section('Последние сессии', 'clock')
+  panel.firstChild.append(backupButton())
   const rows = node('div')
   const more = button('', () => {
     visibleSessions = visibleSessions >= history.length ? 5 : visibleSessions + 15
@@ -391,6 +408,8 @@ function showDay(history, day, ms) {
 function servers(history, now) {
   const panel = section('Запуски по серверам', 'server')
   const ranking = serverStats(history, +now)
+  const total = ranking.reduce((sum, entry) => sum + entry.ms, 0)
+  if (ranking.length) panel.append(node('small', 'Доля времени в сессиях с известным сервером', 'profileNote'))
   if (!ranking.length) panel.append(node('small',
     'После прямого запуска здесь появится время игры по выбранным серверам.', 'emptyProfile'))
   for (const {name, count, latest, ms} of ranking) {
@@ -400,11 +419,12 @@ function servers(history, now) {
     label.append(node('b', name), node('small', 'Запуск · ' +
       new Date(latest).toLocaleDateString('ru', {day:'numeric', month:'short'})))
     const stats = node('div')
-    stats.append(node('b', duration(ms)), node('small', count + ' × · в среднем ' + duration(ms/count)))
+    const share = 100 * ms / total
+    stats.append(node('b', duration(ms) + ' · ' + (share < .5 ? '<1' : Math.round(share)) + '%'), node('small', count + ' × · в среднем ' + duration(ms/count)))
     caption.append(serverBadge({name}), label, stats)
     const track = node('div', '', 'personalBar')
     const fill = node('div')
-    fill.style.width = (100 * ms / ranking[0].ms) + '%'
+    fill.style.width = share + '%'
     track.append(fill)
     row.append(caption, track)
     panel.append(row)
@@ -414,10 +434,27 @@ function servers(history, now) {
 export function showProfile() {
   saveSession()
   const now = new Date()
+  const hidden = localStorage.hideStats === 'true'
+  const root = node('div', '', 'playerProfile')
+  const head = heading((!hidden && localStorage.profileAlias) || 'Локальный профиль', 'Кабинет GTA5RP ↗', () => post('profile'))
+  const privacy = button(hidden ? 'Показать статистику' : 'Скрыть статистику', () => {
+    localStorage.hideStats = String(!hidden)
+    render()
+    content.querySelector('.hideStats')?.focus({ preventScroll: true })
+  }, 'hideStats')
+  privacy.prepend(icon(hidden ? 'eye' : 'lock'))
+  head.insertBefore(privacy, head.lastChild)
+  if (hidden) {
+    previousTotals.clear()
+    const card = section('Статистика скрыта', 'lock')
+    card.classList.add('statsHidden')
+    card.append(node('small', 'Лаунчер продолжает учитывать время игры на этом ПК.'))
+    root.append(head, profilePrivacy(), card)
+    content.append(root)
+    return
+  }
   const all = recentSessions(storedArray(sessionKey), +now)
   const history = all.filter(s => editionFilter === 'all' || s.edition === editionFilter)
-  const root = node('div', '', 'playerProfile')
-  const head = heading(localStorage.profileAlias || 'Локальный профиль', 'Кабинет GTA5RP ↗', () => post('profile'))
   const edit = button('Настроить', editProfile, 'personalEdit')
   edit.prepend(icon('settings'))
   head.insertBefore(edit,head.lastChild)

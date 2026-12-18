@@ -338,6 +338,14 @@ function runPreview() {
       if (localStorage.edition !== edition || !content.querySelectorAll('.profileFilters button')[i].classList.contains('chosen'))
         throw Error('Profile filter affected launch')
     }
+    if (content.querySelectorAll('.playCompare').length !== 3) throw Error('Profile comparisons')
+    content.querySelector('.hideStats').click()
+    if (content.querySelector('.profileStats, .sessionLine, .heat, .personalEdit, .gamePanel') ||
+        !content.querySelector('.statsHidden')) throw Error('Profile privacy')
+    content.querySelector('.hideStats').click()
+    content.querySelector('.openBackup').click()
+    if (!document.querySelector('.historyBackup input[type=file]')) throw Error('Profile backup')
+    document.querySelector('dialog').close()
     content.querySelector('.personalEdit').click()
     if (!document.querySelector('.personalForm')) throw Error('Profile editor missing')
     document.querySelector('.personalForm button').click()
