@@ -203,6 +203,15 @@ function runPreview() {
       }
     }
     navigate('profile')
+    const edition = localStorage.edition
+    for (const i of [1,2,0]) {
+      content.querySelectorAll('.profileFilters button')[i].click()
+      if (localStorage.edition !== edition || !content.querySelectorAll('.profileFilters button')[i].classList.contains('chosen'))
+        throw Error('Profile filter affected launch')
+    }
+    content.querySelector('.personalEdit').click()
+    if (!document.querySelector('.personalForm')) throw Error('Profile editor missing')
+    document.querySelector('.personalForm button').click()
     for (const [i, n] of [7, 14, 30].entries()) {
       content.querySelectorAll('.chartControls button')[i].click()
       if (content.querySelectorAll('.dayColumn').length !== n) throw Error('Wrong activity period')

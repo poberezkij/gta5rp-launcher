@@ -22,8 +22,8 @@ body:not(.still) .waiting{animation:loadingSweep 1.6s linear infinite}
 body #updateNow.downloading{position:relative;overflow:hidden;opacity:1;min-width:158px}
 #updateNow.downloading:after{content:'';position:absolute;inset:auto 0 0;height:4px;width:var(--progress);background:currentColor;transition:width var(--quick) linear}
 .heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:clamp(2px,.28vw,5px);margin-top:14px}
-.heat span{height:clamp(10px,1.1vw,17px);border-radius:min(3px,var(--radius));background:color-mix(in srgb,var(--accent) var(--strength,0%),var(--tile))}
-.heat span:hover{outline:1px solid var(--hint);outline-offset:1px}
+.heat :is(span,button){height:clamp(10px,1.1vw,17px);border-radius:min(3px,var(--radius));background:color-mix(in srgb,var(--accent) var(--strength,0%),var(--tile))}
+.heat :is(span,button):hover{outline:1px solid var(--hint);outline-offset:1px}
 .sessionLine{grid-template-columns:1fr 1.4fr 1.65fr 1fr}
 
 

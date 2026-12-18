@@ -1,7 +1,7 @@
 import { profilePrivacy } from './legal.js'
 import { byFavorite, moveFavorite } from '../domain/population.js'
 import { storedArray } from '../core/storage.js'
-import { $, button, content, heading, node, icon, segments } from '../core/dom.js'
+import { $, button, content, heading, node, icon, segments, popup, dialog } from '../core/dom.js'
 import { post } from '../core/bridge.js'
 import { current, direct, selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
@@ -16,10 +16,11 @@ import {
   recentSessions,
   activityDays,
   totals,
+  sessionsOn, weeklyProgress, serverStats,
 } from '../domain/sessions.js'
 
 let period = 7
-let expanded = false
+let visibleSessions = 5
 function online(server) {
   if (state.offline || !server) return 'Нет данных'
   if (!server.online) return 'Офлайн'
@@ -153,14 +154,14 @@ function recent(history) {
   const panel = section('Последние сессии', 'clock')
   const rows = node('div')
   const more = button('', () => {
-    expanded = !expanded
+    visibleSessions = visibleSessions >= history.length ? 5 : visibleSessions + 15
     draw()
   })
   function draw() {
-    more.textContent = expanded ? 'Свернуть' : 'Показать ещё'
-    more.setAttribute('aria-expanded', String(expanded))
+    more.textContent = visibleSessions >= history.length ? 'Свернуть' : 'Показать ещё · ' + (history.length - visibleSessions)
+    more.setAttribute('aria-expanded', String(visibleSessions > 5))
     rows.replaceChildren()
-    for (const s of history.slice(0, expanded ? 30 : 5)) {
+    for (const s of history.slice(0, visibleSessions)) {
       const row = node('div', '', 'sessionLine')
       const date = new Date(s.start)
       const format = (time) =>
@@ -174,13 +175,14 @@ function recent(history) {
       rows.append(row)
     }
   }
-  if (history.length > 5) panel.firstChild.append(more)
+  more.className = 'sessionsMore'
   if (!history.length)
     panel.append(
       node('small', 'Здесь появятся сессии после первой игры с открытым лаунчером.', 'emptyProfile'),
     )
   draw()
   panel.append(rows)
+  if (history.length > 5) panel.append(more)
   return panel
 }
 function favorites() {
@@ -243,13 +245,13 @@ function calendar(history, now) {
   grid.dataset.day = now.toDateString()
   const count = 25 * 7 + ((now.getDay() + 6) % 7) + 1
   for (const { day, ms } of activityDays(history, now, count)) {
-    const cell = node('span')
+    const cell = ms ? button('', () => showDay(history, day, ms)) : node('span')
     cell.dataset.tip =
       day.toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' }) +
       ' · ' +
       duration(ms)
     cell.setAttribute('aria-label', cell.dataset.tip)
-    cell.setAttribute('role', 'img')
+    if (!ms) cell.setAttribute('role', 'img')
     if (ms)
       cell.style.setProperty(
         '--strength',
@@ -257,40 +259,101 @@ function calendar(history, now) {
       )
     grid.append(cell)
   }
-  panel.append(stats, node('small', '26 недель · чем ярче день, тем больше времени в игре'), grid)
+  panel.append(stats, node('small', '26 недель · выберите цветной день, чтобы посмотреть сессии'), grid)
   return panel
 }
+let editionFilter = 'all'
+function editProfile() {
+  const box = node('form', '', 'personalForm')
+  const name = node('input')
+  name.maxLength = 28
+  name.placeholder = 'Локальный профиль'
+  name.value = localStorage.profileAlias || ''
+  name.autocomplete = 'off'
+  const goal = node('input')
+  goal.type = 'number'
+  goal.min = '1'
+  goal.max = '168'
+  goal.step = '1'
+  goal.placeholder = 'Без цели'
+  goal.value = localStorage.weeklyHours || ''
+  for (const [text, control] of [['Имя в лаунчере', name], ['Цель на неделю, ч', goal]]) {
+    const label = node('label', text)
+    label.append(control)
+    box.append(label)
+  }
+  const note = node('small', 'Имя и цель хранятся на этом ПК. Оставьте поле пустым, чтобы сбросить значение.')
+  const actions = node('div', '', 'releaseActions')
+  const cancel = button('Отмена', () => dialog.close())
+  cancel.type = 'button'
+  const submit = node('button', 'Сохранить', 'installRelease')
+  submit.type = 'submit'
+  actions.append(cancel, submit)
+  box.append(note, actions)
+  box.onsubmit = (e) => {
+    e.preventDefault()
+    const value = name.value.trim()
+    if (value) localStorage.profileAlias = value
+    else localStorage.removeItem('profileAlias')
+    if (goal.value) localStorage.weeklyHours = String(Number(goal.value))
+    else localStorage.removeItem('weeklyHours')
+    dialog.close()
+    render()
+  }
+  popup('Настроить профиль', [box])
+  name.focus()
+}
+
+function goalPanel(history, now) {
+  const goal = weeklyProgress(history, now, Number(localStorage.weeklyHours))
+  if (!goal) return null
+  const panel = button('', editProfile, 'personalGoal')
+  const text = node('span', 'За неделю · ' + duration(goal.played) + ' из ' + localStorage.weeklyHours + ' ч')
+  const status = node('b', goal.remaining ? 'Осталось ' + duration(goal.remaining) : 'Цель выполнена')
+  const track = node('div', '', 'personalBar')
+  const fill = node('div')
+  fill.style.width = goal.percent + '%'
+  track.append(fill)
+  panel.append(text, status, track)
+  panel.dataset.tip = 'Все серверы и версии GTA V · с понедельника'
+  return panel
+}
+
+function showDay(history, day, ms) {
+  const sessions = sessionsOn(history, day)
+  const list = node('div', '', 'serviceList')
+  const time = (t) => new Date(t).toLocaleTimeString('ru', {hour:'2-digit', minute:'2-digit'})
+  for (const s of sessions) {
+    const row = node('div', '', 'serviceRow')
+    const label = node('div')
+    label.append(node('b', [s.server,s.edition].filter(Boolean).join(' · ')),
+      node('small', time(s.start) + ' – ' + (new Date(s.end).getDate() !== day.getDate() ? '24:00' : time(s.end))))
+    row.append(label, node('b', duration(s.end - s.start)))
+    list.append(row)
+  }
+  popup(day.toLocaleDateString('ru', { day:'numeric', month:'long', year:'numeric' }),
+    [node('p', 'В игре · ' + duration(ms)), list])
+}
+
 function servers(history, now) {
   const panel = section('Запуски по серверам', 'server')
-  const names = new Set(history.map((s) => s.server).filter(Boolean))
-  if (!names.size)
-    panel.append(
-      node(
-        'small',
-        'После прямого запуска здесь появится время игры по выбранным серверам.',
-        'emptyProfile',
-      ),
-    )
-  for (const name of names) {
-    const row = node('div', '', 'gameFact')
-    const games = history.filter((s) => s.server === name)
-    const total = timeSince(games, 0, +now)
+  const ranking = serverStats(history, +now)
+  if (!ranking.length) panel.append(node('small',
+    'После прямого запуска здесь появится время игры по выбранным серверам.', 'emptyProfile'))
+  for (const {name, count, latest, ms} of ranking) {
+    const row = node('div', '', 'serverRank')
+    const caption = node('div', '', 'sessionByServer gameFact')
     const label = node('div')
-    label.append(
-      node('b', name),
-      node(
-        'small',
-        'Последний вход · ' +
-          new Date(games[0].start).toLocaleDateString('ru', { day: 'numeric', month: 'short' }),
-      ),
-    )
+    label.append(node('b', name), node('small', 'Запуск · ' +
+      new Date(latest).toLocaleDateString('ru', {day:'numeric', month:'short'})))
     const stats = node('div')
-    stats.append(
-      node('b', duration(total)),
-      node('small', games.length + ' × · в среднем ' + duration(total / games.length)),
-    )
-    row.classList.add('sessionByServer')
-    row.append(label, stats)
+    stats.append(node('b', duration(ms)), node('small', count + ' × · в среднем ' + duration(ms/count)))
+    caption.append(serverBadge({name}), label, stats)
+    const track = node('div', '', 'personalBar')
+    const fill = node('div')
+    fill.style.width = (100 * ms / ranking[0].ms) + '%'
+    track.append(fill)
+    row.append(caption, track)
     panel.append(row)
   }
   return panel
@@ -298,12 +361,30 @@ function servers(history, now) {
 export function showProfile() {
   saveSession()
   const now = new Date()
-  const history = recentSessions(storedArray(sessionKey), +now)
+  const all = recentSessions(storedArray(sessionKey), +now)
+  const history = all.filter(s => editionFilter === 'all' || s.edition === editionFilter)
   const root = node('div', '', 'playerProfile')
-  const head = heading('Локальный профиль', 'Кабинет GTA5RP ↗', () => post('profile'))
+  const head = heading(localStorage.profileAlias || 'Локальный профиль', 'Кабинет GTA5RP ↗', () => post('profile'))
+  const edit = button('Настроить', editProfile, 'personalEdit')
+  edit.prepend(icon('settings'))
+  head.insertBefore(edit,head.lastChild)
+  const filters = segments({all:'Все версии', Legacy:'Legacy', Enhanced:'Enhanced'}, editionFilter, value => {
+    editionFilter = value
+    visibleSessions = 5
+    render()
+    content.querySelector('.profileFilters .chosen')?.focus({preventScroll:true})
+  })
+  filters.classList.add('profileFilters')
+  filters.setAttribute('role','group')
+  filters.setAttribute('aria-label','Статистика по версии GTA V')
+  for (const b of filters.children) b.setAttribute('aria-pressed',String(b.classList.contains('chosen')))
+  const timePanel = activity(history, now)
+  timePanel.firstChild.append(filters)
+  const goal = goalPanel(all, now)
+  if (goal) timePanel.append(goal)
   const main = node('div', '', 'profileGrid')
   main.append(
-    activity(history, now),
+    timePanel,
     gamePanel(),
     calendar(history, now),
     servers(history, now),

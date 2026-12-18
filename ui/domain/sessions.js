@@ -96,3 +96,32 @@ export function totals(history, now) {
     history.reduce((max, s) => Math.max(max, s.end - s.start), 0),
   ]
 }
+
+// Split sessions at local midnight so cross-midnight activity is counted on each day.
+export function sessionsOn(history, day) {
+  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate())
+  const end = new Date(start)
+  end.setDate(start.getDate() + 1)
+  return history.filter(s => s.start < +end && s.end > +start)
+    .map(s => ({ ...s, start: Math.max(s.start,+start), end: Math.min(s.end,+end) }))
+}
+
+export function weeklyProgress(history, now, hours) {
+  if (!Number.isInteger(hours) || hours < 1 || hours > 168) return null
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay()+6)%7)
+  const played = timeSince(history, +monday, +now)
+  const goal = hours * 3600000
+  return { played, remaining: Math.max(0, goal-played), percent: Math.min(100, Math.floor(100*played/goal)) }
+}
+
+export function serverStats(history, now) {
+  const groups = new Map()
+  for (const session of history) {
+    if (!session.server) continue
+    if (!groups.has(session.server)) groups.set(session.server, [])
+    groups.get(session.server).push(session)
+  }
+  return [...groups].map(([name, games]) => ({
+    name, count:games.length, latest:games[0].start, ms:timeSince(games,0,now)
+  })).sort((a,b) => b.ms-a.ms || b.latest-a.latest)
+}
