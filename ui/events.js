@@ -14,12 +14,21 @@ import { storedArray } from './core/storage.js'
 import { recordSession } from './domain/sessions.js'
 
 function receive(d) {
+  if ('previousPatch' in d) state.previousPatch = d.previousPatch
+  if ('integrity' in d) {
+    state.verifying = false
+    state.integrity = d.integrity || 'Подпись релиза и SHA-256 файла проверены'
+    if (state.page === 'settings') render()
+    return toast(state.integrity)
+  }
   if (d.alreadyRunning) {
-    state.duplicate = true
-    return toast('Лаунчер уже запущен')
+    toast('Лаунчер уже запущен')
+    state.duplicate = document.querySelector('output').textContent.includes('Лаунчер уже запущен')
+    return
   }
   if ('reporting' in d) {
     state.reporting = d.reporting
+    if (!d.reporting) state.reportsPending = 0
     if (!d.version) {
       if (state.page === 'settings') render()
       toast(d.reporting ? 'Диагностика Sentry включена' : 'Отправка отключена. Очередь очищена.')
@@ -94,6 +103,7 @@ function receive(d) {
     }
   }
   if ('system' in d) {
+    state.reportsPending = d.reportsPending
     state.hardware = d.system
     state.games = state.hardware.games
     state.rage = !!state.hardware.ragePath

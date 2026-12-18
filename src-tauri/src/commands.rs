@@ -47,8 +47,18 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             send(w, json!({"reporting":crate::reporting::enabled()}));
         }
         s if s.starts_with("jsFault:") => crate::reporting::javascript(&s[8..]),
+        "integrity" => {
+            let result = crate::updates::integrity();
+            send(w, json!({"integrity":result.err().map(|e|e.to_string())}));
+        }
+        "recover" => {
+            if let Err(e) = updates::recover(w) {
+                send(w, json!({"installError":e.to_string()}));
+            }
+        }
         "ready" => start(w)?,
         "rendered" if state.started.load(Ordering::Acquire) => {
+            crate::startup::ready();
             state.rendered.store(true, Ordering::Release);
             updates::signal();
         }
@@ -69,6 +79,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         }
         "system" => {
             let mut data = game::system();
+            data["reportsPending"] = json!(crate::reporting::pending());
             data["cacheBytes"] = json!(crate::cache::manage(false).ok());
             send(w, data)
         }
@@ -176,8 +187,10 @@ pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), Stri
     }
     tauri::async_runtime::spawn_blocking(move || {
         let result = handle(&window, &message);
-        if result.is_err() && message.starts_with("server") {
-            crate::reporting::capture(crate::reporting::Kind::GameLaunch)
+        if let Err(error) = &result {
+            if message.starts_with("server") {
+                crate::reporting::launch(&message, &error.to_string())
+            }
         }
         result
     })

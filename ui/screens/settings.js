@@ -1,4 +1,4 @@
-import { decode } from '../domain/themes.js'
+import { settingKeys, validPreference } from '../domain/preferences.js'
 import { $, button, content, dialog, icon, node, popup, segments, toast } from '../core/dom.js'
 import { diagnostics, showJournal } from './diagnostics.js'
 import { appearance, themePanel, clearThemeHistory } from './appearance.js'
@@ -184,6 +184,18 @@ function showSettings() {
     'Время ответа по ICMP, если хост отвечает. В игре задержка может отличаться.',
     togglePref('ping'),
   )
+  launcher(
+    'Целостность лаунчера',
+    state.verifying
+      ? 'Сверяем файл с подписанным релизом…'
+      : state.integrity || 'Проверить установленный EXE по данным GitHub',
+    button('Проверить', () => {
+      if (state.verifying) return
+      state.verifying = true
+      render()
+      post('integrity')
+    }),
+  )
   const sharing = customSwitch(!!state.reporting, (on) => {
     sharing.checked = !!state.reporting
     if (!on) {
@@ -193,7 +205,7 @@ function showSettings() {
     popup('Включить отчёты Sentry?', [
       node(
         'p',
-        'При сбое лаунчер отправит в облако Sentry тип ошибки, версию лаунчера, сборку Windows, время и строки исходного кода, где произошёл сбой.',
+        'При сбое лаунчер отправит в облако Sentry тип ошибки, этап работы, версию лаунчера, сборку Windows, время и номера строк кода. Для ошибок запуска указывается Legacy или Enhanced. Незакрытый сеанс отмечается отдельно.',
       ),
       node(
         'p',
@@ -213,7 +225,9 @@ function showSettings() {
   launcher(
     'Отчёты об ошибках · Sentry',
     state.reporting
-      ? 'Включено · отключите, чтобы очистить очередь'
+      ? 'В очереди при последней проверке · ' +
+          (state.reportsPending ?? 0) +
+          ' · отключите, чтобы очистить очередь'
       : 'По желанию · помогает исправлять ошибки лаунчера',
     sharing,
   )
@@ -305,29 +319,7 @@ function showSettings() {
   }
   content.onscroll()
 }
-const settingKeys = [
-  'onClose',
-  'motion',
-  'minimize',
-  'check',
-  'intro',
-  'covers',
-  'themeDark',
-  'themeLight',
-  'tint',
-  'accent',
-  'season',
-  'snowDensity',
-  'scheme',
-  'glass',
-  'scale',
-  'alerts',
-  'rotate',
-  'tray',
-  'ping',
-  'launchMode',
-  'edition',
-]
+
 function resetPreferences() {
   if (state.pendingServer) return toast('Дождитесь запуска игры')
   popup('Восстановить настройки?', [
@@ -424,16 +416,7 @@ function transfer() {
   field.placeholder = 'Вставьте код настроек'
   field.maxLength = 8192
   const note = node('small', 'Импорт заменит текущие настройки.')
-  const choices = {
-    motion: 'true false system',
-    scale: '90 100 110 120',
-    season: 'auto off on',
-    snowDensity: 'normal heavy soft',
-    scheme: 'dark light auto',
-    edition: 'Legacy Enhanced',
-    launchMode: 'direct official rage',
-    onClose: 'tray exit',
-  }
+
   popup('Перенос настроек', [
     button('Скопировать настройки', () => copy(JSON.stringify({ format: 'GTA5RP-1', values }))),
     field,
@@ -450,16 +433,7 @@ function transfer() {
         )
           throw Error()
         for (const [k, v] of Object.entries(data.values)) {
-          if (
-            !settingKeys.includes(k) ||
-            typeof v !== 'string' ||
-            !(k.startsWith('theme')
-              ? decode(v)
-              : ['accent', 'tint'].includes(k)
-                ? /^#[0-9a-f]{6}$/i.test(v)
-                : (choices[k] || 'true false').split(' ').includes(v))
-          )
-            throw Error()
+          if (!validPreference(k, v)) throw Error()
         }
         for (const k of settingKeys)
           if (k in data.values) localStorage[k] = data.values[k]

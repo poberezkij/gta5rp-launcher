@@ -1,3 +1,4 @@
+import { render } from '../core/navigation.js'
 import { chooseColor, paintTrack } from './color.js'
 import { button, icon, node, toast } from '../core/dom.js'
 import { post } from '../core/bridge.js'
@@ -19,6 +20,7 @@ const scheme = () => localStorage.scheme || 'dark'
 const slot = (mode) =>
   mode === 'light' || (mode === 'auto' && systemLight()) ? 'themeLight' : 'themeDark'
 function current(mode = scheme()) {
+  if (window.safeMode) return base()
   return (
     decode(localStorage[slot(mode)]) ||
     base(slot(mode) === 'themeLight', hex.test(localStorage.tint) ? localStorage.tint : undefined)
@@ -109,6 +111,12 @@ const colors = [
 ]
 const history = []
 function themePanel() {
+  if (window.safeMode)
+    return button('Вернуть сохранённое оформление', () => {
+      window.safeMode = false
+      appearance()
+      render()
+    })
   let theme = current()
   const editor = node('div', '', 'themeEditor')
   const warning = node('div', '', 'contrastWarning')
@@ -323,7 +331,8 @@ function appearance() {
   configureExtras()
   document.body.classList.toggle(
     'still',
-    localStorage.motion === 'false' ||
+    window.safeMode ||
+      localStorage.motion === 'false' ||
       (localStorage.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches),
   )
   document.body.classList.toggle('plain', localStorage.covers === 'false')
@@ -332,13 +341,13 @@ function configureExtras(event) {
   const body = document.body
   displayTheme(event?.type === 'change' && scheme() === 'auto')
   body.classList.toggle('solid', localStorage.glass === 'false')
-  const season = localStorage.season || 'off'
+  const season = window.safeMode ? 'off' : localStorage.season || 'off'
   body.classList.toggle(
     'winter',
     season === 'on' || (season === 'auto' && [11, 0, 1].includes(new Date().getMonth())),
   )
   syncSnow()
-  post('scale:' + (localStorage.scale || '100'))
+  post('scale:' + (window.safeMode ? '100' : localStorage.scale || '100'))
 }
 
 export function clearThemeHistory() {

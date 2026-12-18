@@ -19,6 +19,7 @@ pub fn link(k: &str) -> Option<&'static str> {
         "telegram" => "https://t.me/gta5rp",
         "youtube" => "https://www.youtube.com/@GTA5RP",
         "buy" => "https://gtav.playkeys.com/purchase",
+        "releaseArchive" => "https://github.com/poberezkij/gta5rp-launcher/releases",
         "release" => "https://github.com/poberezkij/gta5rp-launcher/releases/latest",
         "devblog" => BLOG,
         "requirements" => "https://store.rockstargames.com/en/game/buy-gta-v",

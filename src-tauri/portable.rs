@@ -172,6 +172,9 @@ fn setup() -> io::Result<bool> {
     if env::args().any(|a| a == "--tray") {
         installed.arg("--tray");
     }
+    if env::args().any(|a| a == "--safe-mode") {
+        installed.arg("--safe-mode");
+    }
     let mut child = installed.spawn()?;
     if let Some(token) = restart {
         let name = wide(format!("GTA5RP-{}", token.trim_start_matches("--restart=")));

@@ -25,6 +25,7 @@ mod platform;
 mod portal;
 mod reporting;
 mod screenshots;
+mod startup;
 mod theme;
 mod updates;
 
@@ -41,6 +42,7 @@ struct State {
     installing: AtomicBool,
     started: AtomicBool,
     rendered: AtomicBool,
+    recovery: bool,
     hidden: AtomicBool,
     refreshing: [AtomicBool; 3],
 }
@@ -118,6 +120,9 @@ fn start(w: &Window) -> Result<()> {
     let state = w.state::<State>();
     let games = game::scan();
     let mut initial = game::initial(&games);
+    if state.recovery {
+        initial["previousPatch"] = json!(updates::previous_patch());
+    }
     initial["reporting"] = json!(reporting::enabled());
     if updates::restarting() {
         initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
@@ -172,7 +177,7 @@ fn start(w: &Window) -> Result<()> {
                 }
             }
         });
-        if !preview() && std::env::args().any(|a| a == "--tray") {
+        if !preview() && !state.recovery && std::env::args().any(|a| a == "--tray") {
             hide(w)?
         } else if !preview() {
             w.show()?;
@@ -257,6 +262,7 @@ fn run() {
     }
 
     reporting::start();
+    let recovery = startup::begin();
     let mut context = tauri::generate_context!();
     context.assets = Box::new(theme::Theme(context.assets));
     tauri::Builder::default()
@@ -265,7 +271,7 @@ fn run() {
                 responder.respond(cache::cover(request.uri().query().unwrap_or_default()));
             });
         })
-        .manage(State::default())
+        .manage(State{recovery,..State::default()})
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
             screenshots::report,
@@ -325,7 +331,7 @@ fn run() {
                 .background_color(tauri::window::Color(16, 16, 18, 255))
                 .data_directory(migration::profile()?)
                 .initialization_script(format!(
-                    "window.orbitPreview={};window.previewStarted={};window.soak={};",
+                    "window.orbitPreview={};window.previewStarted={};window.soak={};window.safeMode={recovery};",
                     preview(),
                     std::env::var("GTA5RP_PREVIEW_START")
                         .unwrap_or_default()
@@ -372,8 +378,9 @@ fn run() {
             });
             Ok(())
         })
-        .run(context)
-        .expect("GTA5RP Launcher");
+        .build(context)
+        .expect("GTA5RP Launcher")
+        .run(|_,event|if matches!(event,tauri::RunEvent::Exit){startup::finish()});
 }
 #[no_mangle]
 pub extern "system" fn orbit_start() {

@@ -330,6 +330,40 @@ fn replace_and_confirm(
     }
     result
 }
+fn published(tag: &str) -> Result<Package> {
+    let raw = cache::text(&format!(
+        "https://api.github.com/repos/{REPO}/releases/tags/{tag}"
+    ))
+    .context("Не удалось получить релиз с GitHub")?;
+    let release: Value = serde_json::from_str(&raw)?;
+    let package = verify(&release, [0; 3]).context("Подпись релиза не подтверждена")?;
+    ensure!(Some(package.v) == version(tag), "Версия не совпадает");
+    Ok(package)
+}
+pub fn integrity() -> Result<()> {
+    let package = published(&format!("v{VERSION}"))?;
+    let mut file = fs::File::open(executable()?)?;
+    ensure!(
+        file.metadata()?.len() == package.size && digest(&mut file)? == package.hash,
+        "Файл отличается от релиза. Закройте приложение и повторно установите лаунчер из GitHub."
+    );
+    Ok(())
+}
+pub fn previous_patch() -> Option<String> {
+    let [a, b, c] = installed();
+    Some(format!("{a}.{b}.{}", c.checked_sub(1)?))
+}
+pub fn recover(w: &Window) -> Result<()> {
+    let state = w.state::<State>();
+    ensure!(
+        state.recovery && !preview(),
+        "Доступно только при безопасном запуске"
+    );
+    let _guard = state.release_lock.lock().unwrap();
+    let version = previous_patch().context("Нет предыдущего исправления")?;
+    let pkg = published(&format!("v{version}"))?;
+    apply(w, &state, &pkg)
+}
 pub fn install(w: &Window, expected: &str) -> Result<()> {
     ensure!(!preview());
     let s = w.state::<State>();
@@ -344,11 +378,14 @@ pub fn install(w: &Window, expected: &str) -> Result<()> {
         version(&format!("v{expected}")) == Some(pkg.v),
         "Версия изменилась"
     );
+    apply(w, &s, &pkg)
+}
+fn apply(w: &Window, s: &State, pkg: &Package) -> Result<()> {
     let target = executable()?;
     let temp = target.with_extension(format!("exe.{}.download", Uuid::new_v4()));
     s.installing.store(true, Ordering::Release);
     send(w, json!({"progress":0}));
-    let result = install_file(w, &pkg, &target, &temp);
+    let result = install_file(w, pkg, &target, &temp);
     let _ = fs::remove_file(temp);
     s.installing.store(false, Ordering::Release);
     if result.is_ok() {
@@ -389,6 +426,9 @@ mod tests {
     }
     #[test]
     fn versions() {
+        if let Some(patch) = previous_patch() {
+            assert!(version(&format!("v{patch}")).unwrap() < installed());
+        }
         assert!(version("v0.8.0").unwrap() < installed());
         assert!(version("v0.7.5").unwrap() < installed());
         assert!(version("v0.8.0-beta").is_none());

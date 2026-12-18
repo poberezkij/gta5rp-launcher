@@ -45,6 +45,9 @@ const FILES: &[&str] = &[
     "ui/domain/hardware.js",
     "ui/domain/launch.js",
     "ui/domain/population.js",
+    "ui/domain/preferences.js",
+    "ui/domain/remedies.js",
+    "src-tauri/src/startup.rs",
     "ui/domain/sessions.js",
     "ui/domain/themes.js",
     "ui/events.js",
@@ -81,6 +84,8 @@ pub enum Kind {
     JavaScriptError,
     UnhandledRejection,
     GameLaunch,
+    Connection(Edition, Cause),
+    UncleanExit,
     LaunchTimeout,
     UpdateInstall,
     ReleaseCheck,
@@ -88,6 +93,49 @@ pub enum Kind {
     News,
     DevBlog,
     SentryTest,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Edition {
+    Legacy,
+    Enhanced,
+    Unknown,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Cause {
+    Server,
+    Client,
+    GameFiles,
+    Other,
+}
+fn classify(command: &str, error: &str) -> Kind {
+    let edition = match command.split_once(':').map(|s| s.1) {
+        Some("Legacy") => Edition::Legacy,
+        Some("Enhanced") => Edition::Enhanced,
+        _ => Edition::Unknown,
+    };
+    let cause = if error.contains("сервер") {
+        Cause::Server
+    } else if error.contains("RAGE MP") || error.contains("ragemp_v") {
+        Cause::Client
+    } else if error.contains("GTA V") {
+        Cause::GameFiles
+    } else {
+        Cause::Other
+    };
+    Kind::Connection(edition, cause)
+}
+pub fn launch(command: &str, error: &str) {
+    if enabled() && !error.contains("уже запущены") && !error.contains("Идёт запуск")
+    {
+        capture(classify(command, error))
+    }
+}
+pub fn pending() -> usize {
+    if enabled() {
+        files().len()
+    } else {
+        0
+    }
 }
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Debug)]
 struct Position {
@@ -162,7 +210,10 @@ fn event(r: &Report) -> Option<Event<'static>> {
         });
     }
     let js = matches!(r.kind, Kind::JavaScriptError | Kind::UnhandledRejection);
-    let kind = format!("{:?}", r.kind);
+    let kind = match r.kind {
+        Kind::Connection(_, cause) => format!("Connection.{cause:?}"),
+        k => format!("{k:?}"),
+    };
     let test = r.kind == Kind::SentryTest;
     let [a, b, c] = r.version;
     let mut event = Event {
@@ -178,6 +229,23 @@ fn event(r: &Report) -> Option<Event<'static>> {
         "component".into(),
         if js { "webview" } else { "rust" }.into(),
     );
+    let stage = match r.kind {
+        Kind::Connection(edition, cause) => {
+            event.tags.insert("edition".into(), format!("{edition:?}"));
+            event.tags.insert("cause".into(), format!("{cause:?}"));
+            "launch"
+        }
+        Kind::LaunchTimeout | Kind::GameLaunch => "launch",
+        Kind::ReleaseCheck | Kind::UpdateInstall => "update",
+        Kind::DevBlog | Kind::News | Kind::ServerList => "feeds",
+        Kind::JavaScriptError | Kind::UnhandledRejection => "interface",
+        Kind::UncleanExit => {
+            event.level = sentry::Level::Warning;
+            "previous_session"
+        }
+        _ => "runtime",
+    };
+    event.tags.insert("stage".into(), stage.into());
     if let Some(build) = r.build {
         event.tags.insert("windows_build".into(), build.to_string());
     }
@@ -228,6 +296,7 @@ pub fn consent(allow: bool) -> anyhow::Result<()> {
         if let Ok(mut recent) = RECENT.lock() {
             recent.clear()
         }
+        NEXT.store(0, Ordering::Release);
         if marker().exists() {
             fs::remove_file(marker())?
         }
@@ -344,7 +413,8 @@ impl Transport for Delivery {
                 res.headers()
                     .get("retry-after")
                     .and_then(|v| v.to_str().ok()?.parse().ok())
-                    .unwrap_or(300)
+                    .unwrap_or(300_u64)
+                    .max(2)
             } else if matches!(status.as_u16(), 400 | 413 | 422) {
                 1
             } else {
@@ -440,6 +510,18 @@ pub fn start() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn launch_tags_are_closed_enums() {
+        let kind = classify("server33:Enhanced", r"Путь C:\Users\Private\ragemp_v.exe");
+        let r = report(kind, vec![]);
+        let e = event(&r).unwrap();
+        assert_eq!(e.tags["stage"], "launch");
+        assert_eq!(e.tags["edition"], "Enhanced");
+        assert_eq!(e.tags["cause"], "Client");
+        let payload = serde_json::to_string(&e).unwrap();
+        assert!(!payload.contains("Private") && !payload.contains("server33"));
+        assert_ne!(classify("server33:Legacy", "нет сервера"), kind);
+    }
     #[test]
     fn strips_paths() {
         let frame = position(r"C:\Users\Private\repo\ui\screens\news.js", 24, 1).unwrap();

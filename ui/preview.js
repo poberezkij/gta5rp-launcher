@@ -96,6 +96,15 @@ function runPreview() {
       throw Error('Search highlight')
     search.value = ''
     search.dispatchEvent(new Event('input'))
+    window.safeMode = true
+    navigate('settings')
+    const restore = [...content.querySelectorAll('button')].find(
+      (el) => el.textContent === 'Вернуть сохранённое оформление',
+    )
+    if (!restore) throw Error('Missing recovery action')
+    restore.click()
+    if (window.safeMode || !content.querySelector('.themeEditor'))
+      throw Error('Failed to exit safe mode')
     const iconsToTest = [...Object.keys(glyphs), ...Object.keys(brands)].map(icon)
     const tray = document.createElement('div')
     tray.style.cssText = 'visibility:hidden;position:fixed;inset:0;pointer-events:none'
@@ -407,6 +416,7 @@ function runPreview() {
     const result = {
       readyMs,
       serverSwitches,
+      recoveryTest: true,
       duplicate: !!state.duplicate,
       updateNotes: !!state.previewUpdate,
       nodeCounts,

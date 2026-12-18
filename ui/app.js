@@ -1,6 +1,6 @@
 import { readyIcons } from './shell/notifications.js'
 import { connect, post } from './core/bridge.js'
-import { $, brand, dialog } from './core/dom.js'
+import { $, brand, dialog, button, node, popup, toast } from './core/dom.js'
 import { bindCommunity } from './shell/community.js'
 import { bindNavigation, pages, toggle } from './core/navigation.js'
 import { storedArray } from './core/storage.js'
@@ -13,9 +13,49 @@ import { syncReleaseMonitor, updateBar } from './screens/releases.js'
 import { navigate, render } from './shell/layout.js'
 import { receive } from './events.js'
 
+import { repairPreferences } from './domain/preferences.js'
+
+function recoveryNotice(repaired) {
+  if (!window.safeMode && !repaired.length) return
+  function notify() {
+    if (!$('intro').hidden || dialog.open || state.inTray) return setTimeout(notify, 500)
+    if (!window.safeMode) return toast('Повреждённые настройки восстановлены · ' + repaired.length)
+    if (!state.version) return setTimeout(notify, 500)
+    const previous = state.previousPatch
+    const rollback = () =>
+      popup('Вернуться к версии ' + previous + '?', [
+        node(
+          'p',
+          'Лаунчер загрузит предыдущий выпуск с GitHub, проверит подпись и перезапустится. История и настройки сохранятся.',
+        ),
+        button(
+          'Вернуться к ' + previous,
+          () => {
+            dialog.close()
+            post('recover')
+          },
+          'installRelease',
+        ),
+        button('Отмена', () => dialog.close()),
+      ])
+    popup('Безопасный запуск', [
+      node(
+        'p',
+        'Временно включена стандартная тема без анимаций. Ваши цвета, история и избранное сохранены.',
+      ),
+      node('p', 'Если проблема повторяется, можно вернуться к предыдущему выпуску.'),
+      button('Продолжить', () => dialog.close(), 'installRelease'),
+      previous
+        ? button('Предыдущая версия · ' + previous, rollback)
+        : button('Открыть архив версий', () => post('releaseArchive')),
+    ])
+  }
+  setTimeout(notify, 500)
+}
 export async function start() {
   bindNavigation({ navigate, render })
   if (!(await connect(receive))) return
+  const repaired = repairPreferences(localStorage)
   if (localStorage.lastServer) localStorage.server = localStorage.lastServer
   state.favorites = new Set(storedArray('favorites'))
   readyIcons()
@@ -47,6 +87,7 @@ export async function start() {
   initDesktop()
   appearance()
   opening()
+  recoveryNotice(repaired)
   updateBar()
   render()
   post('ready')
