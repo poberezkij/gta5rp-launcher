@@ -3,7 +3,7 @@ import { saveSession } from '../domain/sessions.js'
 import { configureExtras } from '../screens/appearance.js'
 import { state } from '../core/state.js'
 import { switchSlide } from '../screens/news.js'
-import { refreshPing } from './launch.js'
+import { launchStatus, refreshPing } from './launch.js'
 import { render } from '../core/navigation.js'
 import { post } from '../core/bridge.js'
 
@@ -68,6 +68,9 @@ function initTips() {
 }
 function initDesktop() {
   window.addEventListener('pagehide', saveSession)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.runningEdition) launchStatus()
+  })
   matchMedia('(prefers-color-scheme:light)').addEventListener('change', configureExtras)
   initTips()
   $('status').dataset.tip = 'Общий онлайн GTA5RP'

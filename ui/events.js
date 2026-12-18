@@ -1,3 +1,4 @@
+import { collect } from './screens/servers.js'
 import { state } from './core/state.js'
 import { receiveArticle } from './screens/news.js'
 import { render, settings } from './core/navigation.js'
@@ -175,6 +176,18 @@ function receive(d) {
           : 'GTA V не запустилась за 90 секунд. Проверьте пути к игре и RAGE MP, затем повторите запуск.',
       )
     }
+    if (d.game && !state.runningEdition) state.sessionStart = Date.now()
+    if (!d.game && state.runningEdition) {
+      const last = state.activeServer
+      state.activeServer = null
+      if (last && !state.requestedExit) {
+        state.reconnect = last
+        toast('Игра завершена · можно повторить запуск')
+      }
+      state.requestedExit = false
+    }
+    if (startedOn) state.activeServer = startedOn
+    if (d.game || d.pending) state.reconnect = null
     state.runningEdition = d.game
     if (!('official' in d)) {
       if (changed && state.runningEdition && localStorage.minimize === 'true')
@@ -185,6 +198,7 @@ function receive(d) {
     }
   }
   if (d.error) {
+    if (d.command?.startsWith('closeGame:')) state.requestedExit = false
     if (d.command?.startsWith('server')) {
       state.launchChecking = false
       post('scan')
@@ -205,6 +219,7 @@ function receive(d) {
     state.offline = !!d.offline
     if (state.offline) journal('Сеть', 'Список серверов недоступен')
     if (d.list) {
+      collect(d.list)
       state.servers = d.list
       state.news = d.news
       refreshPing()

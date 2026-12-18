@@ -74,6 +74,8 @@ function noticeCount() {
     kind: 'newspaper',
     open: () => openArticle(a),
   }))
+  for (const alert of storedArray('slotAlerts'))
+    entries.push({ ...alert, kind: 'bell', open: () => navigate('servers') })
   const latest = state.availableVersion || state.version
   if (latest) {
     const release = state.releases?.find((r) => r.tag === 'v' + latest)
@@ -120,7 +122,13 @@ function noticeCount() {
         ? 'Сегодня'
         : date.toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })
     const type =
-      entry.kind === 'download' ? 'Лаунчер' : entry.kind === 'newspaper' ? 'Новости' : 'Ошибки'
+      entry.kind === 'bell'
+        ? 'Серверы'
+        : entry.kind === 'download'
+          ? 'Лаунчер'
+          : entry.kind === 'newspaper'
+            ? 'Новости'
+            : 'Ошибки'
     if (day !== group) {
       group = day
       list.append(node('h3', day, 'noticeDay'))

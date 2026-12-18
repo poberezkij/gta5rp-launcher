@@ -1,3 +1,5 @@
+import { elapsed } from '../domain/population.js'
+let sessionClock
 import { launchView } from '../domain/launch.js'
 import { current, direct, selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
@@ -66,6 +68,19 @@ function launchStatus() {
     ping.dataset.tip = 'ICMP · время ответа узла сервера'
     $('mode').lastChild.append(ping)
   }
+  clearInterval(sessionClock)
+  if (state.runningEdition && state.sessionStart) {
+    const clock = $('mode').lastChild
+    const tick = () => {
+      if (!state.inTray && !document.hidden)
+        clock.textContent = 'В игре · ' + elapsed(Date.now() - state.sessionStart)
+    }
+    tick()
+    sessionClock = setInterval(tick, 1000)
+  } else if (view.phase === 'ready' && direct() && state.reconnect === current()?.name) {
+    $('mode').firstChild.textContent = 'Игра завершена'
+    play.lastChild.textContent = 'Снова играть'
+  }
   $('mode').dataset.tip = view.label + ' · ' + view.hint
 }
 function confirmExit() {
@@ -77,7 +92,10 @@ function confirmExit() {
       'Закрыть игру',
       () => {
         dialog.close()
-        if (state.gamePid === pid && pid) post('closeGame:' + pid)
+        if (state.gamePid === pid && pid) {
+          state.requestedExit = true
+          post('closeGame:' + pid)
+        }
       },
       'exitGame',
     ),

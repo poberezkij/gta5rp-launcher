@@ -1,6 +1,9 @@
+import { storedArray } from '../core/storage.js'
+import { post } from '../core/bridge.js'
+import { sample, hourly, free } from '../domain/population.js'
 import { state } from '../core/state.js'
 import { num } from '../core/format.js'
-import { button, content, heading, icon, node, toast } from '../core/dom.js'
+import { button, content, heading, icon, node, toast, segments } from '../core/dom.js'
 import { refreshPing } from '../shell/launch.js'
 import { navigate, render, toggle } from '../core/navigation.js'
 import { current } from '../core/select.js'
@@ -92,6 +95,38 @@ function track(item) {
   el.append(bar)
   return el
 }
+let order = 'favorites'
+let lastProbe = 0
+const watched = new Set(storedArray('watchSlots'))
+export function collect(list) {
+  try {
+    localStorage.population = JSON.stringify(sample(storedArray('population'), list, Date.now()))
+  } catch {}
+  for (const item of list)
+    if (watched.has(item.id) && free(item)) {
+      watched.delete(item.id)
+      const alert = {
+        title: item.name + ' · есть свободные места',
+        date: new Date().toISOString(),
+        id: 'slot-' + Date.now(),
+        server: item.id,
+      }
+      localStorage.slotAlerts = JSON.stringify([alert, ...storedArray('slotAlerts')].slice(0, 5))
+      toast(alert.title)
+    }
+  syncWatch()
+}
+function syncWatch() {
+  localStorage.watchSlots = JSON.stringify([...watched])
+  post(watched.size ? 'watchSlots' : 'stopSlots')
+}
+function probe() {
+  if (Date.now() - lastProbe < 30000 || state.offline) return
+  lastProbe = Date.now()
+  Promise.all(state.servers.filter((s) => s.online).map((s) => post('ping:' + s.id))).then(() => {
+    if (state.page === 'servers' && order === 'ping') render()
+  })
+}
 function showServers() {
   const tools = node('div', '', 'tools'),
     input = node('input'),
@@ -114,16 +149,29 @@ function showServers() {
   )
   favorites.prepend(icon('star'))
   favorites.id = 'favorites'
-  tools.append(input, favorites)
+  const sort = segments({ favorites: '★', online: 'Онлайн', ping: 'Пинг' }, order, (key) => {
+    order = key
+    render()
+  })
+  sort.firstChild.setAttribute('aria-label', 'Избранные сверху')
+  if (order === 'ping') probe()
+  tools.append(input, sort, favorites)
+  const samples = storedArray('population')
+  const now = Date.now()
   content.append(
     heading('Выбор сервера', 'Назад  ·  Esc', () => toggle(false)),
     tools,
+    node('small', 'Средний онлайн за 24 часа · короткие серые отметки означают пропуски', 'sparkHelp'),
     rows,
   )
   function draw() {
     rows.replaceChildren()
-    for (const item of [...state.servers].sort(
-      (a, b) => Number(state.favorites.has(b.id)) - Number(state.favorites.has(a.id)),
+    for (const item of [...state.servers].sort((a, b) =>
+      order === 'online'
+        ? b.players - a.players
+        : order === 'ping'
+          ? (state.timings[a.id] ?? Infinity) - (state.timings[b.id] ?? Infinity)
+          : Number(state.favorites.has(b.id)) - Number(state.favorites.has(a.id)),
     )) {
       if (
         (state.favoritesOnly && !state.favorites.has(item.id)) ||
@@ -133,13 +181,57 @@ function showServers() {
       const row = node('div', '', 'row' + (item.id === current().id ? ' selected' : ''))
       const pick = button(item.name, () => choose(item))
       pick.prepend(serverBadge(item))
-      pick.append(
-        node(
-          'small',
-          state.offline ? '—' : item.online ? num(item.players) + ' / ' + num(item.max) : 'Недоступен',
-        ),
+      const pct = item.max ? Math.min(100, Math.round((100 * item.players) / item.max)) : 0
+      const bars = node('span', '', 'spark')
+      const points = hourly(samples, item.id, now)
+      for (const [i, val] of points.entries()) {
+        const tick = node('span')
+        tick.style.height =
+          val == null ? '2px' : Math.max(3, Math.min(100, (val * 100) / Math.max(item.max, 1))) + '%'
+        tick.classList.toggle('unknown', val == null)
+        tick.dataset.tip =
+          23 -
+          i +
+          '–' +
+          (24 - i) +
+          ' ч назад · ' +
+          (val == null ? 'нет данных' : val + ' игроков в среднем')
+        bars.append(tick)
+      }
+      const status = node(
+        'small',
+        state.offline
+          ? '—'
+          : item.online
+            ? num(item.players) + ' / ' + num(item.max) + ' · ' + pct + '%'
+            : 'Недоступен',
       )
-      row.append(pick, starFor(item))
+      if (item.online && !state.offline && pct >= 80)
+        status.style.color = pct >= 95 ? 'var(--bad)' : 'var(--warn)'
+      pick.append(bars, status)
+      if (order === 'ping')
+        pick.append(
+          node('span', state.timings[item.id] == null ? '—' : state.timings[item.id] + ' мс', 'latency'),
+        )
+      row.append(pick)
+      if (watched.has(item.id) || (!state.offline && item.online && item.max && !free(item))) {
+        const bell = button(
+          '',
+          () => {
+            if (!watched.delete(item.id)) watched.add(item.id)
+            syncWatch()
+            draw()
+          },
+          watched.has(item.id) ? 'star marked' : 'star',
+        )
+        bell.append(icon('bell'))
+        bell.setAttribute(
+          'aria-label',
+          watched.has(item.id) ? 'Отменить уведомление' : 'Сообщить о свободном месте',
+        )
+        row.append(bell)
+      }
+      row.append(starFor(item))
       rows.append(row)
     }
     if (!rows.childElementCount)

@@ -36,6 +36,7 @@ struct State {
     package: Mutex<Option<updates::Package>>,
     release_lock: Mutex<()>,
     watch: AtomicBool,
+    slots: AtomicBool,
     installing: AtomicBool,
     started: AtomicBool,
     hidden: AtomicBool,
@@ -128,7 +129,8 @@ fn start(w: &Window) -> Result<()> {
                 let quiet = s.hidden.load(Ordering::Acquire) && s.pending.lock().unwrap().is_none();
                 thread::sleep(Duration::from_millis(if quiet { 10000 } else { 2500 }));
                 if let Ok(status) = game::game_status(&window.state::<State>()) {
-                    let idle = s.hidden.load(Ordering::Acquire)
+                    let idle = !s.slots.load(Ordering::Acquire)
+                        && s.hidden.load(Ordering::Acquire)
                         && status["game"] == ""
                         && status["pending"].is_null()
                         && !status["rageRunning"].as_bool().unwrap_or_default()

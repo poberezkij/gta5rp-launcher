@@ -65,6 +65,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             send(w, data)
         }
         "clearCache" => send(w, json!({"cacheBytes":crate::cache::manage(true)?})),
+        "watchSlots" | "stopSlots" => state.slots.store(cmd == "watchSlots", Ordering::Release),
         "watchReleases" | "stopReleases" => {
             state.watch.store(cmd == "watchReleases", Ordering::Release)
         }

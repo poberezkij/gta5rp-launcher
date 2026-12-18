@@ -46,7 +46,7 @@ export async function start() {
   post('ready')
   syncReleaseMonitor()
   setInterval(() => {
-    if (!state.inTray) post('refresh')
+    if (!state.inTray || storedArray('watchSlots').length) post('refresh')
   }, 120000)
 
   brand
