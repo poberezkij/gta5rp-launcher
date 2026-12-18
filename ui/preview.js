@@ -202,6 +202,19 @@ function runPreview() {
       periods[1].click()
       if (!periods[1].matches('.chosen[aria-pressed=true]') || periods[0].matches('.chosen'))
         throw Error('Incorrect chart period')
+      const chips = document.querySelectorAll('.compareServers button')
+      if (chips.length !== state.servers.length) throw Error('Compare choices')
+      if (chips.length >= 3) {
+        chips[1].click()
+        chips[2].click()
+        if (document.querySelectorAll('.compareServers button[aria-pressed=true]').length !== 3 ||
+            (chips[3] && !chips[3].disabled)) throw Error('Comparison limit')
+        periods[2].click()
+        if (state.servers[0].max && document.querySelectorAll('.weekdaySummary>div').length !== 7)
+          throw Error('Weekday stats')
+        chips[1].click()
+        chips[2].click()
+      }
       periods[0].click()
       const rect = plot.getBoundingClientRect()
       plot.dispatchEvent(new PointerEvent('pointermove', { clientX: rect.right - 19 }))

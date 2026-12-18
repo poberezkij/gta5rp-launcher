@@ -10,7 +10,8 @@ function paint(canvas, width, height, scale, series, colors, hint) {
   const ctx = canvas.getContext('2d')
   ctx.reset()
   ctx.scale(scale, scale)
-  const { points, start, end, ticks, peak, interval } = series
+  const { start, end, ticks, lines } = series
+  const peak = Math.max(...lines.map(line => line.peak || 0))
   const w = width - left - right, h = height - top - bottom
   const step = chartStep(peak)
   const x = t => left + w * ratio(t, start, end)
@@ -21,7 +22,7 @@ function paint(canvas, width, height, scale, series, colors, hint) {
   ctx.textAlign = 'right'
   for (let i = 0; i <= 4; i++) {
     const row = y(i * step)
-    if (points.length) ctx.fillText(num(i * step), left - 11, row + 4)
+    if (series.points.length) ctx.fillText(num(i * step), left - 11, row + 4)
     ctx.globalAlpha = .19
     ctx.beginPath()
     ctx.moveTo(left, row)
@@ -31,13 +32,21 @@ function paint(canvas, width, height, scale, series, colors, hint) {
   }
   ctx.textAlign = 'center'
   for (const tick of ticks) ctx.fillText(tick.label, x(tick.time), height - 4)
-  if (!points.length) return
+  for (const [index, line] of lines.entries()) {
+    if (!line.points.length) continue
+    const focused = hint ? chartHint(line, hint.cursor) : null
+    paintLine(ctx, line, x, y, h, line.color, focused, index, lines.length)
+  }
+}
 
+function paintLine(ctx, series, x, y, h, color, hint, index, count) {
+  const { points, interval } = series
+  ctx.globalAlpha = 1
   const gradient = ctx.createLinearGradient(0, top, 0, top + h)
-  gradient.addColorStop(0, colors.accent)
+  gradient.addColorStop(0, color)
   gradient.addColorStop(1, 'transparent')
-  ctx.setLineDash([])
-  ctx.strokeStyle = colors.accent
+  ctx.setLineDash([[], [8, 4], [2, 4]][index])
+  ctx.strokeStyle = color
   ctx.lineWidth = 2.5
   ctx.lineJoin = ctx.lineCap = 'round'
   // Limit tangents to the shallower slope. Flatten peaks without rounding off the readings.
@@ -65,14 +74,14 @@ function paint(canvas, width, height, scale, series, colors, hint) {
     path.lineTo(x(last.time), top + h)
     path.lineTo(x(first.time), top + h)
     ctx.fillStyle = gradient
-    ctx.globalAlpha = .32
+    ctx.globalAlpha = count === 1 ? .32 : .08
     ctx.fill(path)
     ctx.globalAlpha = 1
   }
   const point = hint ? hint.point : points.at(-1)
   if (!point) return
   const px = x(point.time), py = y(point.players)
-  if (hint) {
+  if (hint && !index) {
     ctx.beginPath()
     ctx.lineWidth = 1
     ctx.setLineDash([3, 4])
@@ -80,7 +89,7 @@ function paint(canvas, width, height, scale, series, colors, hint) {
     ctx.lineTo(px, top + h)
     ctx.stroke()
   }
-  ctx.fillStyle = colors.accent
+  ctx.fillStyle = color
   for (const radius of [10, 4]) {
     ctx.globalAlpha = radius === 10 ? .2 : 1
     ctx.beginPath()
@@ -97,11 +106,18 @@ export function populationPlot(caption) {
   let series, cursor, colors, frame = 0
   function draw() {
     if (!series || !canvas.clientWidth) return
-    const hint = cursor == null ? null : chartHint(series, cursor)
+    const hint = cursor == null ? null : { ...chartHint(series, cursor), cursor }
     const value = hint?.point ? num(hint.point.players) + ' онлайн' : hint?.note
     caption.replaceChildren()
     if (hint) {
-      caption.append(node('b', hint.label), node('span', [hint.time, value].filter(Boolean).join(' · ')))
+      caption.append(node('b', hint.label))
+      if (series.lines.length === 1) caption.append(node('span', [hint.time, value].filter(Boolean).join(' · ')))
+      else for (const line of series.lines) {
+        const sample = chartHint(line, cursor)
+        const label = node('span', line.name + ' · ' + (sample.point ? num(sample.point.players) : '—'))
+        label.style.borderLeft = '3px solid ' + line.color
+        caption.append(label)
+      }
     } else if (series.points.length) {
       caption.append(node('b', 'Онлайн'), node('span', 'Наведите на график или используйте стрелки'))
     }
@@ -130,7 +146,8 @@ export function populationPlot(caption) {
     cursor = points[Math.max(0, Math.min(points.length - 1, next))].time
     draw()
   }
-  function update(data) {
+  function update(lines) {
+    const data = { ...lines[0], lines, points: lines.find(line => line.points.length)?.points || [] }
     if (series?.period !== data.period || cursor < data.start || cursor > data.end) cursor = null
     series = data
     canvas.tabIndex = data.points.length ? 0 : -1
@@ -152,6 +169,13 @@ export function populationPlot(caption) {
     ctx.fillStyle = colors.hint
     ctx.font = '24px Inter, sans-serif'
     ctx.fillText(source + '   ·   ' + new Date(series.now).toLocaleString('ru'), 54, 710)
+    ctx.font = 'bold 20px Inter, sans-serif'
+    series.lines.forEach((line, i) => {
+      ctx.fillStyle = line.color
+      ctx.fillRect(54 + i * 410, 97, 30, 5)
+      ctx.fillStyle = colors.text
+      ctx.fillText(line.name, 94 + i * 410, 106)
+    })
     const chart = node('canvas')
     paint(chart, 746, 260, 2, series, colors)
     ctx.drawImage(chart, 54, 118)

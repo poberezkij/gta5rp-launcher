@@ -1,3 +1,4 @@
+import { recordPing } from './domain/serverInsights.js'
 import { afterLaunch } from './domain/preferences.js'
 import { recordUpdate } from './domain/updateHistory.js'
 import { refreshHistory } from './screens/serverHistory.js'
@@ -71,6 +72,8 @@ function receive(d) {
   if (d.ping) {
     state.measuredAt[d.ping] = Date.now()
     state.timings[d.ping] = d.ms
+    recordPing(d.ping, d.ms)
+    refreshHistory(d.ping)
     if (state.page === 'servers') displayLatency(d.ping)
     if (!state.pendingServer && !state.runningEdition) launchStatus()
     return

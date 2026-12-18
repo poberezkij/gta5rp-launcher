@@ -1,4 +1,6 @@
-import { historyButton } from './serverHistory.js'
+import { checkSlots, watchButton, watching } from './slotWatch.js'
+import { pingSummary } from '../domain/serverInsights.js'
+import { lastSuccess, historyButton } from './serverHistory.js'
 import { grip } from './reorder.js'
 import { storedArray } from '../core/storage.js'
 import { post } from '../core/bridge.js'
@@ -107,6 +109,7 @@ function pingFor(item) {
 }
 function setLatency(badge, item) {
   const value = pingFor(item)
+  badge.dataset.tip = pingSummary(item.id)
   badge.textContent = value == null ? '—' : value + ' мс'
   badge.style.color = value == null ? 'var(--hint)' : value < 70 ? 'var(--good)' : value < 140 ? 'var(--warn)' : 'var(--bad)'
   badge.dataset.measured = value == null ? '' : state.measuredAt[item.id]
@@ -116,33 +119,11 @@ export function displayLatency(id) {
   for (const badge of content.querySelectorAll('[data-latency]'))
     if (badge.dataset.latency === id) setLatency(badge, item)
 }
-const watched = new Set()
 export function collect(list) {
-  watched.clear()
-  for (const id of storedArray('watchSlots')) watched.add(id)
   try {
     localStorage.population = JSON.stringify(sample(storedArray('population'), list, Date.now()))
   } catch {}
-  const freed = []
-  for (const item of list)
-    if (watched.has(item.id) && free(item)) {
-      freed.push(item.id)
-      watched.delete(item.id)
-      const alert = {
-        title: item.name + ' · есть свободные места',
-        date: new Date().toISOString(),
-        id: 'slot-' + item.id + '-' + Date.now(),
-        server: item.id,
-      }
-      localStorage.slotAlerts = JSON.stringify([alert, ...storedArray('slotAlerts')].slice(0, 5))
-      toast(alert.title)
-    }
-  if (state.inTray && freed.length) post('slotsFree:' + freed.slice(0, 8).join(',')).finally(syncWatch)
-  else syncWatch()
-}
-function syncWatch() {
-  localStorage.watchSlots = JSON.stringify([...watched])
-  post(watched.size ? 'watchSlots' : 'stopSlots')
+  checkSlots(list)
 }
 export function probe() {
   if (!wantsPing() || state.inTray || state.page !== 'servers' || !state.servers.length ||
@@ -173,19 +154,6 @@ function occupancyCell(item, live, load) {
   return cell
 }
 
-function watchButton(item, draw) {
-  const active = watched.has(item.id)
-  const bell = button(active ? 'Жду место' : 'Мест нет', () => {
-    if (!watched.delete(item.id)) watched.add(item.id)
-    syncWatch()
-    draw()
-  }, 'watchServer')
-  bell.prepend(icon('bell'))
-  bell.setAttribute('aria-pressed', String(active))
-  bell.setAttribute('aria-label', active ? 'Отменить уведомление' : 'Мест нет · сообщить о свободном месте')
-  return bell
-}
-
 function trendCell(delta) {
   let label = '—'
   if (delta === 0) label = 'Без изменений'
@@ -204,14 +172,12 @@ function serverRow(item, selected, rows, draw, history) {
   pick.setAttribute('aria-pressed', String(selected))
   const name = node('span', '', 'serverName')
   name.append(serverBadge(item), node('strong', item.name))
-  const watch = watched.has(item.id) || load?.remaining === 0
-  const places = node('span', watch ? '' : load ? num(load.remaining) : '—', 'serverPlaces')
-  if (load && !watch) places.setAttribute('aria-label', 'Свободно мест ' + num(load.remaining))
+  const watch = watching(item.id) || !!load
+  const places = node('span', watch ? '' : '—', 'serverPlaces')
   pick.append(name, occupancyCell(item, live, load), places)
   if (history.changes.size) pick.append(trendCell(history.changes.get(item.id)))
   if (wantsPing()) {
     const latency = node('span', '', 'latency')
-    latency.dataset.tip = 'Время ответа сервера · ICMP'
     latency.dataset.latency = item.id
     setLatency(latency, item)
     pick.append(latency)
@@ -219,7 +185,7 @@ function serverRow(item, selected, rows, draw, history) {
   row.append(pick)
   if (order === 'favorites' && state.favorites.has(item.id) && state.favorites.size > 1)
     row.append(grip(item, row, rows))
-  if (watch) row.append(watchButton(item, draw))
+  if (watch) row.append(watchButton(item, draw, load))
   const actions = node('div', '', 'serverActions')
   actions.append(historyButton(item), starFor(item))
   row.append(actions)
@@ -233,8 +199,7 @@ function serverHeader() {
   refresh.setAttribute('aria-label', 'Обновить список серверов')
   const back = button('Назад', () => toggle(false))
   back.append(node('kbd', 'Esc'))
-  const status = node('span', state.offline ? 'Нет связи' : state.lastRefresh
-    ? 'Обновлено в ' + new Date(state.lastRefresh).toLocaleTimeString('ru') : 'Обновляем…')
+  const status = node('span', lastSuccess())
   head.append(node('h1', 'Выбор сервера'), status, refresh, back)
   return head
 }

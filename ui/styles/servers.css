@@ -163,3 +163,34 @@ body dialog:has(.populationPanel) {width:min(810px,91vw);padding:24px}
   .serverName {gap:5px}
   .serverTable .watchServer {font-size:0;gap:0;padding:8px}
 }
+
+.serverTable .watchServer.hasRoom:not([aria-pressed=true]):not(:hover){background:none;color:var(--text)}
+.serverTable .watchServer.hasRoom:not([aria-pressed=true]):not(:hover) i{color:var(--hint)}
+#body .slotEditor label,.slotActions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#body .slotEditor label{margin:18px 0 8px;font-weight:600}
+#body .slotEditor input{width:105px;border:1px solid var(--line);border-radius:var(--control-radius);background:var(--tile);color:var(--text);font:inherit;padding:9px}
+#body .slotEditor small{color:var(--warn)}
+#body .slotActions{justify-content:flex-end;margin-top:18px}
+#body .slotActions button{width:auto;padding:10px 16px}
+#body .slotSave{background:var(--accent);color:var(--on-accent,#111)}
+.compareServers{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 14px}
+#body .compareServers button{display:inline-flex;align-items:center;width:auto;border:1px solid var(--line);border-radius:var(--control-radius);min-height:28px;padding:4px 8px;gap:5px;background:none;color:var(--hint);font-size:11px}
+#body .compareServers button[aria-pressed=true],#body .compareServers button:hover:not(:disabled){background:var(--tile);color:var(--text);opacity:1}
+#body .compareServers button i{width:8px;height:8px;border-radius:50%;border:1px solid var(--line)}
+#body .compareServers button:disabled{cursor:default}
+.weekdaySummary{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
+.weekdaySummary>span{grid-column:1/-1}
+.weekdaySummary>div{background:var(--tile);border-radius:var(--control-radius);padding:7px 4px 0;text-align:center;overflow:hidden}
+.weekdaySummary b{display:block;color:var(--text);margin:4px auto 6px}
+.weekdaySummary>div:after{content:'';display:block;height:3px;background:var(--accent);width:var(--level);border-radius:4px}
+.populationCaption,.populationFoot{flex-wrap:wrap}
+.populationCaption span{padding-left:6px}
+.populationPanel .populationFoot{margin-top:11px;padding-top:10px}
+@container(max-width:590px){.serverTable .watchServer.hasRoom{font-size:11px;padding:6px;gap:3px}}
+@media(max-height:900px){
+  body dialog:has(.populationPanel){max-height:94vh;padding:18px 22px}
+  .populationControls,.compareServers{margin-bottom:10px}
+  .populationPanel:has(.weekdaySummary:not([hidden])) .populationPlot{height:clamp(140px,23vh,212px)}
+  .populationCaption,.populationPanel .populationFoot,.weekdaySummary{margin-top:9px}
+  .populationMetrics>div{padding:9px 13px}
+}

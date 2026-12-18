@@ -1,0 +1,27 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { recordPing, pingStats, reached, weekdays } from '../ui/domain/serverInsights.js'
+
+test('ICMP aggregates only valid replies, separately per server and only the latest 20', () => {
+  for (const ms of [null, -1, NaN, undefined]) recordPing('a', ms)
+  assert.equal(pingStats('a'), null)
+  for (let ms = 1; ms <= 21; ms++) recordPing('a', ms)
+  assert.deepEqual(pingStats('a'), { low:2, high:21, mean:12, count:20 })
+  assert.equal(pingStats('b'), null)
+})
+
+test('Slot checks wait for the full group and skip offline or overfull servers', () => {
+  const item = { online:true, players:96, max:100 }
+  assert.ok(reached(item, 4))
+  assert.ok(!reached(item, 5))
+  assert.ok(!reached({ ...item, online:false }, 1))
+  assert.ok(!reached({ ...item, players:101 }, 1))
+  assert.ok(!reached(item, 0))
+  assert.ok(!reached(item, undefined))
+})
+
+test('Weekday averages start on Monday and weight calendar days equally', () => {
+  const rows = [[1,20],[1,40],[8,70],[7,0]].map(([d, players]) => ({time:+new Date(2024,0,d,12),players}))
+  assert.deepEqual(weekdays(rows,100), [50,null,null,null,null,null,0])
+  assert.deepEqual(weekdays(rows,0), Array(7).fill(null))
+})
