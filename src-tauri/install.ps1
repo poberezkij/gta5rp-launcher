@@ -56,8 +56,8 @@ if ($interactive) {
    </StackPanel>
    <Border CornerRadius="8" Padding="13" Background="#202126" Margin="0,4,0,14"><TextBlock Name="PathText" TextWrapping="Wrap" Foreground="#D1D2D5" FontSize="13"/></Border>
    <CheckBox Name="Desktop" Foreground="#F1F1F3" FontSize="14" VerticalContentAlignment="Center"> Создать ярлык на рабочем столе</CheckBox>
-   <CheckBox Name="Agree" Foreground="#F6F6F8" FontSize="14" VerticalContentAlignment="Center" Margin="0,12,0,0"> Я принимаю пользовательское соглашение</CheckBox>
-   <TextBlock Margin="20,5,0,0" FontSize="12" Foreground="#B9BCC7">Отправка отчётов в Sentry требует отдельного согласия.</TextBlock>
+   <CheckBox Name="Agree" IsChecked="True" Foreground="#F6F6F8" FontSize="14" VerticalContentAlignment="Center" Margin="0,12,0,0"> Я принимаю пользовательское соглашение</CheckBox>
+   <TextBlock Margin="20,5,0,0" FontSize="12" Foreground="#B9BCC7">При первом запуске вы сможете выбрать, отправлять ли отчёты в Sentry.</TextBlock>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
     <Button Name="Cancel" IsCancel="True" Background="#25262B" Foreground="White" Margin="0,0,10,0">Отмена</Button>
     <Button Name="Install" IsEnabled="{Binding IsChecked, ElementName=Agree}" IsDefault="True" Background="#FF8A36" FontWeight="SemiBold" Foreground="#18110C">Установить и запустить</Button>

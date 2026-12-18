@@ -22,12 +22,16 @@ async function legalShot(name) {
 export async function checkWelcome(panel) {
   const check = panel.querySelector('input')
   const go = panel.querySelector('.legalPrimary')
-  if (check.checked || !go.disabled) throw Error('Agreement must require a choice')
+  if (!check.checked || go.disabled || !panel.open) throw Error('Default agreement controls')
   const invoke = window.__TAURI__.core.invoke
   if (await invoke('agreement', { action: 'status' })) throw Error('Unexpected agreement on preview')
   const refused = await invoke('dispatch', { message: 'watchReleases' }).then(() => false, () => true)
   if (!refused) throw Error('Release monitor started before acceptance')
   await legalShot('welcome')
+  check.click()
+  if (!go.disabled || panel.querySelector('.legalPlain').disabled) throw Error('Cannot decline terms')
+  go.click()
+  if (await invoke('agreement', { action: 'status' })) throw Error('Unchecked agreement was accepted')
   panel.querySelector('.legalLinks button').click()
   const reader = document.querySelector('.legalReader')
   for (const tab of reader.querySelectorAll('.legalTabs button')) {
@@ -45,6 +49,18 @@ export async function checkWelcome(panel) {
   check.click()
   if (go.disabled) throw Error('Missing agreement action')
   go.click()
+}
+
+export async function checkReportOffer(panel) {
+  const confirm = panel.querySelector('.legalPrimary')
+  const decline = panel.querySelector('.legalPlain')
+  const toggle = panel.querySelector('input[role=switch]')
+  if (!toggle?.checked || confirm.disabled || decline.disabled || !panel.open ||
+      document.querySelector('.legalWelcome[open]')) throw Error('Invalid reporting step')
+  await legalShot('reports')
+  toggle.click()
+  if (!confirm.disabled || decline.disabled) throw Error('Reporting opt-out unavailable')
+  decline.click()
 }
 
 // Force a scrollbar transition at narrow and wide reading widths.
@@ -116,8 +132,8 @@ function runPreview() {
     }
     askReporting()
     const reports = document.querySelector('.legalReports')
-    if (!reports.querySelector('.legalPrimary').disabled || state.reporting) throw Error('Sentry opt-in')
-    await legalShot('reports')
+    if (!reports.querySelector('input[role=switch]').checked || state.reporting !== false)
+      throw Error('Sentry changed before confirmation')
     reports.querySelector('.legalPlain').click()
     delete localStorage.directNoticeV1
     confirmDirect(() => { throw Error('Unexpected game launch') })

@@ -1,6 +1,6 @@
 /* The first-run dialog is displayed before the saved theme is applied. */
-body:has(.legalWelcome[open]) #intro{visibility:hidden}
-body:has(.legalWelcome[open]) dialog.legalPanel{--radius:14px}
+body.choosingTerms #intro{visibility:hidden}
+body:has(.legalFirst[open]) dialog.legalPanel{--radius:14px}
 body .legalPanel .legalHeading:focus{outline:none}
 body dialog.legalPanel{
   --paper:var(--surface,#191b20);--rule:var(--line,#30333a);--note:var(--hint,#b8bec9);
@@ -11,8 +11,8 @@ body dialog.legalPanel{
   box-shadow:0 24px 76px #0005;overscroll-behavior:contain
 }
 body.light dialog.legalPanel,.light .privacyStrip{--mark:color-mix(in srgb,var(--accent) 52%,#121212)}
-body dialog.legalWelcome::backdrop{background:radial-gradient(ellipse at 50% 20%,#201c1a,#0e0f12 70%)}
-body dialog.legalPanel:not(.legalWelcome)::backdrop{background:#05060ac2}
+body dialog.legalFirst::backdrop{background:radial-gradient(ellipse at 50% 20%,#201c1a,#0e0f12 70%)}
+body dialog.legalPanel:not(.legalFirst)::backdrop{background:#05060ac2}
 .legalHeading,.legalPoint,.legalChoice,.legalActions,.legalLinks,.legalTabs,.privacyStrip,.privacyStrip>span{display:flex;align-items:center}
 .legalHeading{gap:15px;-webkit-app-region:no-drag}
 .legalHeading>i{background:color-mix(in srgb,var(--action) 12%,transparent);color:var(--mark);border-radius:13px;width:50px;height:50px;justify-content:center;flex:none}
@@ -36,7 +36,11 @@ body .legalPanel .legalChoice input[type=checkbox]{flex:none;appearance:none;mar
 body .legalPanel .legalChoice input:checked{background:var(--action);border-color:var(--action)}
 body .legalPanel .legalChoice input:after{content:none}
 body .legalPanel .legalChoice input:checked:after{content:"";width:9px;height:5px;background:none;border:solid var(--ink,#18120d);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg);position:static;border-radius:0}
+.legalToggle{border-top:1px solid var(--rule);min-height:0;padding:17px 0 0;flex-direction:row-reverse;cursor:pointer;font-size:13px;font-weight:650}
+.legalToggle input[type=checkbox]{margin:0}
+.legalToggle input:focus-visible,.legalChoice input:focus-visible{outline:2px solid var(--mark);outline-offset:3px}
 .legalActions{margin-top:22px;gap:9px;justify-content:flex-end;flex-wrap:wrap}
+body .legalReports:has(.legalToggle input:not(:checked)) .legalPlain{background:var(--action);color:var(--ink,#1d1209);border-color:transparent}
 body .legalActions .legalLink{margin-right:auto}
 body .legalPanel button.legalPrimary,body .legalPanel button.legalPlain{font-size:13px;font-weight:700;min-height:41px;padding:0 17px}
 body .legalPanel .legalPrimary{color:var(--ink,#1d1209);background:var(--action)}

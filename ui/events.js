@@ -30,6 +30,7 @@ function receive(d) {
     state.reporting = d.reporting
     if (!d.reporting) state.reportsPending = 0
     if (!d.version) {
+      if (!state.version) return
       if (state.page === 'settings') render()
       toast(d.reporting ? 'Диагностика Sentry включена' : 'Отправка отключена. Очередь очищена.')
       return

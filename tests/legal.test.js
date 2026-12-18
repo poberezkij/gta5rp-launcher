@@ -22,6 +22,24 @@ test('Imported preferences cannot consent to diagnostics, terms or registry chan
   assert.deepEqual(settingKeys.filter((key) => /agreement|consent|terms|directNotice|report|sentry/i.test(key)), [])
 })
 
+test('A dismissed diagnostic offer stays closed after restart and never enables reports', async () => {
+  const calls = []
+  const before = { window: globalThis.window, document: globalThis.document, localStorage: globalThis.localStorage }
+  try {
+    globalThis.document = { body: { classList: { add() {}, remove() {} } }, querySelector() {}, getElementById() {} }
+    globalThis.window = { __TAURI__: { core: { invoke: async (cmd, params) => {
+      calls.push([cmd, params.action])
+      return true
+    } } } }
+    globalThis.localStorage = { reportOfferV3: 'dismissed' }
+    const { welcome } = await import('../ui/screens/legal.js')
+    await welcome()
+    assert.deepEqual(calls, [['agreement', 'status']])
+  } finally {
+    Object.assign(globalThis, before)
+  }
+})
+
 test('Windows notices include embedded components and versioned crate archives from the lock file', () => {
   const notices = text('ui/legal/licenses.txt')
   for (const component of ['WebView2Loader.dll', 'Inter', 'Simple Icons', 'Lucide', 'Feather'])

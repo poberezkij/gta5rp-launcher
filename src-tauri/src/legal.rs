@@ -58,11 +58,11 @@ pub fn agreement(window: Window, action: String) -> Result<bool, String> {
     if action == "status" {
         return Ok(accepted);
     }
-    if accepted {
-        return Err("Неожиданный запрос соглашения".into());
+    if action == "offerReports" && accepted {
+        return Ok(!crate::reporting::enabled() && !std::env::args().any(|arg| arg == "--tray"));
     }
     match action.as_str() {
-        "shown" => {
+        "shown" if !state.started.load(Ordering::Acquire) => {
             if !preview() {
                 window.show().map_err(|e| e.to_string())?;
                 let _ = window.set_focus();
@@ -71,7 +71,7 @@ pub fn agreement(window: Window, action: String) -> Result<bool, String> {
             state.rendered.store(true, Ordering::Release);
             updates::signal();
         }
-        "accept" if state.rendered.load(Ordering::Acquire) => {
+        "accept" if !accepted && state.rendered.load(Ordering::Acquire) => {
             if !preview() {
                 record(&location(), TERMS).map_err(|_| {
                     "Не удалось сохранить выбор. Проверьте доступ к локальным данным."

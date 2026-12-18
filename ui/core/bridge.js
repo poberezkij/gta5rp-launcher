@@ -12,7 +12,8 @@ async function connect(handler) {
     try {
       const values = JSON.parse(decodeURIComponent(location.hash.slice(10)))
       for (const [key, value] of Object.entries(values)) {
-        if (key !== 'directNoticeV1' && typeof value === 'string' && localStorage.getItem(key) === null)
+        if (key !== 'directNoticeV1' && key !== 'reportOfferV3' &&
+            typeof value === 'string' && localStorage.getItem(key) === null)
           localStorage.setItem(key, value)
       }
       localStorage.setItem('orbitImported', '1')

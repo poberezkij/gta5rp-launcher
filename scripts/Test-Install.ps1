@@ -19,12 +19,16 @@ $exercise = @'
         try { $encoder.Save($stream) } finally { $stream.Dispose() }
     }
     Save-SetupView 'setup'
-    if ($window.FindName('Agree').IsChecked -or $window.FindName('Install').IsEnabled) { throw 'default consent' }
+    if (!$window.FindName('Agree').IsChecked -or !$window.FindName('Install').IsEnabled) { throw 'default agreement' }
+    $window.FindName('Agree').IsChecked=$false
+    $window.FindName('Install').GetBindingExpression([Windows.UIElement]::IsEnabledProperty).UpdateTarget()
+    if ($window.FindName('Install').IsEnabled -or !$window.FindName('Cancel').IsEnabled) { throw 'agreement declined' }
     foreach ($section in 'Terms','Rights','Privacy') {
         $window.FindName($section).RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
         if ($window.FindName('DocText').Text.Length -lt 500) { throw 'missing document' }
         $window.FindName('Back').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
     }
+    if ($window.FindName('Agree').IsChecked) { throw 'document reader reset the checkbox' }
     $window.FindName("Desktop").IsChecked=$true
     $window.FindName("Agree").IsChecked=$true
     $window.FindName('Install').GetBindingExpression([Windows.UIElement]::IsEnabledProperty).UpdateTarget()

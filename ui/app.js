@@ -56,7 +56,7 @@ function recoveryNotice(repaired) {
 export async function start() {
   bindNavigation({ navigate, render })
   if (!(await connect(receive))) return
-  await welcome(window.orbitPreview ? (await import('./preview.js')).checkWelcome : null)
+  await welcome(window.orbitPreview ? await import('./preview.js') : null)
   const repaired = repairPreferences(localStorage)
   if (localStorage.lastServer) localStorage.server = localStorage.lastServer
   state.favorites = new Set(storedArray('favorites'))
