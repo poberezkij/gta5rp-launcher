@@ -13,7 +13,7 @@ body:not(.still) .dots.timed .current{position:relative}
 body:not(.still) .dots.timed .current:before{background:#ffffff52}
 body:not(.still) .dots.timed .current:after{content:'';position:absolute;inset:10px 0;background:white;transform-origin:left;border-radius:4px;animation:bannerTime 11s linear forwards}
 body:not(.still):is(.backgrounded,.asleep,.playing,:has(dialog[open])) .dots.timed .current:after,
-body:not(.still) .headline:is(:hover,:focus-within) .dots.timed .current:after{animation-play-state:paused}
+body:not(.still) .headline:is(:hover,:focus-visible,:has(:focus-visible)) .dots.timed .current:after{animation-play-state:paused}
 @keyframes bannerTime{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .waiting{background:linear-gradient(105deg,var(--surface) 35%,color-mix(in srgb,var(--text) 7%,var(--surface)),var(--surface) 65%) 100% 0/260% 100%;border-radius:var(--radius)}
 p.waiting{padding:var(--gutter);min-height:92px;color:var(--hint)}
@@ -64,3 +64,21 @@ body:not(.still,.asleep) #play[data-phase="pending"] i{animation:launchSpin 1.4s
 .serviceRow[data-ok=true] small{color:var(--good)}
 .serviceRow[data-ok=false] small{color:var(--bad)}
 @media(max-width:850px){#waitActions button{padding:0 6px}#waitActions #focusRage{display:none}}
+
+.headline[tabindex]{touch-action:pan-y;cursor:grab}
+.headline[tabindex]:active{cursor:grabbing}
+.headline[tabindex] img{-webkit-user-drag:none;pointer-events:none}
+.headline[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+#serverTime{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--hint);white-space:nowrap}
+#serverTime.lost{color:var(--warn)}
+.summary .line{gap:7px}
+.tools .availableSlots,.tools #favorites{gap:7px;white-space:nowrap}
+.tools .availableSlots svg{width:15px;height:15px}
+.tools button[aria-pressed=true]:is(.availableSlots,#favorites){background:color-mix(in srgb,var(--accent) 12%,var(--tile));color:var(--accentText)}
+.serverEmpty,.storyStatus{display:flex;align-items:center;gap:10px;padding:12px 16px;color:var(--hint);background:var(--tile);border-radius:var(--radius);font-size:13px;flex-wrap:wrap}
+.serverEmpty button,.storyStatus button{gap:7px;color:var(--accentText);margin-left:auto;padding:6px}
+#noticeTray .noticeFilter{display:flex;flex:none;gap:6px;padding:12px 18px 0}
+#noticeTray .noticeFilter button{border-radius:min(var(--radius),8px);padding:7px 10px;color:var(--hint);font-size:12px;font-weight:600}
+#noticeTray .noticeFilter button:hover{background:var(--tile)}
+#noticeTray .noticeFilter button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--tile));color:var(--accentText)}
+.noticeEmpty{text-align:center;padding:26px 8px;color:var(--hint)}

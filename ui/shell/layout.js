@@ -27,6 +27,7 @@ function navigate(value) {
   state.choosing = value === 'servers'
   state.serverFilter = ''
   state.favoritesOnly = false
+  state.slotsOnly = false
   render()
   content.scrollTop = positions.get(value) || 0
   animatePage()
@@ -46,6 +47,8 @@ function navigate(value) {
 let sidebarKey
 function render(chromeOnly = false) {
   CSS.highlights?.delete('match')
+  const search = document.activeElement.matches('.tools input[type=search]') ? document.activeElement : null
+  const range = search && [search.selectionStart, search.selectionEnd]
   const restoreFocus = document.activeElement.matches('.subnav input')
   const cursor = restoreFocus ? document.activeElement.selectionStart : 0
   noticeCount()
@@ -55,6 +58,11 @@ function render(chromeOnly = false) {
   if (s) $('select').prepend(serverBadge(s))
   launchStatus()
   $('status').classList.toggle('on', !!s && !state.offline)
+  const time = $('serverTime')
+  const checkedAt = state.lastRefresh && new Date(state.lastRefresh).toLocaleTimeString('ru')
+  time.textContent = state.offline ? 'Нет связи' : checkedAt || ''
+  time.classList.toggle('lost', state.offline)
+  time.dataset.tip = checkedAt ? 'Последние данные в ' + checkedAt : 'Ожидание данных'
   const oldCount = $('status').textContent
   $('status').textContent = state.offline
     ? 'Данные недоступны'
@@ -162,7 +170,16 @@ function render(chromeOnly = false) {
     content.scrollTop = scroll
     return
   }
-  if (state.choosing) return showServers()
+  if (state.choosing) {
+    showServers()
+    if (search) {
+      const field = content.querySelector('.tools input')
+      field.focus({ preventScroll: true })
+      field.setSelectionRange(...range)
+      content.scrollTop = scroll
+    }
+    return
+  }
   if (state.page === 'home') return homepage()
   showNews()
 }

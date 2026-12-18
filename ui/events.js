@@ -129,7 +129,7 @@ function receive(d) {
   }
   if ('articleId' in d) {
     state.excerpts[d.articleId] = d.lines
-    receiveArticle(d.articleId, d.video)
+    receiveArticle(d.articleId, d.video, d.savedStory)
     const p = $('excerpt' + d.articleId)
     if (p) fillGame(p, d.articleId)
     return
@@ -265,10 +265,15 @@ function receive(d) {
     if (dialog.open && $('title').textContent === 'Настройки') settings()
   }
   if (d.list || d.offline) {
-    state.lastRefresh = Date.now()
     state.offline = !!d.offline
-    if (state.offline) journal('Сеть', 'Список серверов недоступен')
+    if (state.offline) {
+      $('refresh').dataset.tip = 'Повторить запрос списка серверов'
+      state.timings = {}
+      state.measuredAt = {}
+      journal('Сеть', 'Список серверов недоступен')
+    }
     if (d.list) {
+      state.lastRefresh = Date.now()
       $('refresh').dataset.tip =
         'Обновить серверы · данные на ' + new Date(state.lastRefresh).toLocaleTimeString('ru')
       collect(d.list)

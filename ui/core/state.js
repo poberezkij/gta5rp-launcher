@@ -6,6 +6,7 @@ export const state = {
   settingsQuery: '',
   serverFilter: '',
   favoritesOnly: false,
+  slotsOnly: false,
   inTray: false,
 
   // Game library, machine and connection

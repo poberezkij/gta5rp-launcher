@@ -111,14 +111,42 @@ pub fn load(key: &str, state: &State) -> Option<Value> {
         json!({(key): rows,"cached":time::OffsetDateTime::from(modified).format(&time::format_description::well_known::Rfc3339).ok()?}),
     )
 }
-fn prune(dir: &Path) {
+const ARTICLE_LIMIT: u64 = 256 * 1024;
+fn article_file(url: &str) -> PathBuf {
+    root().join(format!("{:x}.article", Sha256::digest(url.as_bytes())))
+}
+pub fn save_article(url: &str, lines: &[String]) {
+    if lines.is_empty() || lines.len() > 300 {
+        return;
+    }
+    if let Ok(bytes) = serde_json::to_vec(lines) {
+        if bytes.len() as u64 <= ARTICLE_LIMIT && put(&article_file(url), &bytes).is_ok() {
+            prune(&root(), "article", 4 * MB);
+        }
+    }
+}
+fn decode_article(file: impl Read) -> Option<Vec<String>> {
+    let lines: Vec<String> = serde_json::from_slice(&bounded(file, ARTICLE_LIMIT).ok()?).ok()?;
+    (!lines.is_empty() && lines.len() <= 300).then_some(lines)
+}
+pub fn saved_article(url: &str) -> Option<Vec<String>> {
+    decode_article(fs::File::open(article_file(url)).ok()?)
+}
+fn cache_file(path: &Path, extension: &str) -> bool {
+    path.extension().is_some_and(|ext| ext == extension)
+        && path
+            .file_stem()
+            .and_then(|x| x.to_str())
+            .is_some_and(|id| id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit()))
+}
+fn prune(dir: &Path, extension: &str, limit: u64) {
     let mut files: Vec<_> = fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|f| {
             let path = f.path();
-            if path.extension()? != "img" {
+            if !cache_file(&path, extension) || !f.file_type().ok()?.is_file() {
                 return None;
             }
             let meta = f.metadata().ok()?;
@@ -129,7 +157,7 @@ fn prune(dir: &Path) {
     let mut total = 0;
     for (_, size, path) in files {
         total += size;
-        if total > 32 * MB {
+        if total > limit {
             let _ = fs::remove_file(path);
         }
     }
@@ -158,7 +186,7 @@ fn picture(url: &str) -> Result<Vec<u8>> {
             || bytes.get(4..12) == Some(b"ftypavif")
     );
     if put(&file, &bytes).is_ok() {
-        prune(&root());
+        prune(&root(), "img", 32 * MB);
     }
     Ok(bytes)
 }
@@ -222,9 +250,8 @@ pub fn manage(clear: bool) -> Result<u64> {
         let name = file.file_name();
         let name = name.to_string_lossy();
         if matches!(name.as_ref(), "patches.json" | "project.json")
-            || name
-                .strip_suffix(".img")
-                .is_some_and(|id| id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit()))
+            || cache_file(&path, "img")
+            || cache_file(&path, "article")
         {
             if clear {
                 fs::remove_file(path)?
@@ -243,6 +270,21 @@ mod tests {
     fn limits() {
         assert!(bounded(&b"abc"[..], 2).is_err());
         assert!(bounded(&b"abc"[..], 3).is_ok())
+    }
+    #[test]
+    fn cached_story_is_plain_text_and_bounded() {
+        let bytes = br#"["A","B"]"#;
+        assert_eq!(decode_article(&bytes[..]).unwrap(), vec!["A", "B"]);
+        for invalid in ["[]", "[null]", r#"{"video":"abc"}"#] {
+            assert!(decode_article(invalid.as_bytes()).is_none());
+        }
+        let oversized = format!(r#"["{}"]"#, "x".repeat(ARTICLE_LIMIT as usize));
+        assert!(decode_article(oversized.as_bytes()).is_none());
+        assert!(!cache_file(Path::new("other.article"), "article"));
+        assert!(cache_file(
+            Path::new(&format!("{}.article", "a".repeat(64))),
+            "article"
+        ));
     }
     #[test]
     fn links() {

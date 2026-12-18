@@ -111,7 +111,7 @@ export function collect(list) {
       const alert = {
         title: item.name + ' · есть свободные места',
         date: new Date().toISOString(),
-        id: 'slot-' + Date.now(),
+        id: 'slot-' + item.id + '-' + Date.now(),
         server: item.id,
       }
       localStorage.slotAlerts = JSON.stringify([alert, ...storedArray('slotAlerts')].slice(0, 5))
@@ -137,6 +137,7 @@ function showServers() {
     rows = node('div')
   input.type = 'search'
   input.placeholder = 'Поиск сервера'
+  input.setAttribute('aria-label', input.placeholder)
   input.value = state.serverFilter
   input.oninput = () => {
     state.serverFilter = input.value
@@ -147,19 +148,28 @@ function showServers() {
     () => {
       state.favoritesOnly = !state.favoritesOnly
       favorites.classList.toggle('active', state.favoritesOnly)
+      favorites.setAttribute('aria-pressed', String(state.favoritesOnly))
       draw()
     },
     state.favoritesOnly ? 'active' : '',
   )
   favorites.prepend(icon('star'))
   favorites.id = 'favorites'
+  favorites.setAttribute('aria-pressed', String(state.favoritesOnly))
+  const slots = button('Есть места', () => {
+    state.slotsOnly = !state.slotsOnly
+    slots.setAttribute('aria-pressed', String(state.slotsOnly))
+    draw()
+  }, 'availableSlots')
+  slots.prepend(icon('circle-check'))
+  slots.setAttribute('aria-pressed', String(state.slotsOnly))
   const sort = segments({ favorites: '★', online: 'Онлайн', ping: 'Пинг' }, order, (key) => {
     order = key
     render()
   })
   sort.firstChild.setAttribute('aria-label', 'Избранные сверху')
   if (order === 'ping') probe()
-  tools.append(input, sort, favorites)
+  tools.append(input, sort, slots, favorites)
   const samples = storedArray('population')
   const now = Date.now()
   content.append(
@@ -179,6 +189,7 @@ function showServers() {
           : favoriteOrder(a, b),
     )) {
       if (
+        (state.slotsOnly && (state.offline || !free(item))) ||
         (state.favoritesOnly && !state.favorites.has(item.id)) ||
         !item.name.toLowerCase().includes(state.serverFilter.trim().toLowerCase())
       )
@@ -213,12 +224,13 @@ function showServers() {
       )
       if (item.online && !state.offline && pct >= 80)
         status.style.color = pct >= 95 ? 'var(--bad)' : 'var(--warn)'
-      status.dataset.tip = populationSummary(samples, item.id, now)
+      const remaining = free(item) && !state.offline ? 'Свободно мест: ' + num(item.max - item.players) + ' · ' : ''
+      status.dataset.tip = remaining + populationSummary(samples, item.id, now)
       pick.append(bars, status)
       if (order === 'ping') {
         const latency = node(
           'span',
-          state.timings[item.id] == null ? '—' : state.timings[item.id] + ' мс',
+          state.offline || !item.online || state.timings[item.id] == null ? '—' : state.timings[item.id] + ' мс',
           'latency',
         )
         latency.dataset.tip = 'ICMP · время ответа узла'
@@ -246,8 +258,18 @@ function showServers() {
       row.append(starFor(item))
       rows.append(row)
     }
-    if (!rows.childElementCount)
-      rows.append(node('p', state.servers.length ? 'Нет подходящих серверов' : 'Список недоступен'))
+    if (!rows.childElementCount) {
+      const unavailable = !state.servers.length || (state.offline && state.slotsOnly)
+      const empty = node('div', '', 'serverEmpty')
+      empty.append(node('span', unavailable ? 'Нет свежих данных о серверах' : 'Нет подходящих серверов'))
+      empty.append(unavailable ? button('Повторить', () => post('refresh')) : button('Сбросить фильтры', () => {
+        state.serverFilter = ''
+        state.slotsOnly = state.favoritesOnly = false
+        render()
+        content.querySelector('.tools input').focus()
+      }))
+      rows.append(empty)
+    }
   }
   draw()
 }

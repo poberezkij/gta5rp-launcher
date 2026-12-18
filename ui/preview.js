@@ -7,9 +7,9 @@ import { checkUpdates, showRelease } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
 import { state } from './core/state.js'
 import { $, brand, content, icon } from './core/dom.js'
-import { navigate, pages } from './core/navigation.js'
+import { navigate, pages, render } from './core/navigation.js'
 import { pageSize } from './screens/updates.js'
-import { switchSlide, stopPlayback } from './screens/news.js'
+import { receiveArticle, switchSlide, stopPlayback } from './screens/news.js'
 import { diagnostics, showJournal, showServices, observeService } from './screens/diagnostics.js'
 import { storedArray } from './core/storage.js'
 
@@ -113,7 +113,7 @@ function runPreview() {
       const elapsed = Math.round((performance.now() - start) / 1000)
       navigate(['home', 'profile', 'servers', 'updates'][Math.floor(elapsed / 5) % 4])
       samples.push([elapsed, document.querySelectorAll('*').length, performance.memory?.usedJSHeapSize])
-      if (elapsed >= 3600) {
+      if (elapsed >= (window.shortSoak ? 300 : 3600)) {
         clearInterval(loop)
         window.__TAURI__.core.invoke('report', { data: { samples } })
       }
@@ -152,6 +152,24 @@ function runPreview() {
     navigate('servers')
     if (!state.offline && content.querySelectorAll('.spark span').length !== 24 * state.servers.length)
       throw Error('Server history')
+    const slots = content.querySelector('.availableSlots')
+    slots.click()
+    const expected = state.offline ? 0 : state.servers.filter((s) => s.online && s.players < s.max).length
+    if (content.querySelectorAll('.row').length !== expected) throw Error('Free slot filter')
+    slots.click()
+    const field = content.querySelector('.tools input')
+    field.value = 'xxxxx'
+    field.dispatchEvent(new Event('input'))
+    if (state.servers.length) {
+      field.focus()
+      field.setSelectionRange(1, 3)
+      render()
+      const current = content.querySelector('.tools input')
+      if (current.value !== 'xxxxx' || current.selectionStart !== 1 || current.selectionEnd !== 3)
+        throw Error('Search selection lost on refresh')
+      content.querySelector('.serverEmpty button').click()
+      if (state.serverFilter || state.slotsOnly || state.favoritesOnly) throw Error('Filter reset')
+    }
     content.querySelector('.tools .segments button:nth-child(2)').click()
     const online = [...content.querySelectorAll('.row small')]
       .map((el) => Number(el.textContent.split(' / ')[0].replace(/\s/g, '')))
@@ -241,13 +259,24 @@ function runPreview() {
       await new Promise((resolve) => setTimeout(resolve, 240))
     }
     navigate('home')
-    if ((state.projectNews?.length || state.news.length) > 1) switchSlide(1)
+    if ((state.projectNews?.length || state.news.length) > 1) {
+      const banner = content.querySelector('.headline')
+      const count = banner.querySelectorAll('.dots button').length
+      const start = state.slide
+      for (const [key, expected] of [['ArrowLeft', (start + count - 1) % count], ['ArrowRight', start]]) {
+        banner.dispatchEvent(new KeyboardEvent('keydown', { key }))
+        if (Number(banner.dataset.requested ?? state.slide) !== expected)
+          throw Error('Wrong banner after rapid keyboard navigation')
+      }
+      switchSlide(1)
+    }
     await new Promise((resolve) => setTimeout(resolve, 700))
     let serverSwitches = 0
     const hero = content.querySelector('.headline')
     const quick = [...$('short').children]
     const start = quick.find((el) => el.classList.contains('selected'))
-    if (start && quick.length > 1 && !state.pendingServer) {
+    function checkServerSwitches() {
+      if (!start || quick.length < 2 || state.pendingServer) return
       const before = hero.getBoundingClientRect()
       const slide = hero.querySelector('.current')
       const timer = slide?.getAnimations({ subtree: true })[0]
@@ -261,6 +290,8 @@ function runPreview() {
           content.getAnimations().length ||
           before.x !== after.x ||
           before.y !== after.y ||
+          before.width !== after.width ||
+          before.height !== after.height ||
           slide !== hero.querySelector('.current') ||
           timer !== slide?.getAnimations({ subtree: true })[0]
         )
@@ -298,6 +329,7 @@ function runPreview() {
       await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + scale })
       await new Promise((resolve) => setTimeout(resolve, 140))
       widths.push(innerWidth)
+      checkServerSwitches()
       if (links.some((b) => b.scrollWidth > b.clientWidth + 1))
         throw Error('Sidebar link overflow at ' + scale)
       for (const id of ['play', 'select', 'notices']) {
@@ -361,6 +393,10 @@ function runPreview() {
     await previewRelease('release')
     $('notices').click()
     await capture('notifications')
+    const unread = $('noticeTray').querySelector('[data-notice=unread]')
+    unread.click()
+    if ($('noticeTray').querySelector('.notice:not(.unread)')) throw Error('Unread filter leaked read notices')
+    $('noticeTray').querySelector('[data-notice=all]').click()
     $('notices').click()
     navigate('news')
     for (let i = 0; i < 35 && !content.querySelector('.newsStory p:not(:only-of-type)'); i++)
@@ -379,6 +415,14 @@ function runPreview() {
       if (content.querySelector('.newsStory iframe') || !content.querySelector('.newsMovie'))
         throw Error('Video still active in tray')
       story.posterRestored = true
+    }
+    const articleId = content.querySelector('.newsColumn')?.dataset.id
+    if (articleId && state.excerpts[articleId]?.length) {
+      const expected = content.querySelector('.newsStory p').textContent
+      receiveArticle(articleId, null, true)
+      if (!content.querySelector('.storyStatus button') || content.querySelector('.newsStory p')?.textContent !== expected)
+        throw Error('Saved text or refresh action missing')
+      story.savedPreview = true
     }
     const next = content.querySelector('.newsList button:nth-child(4)')
     if (next) {

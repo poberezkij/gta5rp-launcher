@@ -7,8 +7,10 @@ import { post } from '../core/bridge.js'
 import { navigate } from '../core/navigation.js'
 import { journal, showJournal } from '../screens/diagnostics.js'
 import { remedy } from '../domain/remedies.js'
+import { recordFailure } from '../domain/feed.js'
 import { checkUpdates } from '../screens/releases.js'
 
+let unreadOnly = false
 function readyIcons() {
   const names = {
     home: 'house',
@@ -43,6 +45,7 @@ function readyIcons() {
   }
   bell.onclick = () => {
     if (!tray.hidden) return hide()
+    unreadOnly = false
     tray.hidden = false
     bell.setAttribute('aria-expanded', 'true')
     noticeCount()
@@ -68,7 +71,7 @@ function readyIcons() {
 function noticeCount() {
   const tray = $('noticeTray')
   const read = new Set(storedArray('readItems'))
-  const entries = (state.projectNews || state.news).slice(0, 3).map((a) => ({
+  const entries = (state.projectNews?.length ? state.projectNews : state.news).slice(0, 3).map((a) => ({
     id: a.id,
     title: clean(a.title),
     date: a.date,
@@ -118,9 +121,24 @@ function noticeCount() {
   const top = heading('Уведомления', 'Прочитать все', () => mark(entries))
   top.querySelector('button').disabled = !count
   const list = node('div', '', 'noticeList')
-  tray.replaceChildren(top, list)
+  const filter = node('div', '', 'noticeFilter')
+  const previous = tray.querySelector('.noticeList')?.scrollTop || 0
+  const focused = tray.contains(document.activeElement) && document.activeElement.dataset.notice
+  for (const [label, unread] of [['Все', false], ['Непрочитанные · ' + count, true]]) {
+    const tab = button(label, () => {
+      unreadOnly = unread
+      list.scrollTop = 0
+      noticeCount()
+    })
+    tab.dataset.notice = unread ? 'unread' : 'all'
+    tab.setAttribute('aria-pressed', String(unread === unreadOnly))
+    filter.append(tab)
+  }
+  top.querySelector('button').dataset.notice = 'mark'
+  tray.replaceChildren(top, filter, list)
   let group = ''
   for (const entry of entries.sort((a, b) => Date.parse(b.date || 0) - Date.parse(a.date || 0))) {
+    if (unreadOnly && read.has(entry.id)) continue
     const date = new Date(entry.date || Date.now())
     const day =
       date.toDateString() === new Date().toDateString()
@@ -150,7 +168,8 @@ function noticeCount() {
     const text = node('div'),
       label = node('b', entry.title)
     label.dataset.tip = entry.title
-    text.append(node('small', type, 'noticeType'), label)
+    row.dataset.notice = entry.id
+    text.append(node('small', entry.count > 1 ? type + ' · ×' + entry.count : type, 'noticeType'), label)
     if (entry.desc) text.append(node('small', entry.desc))
     const time = node('small', '')
     if (entry.date) {
@@ -169,20 +188,27 @@ function noticeCount() {
     if (entry.kind === 'circle-alert') row.classList.add('noticeError')
     list.append(row)
   }
+  if (!list.childElementCount)
+    list.append(node('p', unreadOnly ? 'Все уведомления прочитаны' : 'Пока нет уведомлений', 'noticeEmpty'))
+  list.scrollTop = previous
+  if (focused) {
+    const match = [...tray.querySelectorAll('button:enabled')].find((el) => el.dataset.notice === focused)
+    ;(match || filter.querySelector('[aria-pressed=true]')).focus({ preventScroll: true })
+  }
 }
 function failure(message, source = '', eventId) {
   const [code, title] = remedy(message, source)
   journal(code, message, eventId)
   const errors = storedArray('failures')
-  errors.unshift({
-    id: 'err' + Date.now(),
+  const groups = recordFailure(errors, {
+    id: 'err-' + crypto.randomUUID(),
     date: new Date().toISOString(),
     title: code + ' · ' + title,
     source,
     desc: message,
     kind: 'circle-alert',
   })
-  localStorage.failures = JSON.stringify(errors.slice(0, 5))
+  localStorage.failures = JSON.stringify(groups)
   noticeCount()
   toast(code + ' · ' + message)
   if (!dialog.open && !state.inTray && ['install', 'launch', 'timeout', 'close'].includes(source))

@@ -2,6 +2,7 @@ import { button, content, heading, node, icon } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { clean, stamp } from '../core/format.js'
+import { swipeStep } from '../domain/feed.js'
 import { navigate } from '../core/navigation.js'
 
 function cover(article) {
@@ -20,6 +21,34 @@ function feedKey() {
     localStorage.covers,
   ])
 }
+function bindSlides(hero, count) {
+  if (count < 2) return
+  hero.tabIndex = 0
+  hero.setAttribute('role', 'region')
+  hero.setAttribute('aria-label', 'Новости проекта. Листайте стрелками влево и вправо')
+  const move = (step) => {
+    const index = Number(hero.dataset.requested ?? state.slide)
+    switchSlide((index + step + count) % count)
+  }
+  hero.onkeydown = (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+    e.preventDefault()
+    move(e.key === 'ArrowLeft' ? -1 : 1)
+  }
+  let drag
+  hero.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return
+    drag = e
+    hero.setPointerCapture(e.pointerId)
+  }
+  hero.onlostpointercapture = hero.onpointercancel = () => { drag = null }
+  hero.onpointerup = (e) => {
+    if (drag?.pointerId !== e.pointerId) return
+    const direction = swipeStep(e.clientX - drag.clientX, e.clientY - drag.clientY)
+    drag = null
+    if (direction) move(direction)
+  }
+}
 function homepage() {
   const items = state.projectNews?.length ? state.projectNews : state.news
   const hero = node('div', '', 'headline')
@@ -34,7 +63,10 @@ function homepage() {
     return
   }
   hero.dataset.feed = feedKey()
-  const pick = items[state.slide % Math.min(4, items.length)]
+  const count = Math.min(4, items.length)
+  state.slide %= count
+  bindSlides(hero, count)
+  const pick = items[state.slide]
   const dots = node('div', '', 'dots')
   dots.classList.toggle('timed', items.length > 1 && localStorage.rotate !== 'false')
   items.slice(0, 4).forEach((a, i) => {
@@ -75,22 +107,28 @@ function loadPicture(img, url) {
 }
 function switchSlide(i) {
   const hero = content.querySelector('.headline')
-  if (!hero || state.slide === i) return
+  if (!hero || hero.dataset.requested === String(i)) return
+  if (state.slide === i) {
+    hero.querySelector('.incoming')?.remove()
+    delete hero.dataset.requested
+    return
+  }
   const items = state.projectNews?.length ? state.projectNews : state.news,
     pick = items[i]
   if (!pick) return
   if (state.inTray || (state.runningEdition && document.hidden)) return
+  hero.dataset.requested = i
   const next = cover({ ...pick, image: pick.large || pick.image })
   hero.querySelector('.incoming')?.remove()
   hero.querySelector('.outgoing')?.remove()
   next.className = 'incoming'
   hero.prepend(next)
-  const visit = hero.querySelector('.dots')?.contains(document.activeElement)
   let fallback
   const finish = () => {
     clearTimeout(fallback)
     if (!next.isConnected || !next.classList.contains('incoming')) return
     const old = hero.querySelector('img:not(.incoming)')
+    delete hero.dataset.requested
     state.slide = i
     next.className = ''
     hero.querySelector('h1').textContent = clean(pick.title)
@@ -101,7 +139,8 @@ function switchSlide(i) {
       el.classList.toggle('current', i === k)
       el.setAttribute('aria-pressed', String(i === k))
     })
-    if (visit) hero.querySelector('.current').focus({ preventScroll: true })
+    if (hero.querySelector('.dots')?.contains(document.activeElement))
+      hero.querySelector('.current').focus({ preventScroll: true })
     const fresh = content.querySelector('.fresh')
     fresh.replaceChildren()
     fillFresh(fresh, items, pick)
@@ -134,6 +173,7 @@ function switchSlide(i) {
 }
 let selected
 const videos = new Map()
+const saved = new Set()
 const loading = new Set()
 
 function openArticle(article) {
@@ -154,7 +194,10 @@ function sameReader() {
         .join(',')
   )
 }
-function receiveArticle(id, video) {
+function receiveArticle(id, video, cached) {
+  if (cached) saved.add(id)
+  else saved.delete(id)
+  videos.delete(id)
   loading.delete(id)
   if (/^[A-Za-z0-9_-]{11}$/.test(video || '')) videos.set(id, video)
   if (state.page === 'news' && selected === id) {
@@ -210,6 +253,20 @@ function fillReader(article) {
     text.before(play)
   }
   const body = document.createDocumentFragment()
+  if (saved.has(id)) {
+    const bar = node('div', '', 'storyStatus')
+    const retry = button('Обновить', () => {
+      if (loading.has(id)) return
+      loading.add(id)
+      post('excerpt:' + id)
+      fillReader(article)
+    })
+    retry.disabled = loading.has(id)
+    retry.textContent = retry.disabled ? 'Обновляем…' : 'Обновить'
+    retry.prepend(icon('refresh-cw'))
+    bar.append(icon('info'), node('span', 'Сохранённая копия · сайт недоступен'), retry)
+    body.append(bar)
+  }
   if (!lines) {
     body.append(node('p', 'Загружаем публикацию…', 'waiting'))
     if (!loading.has(id)) {

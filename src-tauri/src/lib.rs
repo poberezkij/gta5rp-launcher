@@ -342,13 +342,14 @@ fn run() {
                 .background_color(tauri::window::Color(16, 16, 18, 255))
                 .data_directory(migration::profile()?)
                 .initialization_script(format!(
-                    "window.orbitPreview={};window.previewStarted={};window.soak={};window.safeMode={recovery};",
+                    "window.orbitPreview={};window.previewStarted={};window.soak={};window.shortSoak={};window.safeMode={recovery};",
                     preview(),
                     std::env::var("GTA5RP_PREVIEW_START")
                         .unwrap_or_default()
                         .parse::<u64>()
                         .unwrap_or_default(),
-                    preview() && std::env::args().any(|a| a == "--soak")
+                    preview() && std::env::args().any(|a| a == "--soak"),
+                    preview() && std::env::args().any(|a| a == "--short-soak")
                 ))
                 .on_navigation(|url| {
                     url.port().is_none()

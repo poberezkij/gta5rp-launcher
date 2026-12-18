@@ -137,7 +137,21 @@ pub fn excerpt(state: &State, id: &str) -> Result<Value> {
         .cloned()
         .context("Статья не найдена")?;
     ensure!(url.starts_with("https://gta5rp.com/news/"));
-    let data = page(&url)?;
+    ensure!(id.starts_with("article"));
+    match live_article(&url, id) {
+        Ok(data) => Ok(data),
+        Err(error) => {
+            if let Some(lines) = cache::saved_article(&url) {
+                Ok(json!({"articleId":id, "lines":lines, "savedStory":true}))
+            } else {
+                Err(error)
+            }
+        }
+    }
+}
+
+fn live_article(url: &str, id: &str) -> Result<Value> {
+    let data = page(url)?;
     let html = data
         .as_object()
         .context("Нет данных")?
@@ -152,7 +166,10 @@ pub fn excerpt(state: &State, id: &str) -> Result<Value> {
         .filter(|x| !x.is_empty())
         .take(300)
         .collect();
-    Ok(json!({"articleId":id,"lines":lines,"video":youtube_id(html)}))
+    let video = youtube_id(html);
+    ensure!(!lines.is_empty() || video.is_some(), "Нет публикации");
+    cache::save_article(url, &lines);
+    Ok(json!({"articleId":id,"lines":lines,"video":video}))
 }
 
 fn youtube_id(html: &str) -> Option<&str> {
