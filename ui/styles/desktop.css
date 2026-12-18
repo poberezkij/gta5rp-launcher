@@ -21,7 +21,7 @@ aside>.snow{height:92px;mask-image:linear-gradient(180deg,#000,transparent)}
 .still::after{animation:none!important}
 body.light{color-scheme:light;--surface:#fff;--line:#17192218;--border:#dadddf;--hint:#5c616b;--muted:var(--hint);--panel:white;background:#f2f3f6;color:#20232b}
 .light :is(aside,footer){background:#fafbfc}
-.light :is(aside button,header button,.caption,.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.row,.notice,.themes button,dialog,output,#latest,#select,#mode){color:#292d36}
+.light :is(aside button,header button,.caption,.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode){color:#292d36}
 .light :is(small,#status,.quick span,.notice p,.changes p,.topic p){color:var(--hint)}
 .light :is(.headline,.headline button,.headline small,#intro){color:white}
 .light #brand{content:url(../logo-light.svg)}

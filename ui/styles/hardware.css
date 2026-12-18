@@ -1,8 +1,6 @@
 .serverBadge{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;font:700 12px Inter;color:var(--hint);border-radius:8px;background:color-mix(in srgb,var(--hint) 11%,transparent)}
 .serverBadge:has(img,svg){background:none}
 .serverBadge :is(img,svg){display:block;width:100%;height:100%;object-fit:contain}
-.row button:first-child{justify-content:flex-start;gap:12px;min-height:51px}
-.row button:first-child small{margin-left:auto}
 .quick .serverBadge{width:18px;height:18px}
 .quick b{min-width:0;gap:5px}
 .quick>span{align-self:center}

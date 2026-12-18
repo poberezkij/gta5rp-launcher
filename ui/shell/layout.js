@@ -138,7 +138,7 @@ function render(chromeOnly = false) {
   content.onscroll = null
   document
     .querySelector('main')
-    .classList.toggle('wide', ['updates', 'settings', 'profile', 'news'].includes(state.page))
+    .classList.toggle('wide', ['updates', 'settings', 'profile', 'news', 'servers'].includes(state.page))
   const latest = $('latest')
   const item = gameArticles()?.[0]
   latest.hidden = !item
@@ -187,8 +187,8 @@ function render(chromeOnly = false) {
       const field = content.querySelector('.tools input')
       field.focus({ preventScroll: true })
       field.setSelectionRange(...range)
-      content.scrollTop = scroll
     }
+    content.scrollTop = scroll
     return
   }
   if (state.page === 'home') return homepage()

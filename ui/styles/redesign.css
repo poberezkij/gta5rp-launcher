@@ -32,7 +32,7 @@ main{padding-top:8px;gap:14px 18px}
 .dots button:before{border-radius:5px;width:16px;transition:width .2s}
 .dots .current:before{width:32px}
 #content .feed h2,.headline+.line h2,.summary .line h2{font-size:16px;letter-spacing:-.4px}
-.fresh button,.summary,#latest,.social button,.block,details,.row{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.fresh button,.summary,#latest,.social button,.block,details{background:var(--surface);border:1px solid var(--line);border-radius:14px}
 .fresh button{gap:12px;padding:9px}
 .fresh img{border-radius:8px}
 .fresh small{color:var(--hint);font-size:11px}
@@ -95,8 +95,6 @@ details[open] .flags b{color:var(--ink,#181009)}
 .changes p:before{content:'';width:5px;height:5px;top:7px;border-radius:50%;background:var(--key)}
 .changes p{line-height:1.7}
 .entry{padding-bottom:16px}
-.row{border-radius:10px}
-.row.selected{background:var(--soft);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
 .star.marked svg{fill:currentColor}
 .star svg{width:17px;height:17px}
 #favorites svg{width:15px;height:15px}

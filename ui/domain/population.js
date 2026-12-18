@@ -10,8 +10,8 @@ export function sample(history, servers, now) {
 export function hourly(history, id, now) {
   const hours = Array.from({ length: 24 }, () => [])
   for (const row of history) {
-    const index = 23 - Math.floor((now - row.time) / hour)
-    const players = row.counts?.[id]
+    const index = 23 - Math.floor((now - row?.time) / hour)
+    const players = row?.counts?.[id]
     if (hours[index] && Number.isFinite(players)) hours[index].push(players)
   }
   return hours.map((values) =>
@@ -45,20 +45,33 @@ export function pingAge(timestamp, now) {
   const seconds = Math.max(0, Math.floor((now - timestamp) / 1000))
   return seconds < 60 ? seconds + ' с назад' : Math.floor(seconds / 60) + ' мин назад'
 }
-export function populationSummary(samples, id, now) {
+export function populationStats(samples, id, now) {
   const values = samples
     .filter((row) => row?.time > now - 24 * hour && row.time <= now)
     .map((row) => row.counts?.[id])
     .filter(Number.isFinite)
-  if (!values.length) return 'Нет данных за 24 часа'
-  return (
-    'За 24 ч · средний онлайн ' +
-    Math.round(values.reduce((sum, n) => sum + n, 0) / values.length) +
-    ' · пик ' +
-    Math.max(...values) +
-    ' · замеров ' +
-    values.length
-  )
+  if (!values.length) return null
+  return {
+    average: Math.round(values.reduce((sum, n) => sum + n, 0) / values.length),
+    peak: Math.max(...values),
+    count: values.length,
+  }
+}
+
+export function populationSummary(samples, id, now) {
+  const stats = populationStats(samples, id, now)
+  if (!stats) return 'Нет данных за 24 часа'
+  return 'За 24 ч · средний онлайн ' + stats.average + ' · пик ' + stats.peak + ' · замеров ' + stats.count
+}
+
+export function occupancy(item) {
+  if (!item.online || !(item.max > 0) || !Number.isFinite(item.players)) return null
+  const ratio = item.players / item.max
+  return {
+    remaining: Math.max(0, item.max - item.players),
+    percent: Math.min(item.players < item.max ? 99 : 100, Math.round(100 * ratio)),
+    level: ratio >= .95 ? 'bad' : ratio >= .8 ? 'warn' : 'good',
+  }
 }
 
 export function recentChange(samples, id, players, now) {

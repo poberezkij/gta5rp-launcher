@@ -158,8 +158,36 @@ function runPreview() {
     document.querySelector('.legalDirect .legalPlain').click()
     if (localStorage.directNoticeV1) throw Error('Cancelled launch remembered')
     navigate('servers')
-    if (!state.offline && content.querySelectorAll('.spark span').length !== 24 * state.servers.length)
-      throw Error('Server history')
+    const historyButtons = content.querySelectorAll('.serverHistory')
+    if (historyButtons.length !== state.servers.length || $('short').getClientRects().length)
+      throw Error('Server list layout')
+    if (historyButtons.length) {
+      const page = content.querySelector('.serverPage')
+      const searchBox = page.querySelector('.serverSearch input')
+      const searchIcon = page.querySelector('.serverSearch i')
+      const textLeft = searchBox.getBoundingClientRect().left + parseFloat(getComputedStyle(searchBox).paddingLeft)
+      if (searchIcon.getBoundingClientRect().right >= textLeft)
+        throw Error('Search icon overlaps text')
+      for (const width of ['100%', '616px']) {
+        page.style.width = width
+        const columns = [...page.querySelectorAll('.serverColumns span')]
+        for (const pick of page.querySelectorAll('.pickServer')) {
+          for (const [index, cell] of [...pick.children].entries()) {
+            const offset = cell.getBoundingClientRect().left - columns[index].getBoundingClientRect().left
+            if (Math.abs(offset) > 1 || cell.scrollWidth > cell.clientWidth + 1)
+              throw Error('Server column ' + index + ' at ' + width)
+          }
+        }
+      }
+      page.style.width = ''
+      historyButtons[0].click()
+      const bars = document.querySelectorAll('.populationBars > span')
+      if (!document.querySelector('dialog[open] .populationMetrics') ||
+          (historyButtons[0].dataset.graph && (bars.length !== 24 ||
+            document.querySelectorAll('.populationBars [tabindex="0"]').length !== 1)))
+        throw Error('Server history')
+      document.querySelector('dialog').close()
+    }
     const slots = content.querySelector('.availableSlots')
     slots.click()
     const expected = state.offline ? 0 : state.servers.filter((s) => s.online && s.players < s.max).length
@@ -179,8 +207,8 @@ function runPreview() {
       if (state.serverFilter || state.slotsOnly || state.favoritesOnly) throw Error('Filter reset')
     }
     content.querySelector('.tools .segments button:nth-child(2)').click()
-    const online = [...content.querySelectorAll('.row small')]
-      .map((el) => Number(el.textContent.split(' / ')[0].replace(/\s/g, '')))
+    const online = [...content.querySelectorAll('.row .serverCount strong')]
+      .map((el) => Number(el.textContent.replace(/\s/g, '')))
       .filter(Number.isFinite)
     if (online.some((n, i) => i && online[i - 1] < n)) throw Error('Server sort')
     content.querySelector('.tools .segments button').click()

@@ -10,11 +10,11 @@ body :is(button,summary):active:not(:disabled){transform:none}
 body :is(aside,#content) button:active:not(:disabled):not([aria-current=page]){filter:brightness(.91)}
 body.light :is(aside,#content) button:active:not(:disabled):not([aria-current=page]){filter:brightness(.96)}
 body aside button[aria-current=page]{cursor:default}
-body :is(.pref>button,.tools>button,.tools>input,.subnav input,.profileHead button,.playerProfile>.line button,.themeActions button,.themeActions input,.themeTop>button,#waitActions button){
+body :is(.pref>button,.tools>button,.serverSearch input,.subnav input,.profileHead button,.playerProfile>.line button,.themeActions button,.themeActions input,.themeTop>button,#waitActions button){
   min-height:34px;padding:7px 12px;gap:7px;font-size:12px;font-weight:600;
   border-radius:var(--control-radius);border:1px solid var(--line);background:var(--tile);color:var(--text)
 }
-body :is(.tools>input,.subnav input,.themeActions input){font-weight:500;cursor:text}
+body :is(.serverSearch input,.subnav input,.themeActions input){font-weight:500;cursor:text}
 body input::placeholder{color:var(--hint);opacity:.83}
 body :is(.pref>button,.tools>button,.profileHead button,.playerProfile>.line button,.themeActions button,#waitActions button):enabled:hover{background:var(--hover-fill);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 body .segments{gap:2px;padding:3px;background:var(--tile);border:1px solid var(--line);border-radius:var(--radius)}
@@ -58,9 +58,6 @@ body ::-webkit-scrollbar-button{display:none;width:0;height:0}
   body .playerProfile>.line h2{font-size:21px}
 }
 @media(max-width:950px){
-  body .tools{gap:5px}
-  body .tools>button,body .tools .segments button{padding-inline:6px;font-size:11px}
-  body .tools .segments{flex-wrap:wrap}
   body .playerProfile>.line{gap:6px}
 }
 @media(prefers-reduced-motion:reduce){body:not(.motionOverride) :is(.pref input,.pref input:before){transition:none}}
