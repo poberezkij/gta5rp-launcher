@@ -58,7 +58,7 @@ body:not(.still) #communityMenu:not([hidden]){animation:communityUp .19s cubic-b
 .light .pref>small{color:#087349}
 .light input[type=checkbox]:not(:checked){background:#a4a8b2}
 @media(max-height:680px){aside{overflow:auto}.links button{height:29px}aside button{height:32px}.links{padding:5px 0;margin-top:8px}}
-@media(max-width:980px){body{grid-template-columns:164px minmax(0,1fr)}aside{padding:0 8px}main{padding-inline:10px;column-gap:10px}.caption{display:none}.pref{flex-wrap:wrap;padding:10px 0}.pref>div:first-child{min-width:120px}.subnav{max-width:155px}}
+@media(max-width:980px){body{grid-template-columns:164px minmax(0,1fr)}aside{padding:0 8px}main{padding-inline:10px;column-gap:10px}.caption{display:none}.pref{flex-wrap:wrap;padding:10px 0}.pref>.prefText{min-width:120px}.subnav{max-width:155px}}
 aside button.active{position:relative}
 .movingMark{position:absolute;left:0;top:21%;height:58%;border-left:3px solid var(--accent);border-radius:3px;pointer-events:none}
 .light .chosen{color:#19191c!important}

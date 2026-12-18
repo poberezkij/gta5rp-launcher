@@ -4,6 +4,7 @@ export const state = {
   page: 'home',
   choosing: false,
   settingsQuery: '',
+  settingsPane: 'game',
   serverFilter: '',
   favoritesOnly: false,
   slotsOnly: false,

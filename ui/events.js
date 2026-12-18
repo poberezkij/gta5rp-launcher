@@ -1,3 +1,4 @@
+import { afterLaunch } from './domain/preferences.js'
 import { recordUpdate } from './domain/updateHistory.js'
 import { collect, displayLatency } from './screens/servers.js'
 import { state } from './core/state.js'
@@ -249,8 +250,10 @@ function receive(d) {
     if (changed) checkDeferred()
     if (changed) document.body.classList.toggle('playing', !!d.game)
     if (!('official' in d)) {
-      if (changed && state.runningEdition && localStorage.minimize === 'true')
-        post(localStorage.tray === 'true' ? 'tray' : 'min')
+      if (changed && state.runningEdition) {
+        const action = afterLaunch(localStorage)
+        if (action !== 'open') post(action)
+      }
       if (changed && state.page === 'profile') render()
       else if (changed || stageChanged) launchStatus()
       return

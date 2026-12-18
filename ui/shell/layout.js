@@ -17,6 +17,11 @@ import { showProfile } from '../screens/profile.js'
 
 const positions = new Map()
 function navigate(value) {
+  if (value === 'settings') {
+    state.settingsPane = 'game'
+    state.settingsQuery = ''
+    if (state.page === 'settings') content.scrollTop = 0
+  }
   if (state.page === value) {
     // Programmatic links may change the article or tab inside the same section.
     if (value !== 'home') render()
@@ -34,7 +39,7 @@ function navigate(value) {
   state.favoritesOnly = false
   state.slotsOnly = false
   render()
-  content.scrollTop = positions.get(value) || 0
+  content.scrollTop = value === 'settings' ? 0 : positions.get(value) || 0
   animatePage()
   if (!document.body.classList.contains('still')) {
     const delta = previous.top - $(state.page).getBoundingClientRect().top

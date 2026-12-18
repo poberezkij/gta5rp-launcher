@@ -36,8 +36,8 @@ body #dismiss:hover{background:var(--tile)}
 body :is(.profileStats b,.chartControls>b){font-variant-numeric:tabular-nums}
 body :is(.profileHead,.pref,.playerProfile>.line){flex-wrap:wrap;row-gap:9px}
 body .playerProfile>.line h2{overflow-wrap:anywhere;min-width:0}
-body .pref>div:first-child{min-width:0;flex:1 1 155px}
-body .pref>div:first-child small{overflow-wrap:anywhere}
+body .pref>.prefText{min-width:0;flex:1 1 155px}
+body .pref>.prefText small{overflow-wrap:anywhere}
 body .pref .segments{max-width:100%;flex-wrap:wrap}
 body :is(.tools,.profileHead,.pref) .segments button{padding-inline:9px}
 body #content .row button.dragFavorite:hover{color:var(--accentText)}
@@ -63,9 +63,9 @@ body ::-webkit-scrollbar-button{display:none;width:0;height:0}
 @media(prefers-reduced-motion:reduce){body:not(.motionOverride) :is(.pref input,.pref input:before){transition:none}}
 body header{justify-content:flex-end}
 body #cancelDownload:enabled:hover{background:color-mix(in srgb,var(--bad) 14%,var(--surface));color:var(--bad)}
-body .exportTools{display:flex;flex-wrap:wrap;gap:8px}
-body .pref .exportTools button{display:flex;gap:7px;align-items:center;padding:7px 12px;min-height:34px;background:var(--tile);border:1px solid var(--line);border-radius:var(--control-radius)}
-body .pref .exportTools button:enabled:hover{background:var(--hover-fill)}
+body .settingActions{display:flex;flex-wrap:wrap;gap:8px}
+body .pref .settingActions button{display:flex;gap:7px;align-items:center;padding:7px 12px;min-height:34px;background:var(--tile);border:1px solid var(--line);border-radius:var(--control-radius)}
+body .pref .settingActions button:enabled:hover{background:var(--hover-fill)}
 body .allChanges summary{color:var(--accentText);font-size:13px;font-weight:600;cursor:pointer}
 body .allChanges b{display:block;margin:14px 0 8px}
 body .allChanges ul{padding:10px 0}

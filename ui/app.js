@@ -1,4 +1,5 @@
 import { welcome } from './screens/legal.js'
+import { bindSettingsShortcut } from './screens/settingsView.js'
 import { readyIcons } from './shell/notifications.js'
 import { connect, post } from './core/bridge.js'
 import { $, brand, dialog, button, node, popup, toast } from './core/dom.js'
@@ -70,6 +71,7 @@ export async function start() {
     )
   $('dismiss').onclick = () => dialog.close()
   bindCommunity()
+  bindSettingsShortcut()
   bindLaunch()
   for (const id of pages) $(id).onclick = () => {
     if (state.page !== id) navigate(id)

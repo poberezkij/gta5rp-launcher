@@ -1,5 +1,6 @@
 import { askReporting, documentsButton } from './legal.js'
-import { settingKeys, validPreference } from '../domain/preferences.js'
+import { card, settingsView, hideDeveloperSettings } from './settingsView.js'
+import { afterLaunch, setAfterLaunch, settingKeys, validPreference } from '../domain/preferences.js'
 import { $, button, content, dialog, icon, node, popup, segments, toast } from '../core/dom.js'
 import { diagnostics, showJournal, showServices, versionHistory } from './diagnostics.js'
 import { appearance, themePanel, clearThemeHistory } from './appearance.js'
@@ -12,123 +13,144 @@ import { direct, selectedGame } from '../core/select.js'
 import { render } from '../core/navigation.js'
 import { opening } from '../shell/intro.js'
 
-function showSettings() {
-  const shell = node('div', '', 'prefs'),
-    nav = node('div', '', 'subnav'),
-    panels = node('div', '', 'panels')
-  shell.append(nav, panels)
-  content.append(shell)
-  nav.append(node('h2', 'Настройки'))
-  const links = []
-  function group(title, symbol) {
-    const block = node('div', '', 'block')
-    const h = node('h3', title)
-    const link = button(title, () =>
-      h.scrollIntoView({
-        block: 'start',
-        behavior: document.body.classList.contains('still') ? 'instant' : 'smooth',
-      }),
-    )
-    link.prepend(icon(symbol))
-    links.push([link, h])
-    nav.append(link)
-    panels.append(h, block)
-    if (symbol === 'monitor') {
-      block.append(diagnostics())
-      return
+function rows(block) {
+  return (key, desc, control, mark) => {
+    const row = node('div', '', 'pref')
+    const text = node('div', '', 'prefText')
+    text.append(node('b', key))
+    if (desc) text.append(node('small', desc))
+    if (/^[a-z]:/i.test(desc)) text.classList.add('path')
+    if (mark) row.append(icon(mark))
+    row.append(text)
+    if (control?.tagName === 'BUTTON') {
+      const symbol = {
+        'Указать папку': 'folder',
+        Изменить: 'folder',
+        Проверить: 'refresh-cw',
+        Обновить: 'download',
+      }[control.textContent]
+      if (symbol) control.prepend(icon(symbol))
     }
-    if (symbol === 'paintbrush') {
-      block.append(themePanel())
+    if (control) row.append(control)
+    const sw = row.querySelector('input[type=checkbox]')
+    if (sw) {
+      sw.setAttribute('role', 'switch')
+      sw.setAttribute('aria-label', key)
     }
-    return (key, desc, control) => {
-      const row = node('div', '', 'pref'),
-        text = node('div')
-      text.append(node('b', key), node('small', desc))
-      if (control?.tagName === 'BUTTON') {
-        const symbol = {
-          'Указать папку': 'folder',
-          Изменить: 'folder',
-          Проверить: 'refresh-cw',
-          Обновить: 'download',
-        }[control.textContent]
-        if (symbol) control.prepend(icon(symbol))
-      }
-      if (desc && /^[a-z]:/i.test(desc)) text.classList.add('path')
-      if (control?.matches('input[type=checkbox]')) {
-        control.setAttribute('role', 'switch')
-        control.setAttribute('aria-label', key)
-      }
-      row.append(text)
-      if (control) row.append(control)
-      block.append(row)
-    }
+    if (control?.classList.contains('segments')) control.setAttribute('aria-label', key)
+    block.append(row)
   }
-  function togglePref(name, def = false) {
-    const sw = node('input')
-    sw.type = 'checkbox'
-    sw.checked = (localStorage[name] ?? String(def)) === 'true'
-    sw.onchange = () => {
-      localStorage[name] = sw.checked
-      if (name === 'check') syncReleaseMonitor()
-      appearance()
-      noticeCount()
+}
+
+function togglePref(name, def = false) {
+  return customSwitch((localStorage[name] ?? String(def)) === 'true', on => {
+    localStorage[name] = on
+    if (name === 'check') syncReleaseMonitor()
+    if (name === 'alerts') noticeCount()
+    if (name === 'ping') {
       refreshPing()
       launchStatus()
     }
-    return sw
-  }
-  const gameRows = group('Игра', 'gamepad-2')
-  if (!state.games.length)
-    gameRows(
-      'GTA V не найдена',
-      'Выберите папку с GTA5.exe или GTA5_Enhanced.exe',
-      button('Указать папку', () => post('pickGame')),
-    )
-  for (const g of state.games) {
-    const platform = { steam: 'Steam', egs: 'Epic Games', rgl: 'Rockstar' }[g.platform]
-    const title = 'GTA V ' + g.edition + (platform ? ' · ' + platform : '')
-    const active = selectedGame()?.edition === g.edition
-    const control = active
-      ? node('small', state.runningEdition ? 'Следующий запуск' : 'Выбрана')
-      : button('Выбрать', () => selectEdition(g.edition))
-    if (active) control.prepend(icon('check'))
-    gameRows(title, g.dir, direct() ? control : node('small', 'Найдена'))
-  }
-  gameRows(
-    'Официальный клиент',
-    state.official ? state.hardware.official : 'Укажите GTA5RPLauncher.exe',
-    button('Изменить', () => post('choose')),
-  )
-  gameRows(
-    'RAGE Multiplayer',
-    state.hardware.ragePath || 'Путь не найден',
-    button(state.rage ? 'Изменить' : 'Выбрать', () => post('pickRage')),
-  )
-  gameRows(
-    'Подключение',
-    direct() ? 'Выбор Legacy или Enhanced сохраняется отдельно для каждого сервера' : 'Выбор сервера в официальном клиенте',
-    segments({ rage: 'RAGE MP', official: 'GTA5RP' }, direct() ? 'rage' : 'official', (id) => {
+    if (name === 'glass' || name === 'covers') appearance()
+  })
+}
+
+function gameSettings(pane) {
+  const game = rows(card(pane))
+  game(
+    'Способ запуска',
+    direct() ? 'Подключаться к выбранному серверу напрямую' : 'Выбирать сервер в официальном клиенте',
+    segments({ rage: 'RAGE MP', official: 'GTA5RP' }, direct() ? 'rage' : 'official', id => {
       if (state.pendingServer) return toast('Дождитесь запуска игры')
       localStorage.launchMode = id
       render()
     }),
+    'rocket',
   )
-  const launcher = group('Лаунчер', 'rocket')
+  const choice = selectedGame()
+  if (!choice) {
+    game('GTA V не найдена', 'Выберите папку с GTA5.exe или GTA5_Enhanced.exe',
+      button('Указать папку', () => post('pickGame')), 'gamepad-2')
+  } else if (direct()) {
+    const editions = Object.fromEntries(state.games.map(g => [g.edition, g.edition]))
+    game(
+      'Версия GTA V',
+      state.runningEdition ? 'Для следующего запуска игры' : 'Запоминается отдельно для каждого сервера',
+      Object.keys(editions).length > 1
+        ? segments(editions, choice.edition, selectEdition)
+        : node('small', choice.edition),
+      'gamepad-2',
+    )
+  }
+  game('Пинг сервера', 'Показывать время ответа сервера в миллисекундах', togglePref('ping'), 'activity')
+
+  const paths = rows(card(pane, 'Пути к файлам', 'folder', 'gamePaths'))
+  for (const g of state.games) {
+    const platform = { steam: 'Steam', egs: 'Epic Games', rgl: 'Rockstar' }[g.platform]
+    paths('GTA V ' + g.edition + (platform ? ' · ' + platform : ''), g.dir)
+  }
+  const rage = direct() && !state.rage ? game : paths
+  rage('RAGE Multiplayer', state.hardware.ragePath || 'Укажите ragemp_v.exe',
+    button(state.rage ? 'Изменить' : 'Выбрать', () => post('pickRage')), 'folder')
+  const official = !direct() && !state.official ? game : paths
+  official('Официальный клиент', state.hardware.official || 'Укажите GTA5RPLauncher.exe',
+    button(state.official ? 'Изменить' : 'Выбрать', () => post('choose')), 'folder')
+}
+
+function launcherSettings(pane) {
+  const launcher = rows(card(pane))
   launcher(
     'Автозапуск с Windows',
-    'Открывать в трее при входе в систему',
-    customSwitch(!!state.desktop.startup, (on) => post(on ? 'autoOn' : 'autoOff')),
+    'Открывать лаунчер в трее при входе в систему',
+    customSwitch(!!state.desktop.startup, on => post(on ? 'autoOn' : 'autoOff')),
+    'rocket',
   )
   launcher(
     'При закрытии окна',
-    'Действие кнопки ×',
+    'Что делать при нажатии на крестик',
     options('onClose', { exit: 'Выйти', tray: 'В трей' }, 'exit'),
+    'panel-top',
   )
   launcher(
+    'После запуска игры',
+    'Что делать с окном лаунчера, когда откроется GTA V',
+    segments({ open: 'Оставить открытым', min: 'Свернуть', tray: 'В трей' }, afterLaunch(localStorage), mode => {
+      setAfterLaunch(localStorage, mode)
+      render()
+    }),
+    'gamepad-2',
+  )
+
+  const privacy = rows(card(pane))
+  const updates = node('div', '', 'settingActions')
+  const check = button(state.availableVersion ? 'Обновить' : 'Проверить', () =>
+    state.availableVersion ? $('updateNow').click() : checkUpdates(true))
+  check.prepend(icon(state.availableVersion ? 'download' : 'refresh-cw'))
+  check.disabled = state.checkingRelease || state.updateProgress !== null
+  updates.append(check, togglePref('check', true))
+  privacy('Проверять обновления автоматически', updateNote(), updates, 'clock')
+  const sharing = customSwitch(!!state.reporting, on => {
+    sharing.checked = !!state.reporting
+    if (!on) return post('reportsOff')
+    askReporting()
+  })
+  privacy(
+    'Отчёты об ошибках · Sentry',
+    state.reporting
+      ? 'Отправка включена. При отключении очередь очистится.'
+      : 'Отправка отключена. Для включения нужно отдельное согласие.',
+    sharing,
+    'shield-check',
+  )
+  const data = rows(card(pane, 'Данные и настройки', 'hard-drive', 'launcherData'))
+  data(
+    'Перенос настроек',
+    'Скопируйте или вставьте код. Пути и автозапуск останутся на этом ПК.',
+    button('Перенести', transfer),
+  )
+  data(
     'Кэш новостей',
-    state.cacheBytes == null
-      ? 'Обложки и публикации'
-      : (state.cacheBytes / 1048576).toFixed(1) + ' МБ на диске',
+    state.cacheBytes == null ? 'Обложки и публикации' : (state.cacheBytes / 1048576).toFixed(1) + ' МБ на диске',
     button('Очистить', () =>
       popup('Очистить кэш?', [
         node('p', 'Для повторной загрузки новостей понадобится интернет.'),
@@ -140,12 +162,30 @@ function showSettings() {
       ]),
     ),
   )
-  launcher(
-    'Перенос настроек',
-    'Оформление, игра и интерфейс. Пути и автозапуск остаются на этом ПК.',
-    button('Обмен', transfer),
+  data('Сброс настроек', 'Пути, избранное и история сохранятся', button('Восстановить', resetPreferences))
+}
+
+function developerSettings(pane) {
+  const dev = rows(card(pane))
+  dev('Предпросмотр заставки', 'Нажмите Esc, чтобы пропустить', button('Показать', () => opening(true)), 'eye')
+  dev('Связь с сервисами', 'Серверы GTA5RP, новости, Dev Blog и обновления', button('Проверить', showServices), 'globe')
+  const verify = button('Проверить', () => {
+    if (state.verifying) return
+    state.verifying = true
+    render()
+    post('integrity')
+  })
+  verify.disabled = !!state.verifying
+  dev(
+    'Целостность лаунчера',
+    state.verifying ? 'Сверяем файл с подписанным релизом…' : state.integrity || 'Сравнить установленный EXE с релизом на GitHub',
+    verify,
+    'package-check',
   )
-  const exportTools = node('div', '', 'exportTools')
+  const logs = rows(card(pane))
+  logs('История версий', 'Установленные версии и результаты обновлений', button('Открыть', versionHistory), 'clock')
+  logs('Журнал диагностики', 'Последние 40 ошибок на этом компьютере', button('Открыть', showJournal), 'scroll-text')
+  const exportTools = node('div', '', 'settingActions')
   exportTools.append(
     button('Скопировать', () =>
       copy(
@@ -167,90 +207,40 @@ function showSettings() {
     button('Сохранить…', () => post('saveDiagnostic:' + Number(!!state.offline) + Number(!!state.releaseFailed))),
   )
   exportTools.lastChild.prepend(icon('download'))
-  launcher('Сводка диагностики', 'Без путей, имён и истории игры', exportTools)
-  launcher('Скрывать в трей', 'При автоматическом сворачивании после запуска игры', togglePref('tray'))
-  launcher('Сворачивать после запуска', 'При обнаружении запущенной GTA V', togglePref('minimize'))
-  launcher(
-    'Проверять обновления',
-    'При запуске и каждые 30 секунд. Установка по кнопке.',
-    togglePref('check', true),
-  )
-  launcher(
-    'Версия ' + state.version,
-    updateNote(),
-    button(state.availableVersion ? 'Обновить' : 'Проверить', () =>
-      state.availableVersion ? $('updateNow').click() : checkUpdates(true),
-    ),
-  )
-  gameRows(
-    'Пинг сервера',
-    'Время ответа по ICMP, если хост отвечает. В игре задержка может отличаться.',
-    togglePref('ping'),
-  )
-  launcher(
-    'Целостность лаунчера',
-    state.verifying
-      ? 'Сверяем файл с подписанным релизом…'
-      : state.integrity || 'Проверить установленный EXE по данным GitHub',
-    button('Проверить', () => {
-      if (state.verifying) return
-      state.verifying = true
-      render()
-      post('integrity')
-    }),
-  )
-  const sharing = customSwitch(!!state.reporting, (on) => {
-    sharing.checked = !!state.reporting
-    if (!on) {
-      post('reportsOff')
-      return
-    }
-    askReporting()
-  })
-  launcher(
-    'Отчёты об ошибках · Sentry',
-    state.reporting
-      ? 'Отправка включена · В очереди ' + (state.reportsPending ?? 0) + ' · При отключении очередь очистится'
-      : 'Отправка отключена. Включить её можно после подтверждения.',
-    sharing,
-  )
-  launcher('Связь с сервисами', 'Серверы GTA5RP, новости, Dev Blog и обновления', button('Проверить', showServices))
-  launcher('История версий', 'Установленные версии и результаты обновлений', button('Открыть', versionHistory))
-  launcher(
-    'Журнал диагностики',
-    'Последние 40 ошибок на этом компьютере',
-    button('Открыть', showJournal),
-  )
-  const look = group('Оформление', 'paintbrush')
-  look('Прозрачность', 'Размытие под всплывающими окнами', togglePref('glass', true))
+  logs('Сводка диагностики', 'Без путей, имён и истории игры', exportTools, 'activity')
+}
+
+function appearanceSettings(pane) {
+  const block = card(pane)
+  block.append(themePanel())
+  const look = rows(card(pane))
+  look('Прозрачность', 'Размытие под всплывающими окнами', togglePref('glass', true), 'palette')
   look(
     'Зимнее оформление',
     'Автоматически с декабря по февраль',
     options('season', { auto: 'Авто', on: 'Вкл', off: 'Выкл' }, 'off'),
+    'snowflake',
   )
   if (document.body.classList.contains('winter')) {
     look(
       'Снегопад',
       'Интенсивность на баннере и в меню',
       options('snowDensity', { soft: 'Лёгкий', normal: 'Обычный', heavy: 'Густой' }, 'normal'),
+      'sliders-horizontal',
     )
-    panels.lastElementChild.append(node('div', '', 'winterSample'))
+    pane.lastElementChild.append(node('div', '', 'winterSample'))
   }
-  const ui = group('Интерфейс', 'palette')
+}
+
+function interfaceSettings(pane) {
+  const ui = rows(card(pane))
   ui(
     'Масштаб',
     'Размер интерфейса',
     options('scale', { 90: '90%', 100: '100%', 110: '110%', 120: '120%' }, '100'),
+    'monitor',
   )
-  ui('Счётчик уведомлений', 'Показывать число непрочитанных событий', togglePref('alerts', true))
-  ui('Смена новостей', 'Менять обложку каждые 11 секунд', togglePref('rotate', true))
-  ui('Заставка', 'Показывать логотип при запуске', togglePref('intro', true))
-  ui(
-    'Предпросмотр заставки',
-    'Нажмите Esc, чтобы пропустить',
-    button('Показать', () => opening(true)),
-  )
-  ui('Обложки новостей', 'Изображения с сайта GTA5RP', togglePref('covers', true))
+
   ui(
     'Анимации',
     'Движение логотипа и переходы между разделами',
@@ -263,51 +253,40 @@ function showSettings() {
         render()
       },
     ),
+    'sparkles',
   )
-  group('Компьютер', 'monitor')
-  const about = group('О лаунчере', 'info')
+  ui('Заставка', 'Показывать логотип при запуске', togglePref('intro', true), 'play')
+  const news = rows(card(pane))
+  news('Счётчик уведомлений', 'Показывать число непрочитанных событий', togglePref('alerts', true), 'bell')
+  news('Обложки новостей', 'Показывать изображения с сайта GTA5RP', togglePref('covers', true), 'newspaper')
+  news('Смена новостей', 'Менять баннер на главной каждые 11 секунд', togglePref('rotate', true), 'clock')
+}
+
+function showSettings() {
+  const { group, filter } = settingsView()
+  gameSettings(group('game', 'Игра', 'gamepad-2'))
+  launcherSettings(group('launcher', 'Лаунчер', 'rocket'))
+  appearanceSettings(group('appearance', 'Оформление', 'paintbrush'))
+  interfaceSettings(group('interface', 'Интерфейс', 'sliders-horizontal'))
+  card(group('computer', 'Компьютер', 'monitor')).append(diagnostics())
+  const about = rows(card(group('about', 'О лаунчере', 'info')))
   about(
     'GTA5RP Launcher ' + state.version,
-    'Разработчик · poberezkij  /  Windows x64',
+    'Неофициальный проект · poberezkij · Windows x64',
     button('GitHub ↗', () => post('release')),
+    'info',
   )
   about(
     'Документы и права',
     'Соглашение, конфиденциальность, отчёты, лицензии и контакты разработчика',
     documentsButton('terms', 'Документы'),
+    'shield-check',
   )
-  about(
-    'Поддержка игры',
-    'Обращения на сайте GTA5RP',
-    button('Открыть ↗', () => post('support')),
-  )
-  about(
-    'Установка',
-    'Загрузка официального клиента',
-    button('Скачать ↗', () => post('download')),
-  )
-  about(
-    'GTA V',
-    'Магазин по ссылке с сайта GTA5RP',
-    button('Купить ↗', () => post('buy')),
-  )
-  about(
-    'Сброс настроек',
-    'Сохранить пути, избранное и историю',
-    button('Восстановить', resetPreferences),
-  )
-  searchSettings(nav, links, panels)
-  content.onscroll = () => {
-    const visible = links.filter(([el]) => !el.hidden)
-    const active =
-      content.scrollHeight - content.clientHeight - content.scrollTop < 3
-        ? visible.at(-1)
-        : visible
-            .filter(([, h]) => h.getBoundingClientRect().top <= content.getBoundingClientRect().top + 42)
-            .at(-1) || visible[0]
-    for (const entry of links) entry[0].classList.toggle('chosen', entry === active)
+  if (localStorage.developerSettings === 'true') {
+    const hide = button('Скрыть раздел', hideDeveloperSettings)
+    developerSettings(group('developer', 'Для разработчиков', 'wrench', hide))
   }
-  content.onscroll()
+  filter()
 }
 
 function resetPreferences() {
@@ -323,6 +302,8 @@ function resetPreferences() {
       if (state.desktop.startup) post('autoOff')
       clearThemeHistory()
       state.settingsQuery = ''
+      localStorage.removeItem('developerSettings')
+      state.settingsPane = 'launcher'
       dialog.close()
       appearance()
       syncReleaseMonitor()
@@ -330,49 +311,6 @@ function resetPreferences() {
     }),
     button('Отмена', () => dialog.close()),
   ])
-}
-function searchSettings(nav, links, panels) {
-  const input = node('input')
-  input.type = 'search'
-  input.placeholder = 'Поиск настроек'
-  input.value = state.settingsQuery
-  input.setAttribute('aria-label', 'Поиск настроек')
-  nav.children[0].after(input)
-  const empty = node('p', 'Нет подходящих настроек')
-  panels.append(empty)
-  function apply() {
-    let count = 0
-    for (const [link, h] of links) {
-      const block = h.nextElementSibling
-      const entire = h.textContent.toLowerCase().includes(state.settingsQuery)
-      for (const row of block.children)
-        row.hidden = !entire && !row.textContent.toLowerCase().includes(state.settingsQuery)
-      link.hidden = h.hidden = block.hidden = ![...block.children].some((el) => !el.hidden)
-      if (!block.hidden) count++
-    }
-    if (window.Highlight && CSS.highlights) {
-      const ranges = new Highlight()
-      if (state.settingsQuery)
-        for (const el of panels.querySelectorAll('.pref b,.pref small,h3')) {
-          const text = el.firstChild
-          const at = el.textContent.toLowerCase().indexOf(state.settingsQuery)
-          if (at < 0 || text?.nodeType !== 3 || text.length < at + state.settingsQuery.length) continue
-          const r = new Range()
-          r.setStart(text, at)
-          r.setEnd(text, at + state.settingsQuery.length)
-          ranges.add(r)
-        }
-      CSS.highlights.set('match', ranges)
-    }
-    empty.hidden = !!count
-  }
-  input.oninput = () => {
-    state.settingsQuery = input.value.toLowerCase().trim()
-    apply()
-    content.scrollTop = 0
-    content.onscroll?.()
-  }
-  apply()
 }
 function customSwitch(checked, onChange) {
   const sw = node('input')

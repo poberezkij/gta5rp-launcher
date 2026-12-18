@@ -1,4 +1,30 @@
 import { decode, hex } from './themes.js'
+// The two existing flags remain compatible with imported preferences and previous versions.
+export function afterLaunch(storage) {
+  if (storage.minimize !== 'true') return 'open'
+  return storage.tray === 'true' ? 'tray' : 'min'
+}
+
+export function setAfterLaunch(storage, mode) {
+  storage.minimize = String(mode !== 'open')
+  storage.tray = String(mode === 'tray')
+}
+
+export function settingsClicks() {
+  let target, start, count = 0
+  return (next, now) => {
+    if (!next || next !== target || now - start > 3000) {
+      count = 0
+      target = next
+      start = now
+    }
+    if (!next || ++count < 5) return false
+    count = 0
+    target = null
+    return true
+  }
+}
+
 export const settingKeys = [
   'onClose',
   'motion',

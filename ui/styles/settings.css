@@ -1,0 +1,66 @@
+.prefs {
+  grid-template-columns:clamp(170px,15vw,202px) minmax(0,1fr);
+  gap:clamp(16px,2vw,34px);
+}
+.prefs .subnav {max-height:100%;min-width:0;max-width:none;overflow-y:auto}
+.prefs .subnav h2 {margin:0 0 18px;line-height:36px}
+.settingsSearch {position:relative;display:flex;align-items:center;margin-bottom:14px}
+.settingsSearch i {position:absolute;left:11px;pointer-events:none;color:var(--hint)}
+.settingsSearch svg {width:15px;height:15px}
+#content .settingsSearch input {min-width:0;padding:8px 8px 8px 33px;margin:0;height:36px}
+.prefs .subnav button {position:relative;margin:2px 0;height:39px}
+.prefs .subnav button:not(.chosen):hover {background:var(--tile);color:var(--text)}
+.prefs .subnav button.chosen::after {
+  content:"";position:absolute;left:0;top:11px;bottom:11px;
+  width:3px;border-radius:4px;background:var(--accent);
+}
+.prefs .subnav button[data-pane=developer] {margin-top:12px}
+.prefs .panels {min-width:0}
+.settingsPane {container-type:inline-size}
+.settingsPane:not([hidden]) ~ .settingsPane:not([hidden]) {margin-top:24px}
+.paneTitle {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;margin-bottom:18px}
+.paneTitle h3 {margin:0;font-size:21px;letter-spacing:-.5px}
+.paneTitle button {padding:8px 12px;color:var(--hint);border-radius:var(--control-radius);font-size:12px}
+.paneTitle button:hover {background:var(--tile);color:var(--text)}
+.settingsPane .block {margin:0 0 14px;padding:0 20px}
+.settingsPane .block>.pref {min-height:68px;padding:13px 0;gap:14px}
+.prefs .pref>i,.settingsPane .block>summary i {color:var(--hint)}
+.prefs .pref>i svg,.settingsPane .block>summary svg {width:18px;height:18px}
+.prefs .pref .prefText {overflow-wrap:anywhere;min-width:0}
+.prefs .pref .prefText small {margin-top:3px}
+.prefs .pref .settingActions {align-items:center;gap:16px}
+.prefs .pref .settingActions button {font-size:12px}
+.prefs .block>.pref:not([hidden]) {border-top:none}
+.prefs .block>.pref:not([hidden]) ~ .pref:not([hidden]),
+.prefs .block[open]>summary ~ .pref:not([hidden]) {border-top:1px solid var(--line)}
+.settingsPane .block>summary {
+  display:flex;align-items:center;gap:14px;min-height:55px;font-weight:650;font-size:13px;
+}
+.settingsPane .block>summary i:last-child {margin-left:auto}
+.settingsPane .block[open]>summary i:last-child {transform:rotate(180deg)}
+.settingsPane .block>summary:hover i {color:var(--accentText)}
+.settingsPane .block[open]>.pref {padding-left:32px}
+.settingsPane .block[open]>.pref>i {display:none}
+.settingsEmpty {color:var(--hint);padding:24px;text-align:center;margin:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+@media(max-height:680px) {
+  .prefs .subnav button {height:33px}
+  .prefs .subnav h2,.settingsSearch {margin-bottom:8px}
+}
+@media(max-width:1050px) {
+  .prefs {grid-template-columns:155px minmax(0,1fr);gap:14px}
+  .prefs .subnav button {font-size:12px;padding-inline:9px}
+  .prefs .subnav h2 {font-size:23px}
+}
+@container(max-width:720px) {
+  .settingsPane .block {padding:0 14px}
+  .settingsPane .block>.pref {gap:10px;min-height:62px;padding:10px 0}
+  .settingsPane .block[open]>.pref {padding-left:0}
+  .settingsPane .pref>i {display:none}
+  .settingsPane .pref .settingActions {gap:8px}
+  .settingsPane .pref>.segments {max-width:100%}
+}
+@container(max-width:540px) {
+  .settingsPane .pref:has(>.segments)>.prefText {flex-basis:100%}
+  .settingsPane .pref>.segments button {font-size:11px}
+  .paneTitle h3 {font-size:18px}
+}

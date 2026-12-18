@@ -14,7 +14,7 @@ import { receiveArticle, switchSlide, stopPlayback } from './screens/news.js'
 import { diagnostics, showJournal, showServices, observeService } from './screens/diagnostics.js'
 import { storedArray } from './core/storage.js'
 
-async function legalShot(name) {
+async function capturePreview(name) {
   await new Promise((resolve) => setTimeout(resolve, 290))
   await window.__TAURI__.core.invoke('capture', { name })
   await new Promise((resolve) => setTimeout(resolve, 150))
@@ -37,7 +37,7 @@ export async function checkWelcome(panel) {
   if (await invoke('agreement', { action: 'status' })) throw Error('Unexpected agreement on preview')
   const refused = await invoke('dispatch', { message: 'watchReleases' }).then(() => false, () => true)
   if (!refused) throw Error('Release monitor started before acceptance')
-  await legalShot('welcome')
+  await capturePreview('welcome')
   check.click()
   if (!go.disabled || panel.querySelector('.legalPlain').disabled) throw Error('Cannot decline terms')
   go.click()
@@ -50,7 +50,7 @@ export async function checkWelcome(panel) {
     for (let n = 0; n < 60 && !page.children.length; n++)
       await new Promise((resolve) => setTimeout(resolve, 50))
     if (page.textContent.length < 500) throw Error('Document unavailable: ' + tab.dataset.key)
-    if (tab.dataset.key === 'terms') await legalShot('legal')
+    if (tab.dataset.key === 'terms') await capturePreview('legal')
     if (tab.dataset.key === 'licenses' && !page.textContent.includes('WebView2Loader'))
       throw Error('Missing licence notices')
   }
@@ -67,7 +67,7 @@ export async function checkReportOffer(panel) {
   const toggle = consentCheckbox(panel)
   if (!toggle?.checked || confirm.disabled || decline.disabled || !panel.open ||
       document.querySelector('.legalWelcome[open]')) throw Error('Invalid reporting step')
-  await legalShot('reports')
+  await capturePreview('reports')
   toggle.click()
   if (!confirm.disabled || decline.disabled) throw Error('Reporting opt-out unavailable')
   decline.click()
@@ -154,7 +154,7 @@ function runPreview() {
     reports.querySelector('.legalPlain').click()
     delete localStorage.directNoticeV1
     confirmDirect(() => { throw Error('Unexpected game launch') })
-    await legalShot('direct')
+    await capturePreview('direct')
     document.querySelector('.legalDirect .legalPlain').click()
     if (localStorage.directNoticeV1) throw Error('Cancelled launch remembered')
     navigate('servers')
@@ -213,15 +213,45 @@ function runPreview() {
     if (online.some((n, i) => i && online[i - 1] < n)) throw Error('Server sort')
     content.querySelector('.tools .segments button').click()
     navigate('settings')
+    const openSettingsPane = id => content.querySelector('[data-pane="' + id + '"]').click()
+    const activeSettingsPane = () => content.querySelector('.settingsPane:not([hidden])')
     const search = content.querySelector('.subnav input')
+    search.value = 'Предпросмотр заставки'
+    search.dispatchEvent(new Event('input'))
+    if (activeSettingsPane() || content.querySelector('#settings-developer'))
+      throw Error('Developer tools exposed in normal settings')
     search.value = 'кэш'
     search.dispatchEvent(new Event('input'))
     if (!content.querySelector('.pref:not([hidden])') || !CSS.highlights.get('match')?.size)
       throw Error('Search highlight')
     search.value = ''
     search.dispatchEvent(new Event('input'))
+    if (activeSettingsPane()?.id !== 'settings-game' || content.querySelector('#launcherData').open)
+      throw Error('Settings search did not restore the current pane')
+    openSettingsPane('about')
+    if (activeSettingsPane().querySelectorAll('.pref').length !== 2 ||
+        !activeSettingsPane().textContent.includes('Документы и права'))
+      throw Error('Unexpected About items')
+    openSettingsPane('launcher')
+    if (!activeSettingsPane().querySelector('[aria-label*="Sentry"]'))
+      throw Error('Reporting preferences missing')
+    document.querySelector('output').hidden = true
+    await capturePreview('launcher')
+    for (let i = 0; i < 4; i++) $('settings').click()
+    if (content.querySelector('#settings-developer')) throw Error('Developer tools opened too early')
+    $('settings').click()
+    if (activeSettingsPane()?.id !== 'settings-developer') throw Error('Developer shortcut')
+    render()
+    if (!activeSettingsPane().textContent.includes('Предпросмотр заставки')) throw Error('Developer tab lost')
+    document.querySelector('output').hidden = true
+    await capturePreview('developer')
+    activeSettingsPane().querySelector('.paneTitle button').click()
+    document.querySelector('output').hidden = true
+    if (content.querySelector('#settings-developer') || localStorage.developerSettings)
+      throw Error('Developer tab still visible')
     window.safeMode = true
     navigate('settings')
+    openSettingsPane('appearance')
     const restore = [...content.querySelectorAll('button')].find(
       (el) => el.textContent === 'Вернуть сохранённое оформление',
     )
@@ -507,6 +537,7 @@ function runPreview() {
     badge.textContent = '1'
     const { width, height } = badge.getBoundingClientRect()
     if (!width || Math.abs(width - height) > 0.1) throw Error('Notification badge is not square')
+    openSettingsPane('appearance')
     content.querySelector('.themeEditor').scrollIntoView({ block: 'start', behavior: 'instant' })
     await capture('appearance')
     const still = document.body.classList.contains('still')
@@ -567,6 +598,7 @@ function runPreview() {
     advanced.open = false
     badge.textContent = original
     const inspect = async (name) => {
+      openSettingsPane('computer')
       const panel = content.querySelector('.diagnostics')
       panel.parentElement.previousElementSibling.scrollIntoView({ block: 'start', behavior: 'instant' })
       await capture(name)
@@ -580,6 +612,7 @@ function runPreview() {
     )
       throw Error('Gauge replay')
     const icons = document.querySelectorAll('#short .serverBadge :is(img,svg)').length
+    openSettingsPane('appearance')
     const editor = content.querySelector('.themeEditor')
     const buttons = editor.querySelectorAll('.themeActions button')
     const code = editor.querySelector('.themeActions input')
@@ -599,6 +632,7 @@ function runPreview() {
     navigate('profile')
     await capture('profileLight')
     navigate('settings')
+    openSettingsPane('appearance')
     content.querySelector('.undoTheme').click()
     await themeTransition?.finished
     showServices()
