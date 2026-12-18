@@ -43,6 +43,22 @@ function paint(theme) {
     'color-mix(in srgb,var(--accent) ' + theme.glow * 0.12 + '%,transparent)',
   )
 }
+// Place a few glints just behind the same ellipse used by the reveal mask.
+function paletteLight() {
+  const layer = node('div', '', 'paletteLight')
+  layer.setAttribute('aria-hidden', 'true')
+  for (let i = 0; i < 32; i++) {
+    const y = (i + 0.5) / 32
+    const edge = Math.sqrt(1 - ((y - 0.5) / 1.15) ** 2) - 0.75
+    const star = node('span')
+    star.style.left = edge * 100 - ((i * 17) % 13) * 0.82 + 'vw'
+    star.style.top = y * 100 + '%'
+    star.style.animationDelay = -((i * 137) % 410) + 'ms'
+    layer.append(star)
+  }
+  document.body.append(layer)
+}
+
 // Keep persistence synchronous. Only the visual update waits for the old frame.
 export let themeTransition = null
 function displayTheme(animate = false) {
@@ -50,6 +66,7 @@ function displayTheme(animate = false) {
   themeTransition = null
   const root = document.documentElement
   root.classList.remove('themeSweep')
+  document.querySelector('.paletteLight')?.remove()
   const update = () => {
     paint(current())
     document.querySelector('.themeEditor')?.refreshTheme()
@@ -65,7 +82,9 @@ function displayTheme(animate = false) {
 
   root.classList.add('themeSweep')
   const transition = document.startViewTransition(() => {
-    if (themeTransition === transition) update()
+    if (themeTransition !== transition) return
+    update()
+    paletteLight()
   })
   themeTransition = transition
   transition.ready.catch(() => {}) // Interrupted transitions still run their update callback.
@@ -73,6 +92,7 @@ function displayTheme(animate = false) {
     if (themeTransition !== transition) return
     themeTransition = null
     root.classList.remove('themeSweep')
+    document.querySelector('.paletteLight')?.remove()
   })
 }
 const colors = [

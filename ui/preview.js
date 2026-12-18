@@ -243,15 +243,21 @@ function runPreview() {
     await themeTransition?.finished
     content.querySelector('.themes button:last-child').click()
     await themeTransition?.ready
-    const sweep = document.getAnimations().find((a) => a.animationName === 'revealPalette')
+    const effects = document.getAnimations()
+    const sweep = effects.find((a) => a.animationName === 'revealPalette')
     if (sweep) {
-      sweep.pause()
-      sweep.currentTime = 175
+      const light = effects.find((a) => a.animationName === 'travelLight')
+      if (!light) throw Error('Missing theme light')
+      for (const effect of [sweep, light]) {
+        effect.pause()
+        effect.currentTime = 225
+      }
       await capture('themeSweep')
     }
     content.querySelector('.themes button:nth-child(3)').click()
     content.querySelector('.themes button:nth-child(2)').click()
     await themeTransition?.finished
+    if (document.querySelector('.paletteLight')) throw Error('Theme light still visible')
     if (document.body.style.getPropertyValue('--accent') !== '#ffbe32') throw Error('Theme race')
     document.body.classList.add('still')
     content.querySelector('.themes button:first-child').click()
