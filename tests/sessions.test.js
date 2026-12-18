@@ -26,3 +26,18 @@ test('local midnight separates days and the current day stops at now', () => {
     [0, 5000, 3000],
   )
 })
+
+test('week and fortnight end on Sunday even across a year boundary', () => {
+  for (const date of [new Date(2026, 0, 1), new Date(2026, 0, 4), new Date(2026, 0, 5)]) {
+    for (const n of [7, 14]) {
+      const days = activityDays([row(+date - 1000, +date + 1000)], date, n)
+      assert.equal(days[0].day.getDay(), 1)
+      assert.equal(days.at(-1).day.getDay(), 0)
+      assert.equal(
+        days.reduce((sum, d) => sum + d.ms, 0),
+        date.getDay() === 1 && n === 7 ? 0 : 1000,
+      )
+    }
+    assert.equal(+activityDays([], date, 30).at(-1).day, +date)
+  }
+})

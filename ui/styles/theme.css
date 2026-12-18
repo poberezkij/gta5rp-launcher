@@ -47,6 +47,18 @@ body .themeEditor .themeActions button:first-child{background:var(--accent);colo
 body.lowContrast .themeEditor .contrastWarning button{color:#101114;background:white;padding:8px;border-radius:5px}
 body.lowContrast aside #settings{color:white;background:#25262c}
 body:not(.light) aside nav button.active{color:var(--accent)}
-body .themeEditor input[type=range]{appearance:auto}
+.themeEditor button.colorButton{width:32px;height:32px;padding:0;flex:none}
+.colorPanel{display:grid;gap:16px}
+.colorSample,.colorPanel label{display:grid;align-items:center;gap:12px;grid-template-columns:85px 1fr 32px}
+.colorSample span{height:42px;border-radius:min(8px,var(--radius));border:1px solid var(--line)}
+.colorPanel label span:last-child{text-align:right}
+.colorActions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+#body .colorActions button{border-radius:min(8px,var(--radius));border:1px solid var(--line)}
+#body .colorActions button:last-child{background:var(--accent);color:var(--ink,#101114)}
+#body .colorActions button:hover{filter:brightness(1.12)}
+body :is(.themeEditor,.colorPanel) input[type=range]{appearance:none;height:20px;cursor:pointer;background:transparent;padding:0;border:0;min-width:0}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:4px;background:linear-gradient(to right,var(--track,var(--accent)) var(--fill),var(--line) var(--fill))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:var(--text);border-radius:50%;margin-top:-5px;box-shadow:0 1px 5px #0004}
+input[type=range]:disabled{opacity:.4}
 .themeActions button:nth-last-child(2){margin-left:auto}
 .themeEditor .themes button:hover{border-color:var(--accent)}

@@ -48,9 +48,6 @@ aside button.active i,.subnav button.chosen i{color:var(--accent)}
 .themePreview span{position:absolute;inset:26px 6% 8px 31%;background:var(--tile);border-radius:3px}
 .themePreview span:after{content:'';position:absolute;inset:6px 8% 6px 54%;background:var(--swatch);border-radius:2px}
 .accentPicker{display:flex;align-items:center;gap:12px;padding:12px 0;border-block:1px solid var(--line);cursor:pointer}
-.accentPicker input[type=color]{height:32px;width:32px;padding:0;background:transparent;border:0;cursor:pointer}
-.accentPicker input::-webkit-color-swatch-wrapper{padding:0}
-.accentPicker input::-webkit-color-swatch{border:1px solid var(--line);border-radius:6px}
 .accentPicker small{display:block;color:var(--hint);margin-top:4px}
 .accentPicker code{margin-left:auto;color:var(--hint)}
 .diagnostics{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:18px 0}

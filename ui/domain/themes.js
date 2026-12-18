@@ -39,7 +39,7 @@ export const presets = [
   ['Бумага', '#e3a328', '#f7f5ef'],
 ].map(([name, accent, bg]) => {
   const theme = { ...base(name === 'Бумага', accent), bg }
-  if (name === 'OLED') Object.assign(theme, { depth: 40, radius: 3 })
+  if (name === 'OLED') theme.depth = 40
   return { name, theme }
 })
 

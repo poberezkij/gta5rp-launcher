@@ -26,7 +26,8 @@
 .dayColumn>div:before{content:'';position:absolute;inset:0 -1.5px;background:linear-gradient(to bottom,var(--line) 1px,transparent 1px) 0 0/100% 33.333%;border-bottom:1px solid var(--line)}
 .dayColumn span{position:relative;width:min(64%,46px);border-radius:min(var(--radius),5px) min(var(--radius),5px) 0 0;background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent) 54%,var(--surface)))}
 .dayColumn small{font-size:11px;text-transform:capitalize}
-.dayColumn:last-child small,.dayColumn:hover small{color:var(--text);font-weight:700}
+.dayColumn.future{opacity:.55}
+.dayColumn.today small,.dayColumn:hover small{color:var(--text);font-weight:700}
 .dayColumn:hover>div{background:var(--soft);border-radius:6px}
 .profileNote,.emptyProfile{display:block;line-height:1.55}
 .playerProfile .profileNote{font-size:11px}

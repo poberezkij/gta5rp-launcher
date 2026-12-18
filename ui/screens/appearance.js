@@ -1,3 +1,4 @@
+import { chooseColor, paintTrack } from './color.js'
 import { button, node, toast } from '../core/dom.js'
 import { post } from '../core/bridge.js'
 import { syncSnow } from '../shell/winter.js'
@@ -138,8 +139,11 @@ function themePanel() {
   advanced.append(node('summary', 'Тонкая настройка цветов'))
   for (const [key, title, description] of colors) {
     const row = node('div', '', 'accentPicker')
-    const picker = node('input')
-    picker.type = 'color'
+    const picker = button(
+      '',
+      () => chooseColor(title, palette(theme)[key], (value) => apply({ ...theme, [key]: value })),
+      'colorButton',
+    )
     picker.setAttribute('aria-label', title)
     const field = node('input', '', 'hexValue')
     field.setAttribute('aria-label', title + ' HEX')
@@ -154,12 +158,6 @@ function themePanel() {
       row.append(auto)
     }
     row.append(field)
-    let editing = false
-    picker.oninput = () => {
-      apply({ ...theme, [key]: picker.value }, scheme(), !editing)
-      editing = true
-    }
-    picker.onchange = picker.onblur = () => (editing = false)
     field.onchange = () => {
       const value = field.value.trim().replace(/^#?/, '#').toLowerCase()
       if (hex.test(value)) apply({ ...theme, [key]: value })
@@ -172,7 +170,7 @@ function themePanel() {
       if (e.key === 'Enter') field.blur()
     }
     sync.push((v) => {
-      picker.value = v[key]
+      picker.style.backgroundColor = v[key]
       field.value = v[key].toUpperCase()
     })
     ;(base()[key] === null ? advanced : editor).append(row)
@@ -196,6 +194,7 @@ function themePanel() {
     slider.onchange = slider.onblur = () => (dragging = false)
     sync.push(() => {
       slider.value = theme[key]
+      paintTrack(slider)
       value.textContent = theme[key] + (key === 'radius' ? ' px' : '%')
       slider.disabled = key === 'depth' && !!theme.side && !!theme.surface
     })
@@ -249,6 +248,10 @@ function themePanel() {
   return editor
 }
 function appearance() {
+  const oled = presets.find((p) => p.name === 'OLED').theme
+  if (localStorage.themeDark === encode({ ...oled, radius: 3 }) && !localStorage.oledRadiusMigrated)
+    localStorage.themeDark = encode(oled)
+  localStorage.oledRadiusMigrated = '1'
   configureExtras()
   document.body.classList.toggle(
     'still',

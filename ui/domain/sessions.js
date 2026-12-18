@@ -80,8 +80,9 @@ export function recentSessions(history, now) {
 }
 
 export function activityDays(history, now, count) {
+  const untilSunday = count === 7 || count === 14 ? (7 - now.getDay()) % 7 : 0
   return Array.from({ length: count }, (_, i) => {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - count + 1 + i)
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + untilSunday - count + 1 + i)
     const next = new Date(day)
     next.setDate(next.getDate() + 1)
     return { day, ms: timeSince(history, +day, Math.min(+now, +next)) }

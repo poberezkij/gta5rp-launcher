@@ -24,7 +24,7 @@ export function bindCommunity() {
     menu.style.left = box.left + 'px'
     menu.style.bottom = innerHeight - box.top + 7 + 'px'
     menu.style.maxHeight = Math.max(0, box.top - 16) + 'px'
-    menu.style.width = Math.max(202, box.width) + 'px'
+    menu.style.width = box.width + 'px'
   }
   function close(restore = false) {
     menu.hidden = true
@@ -39,7 +39,6 @@ export function bindCommunity() {
     item.focus()
   }
   for (const [label, key] of [
-    ['Форум', 'forum'],
     ['Вики', 'wiki'],
     ['Discord', 'discord'],
     ['Telegram', 'telegram'],
@@ -56,11 +55,7 @@ export function bindCommunity() {
     )
     row.setAttribute('role', 'menuitem')
     row.tabIndex = -1
-    row.append(
-      icon({ forum: 'messages-square', wiki: 'globe' }[key] || key),
-      node('span', label),
-      icon('arrow-up-right'),
-    )
+    row.append(icon(key === 'wiki' ? 'globe' : key), node('span', label), icon('arrow-up-right'))
     menu.append(row)
   }
   trigger.onclick = () => (menu.hidden ? open() : close(true))

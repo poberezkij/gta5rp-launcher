@@ -3,7 +3,7 @@ import { checkUpdates } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
 import { state } from './core/state.js'
 import { $, brand, content } from './core/dom.js'
-import { navigate, pages, render } from './core/navigation.js'
+import { navigate, pages } from './core/navigation.js'
 import { pageSize } from './screens/updates.js'
 import { switchSlide } from './screens/news.js'
 import { diagnostics, showJournal } from './screens/diagnostics.js'
@@ -67,8 +67,20 @@ function runPreview() {
     content.querySelector('.chartControls button').click()
     navigate('updates')
     if (state.patches.length) {
-      state.archivePage = Math.ceil(state.patches.length / pageSize) - 1
-      render()
+      const year = content.querySelector('.archiveBar button:last-of-type')
+      year.click()
+      if (!state.archiveYear || content.querySelector('select')) throw Error('Year filter failed')
+      content.querySelector('.archiveBar button').click()
+      const first = content.querySelector('.entry')
+      for (let n = pageSize; n < state.patches.length; n += pageSize) {
+        content.querySelector('.archiveMore').click()
+        if (
+          !first.isConnected ||
+          content.querySelectorAll('.entry').length !== Math.min(n + pageSize, state.patches.length)
+        )
+          throw Error('Archive append failed')
+      }
+      if (content.querySelector('.archiveMore')) throw Error('Archive end failed')
     }
     const last = !!document.getElementById('excerpt' + state.patches.at(-1)?.id)
     const capture = async (name) => {
@@ -140,7 +152,9 @@ function runPreview() {
     await capture('community')
     if (
       menu.hidden ||
-      menu.children.length !== 6 ||
+      menu.children.length !== 5 ||
+      menu.textContent.includes('Форум') ||
+      Math.abs(menu.getBoundingClientRect().right - trigger.getBoundingClientRect().right) > 1 ||
       menu.getBoundingClientRect().bottom > trigger.getBoundingClientRect().top ||
       document.querySelector('dialog').open
     )
@@ -188,6 +202,17 @@ function runPreview() {
     if (!width || Math.abs(width - height) > 0.1) throw Error('Notification badge is not square')
     content.querySelector('.themes').scrollIntoView({ block: 'start', behavior: 'instant' })
     await capture('appearance')
+    content.querySelector('.themes button:nth-child(2)').click()
+    if (document.body.style.getPropertyValue('--radius') !== '10px') throw Error('OLED radius')
+    await capture('oled')
+    content.querySelector('.colorButton').click()
+    const channel = document.querySelector('.colorPanel input')
+    channel.value = '15'
+    channel.dispatchEvent(new Event('input'))
+    await capture('color')
+    document.querySelector('.colorActions button:last-child').click()
+    if (document.body.style.getPropertyValue('--accent') !== '#0fbe32') throw Error('Color not applied')
+    for (let i = 0; i < 2; i++) content.querySelector('.themeActions button:nth-child(4)').click()
     const advanced = content.querySelector('.fineTune')
     advanced.open = true
     advanced.scrollIntoView({ block: 'center', behavior: 'instant' })

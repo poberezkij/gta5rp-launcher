@@ -82,3 +82,19 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   .headline+.line{margin:4px 0}
   #play{height:44px}
 }
+
+
+body .row{gap:0;overflow:hidden}
+body #content .row button{background:transparent;color:inherit;border-radius:0}
+body #content .row button.star:is(.marked,:hover){color:var(--accentText)}
+body #content .row .star{width:46px}
+body #content .row:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+body #content .row:not(.selected):hover{background:color-mix(in srgb,var(--text) 4%,var(--surface))}
+body #content .row.selected{background:color-mix(in srgb,var(--accent) 12%,var(--surface));border-color:color-mix(in srgb,var(--accent) 48%,var(--line))}
+body #content .row.selected button:first-child{color:var(--accentText)}
+body section{scrollbar-width:auto;scrollbar-color:auto}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--hint) 45%,transparent);border:2px solid transparent;background-clip:padding-box;border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background-color:var(--hint)}
+::-webkit-scrollbar-button{display:none}
+::-webkit-scrollbar-corner{background:transparent}

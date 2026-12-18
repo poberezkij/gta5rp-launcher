@@ -95,7 +95,7 @@ function activity(history, now) {
   const chart = node('div', '', 'activityChart')
   const controls = node('div', '', 'chartControls')
   const summary = node('b')
-  const options = segments({ 7: '7 дней', 14: '14 дней', 30: '30 дней' }, String(period), (value) => {
+  const options = segments({ 7: 'Неделя', 14: '2 недели', 30: '30 дней' }, String(period), (value) => {
     period = Number(value)
     draw()
   })
@@ -114,7 +114,9 @@ function activity(history, now) {
     for (const [i, { day, ms }] of days.entries()) {
       const col = node('div', '', 'dayColumn')
       const label = day.toLocaleDateString('ru', { day: 'numeric', month: 'long' })
-      col.dataset.tip = label + ' · ' + duration(ms)
+      col.classList.toggle('today', +day === +today)
+      col.classList.toggle('future', day > now)
+      col.dataset.tip = day > now ? label : label + ' · ' + duration(ms)
       col.setAttribute('aria-label', col.dataset.tip)
       col.setAttribute('role', 'img')
       const plot = node('div')

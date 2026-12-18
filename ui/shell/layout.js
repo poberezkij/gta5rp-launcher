@@ -132,7 +132,11 @@ function render() {
     content.scrollTop = scroll
     return
   }
-  if (state.page === 'updates') return showUpdates()
+  if (state.page === 'updates') {
+    showUpdates()
+    content.scrollTop = scroll
+    return
+  }
   if (state.choosing) return showServers()
   if (state.page === 'home') return homepage()
   showNews()
