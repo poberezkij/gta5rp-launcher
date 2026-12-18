@@ -23,6 +23,7 @@ mod game;
 mod migration;
 mod platform;
 mod portal;
+mod reporting;
 mod screenshots;
 mod theme;
 mod updates;
@@ -95,6 +96,11 @@ fn refresh(w: &Window, cmd: &str) {
             send(w, value);
         }
         Err(_) => {
+            reporting::capture(match index {
+                0 => reporting::Kind::ServerList,
+                1 => reporting::Kind::News,
+                _ => reporting::Kind::DevBlog,
+            });
             if index == 0 {
                 state.servers.lock().unwrap().clear();
                 send(w, json!({"offline":true}));
@@ -111,6 +117,7 @@ fn start(w: &Window) -> Result<()> {
     let state = w.state::<State>();
     let games = game::scan();
     let mut initial = game::initial(&games);
+    initial["reporting"] = json!(reporting::enabled());
     if updates::restarting() {
         initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
     }
@@ -135,6 +142,9 @@ fn start(w: &Window) -> Result<()> {
                         && status["pending"].is_null()
                         && !status["rageRunning"].as_bool().unwrap_or_default()
                         && !s.installing.load(Ordering::Acquire);
+                    if status["timedOut"] == true {
+                        reporting::capture(reporting::Kind::LaunchTimeout);
+                    }
                     if paused && !idle {
                         suspend(&window, false);
                         paused = false;
@@ -236,6 +246,7 @@ fn run() {
         return;
     }
 
+    reporting::start();
     let mut context = tauri::generate_context!();
     context.assets = Box::new(theme::Theme(context.assets));
     tauri::Builder::default()

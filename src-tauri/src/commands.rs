@@ -42,6 +42,11 @@ fn ping(state: &State, id: &str) -> Option<u64> {
 fn handle(w: &Window, cmd: &str) -> Result<()> {
     let state = w.state::<State>();
     match cmd {
+        "reportsOn" | "reportsOff" => {
+            crate::reporting::consent(cmd == "reportsOn")?;
+            send(w, json!({"reporting":crate::reporting::enabled()}));
+        }
+        s if s.starts_with("jsFault:") => crate::reporting::javascript(&s[8..]),
         "ready" => start(w)?,
         "rendered" if state.started.load(Ordering::Acquire) => updates::signal(),
         "scan" => {
@@ -71,6 +76,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         }
         "history" => {
             if updates::history(w).is_err() {
+                crate::reporting::capture(crate::reporting::Kind::ReleaseCheck);
                 send(w, json!({"releaseError":true}))
             }
         }
@@ -97,6 +103,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         }
         s if s.starts_with("install:") => {
             if let Err(e) = updates::install(w, &s[8..]) {
+                crate::reporting::capture(crate::reporting::Kind::UpdateInstall);
                 send(w, json!({"installError":e.to_string()}))
             }
         }
@@ -144,8 +151,14 @@ pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), Stri
     if message == "drag" {
         return window.start_dragging().map_err(|e| e.to_string());
     }
-    tauri::async_runtime::spawn_blocking(move || handle(&window, &message))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = handle(&window, &message);
+        if result.is_err() && message.starts_with("server") {
+            crate::reporting::capture(crate::reporting::Kind::GameLaunch)
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }

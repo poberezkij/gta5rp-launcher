@@ -1,0 +1,475 @@
+//! Only typed error categories and known source positions can leave this device.
+use crate::{folder, preview, VERSION};
+use sentry::{
+    protocol::{Event, Exception, Frame, Stacktrace},
+    Client, ClientOptions, Transport,
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        Arc, Mutex,
+    },
+    thread,
+    time::{Duration, UNIX_EPOCH},
+};
+use uuid::Uuid;
+const DSN:&str="https://cd2d0fb6027c50556306d1e4b1e5a3c5@o4512620814401536.ingest.de.sentry.io/4512620830851152";
+const FILES: &[&str] = &[
+    "src-tauri/src/cache.rs",
+    "src-tauri/src/commands.rs",
+    "src-tauri/src/game.rs",
+    "src-tauri/src/game/close.rs",
+    "src-tauri/src/game/hardware.rs",
+    "src-tauri/src/game/launch.rs",
+    "src-tauri/src/game/library.rs",
+    "src-tauri/src/lib.rs",
+    "src-tauri/src/migration.rs",
+    "src-tauri/src/platform.rs",
+    "src-tauri/src/portal.rs",
+    "src-tauri/src/screenshots.rs",
+    "src-tauri/src/theme.rs",
+    "src-tauri/src/updates.rs",
+    "ui/app.js",
+    "ui/brands.js",
+    "ui/core/bridge.js",
+    "ui/core/dom.js",
+    "ui/core/format.js",
+    "ui/core/navigation.js",
+    "ui/core/select.js",
+    "ui/core/state.js",
+    "ui/core/storage.js",
+    "ui/domain/changelog.js",
+    "ui/domain/hardware.js",
+    "ui/domain/launch.js",
+    "ui/domain/population.js",
+    "ui/domain/sessions.js",
+    "ui/domain/themes.js",
+    "ui/events.js",
+    "ui/icons.js",
+    "ui/main.js",
+    "ui/preview.js",
+    "ui/screens/appearance.js",
+    "ui/screens/color.js",
+    "ui/screens/diagnostics.js",
+    "ui/screens/news.js",
+    "ui/screens/profile.js",
+    "ui/screens/releases.js",
+    "ui/screens/servers.js",
+    "ui/screens/settings.js",
+    "ui/screens/updates.js",
+    "ui/shell/community.js",
+    "ui/shell/desktop.js",
+    "ui/shell/intro.js",
+    "ui/shell/launch.js",
+    "ui/shell/layout.js",
+    "ui/shell/notifications.js",
+    "ui/shell/winter.js",
+    "src-tauri/src/reporting.rs",
+];
+static ENABLED: AtomicBool = AtomicBool::new(false);
+static LOCK: Mutex<()> = Mutex::new(());
+static RECENT: Mutex<Vec<(Kind, Vec<Position>, u64)>> = Mutex::new(Vec::new());
+static NEXT: AtomicU64 = AtomicU64::new(0);
+const TTL: u64 = 7 * 86400;
+const LIMIT: usize = 30;
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Kind {
+    RustPanic,
+    JavaScriptError,
+    UnhandledRejection,
+    GameLaunch,
+    LaunchTimeout,
+    UpdateInstall,
+    ReleaseCheck,
+    ServerList,
+    News,
+    DevBlog,
+    SentryTest,
+}
+#[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Debug)]
+struct Position {
+    file: String,
+    line: u32,
+    column: u32,
+}
+#[derive(Serialize, Deserialize)]
+struct Report {
+    id: String,
+    at: u64,
+    kind: Kind,
+    version: [u32; 3],
+    build: Option<u32>,
+    frames: Vec<Position>,
+}
+fn now() -> u64 {
+    UNIX_EPOCH.elapsed().unwrap_or_default().as_secs()
+}
+fn dir() -> PathBuf {
+    folder().join("Diagnostics")
+}
+fn marker() -> PathBuf {
+    dir().join("consent-v1")
+}
+pub fn enabled() -> bool {
+    ENABLED.load(Ordering::Acquire)
+}
+fn position(path: &str, line: u32, column: u32) -> Option<Position> {
+    let path = path.replace('\\', "/");
+    let file = FILES.iter().find(|f| {
+        **f == path
+            || path.ends_with(&format!("/{f}"))
+            || f.strip_prefix("src-tauri/") == Some(path.as_str())
+    })?;
+    Some(Position {
+        file: file.to_string(),
+        line,
+        column,
+    })
+}
+fn report(kind: Kind, frames: Vec<Position>) -> Report {
+    let mut version = [0; 3];
+    for (slot, part) in version.iter_mut().zip(VERSION.split('.')) {
+        *slot = part.parse().unwrap_or_default()
+    }
+    Report {
+        id: Uuid::new_v4().simple().to_string(),
+        at: now(),
+        kind,
+        version,
+        frames,
+        build: crate::platform::reg(
+            winreg::enums::HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+            "CurrentBuildNumber",
+        )
+        .and_then(|v| v.parse().ok()),
+    }
+}
+fn event(r: &Report) -> Option<Event<'static>> {
+    let id = Uuid::parse_str(&r.id).ok()?;
+    let mut frames = vec![];
+    for p in r.frames.iter().take(8) {
+        let safe = position(&p.file, p.line, p.column)?;
+        frames.push(Frame {
+            filename: Some(safe.file),
+            lineno: Some(p.line.into()),
+            colno: Some(p.column.into()),
+            in_app: Some(true),
+            ..Default::default()
+        });
+    }
+    let js = matches!(r.kind, Kind::JavaScriptError | Kind::UnhandledRejection);
+    let kind = format!("{:?}", r.kind);
+    let test = r.kind == Kind::SentryTest;
+    let [a, b, c] = r.version;
+    let mut event = Event {
+        event_id: id,
+        timestamp: UNIX_EPOCH.checked_add(Duration::from_secs(r.at))?,
+        release: Some(format!("gta5rp-launcher@{a}.{b}.{c}").into()),
+        platform: if js { "javascript" } else { "native" }.into(),
+        environment: Some(if test { "verification" } else { "production" }.into()),
+        level: sentry::Level::Error,
+        ..Default::default()
+    };
+    event.tags.insert(
+        "component".into(),
+        if js { "webview" } else { "rust" }.into(),
+    );
+    if let Some(build) = r.build {
+        event.tags.insert("windows_build".into(), build.to_string());
+    }
+    event.exception.values.push(Exception {
+        ty: kind.clone(),
+        value: Some(if test {
+            "Sentry test error - GTA5RP Launcher".into()
+        } else {
+            kind
+        }),
+        stacktrace: (!frames.is_empty()).then_some(Stacktrace {
+            frames,
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    Some(event)
+}
+fn files() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Ok(entries) = fs::read_dir(dir()) {
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.extension().is_some_and(|x| x == "json")
+                && p.file_stem()
+                    .and_then(|x| x.to_str())
+                    .is_some_and(|x| Uuid::parse_str(x).is_ok())
+                && e.file_type().is_ok_and(|t| t.is_file())
+            {
+                paths.push(p)
+            }
+        }
+    }
+    paths.sort_by_key(|p| p.metadata().and_then(|m| m.modified()).ok());
+    paths
+}
+pub fn consent(allow: bool) -> anyhow::Result<()> {
+    anyhow::ensure!(!preview());
+    let _guard = LOCK
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Диагностика недоступна"))?;
+    if allow {
+        fs::create_dir_all(dir())?;
+        fs::write(marker(), b"yes")?;
+        ENABLED.store(true, Ordering::Release)
+    } else {
+        ENABLED.store(false, Ordering::Release);
+        if let Ok(mut recent) = RECENT.lock() {
+            recent.clear()
+        }
+        if marker().exists() {
+            fs::remove_file(marker())?
+        }
+        for p in files() {
+            fs::remove_file(p)?
+        }
+    }
+    Ok(())
+}
+fn read(p: &PathBuf) -> Option<Report> {
+    if p.metadata().ok()?.len() > 4096 {
+        return None;
+    }
+    let r: Report = serde_json::from_slice(&fs::read(p).ok()?).ok()?;
+    (r.at <= now() && now().saturating_sub(r.at) < TTL && r.kind != Kind::SentryTest).then_some(r)
+}
+fn queue(kind: Kind, frames: Vec<Position>) {
+    if !enabled() {
+        return;
+    }
+    let Ok(_guard) = LOCK.try_lock() else { return };
+    if !enabled() {
+        return;
+    }
+    if let Ok(mut recent) = RECENT.try_lock() {
+        let t = now();
+        recent.retain(|(_, _, at)| t.saturating_sub(*at) < 300);
+        if recent.len() >= LIMIT || recent.iter().any(|(k, f, _)| *k == kind && *f == frames) {
+            return;
+        }
+        recent.push((kind, frames.clone(), t));
+    }
+    let r = report(kind, frames);
+    let paths = files();
+    for p in &paths {
+        if read(p).is_some_and(|old| {
+            old.kind == kind && old.frames == r.frames && r.at.saturating_sub(old.at) < 300
+        }) {
+            return;
+        }
+    }
+    for path in paths.iter().take(paths.len().saturating_sub(LIMIT - 1)) {
+        let _ = fs::remove_file(path);
+    }
+    if let Ok(bytes) = serde_json::to_vec(&r) {
+        let _ = fs::write(dir().join(format!("{}.json", r.id)), bytes);
+    }
+}
+#[track_caller]
+pub fn capture(kind: Kind) {
+    if !enabled() {
+        return;
+    }
+    let p = std::panic::Location::caller();
+    queue(
+        kind,
+        position(p.file(), p.line(), p.column())
+            .into_iter()
+            .collect(),
+    )
+}
+pub fn javascript(data: &str) {
+    if !enabled() {
+        return;
+    }
+    let Some((kind, locations)) = data.split_once('|') else {
+        return;
+    };
+    let kind = match kind {
+        "error" => Kind::JavaScriptError,
+        "promise" => Kind::UnhandledRejection,
+        _ => return,
+    };
+    let mut frames = locations
+        .split(',')
+        .take(6)
+        .filter_map(|s| {
+            let mut fields = s.split(':');
+            position(
+                fields.next()?,
+                fields.next()?.parse().ok()?,
+                fields.next()?.parse().ok()?,
+            )
+        })
+        .collect::<Vec<_>>();
+    frames.reverse();
+    queue(kind, frames)
+}
+struct Delivery {
+    http: reqwest::blocking::Client,
+    result: AtomicU64,
+}
+impl Transport for Delivery {
+    fn send_envelope(&self, envelope: sentry::Envelope) {
+        let Ok(dsn) = DSN.parse::<sentry::types::Dsn>() else {
+            return;
+        };
+        let mut bytes = Vec::new();
+        if envelope.to_writer(&mut bytes).is_err() {
+            return;
+        }
+        if let Ok(res) = self
+            .http
+            .post(dsn.envelope_api_url())
+            .header("X-Sentry-Auth", dsn.to_auth(None).to_string())
+            .header("Content-Type", "application/x-sentry-envelope")
+            .body(bytes)
+            .send()
+        {
+            let status = res.status();
+            let delay = if status.is_success() {
+                0
+            } else if status.as_u16() == 429 {
+                res.headers()
+                    .get("retry-after")
+                    .and_then(|v| v.to_str().ok()?.parse().ok())
+                    .unwrap_or(300)
+            } else if matches!(status.as_u16(), 400 | 413 | 422) {
+                1
+            } else {
+                120
+            };
+            self.result.store(delay, Ordering::Release);
+        }
+    }
+}
+fn deliver(event: Event<'static>) -> u64 {
+    let Ok(http) = reqwest::blocking::Client::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(8))
+        .build()
+    else {
+        return 120;
+    };
+    let transport = Arc::new(Delivery {
+        http,
+        result: AtomicU64::new(120),
+    });
+    let mut options = ClientOptions::default();
+    options.dsn = DSN.parse().ok();
+    options.transport = Some(Arc::new(transport.clone()));
+    options.default_integrations = false;
+    options.send_default_pii = false;
+    let client = Client::from_config(options);
+    client.capture_event(event, None);
+    transport.result.load(Ordering::Acquire)
+}
+fn drain() {
+    if !enabled() || NEXT.load(Ordering::Acquire) > now() {
+        return;
+    }
+    for p in files() {
+        if !enabled() {
+            break;
+        }
+        let Some(e) = read(&p).as_ref().and_then(event) else {
+            let _ = fs::remove_file(p);
+            continue;
+        };
+        if !enabled() {
+            break;
+        }
+        let delay = deliver(e);
+        if delay > 1 {
+            NEXT.store(now().saturating_add(delay), Ordering::Release);
+            break;
+        }
+        let _ = fs::remove_file(p);
+    }
+}
+pub fn start() {
+    if preview() {
+        if std::env::args().any(|a| a == "--verify-sentry") {
+            thread::spawn(|| {
+                let r = report(
+                    Kind::SentryTest,
+                    position(file!(), line!(), column!()).into_iter().collect(),
+                );
+                if event(&r).map(deliver) == Some(0) {
+                    let _ = fs::write("sentry-test-id.txt", r.id);
+                }
+            });
+        }
+        return;
+    }
+    ENABLED.store(
+        fs::read(marker()).is_ok_and(|v| v == b"yes"),
+        Ordering::Release,
+    );
+    let old = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if enabled() {
+            queue(
+                Kind::RustPanic,
+                info.location()
+                    .and_then(|p| position(p.file(), p.line(), p.column()))
+                    .into_iter()
+                    .collect(),
+            );
+        }
+        old(info);
+    }));
+    thread::spawn(|| loop {
+        drain();
+        thread::sleep(Duration::from_secs(20))
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn strips_paths() {
+        let frame = position(r"C:\Users\Private\repo\ui\screens\news.js", 24, 1).unwrap();
+        let r = report(Kind::JavaScriptError, vec![frame]);
+        let payload = serde_json::to_string(&event(&r).unwrap()).unwrap();
+        assert!(payload.contains("ui/screens/news.js"));
+        assert!(!payload.contains("Private"));
+        assert!(position("file:///C:/Users/Private/passwords", 4, 1).is_none());
+    }
+    #[test]
+    fn rejects_untrusted_frames() {
+        let r = report(
+            Kind::RustPanic,
+            vec![Position {
+                file: "secret.txt".into(),
+                line: 2,
+                column: 3,
+            }],
+        );
+        assert!(event(&r).is_none());
+    }
+    #[test]
+    fn report_destination() {
+        let dsn = DSN.parse::<sentry::types::Dsn>().unwrap();
+        assert_eq!(dsn.envelope_api_url().scheme(), "https");
+        assert!(dsn
+            .envelope_api_url()
+            .host_str()
+            .unwrap()
+            .ends_with(".sentry.io"));
+        assert!(dsn.secret_key().is_none());
+    }
+}

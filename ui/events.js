@@ -14,6 +14,17 @@ import { storedArray } from './core/storage.js'
 import { recordSession } from './domain/sessions.js'
 
 function receive(d) {
+  if ('reporting' in d) {
+    state.reporting = d.reporting
+    if (!d.version) {
+      if (state.page === 'settings') render()
+      toast(d.reporting ? 'Диагностика Sentry включена' : 'Отправка отключена. Очередь очищена.')
+      return
+    }
+  }
+  if (d.command === 'reportsOn' || d.command === 'reportsOff') {
+    if (state.page === 'settings') render()
+  }
   if ('inTray' in d) {
     state.inTray = d.inTray
     document.body.classList.toggle('asleep', state.inTray)
