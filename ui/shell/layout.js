@@ -10,7 +10,7 @@ import { launchStatus } from './launch.js'
 import { clean, num, stamp } from '../core/format.js'
 import { pages } from '../core/navigation.js'
 import { gameArticles, showUpdates } from '../screens/updates.js'
-import { feedKey, homepage, showNews } from '../screens/news.js'
+import { feedKey, homepage, showNews, sameReader } from '../screens/news.js'
 import { showSettings } from '../screens/settings.js'
 import { showProfile } from '../screens/profile.js'
 
@@ -114,6 +114,7 @@ function render() {
     }
   }
   if (state.page === 'home' && content.querySelector('.headline')?.dataset.feed === feedKey()) return
+  if (state.page === 'news' && sameReader()) return
   content.replaceChildren()
   if (state.page === 'settings') {
     showSettings()

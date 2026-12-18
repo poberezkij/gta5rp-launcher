@@ -151,7 +151,26 @@ pub fn excerpt(state: &State, id: &str) -> Result<Value> {
         .filter(|x| !x.is_empty())
         .take(300)
         .collect();
-    Ok(json!({"articleId":id,"lines":lines}))
+    Ok(json!({"articleId":id,"lines":lines,"video":youtube_id(html)}))
+}
+
+fn youtube_id(html: &str) -> Option<&str> {
+    let pattern = Regex::new(r#"(?i)<iframe\b[^>]*?\ssrc\s*=\s*["'](?:https:)?//(?:www\.)?youtube(?:-nocookie)?\.com/embed/([A-Za-z0-9_-]{11})["'?#]"#).ok()?;
+    Some(pattern.captures(html)?.get(1)?.as_str())
+}
+
+#[test]
+fn extracts_only_youtube_embed_ids() {
+    assert_eq!(
+        youtube_id(r#"<iframe src="//www.youtube.com/embed/0gOSGfqpLfU"></iframe>"#),
+        Some("0gOSGfqpLfU")
+    );
+    assert_eq!(
+        youtube_id("<iframe src='https://youtube-nocookie.com/embed/123456789_-?start=5'>"),
+        Some("123456789_-")
+    );
+    assert!(youtube_id("<iframe src='https://other.example/embed/12345678901'>").is_none());
+    assert!(youtube_id("<iframe src='//youtube.com/embed/12345678901x'>").is_none());
 }
 
 fn patch(id: &str, date: &str, body: &str) -> Option<Value> {

@@ -1,6 +1,6 @@
 import { $, button, content, dialog, icon, node, popup, segments, toast } from '../core/dom.js'
 import { diagnostics, showJournal } from './diagnostics.js'
-import { appearance, themePanel } from './appearance.js'
+import { appearance, themePanel, clearThemeHistory } from './appearance.js'
 import { checkUpdates, syncReleaseMonitor, updateNote } from './releases.js'
 import { noticeCount } from '../shell/notifications.js'
 import { launchStatus, refreshPing, selectEdition } from '../shell/launch.js'
@@ -153,17 +153,20 @@ function showSettings() {
     button('Открыть', showJournal),
   )
   const look = group('Оформление', 'paintbrush')
-  look(
-    'Тема',
-    'Цвет фона и панелей',
-    options('scheme', { auto: 'Как в системе', dark: 'Тёмная', light: 'Светлая' }, 'dark'),
-  )
   look('Прозрачность', 'Размытие под всплывающими окнами', togglePref('glass', true))
   look(
     'Зимнее оформление',
     'Автоматически с декабря по февраль',
     options('season', { auto: 'Авто', on: 'Вкл', off: 'Выкл' }, 'off'),
   )
+  if (document.body.classList.contains('winter')) {
+    look(
+      'Снегопад',
+      'Интенсивность на баннере и в меню',
+      options('snowDensity', { soft: 'Лёгкий', normal: 'Обычный', heavy: 'Густой' }, 'normal'),
+    )
+    panels.lastElementChild.append(node('div', '', 'winterSample'))
+  }
   const ui = group('Интерфейс', 'palette')
   ui(
     'Масштаб',
@@ -238,9 +241,12 @@ const settingKeys = [
   'check',
   'intro',
   'covers',
+  'themeDark',
+  'themeLight',
   'tint',
   'accent',
   'season',
+  'snowDensity',
   'scheme',
   'glass',
   'scale',
@@ -261,7 +267,7 @@ function resetPreferences() {
     button('Восстановить', () => {
       for (const k of settingKeys) localStorage.removeItem(k)
       if (state.desktop.startup) post('autoOff')
-      document.body.style.removeProperty('--accent')
+      clearThemeHistory()
       state.settingsQuery = ''
       dialog.close()
       appearance()

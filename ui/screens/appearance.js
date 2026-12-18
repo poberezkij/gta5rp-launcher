@@ -1,70 +1,251 @@
-import { button, node } from '../core/dom.js'
+import { button, node, toast } from '../core/dom.js'
 import { post } from '../core/bridge.js'
+import { syncSnow } from '../shell/winter.js'
+import {
+  base,
+  presets,
+  encode,
+  decode,
+  palette,
+  ranges,
+  hex,
+  lightBackground,
+  lowContrast,
+} from '../domain/themes.js'
 
+const systemLight = () => matchMedia('(prefers-color-scheme:light)').matches
+const scheme = () => localStorage.scheme || 'dark'
+const slot = (mode) =>
+  mode === 'light' || (mode === 'auto' && systemLight()) ? 'themeLight' : 'themeDark'
+function current(mode = scheme()) {
+  return (
+    decode(localStorage[slot(mode)]) ||
+    base(slot(mode) === 'themeLight', hex.test(localStorage.tint) ? localStorage.tint : undefined)
+  )
+}
+function paint(theme) {
+  const values = palette(theme)
+  const body = document.body
+  body.classList.toggle(
+    'lowContrast',
+    [values.bg, values.surface, values.side].some((c) => lowContrast(c, theme.text)),
+  )
+  body.classList.toggle('light', lightBackground(theme.bg))
+  for (const [k, v] of Object.entries(values)) if (hex.test(v)) body.style.setProperty('--' + k, v)
+  body.style.setProperty('--radius', theme.radius + 'px')
+  body.style.setProperty(
+    '--soft',
+    'color-mix(in srgb,var(--accent) ' + theme.glow * 0.12 + '%,transparent)',
+  )
+}
+const colors = [
+  ['accent', 'Акцент', 'Кнопки и активные пункты меню'],
+  ['bg', 'Фон', 'Основной цвет окна'],
+  ['text', 'Текст', 'Заголовки и основной текст'],
+  ['good', 'Успех', 'Онлайн и готовность к игре'],
+  ['warn', 'Предупреждение', 'Нагрузка и заполненность сервера'],
+  ['bad', 'Ошибка', 'Сбои и проблемы с запуском'],
+  ['surface', 'Карточки', 'Фон блоков и всплывающих окон'],
+  ['side', 'Панели', 'Меню и панель запуска'],
+  ['hint', 'Подписи', 'Второстепенный текст'],
+  ['line', 'Границы', 'Линии и разделители'],
+]
+const history = []
 function themePanel() {
+  let theme = current()
+  const editor = node('div', '', 'themeEditor')
+  const warning = node('div', '', 'contrastWarning')
+  warning.append(
+    node('b', 'Низкая контрастность текста'),
+    button('Вернуть читаемые цвета', () => apply(base(slot(scheme()) === 'themeLight'))),
+  )
+  editor.append(warning)
+  const sync = []
+  function refresh() {
+    const values = palette(theme)
+    sync.forEach((fn) => fn(values))
+  }
+  editor.refreshTheme = () => {
+    theme = current()
+    refresh()
+  }
+  function apply(next, mode = scheme(), remember = true) {
+    if (remember) {
+      history.push([scheme(), slot(mode), localStorage[slot(mode)]])
+      if (history.length > 30) history.shift()
+    }
+    theme = next
+    localStorage.scheme = mode
+    localStorage[slot(mode)] = encode(theme)
+    paint(theme)
+    refresh()
+  }
+  const install = (t) => apply(t, lightBackground(t.bg) ? 'light' : 'dark')
+  const top = node('div', '', 'themeTop')
+  top.append(node('small', 'Изменения сохраняются автоматически'))
+  top.append(
+    button('Случайная тема', () => {
+      const choices = presets.filter((p) => encode(p.theme) !== encode(theme))
+      install(choices[Math.floor(Math.random() * choices.length)].theme)
+    }),
+  )
+  const modes = node('div', '', 'segments')
+  for (const [key, label] of [
+    ['auto', 'Как в системе'],
+    ['dark', 'Тёмная'],
+    ['light', 'Светлая'],
+  ]) {
+    const b = button(label, () => {
+      localStorage.scheme = key
+      theme = current()
+      paint(theme)
+      refresh()
+    })
+    sync.push(() => b.classList.toggle('chosen', scheme() === key))
+    modes.append(b)
+  }
+  top.append(modes)
   const panel = node('div', '', 'themes')
-  const colors = {
-    orange: ['Закат', '#ff8a36'],
-    gold: ['Золото', '#ffc928'],
-    ice: ['Лёд', '#74cfff'],
-    blue: ['Океан', '#569aff'],
-    purple: ['Сирень', '#b395ff'],
-    rose: ['Роза', '#ff81ad'],
-    lime: ['Лайм', '#bcdf59'],
-    green: ['Мята', '#53d4aa'],
-    red: ['Коралл', '#ff7166'],
-    sand: ['Песок', '#e6c691'],
-    steel: ['Сталь', '#a8b8ce'],
-    white: ['Серебро', '#eeeeef'],
-  }
-  const input = node('input')
-  input.type = 'color'
-  input.value = localStorage.tint || '#ff8a36'
-  const value = node('code', input.value.toUpperCase())
-  function select(entry, name) {
-    const active = entry.dataset.theme === name
-    entry.classList.toggle('picked', active)
-    entry.setAttribute('aria-pressed', String(active))
-  }
-  function apply(name, color) {
-    localStorage.accent = name
-    localStorage.tint = color
-    input.value = color
-    appearance()
-    value.textContent = color.toUpperCase()
-    for (const entry of panel.children) select(entry, name)
-  }
-  for (const [key, [title, color]] of Object.entries(colors)) {
-    const pick = button('', () => apply(key, color))
+  for (const { name, theme: t } of presets) {
+    const pick = button('', () => install(t))
     const preview = node('span', '', 'themePreview')
     preview.setAttribute('aria-hidden', 'true')
     preview.append(node('span'))
-    pick.append(preview, node('span', title))
-    pick.dataset.theme = key
-    pick.style.setProperty('--swatch', color)
-    select(pick, localStorage.accent || 'orange')
+    const v = palette(t)
+    for (const [k, value] of Object.entries({
+      swatch: v.accent,
+      canvas: v.bg,
+      side: v.side,
+      tile: v.surface,
+      text: v.text,
+      hint: v.hint,
+    }))
+      preview.style.setProperty('--' + k, value)
+    pick.append(preview, node('span', name))
+    sync.push(() => {
+      const active = encode(t) === encode(theme)
+      pick.classList.toggle('picked', active)
+      pick.setAttribute('aria-pressed', String(active))
+    })
     panel.append(pick)
   }
-  input.oninput = () => apply('custom', input.value)
-  const custom = node('label', '', 'accentPicker')
-  const description = node('span')
-  description.append(node('b', 'Акцент'), node('small', 'Кнопки, выделение и активные пункты меню'))
-  custom.append(input, description, value)
-  const editor = node('div')
-  editor.append(panel, custom)
+  editor.append(top, panel)
+  const advanced = node('details', '', 'fineTune')
+  advanced.append(node('summary', 'Тонкая настройка цветов'))
+  for (const [key, title, description] of colors) {
+    const row = node('div', '', 'accentPicker')
+    const picker = node('input')
+    picker.type = 'color'
+    picker.setAttribute('aria-label', title)
+    const field = node('input', '', 'hexValue')
+    field.setAttribute('aria-label', title + ' HEX')
+    field.maxLength = 7
+    field.spellcheck = false
+    const label = node('div')
+    label.append(node('b', title), node('small', description))
+    row.append(picker, label)
+    if (base()[key] === null) {
+      const auto = button('Авто', () => apply({ ...theme, [key]: null }))
+      sync.push(() => (auto.disabled = theme[key] === null))
+      row.append(auto)
+    }
+    row.append(field)
+    let editing = false
+    picker.oninput = () => {
+      apply({ ...theme, [key]: picker.value }, scheme(), !editing)
+      editing = true
+    }
+    picker.onchange = picker.onblur = () => (editing = false)
+    field.onchange = () => {
+      const value = field.value.trim().replace(/^#?/, '#').toLowerCase()
+      if (hex.test(value)) apply({ ...theme, [key]: value })
+      else {
+        toast('Введите цвет в формате #FF8A36')
+        refresh()
+      }
+    }
+    field.onkeydown = (e) => {
+      if (e.key === 'Enter') field.blur()
+    }
+    sync.push((v) => {
+      picker.value = v[key]
+      field.value = v[key].toUpperCase()
+    })
+    ;(base()[key] === null ? advanced : editor).append(row)
+  }
+  for (const [key, title] of [
+    ['depth', 'Глубина панелей'],
+    ['glow', 'Подсветка акцентом'],
+    ['radius', 'Скругление углов'],
+  ]) {
+    const row = node('label', '', 'themeRange')
+    const slider = node('input')
+    slider.type = 'range'
+    slider.min = ranges[key][0]
+    slider.max = ranges[key][1]
+    const value = node('span')
+    let dragging = false
+    slider.oninput = () => {
+      apply({ ...theme, [key]: Number(slider.value) }, scheme(), !dragging)
+      dragging = true
+    }
+    slider.onchange = slider.onblur = () => (dragging = false)
+    sync.push(() => {
+      slider.value = theme[key]
+      value.textContent = theme[key] + (key === 'radius' ? ' px' : '%')
+      slider.disabled = key === 'depth' && !!theme.side && !!theme.surface
+    })
+    row.append(node('b', title), slider, value)
+    editor.append(row)
+  }
+  const actions = node('div', '', 'themeActions')
+  const code = node('input')
+  code.placeholder = 'Вставьте код темы GTA5RP-1…'
+  code.setAttribute('aria-label', 'Код темы')
+  code.maxLength = 160
+  const share = button('Поделиться темой', async () => {
+    code.value = encode(theme)
+    code.select()
+    try {
+      await navigator.clipboard.writeText(code.value)
+      toast('Код темы скопирован')
+    } catch {
+      toast('Нажмите Ctrl+C, чтобы скопировать код')
+    }
+  })
+  const load = button('Применить', () => {
+    const t = decode(code.value.trim())
+    if (!t) return toast('Неверный код темы GTA5RP')
+    install(t)
+    code.value = ''
+    toast('Тема применена')
+  })
+  code.onkeydown = (e) => {
+    if (e.key === 'Enter') load.click()
+  }
+  const undo = button('Отменить', () => {
+    const [mode, key, saved] = history.pop()
+    if (saved === undefined) localStorage.removeItem(key)
+    else localStorage[key] = saved
+    localStorage.scheme = mode
+    theme = current()
+    paint(theme)
+    refresh()
+  })
+  sync.push(() => (undo.disabled = !history.length))
+  actions.append(
+    share,
+    code,
+    load,
+    undo,
+    button('По умолчанию', () => apply(base(slot(scheme()) === 'themeLight'))),
+  )
+  editor.append(advanced, actions)
+  refresh()
   return editor
 }
 function appearance() {
   configureExtras()
-  const hex = /^#[a-f0-9]{6}$/i.test(localStorage.tint) ? localStorage.tint : '#ff8a36'
-  document.body.style.setProperty('--accent', hex)
-  document.body.style.setProperty('--soft', 'color-mix(in srgb,var(--accent) 12%,transparent)')
-  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-  document.body.style.setProperty(
-    '--ink',
-    rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114 > 135 ? '#161419' : '#fff',
-  )
-  document.body.dataset.accent = localStorage.accent || 'orange'
   document.body.classList.toggle(
     'still',
     localStorage.motion === 'false' ||
@@ -74,18 +255,19 @@ function appearance() {
 }
 function configureExtras() {
   const body = document.body
-  body.classList.toggle(
-    'light',
-    localStorage.scheme === 'light' ||
-      (localStorage.scheme === 'auto' && matchMedia('(prefers-color-scheme:light)').matches),
-  )
+  paint(current())
+  document.querySelector('.themeEditor')?.refreshTheme()
   body.classList.toggle('solid', localStorage.glass === 'false')
   const season = localStorage.season || 'off'
   body.classList.toggle(
     'winter',
     season === 'on' || (season === 'auto' && [11, 0, 1].includes(new Date().getMonth())),
   )
+  syncSnow()
   post('scale:' + (localStorage.scale || '100'))
 }
 
+export function clearThemeHistory() {
+  history.length = 0
+}
 export { appearance, configureExtras, themePanel }

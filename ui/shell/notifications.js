@@ -1,6 +1,7 @@
 import { $, button, dialog, heading, icon, node, popup, toast } from '../core/dom.js'
 import { storedArray } from '../core/storage.js'
 import { state } from '../core/state.js'
+import { openArticle } from '../screens/news.js'
 import { clean } from '../core/format.js'
 import { post } from '../core/bridge.js'
 import { navigate } from '../core/navigation.js'
@@ -71,7 +72,7 @@ function noticeCount() {
     title: clean(a.title),
     date: a.date,
     kind: 'newspaper',
-    open: () => post(a.id),
+    open: () => openArticle(a),
   }))
   const latest = state.availableVersion || state.version
   if (latest) {
@@ -109,7 +110,8 @@ function noticeCount() {
   tray.style.top = document.querySelector('header').getBoundingClientRect().bottom + 'px'
   const top = heading('Уведомления', 'Прочитать все', () => mark(entries))
   top.querySelector('button').disabled = !count
-  tray.replaceChildren(top)
+  const list = node('div', '', 'noticeList')
+  tray.replaceChildren(top, list)
   let group = ''
   for (const entry of entries.sort((a, b) => Date.parse(b.date || 0) - Date.parse(a.date || 0))) {
     const date = new Date(entry.date || Date.now())
@@ -121,7 +123,7 @@ function noticeCount() {
       entry.kind === 'download' ? 'Лаунчер' : entry.kind === 'newspaper' ? 'Новости' : 'Ошибки'
     if (day !== group) {
       group = day
-      tray.append(node('h3', day, 'noticeDay'))
+      list.append(node('h3', day, 'noticeDay'))
     }
     const row = button(
       '',
@@ -151,7 +153,8 @@ function noticeCount() {
               : date.toLocaleDateString('ru', { day: 'numeric', month: 'short' })
     }
     row.append(icon(entry.kind), text, time)
-    tray.append(row)
+    if (entry.kind === 'circle-alert') row.classList.add('noticeError')
+    list.append(row)
   }
 }
 function failure(message) {

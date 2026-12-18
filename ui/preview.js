@@ -1,3 +1,4 @@
+import { syncSnow } from './shell/winter.js'
 import { checkUpdates } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
 import { state } from './core/state.js'
@@ -47,9 +48,30 @@ function runPreview() {
     const pictures = [...content.querySelectorAll('img')].filter(
       (el) => el.naturalWidth && el.src.startsWith('http://covers.localhost/'),
     ).length
+    const heroY = () => content.querySelector('.headline h1').offsetTop
+    const beforeSnow = heroY()
+    document.body.classList.add('winter')
+    syncSnow()
+    await capture('winter')
+    if (!content.querySelector('.headline .snow')) throw Error('Snow missing')
+    if (heroY() !== beforeSnow) throw Error('Snow moved the headline')
+    document.body.classList.remove('winter')
     $('notices').click()
     await capture('notifications')
     $('notices').click()
+    navigate('news')
+    for (let i = 0; i < 35 && !content.querySelector('.newsStory p:not(:only-of-type)'); i++)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    const story = {
+      lines: content.querySelectorAll('.newsStory p').length,
+      video: !!content.querySelector('.newsMovie'),
+    }
+    await capture('news')
+    if (story.video) {
+      content.querySelector('.newsMovie').click()
+      await new Promise((resolve) => setTimeout(resolve, 1400))
+      await capture('movie')
+    }
     navigate('settings')
     await new Promise((resolve) => setTimeout(resolve, 750))
     const badge = $('badge')
@@ -59,6 +81,11 @@ function runPreview() {
     if (!width || Math.abs(width - height) > 0.1) throw Error('Notification badge is not square')
     content.querySelector('.themes').scrollIntoView({ block: 'start', behavior: 'instant' })
     await capture('appearance')
+    const advanced = content.querySelector('.fineTune')
+    advanced.open = true
+    advanced.scrollIntoView({ block: 'center', behavior: 'instant' })
+    await capture('sharing')
+    advanced.open = false
     badge.textContent = original
     const inspect = async (name) => {
       const panel = content.querySelector('.diagnostics')
@@ -68,17 +95,26 @@ function runPreview() {
     }
     const pc = await inspect('computer')
     const icons = document.querySelectorAll('#short .serverBadge :is(img,svg)').length
-    document.body.classList.add('light')
+    const editor = content.querySelector('.themeEditor')
+    const buttons = editor.querySelectorAll('.themeActions button')
+    const code = editor.querySelector('.themeActions input')
+    code.value = 'GTA5RP-1:#569aff,#0b1121,#f6f6f8,#58d4a2,#ffba63,#fa8787,,,,,100,100,3'
+    buttons[1].click()
+    if (document.body.style.getPropertyValue('--radius') !== '3px') throw Error('Theme import failed')
+    buttons[2].click()
+    editor.querySelector('.themes button:last-child').click()
     const enhanced = diagnostics('Enhanced')
     content.querySelector('.diagnostics').replaceWith(enhanced)
     await inspect('enhanced')
     navigate('settings')
     await capture('light')
+    content.querySelector('.themeActions button:nth-child(4)').click()
     showJournal()
     await capture('journal')
     const result = {
       version: state.version,
       pc,
+      story,
       badge: [width, height],
       icons,
       pictures,

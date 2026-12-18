@@ -1,4 +1,5 @@
 import { state } from './core/state.js'
+import { receiveArticle } from './screens/news.js'
 import { render, settings } from './core/navigation.js'
 import { $, dialog, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
@@ -78,6 +79,7 @@ function receive(d) {
   }
   if ('articleId' in d) {
     state.excerpts[d.articleId] = d.lines
+    receiveArticle(d.articleId, d.video)
     const p = $('excerpt' + d.articleId)
     if (p) fillGame(p, d.articleId)
     return

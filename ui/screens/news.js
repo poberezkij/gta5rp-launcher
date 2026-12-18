@@ -43,7 +43,7 @@ function homepage() {
     cover({ ...pick, image: pick.large || pick.image }),
     node('b', (state.cacheNews ? 'Сохранено · ' : 'Новости, ') + stamp(pick.date)),
     node('h1', clean(pick.title)),
-    button('Читать новость', () => post(pick.id), 'read'),
+    button('Читать новость', () => openArticle(pick), 'read'),
     dots,
   )
   content.append(heading('Свежее', 'Все новости  ›', () => navigate('news')))
@@ -53,7 +53,7 @@ function homepage() {
 }
 function fillFresh(fresh, items, pick) {
   for (const a of items.filter((x) => x !== pick).slice(0, 3)) {
-    const card = button('', () => post(a.id))
+    const card = button('', () => openArticle(a))
     const text = node('div', clean(a.title))
     text.append(node('small', stamp(a.date)))
     card.append(cover(a), text)
@@ -89,7 +89,7 @@ function switchSlide(i) {
     hero.querySelector('h1').textContent = clean(pick.title)
     hero.querySelector('b').textContent =
       (state.cacheNews ? 'Сохранено · ' : 'Новости, ') + stamp(pick.date)
-    hero.querySelector('.read').onclick = () => post(pick.id)
+    hero.querySelector('.read').onclick = () => openArticle(pick)
     hero.querySelectorAll('.dots button').forEach((el, k) => {
       el.classList.toggle('current', i === k)
       el.setAttribute('aria-pressed', String(i === k))
@@ -122,22 +122,114 @@ function switchSlide(i) {
     setTimeout(finish, 2300)
   }
 }
-function showNews() {
-  const line = heading('Новости проекта', 'Все новости ↗', () => post('news'))
-  if (state.page === 'home') line.classList.add('feed')
-  content.append(line)
-  for (const article of state.projectNews?.length ? state.projectNews : state.news) {
-    const title = article.title.replace(/\p{Extended_Pictographic}|\ufe0f/gu, '').trim()
-    const date = new Date(article.date.slice(0, 10) + 'T12:00').toLocaleDateString('ru', {
-      day: 'numeric',
-      month: 'short',
-    })
-    const link = button(title, () => post(article.id), 'article')
-    link.append(node('small', date + '  ↗'))
-    content.append(link)
+let selected
+const videos = new Map()
+const loading = new Set()
+
+function openArticle(article) {
+  selected = article.id
+  navigate('news')
+}
+function articles() {
+  return state.projectNews?.length ? state.projectNews : state.news
+}
+function sameReader() {
+  const view = content.querySelector('.newsReader')
+  return (
+    view &&
+    view.dataset.selected === selected &&
+    view.dataset.ids ===
+      articles()
+        .map((a) => a.id)
+        .join(',')
+  )
+}
+function receiveArticle(id, video) {
+  loading.delete(id)
+  if (/^[A-Za-z0-9_-]{11}$/.test(video || '')) videos.set(id, video)
+  if (state.page === 'news' && selected === id) {
+    const item = articles().find((a) => a.id === id)
+    if (item) fillReader(item)
   }
-  if (!state.news.length && !state.projectNews?.length)
+}
+function fillReader(article) {
+  const pane = content.querySelector('.newsStory')
+  if (!pane) return
+  const { id } = article
+  const lines = state.excerpts[id]
+  const video = videos.get(id)
+  const title = node('h1', clean(article.title))
+  const top = heading(stamp(article.date), 'На сайте ↗', () => post(id))
+  pane.replaceChildren(top, title)
+  pane.scrollTop = 0
+  const poster = cover({ ...article, image: article.large || article.image })
+  if (video) {
+    const play = button(
+      '',
+      () => {
+        const frame = node('iframe')
+        frame.title = title.textContent
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation')
+        frame.referrerPolicy = 'strict-origin-when-cross-origin'
+        frame.src =
+          'https://www.youtube-nocookie.com/embed/' +
+          video +
+          (window.orbitPreview ? '?autoplay=0' : '?autoplay=1&playsinline=1')
+        play.replaceWith(frame)
+      },
+      'newsMovie',
+    )
+    play.append(poster, node('span', '▶   Смотреть видео'))
+    pane.append(play)
+  } else if (localStorage.covers !== 'false') pane.append(poster)
+  if (!lines) {
+    pane.append(node('p', 'Загружаем публикацию…'))
+    if (!loading.has(id)) {
+      loading.add(id)
+      post('excerpt:' + id)
+    }
+  } else if (!lines.length && !video) {
+    pane.append(
+      node('p', 'Описание недоступно.'),
+      button('Повторить', () => {
+        delete state.excerpts[id]
+        fillReader(article)
+      }),
+    )
+  } else for (const line of lines) pane.append(node('p', line))
+}
+function showNews() {
+  const items = articles()
+  content.append(heading('Новости проекта', 'Все новости ↗', () => post('news')))
+  if (!items.length) {
     content.append(node('p', state.offline ? 'Нет связи с сайтом GTA5RP' : 'Загрузка…'))
+    return
+  }
+  const view = node('div', '', 'newsReader')
+  view.dataset.ids = items.map((a) => a.id).join(',')
+  const list = node('div', '', 'newsList')
+  const pane = node('article', '', 'newsStory')
+  view.append(list, pane)
+  content.append(view)
+  function select(item) {
+    if (view.dataset.selected === item.id) return
+    selected = view.dataset.selected = item.id
+    for (const btn of list.children)
+      btn.setAttribute('aria-pressed', String(btn.dataset.id === selected))
+    fillReader(item)
+  }
+  for (const article of items) {
+    const row = button('', () => select(article))
+    row.dataset.id = article.id
+    const text = node('div')
+    text.append(node('b', clean(article.title)), node('small', stamp(article.date)))
+    if (localStorage.covers !== 'false') row.append(cover(article))
+    row.append(text)
+    list.append(row)
+  }
+  select(items.find((a) => a.id === selected) || items[0])
+  list.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
 }
 
-export { feedKey, homepage, showNews, switchSlide }
+export { feedKey, homepage, showNews, switchSlide, openArticle, receiveArticle, sameReader }
