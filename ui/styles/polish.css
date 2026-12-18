@@ -3,6 +3,14 @@ body:is(.light,:not(.light)) aside nav button.active,body aside button.active i,
 i[data-glyph]{display:inline-flex;align-items:center;justify-content:center;flex:none;vertical-align:middle}
 i[data-glyph] svg{display:block;shape-rendering:geometricPrecision}
 aside nav i[data-glyph] svg,.subnav button i[data-glyph] svg{width:18px;height:18px}
+aside .links button{justify-content:flex-start;gap:14px;white-space:nowrap}
+.links button i:first-child svg{width:18px;height:18px}
+.links button i:last-child{margin-left:auto}
+.links button i:last-child svg{width:13px;height:13px}
+.links button i{color:var(--hint);transition:color .16s}
+.links button:is(:hover,:focus-visible) i:first-child{color:var(--accentText)}
+@media(max-width:980px){aside .links button{gap:7px;padding-inline:7px}}
+@media(max-width:850px){aside .links button{gap:5px;padding-inline:3px}.links button i:last-child svg{width:11px;height:11px}}
 .social button{gap:7px;min-width:0;font-size:12px;font-weight:600}
 .social i:first-child svg,.communityLink i:first-child svg{width:19px;height:19px}
 .social [data-glyph=discord],.communityLink [data-glyph=discord]{color:#8793ff}

@@ -13,6 +13,7 @@ pub(crate) fn capture(window: Window, name: String) {
                 | "appearance"
                 | "sharing"
                 | "news"
+                | "article"
                 | "movie"
                 | "winter"
                 | "updates"

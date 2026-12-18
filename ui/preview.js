@@ -9,6 +9,33 @@ import { switchSlide } from './screens/news.js'
 import { diagnostics, showJournal } from './screens/diagnostics.js'
 import { storedArray } from './core/storage.js'
 
+// Force a scrollbar transition at narrow and wide reading widths.
+function checkStoryLayout() {
+  const pane = document.createElement('article')
+  pane.className = 'newsStory'
+  pane.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;height:240px'
+  pane.innerHTML = '<div class="newsColumn"><h1>Заголовок</h1><div class="newsText"><p>Загрузка…</p></div></div>'
+  content.append(pane)
+  try {
+    const shifts = []
+    const title = pane.querySelector('h1')
+    const paragraph = pane.querySelector('p')
+    for (const width of [620, 1260]) {
+      pane.style.width = width + 'px'
+      paragraph.style.height = 'auto'
+      const start = title.getBoundingClientRect().left
+      paragraph.style.height = '1000px'
+      const end = title.getBoundingClientRect().left
+      if (start !== end || paragraph.getBoundingClientRect().left !== end)
+        throw Error('News layout shifted at ' + width)
+      shifts.push(end - start)
+    }
+    return shifts
+  } finally {
+    pane.remove()
+  }
+}
+
 function runPreview() {
   if (localStorage.check === 'false') checkUpdates()
   setTimeout(
@@ -61,10 +88,14 @@ function runPreview() {
     const socialIcons = document.querySelectorAll('.social button > i:first-child svg path').length
     if (socialIcons !== 2) throw Error('Missing brand SVG')
     const widths = []
+    const links = [...document.querySelectorAll('aside .links button')]
+    if (links.length !== 4 || links.some(b => !b.querySelector('i:first-child svg path') ||
+      !b.querySelector('i:last-child[data-glyph="external-link"]'))) throw Error('Sidebar icons missing')
     for (const scale of [90, 100, 110, 120]) {
       await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + scale })
       await new Promise((resolve) => setTimeout(resolve, 140))
       widths.push(innerWidth)
+      if (links.some(b => b.scrollWidth > b.clientWidth + 1)) throw Error('Sidebar link overflow at ' + scale)
       for (const id of ['play', 'select', 'notices']) {
         const rect = $(id).getBoundingClientRect()
         if (
@@ -92,6 +123,7 @@ function runPreview() {
     for (let i = 0; i < 35 && !content.querySelector('.newsStory p:not(:only-of-type)'); i++)
       await new Promise((resolve) => setTimeout(resolve, 100))
     const story = {
+      shifts: checkStoryLayout(),
       lines: content.querySelectorAll('.newsStory p').length,
       video: !!content.querySelector('.newsMovie'),
     }
@@ -100,6 +132,15 @@ function runPreview() {
       content.querySelector('.newsMovie').click()
       await new Promise((resolve) => setTimeout(resolve, 1400))
       await capture('movie')
+    }
+    const next = content.querySelector('.newsList button:nth-child(4)')
+    if (next) {
+      next.click()
+      const title = content.querySelector('.newsStory h1')
+      const left = title.getBoundingClientRect().left
+      await capture('article')
+      if (!title.isConnected || title.getBoundingClientRect().left !== left)
+        throw Error('Article header moved while loading')
     }
     navigate('settings')
     await new Promise((resolve) => setTimeout(resolve, 750))

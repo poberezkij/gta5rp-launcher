@@ -158,17 +158,28 @@ function fillReader(article) {
   const { id } = article
   const lines = state.excerpts[id]
   const video = videos.get(id)
-  const title = node('h1', clean(article.title))
-  const top = heading(stamp(article.date), 'На сайте ↗', () => post(id))
-  pane.replaceChildren(top, title)
-  pane.scrollTop = 0
-  const poster = cover({ ...article, image: article.large || article.image })
-  if (video) {
+  // Keep the header and decoded cover mounted when the excerpt arrives.
+  let column = pane.firstElementChild
+  if (column?.dataset.id !== id) {
+    column = node('div', '', 'newsColumn')
+    column.dataset.id = id
+    column.append(
+      heading(stamp(article.date), 'На сайте ↗', () => post(id)),
+      node('h1', clean(article.title)),
+    )
+    if (localStorage.covers !== 'false' && (article.large || article.image))
+      column.append(cover({ ...article, image: article.large || article.image }))
+    column.append(node('div', '', 'newsText'))
+    pane.replaceChildren(column)
+    pane.scrollTop = 0
+  }
+  const text = column.querySelector('.newsText')
+  if (video && !column.querySelector('.newsMovie, iframe')) {
     const play = button(
       '',
       () => {
         const frame = node('iframe')
-        frame.title = title.textContent
+        frame.title = clean(article.title)
         frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
         frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation')
         frame.referrerPolicy = 'strict-origin-when-cross-origin'
@@ -182,24 +193,28 @@ function fillReader(article) {
     )
     const caption = node('span', 'Смотреть видео')
     caption.prepend(icon('play'))
-    play.append(poster, caption)
-    pane.append(play)
-  } else if (localStorage.covers !== 'false') pane.append(poster)
+    const poster = column.querySelector(':scope > img')
+    if (poster) play.append(poster)
+    play.append(caption)
+    text.before(play)
+  }
+  const body = document.createDocumentFragment()
   if (!lines) {
-    pane.append(node('p', 'Загружаем публикацию…'))
+    body.append(node('p', 'Загружаем публикацию…'))
     if (!loading.has(id)) {
       loading.add(id)
       post('excerpt:' + id)
     }
   } else if (!lines.length && !video) {
-    pane.append(
+    body.append(
       node('p', 'Описание недоступно.'),
       button('Повторить', () => {
         delete state.excerpts[id]
         fillReader(article)
       }),
     )
-  } else for (const line of lines) pane.append(node('p', line))
+  } else for (const line of lines) body.append(node('p', line))
+  text.replaceChildren(body)
 }
 function showNews() {
   const items = articles()
