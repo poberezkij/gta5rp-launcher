@@ -83,8 +83,9 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
         }
         "min" => w.minimize()?,
-        "autoOn" | "autoOff" | "pickGame" | "pickRage" | "choose" | "official" | "profit"
-        | "pickProfit" => game::action(w, cmd)?,
+        "autoOn" | "autoOff" | "pickGame" | "pickRage" | "choose" | "official" => {
+            game::action(w, cmd)?
+        }
         s if s.starts_with("scale:") => {
             w.set_zoom(s[6..].parse::<u32>()?.clamp(85, 120) as f64 / 100.)?
         }

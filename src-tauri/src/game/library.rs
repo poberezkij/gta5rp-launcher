@@ -63,23 +63,6 @@ pub(super) fn rage() -> Option<PathBuf> {
     .flatten()
     .find(|p| valid(p, "ragemp_v.exe"))
 }
-pub(super) fn profit() -> Option<PathBuf> {
-    [
-        config("profit.txt"),
-        Some(
-            folder()
-                .parent()?
-                .join(r"Programs\GTA5RP Profit\GTA5RP Profit.exe"),
-        ),
-        Some(
-            PathBuf::from(std::env::var_os("USERPROFILE")?)
-                .join(r"Documents\ChatGPT\GTA5RP\Приложение\GTA5RP Profit.exe"),
-        ),
-    ]
-    .into_iter()
-    .flatten()
-    .find(|p| valid(p, "GTA5RP Profit.exe"))
-}
 #[derive(Clone, serde::Serialize, Debug)]
 pub struct Game {
     pub(super) dir: PathBuf,

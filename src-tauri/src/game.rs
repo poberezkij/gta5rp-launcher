@@ -5,11 +5,11 @@ pub use close::request as request_close;
 mod launch;
 mod library;
 use crate::{executable, folder, platform::reg, preview, send, theme, Window, VERSION};
-use anyhow::{ensure, Context, Result};
+use anyhow::{ensure, Result};
 pub use hardware::system;
 pub use launch::{connect, game_status};
 use launch::{processes, spawn};
-use library::{edition, local, profit, rage, valid, Game};
+use library::{edition, local, rage, valid, Game};
 pub use library::{official, scan};
 use serde_json::{json, Value};
 use std::fs;
@@ -20,9 +20,8 @@ fn startup() -> Result<String> {
     Ok(format!("\"{}\" --tray", executable()?.display()))
 }
 pub fn desktop() -> Result<Value> {
-    Ok(
-        json!({"desktop":{"startup":reg(HKEY_CURRENT_USER,RUN,ENTRY).as_deref()==Some(&startup()?),"profit":profit()}}),
-    )
+    let enabled = reg(HKEY_CURRENT_USER, RUN, ENTRY).as_deref() == Some(&startup()?);
+    Ok(json!({"desktop": {"startup": enabled}}))
 }
 pub fn initial(games: &[Game]) -> Value {
     let active = games
@@ -72,12 +71,11 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
                 send(w, json!({"games":scan()}));
             }
         }
-        "profit" if profit().is_some() => spawn(&profit().context("Не найден Profit")?)?,
-        "pickRage" | "pickProfit" | "profit" | "choose" => {
-            let (file, name) = match cmd {
-                "pickRage" => ("rage-client.txt", "ragemp_v.exe"),
-                "choose" => ("client.txt", "GTA5RPLauncher.exe"),
-                _ => ("profit.txt", "GTA5RP Profit.exe"),
+        "pickRage" | "choose" => {
+            let (file, name) = if cmd == "pickRage" {
+                ("rage-client.txt", "ragemp_v.exe")
+            } else {
+                ("client.txt", "GTA5RPLauncher.exe")
             };
             if let Some(p) = rfd::FileDialog::new()
                 .set_title(format!("Выберите {name}"))
@@ -92,10 +90,6 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
                 } else {
                     send(w, initial(&scan()));
                     send(w, system());
-                    send(w, desktop()?);
-                    if cmd == "profit" {
-                        spawn(&p)?
-                    }
                 }
             }
         }

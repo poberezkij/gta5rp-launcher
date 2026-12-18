@@ -118,17 +118,6 @@ function showSettings() {
     customSwitch(!!state.desktop.startup, (on) => post(on ? 'autoOn' : 'autoOff')),
   )
   launcher('Скрывать в трей', 'При автоматическом сворачивании после запуска игры', togglePref('tray'))
-  launcher(
-    'GTA5RP Profit',
-    state.desktop.profit || 'Выберите GTA5RP Profit.exe',
-    button('Изменить', () => post('pickProfit')),
-  )
-  if (state.desktop.profit)
-    launcher(
-      'Открыть Profit',
-      'Запустить выбранное приложение',
-      button('Открыть', () => post('profit')),
-    )
   launcher('Сворачивать после запуска', 'При обнаружении запущенной GTA V', togglePref('minimize'))
   launcher(
     'Проверять обновления',
