@@ -3,7 +3,7 @@ import { recordUpdate } from './domain/updateHistory.js'
 import { refreshHistory } from './screens/serverHistory.js'
 import { collect, displayLatency } from './screens/servers.js'
 import { state } from './core/state.js'
-import { receiveArticle, stopPlayback } from './screens/news.js'
+import { receiveArticle, resumeBanner, stopPlayback } from './screens/news.js'
 import { render, settings } from './core/navigation.js'
 import { $, dialog, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
@@ -46,6 +46,7 @@ function receive(d) {
   if ('inTray' in d) {
     state.inTray = d.inTray
     if (d.inTray) stopPlayback()
+    else resumeBanner()
     document.body.classList.toggle('asleep', state.inTray)
     if (!state.inTray && Date.now() - state.lastRefresh > 110000) {
       state.offline = true

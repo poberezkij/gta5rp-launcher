@@ -40,7 +40,6 @@ i:is([data-glyph=arrow-up-right],[data-glyph=chevron-right]) svg{width:15px;heig
 #latest small:last-child,.newsMovie span,.line button{display:inline-flex;align-items:center;gap:5px}
 .newsMovie span{gap:9px}
 .newsMovie [data-glyph=play] svg{fill:currentColor}
-body:not(.plain) .fresh img,.newsList button img{display:block;align-self:center;max-width:38%;border-radius:min(6px,var(--radius))}
 .fresh button{gap:12px;padding:8px 10px}
 .fresh button>div{min-width:0;line-height:1.35}
 .fresh button:hover,.newsList button:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
@@ -68,7 +67,6 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   .social{gap:6px}.social button{gap:5px;padding:0 3px}
   .fresh button{gap:8px;padding:7px}
   .newsList button{padding:7px;gap:8px}
-  .newsList button img{width:62px}
 }
 @media(max-width:960px){
   #mode{display:flex;min-width:0}

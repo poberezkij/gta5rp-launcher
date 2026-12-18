@@ -80,9 +80,9 @@ fn valid_link(id: &str, url: &str) -> bool {
 pub fn load(key: &str, state: &State) -> Option<Value> {
     let file = fs::File::open(root().join(format!("{key}.json"))).ok()?;
     let modified = file.metadata().ok()?.modified().ok()?;
-    let (data, urls): (Value, HashMap<String, String>) =
+    let (mut data, urls): (Value, HashMap<String, String>) =
         serde_json::from_slice(&bounded(file, 8 * MB).ok()?).ok()?;
-    let rows = data[key].as_array()?;
+    let rows = data[key].as_array_mut()?;
     if rows.is_empty()
         || !rows.iter().all(|r| {
             r["id"]
@@ -101,6 +101,12 @@ pub fn load(key: &str, state: &State) -> Option<Value> {
     {
         return None;
     }
+    if key == "project" {
+        for row in rows.iter_mut().take(4) {
+            let url = urls.get(row["id"].as_str()?)?;
+            row["video"] = json!(saved_article(url).and_then(|story| story.video));
+        }
+    }
     let mut links = state.links.lock().unwrap();
     for (id, url) in urls {
         if valid_link(&id, &url) {
@@ -115,21 +121,40 @@ const ARTICLE_LIMIT: u64 = 256 * 1024;
 fn article_file(url: &str) -> PathBuf {
     root().join(format!("{:x}.article", Sha256::digest(url.as_bytes())))
 }
-pub fn save_article(url: &str, lines: &[String]) {
-    if lines.is_empty() || lines.len() > 300 {
+pub fn save_article(url: &str, lines: &[String], video: Option<&str>) {
+    if (lines.is_empty() && video.is_none()) || lines.len() > 300 {
         return;
     }
-    if let Ok(bytes) = serde_json::to_vec(lines) {
+    if let Ok(bytes) = serde_json::to_vec(&json!({"lines":lines,"video":video})) {
         if bytes.len() as u64 <= ARTICLE_LIMIT && put(&article_file(url), &bytes).is_ok() {
             prune(&root(), "article", 4 * MB);
         }
     }
 }
-fn decode_article(file: impl Read) -> Option<Vec<String>> {
-    let lines: Vec<String> = serde_json::from_slice(&bounded(file, ARTICLE_LIMIT).ok()?).ok()?;
-    (!lines.is_empty() && lines.len() <= 300).then_some(lines)
+#[derive(serde::Deserialize)]
+pub struct SavedArticle {
+    pub lines: Vec<String>,
+    pub video: Option<String>,
 }
-pub fn saved_article(url: &str) -> Option<Vec<String>> {
+fn valid_video(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
+}
+fn decode_article(file: impl Read) -> Option<SavedArticle> {
+    let bytes = bounded(file, ARTICLE_LIMIT).ok()?;
+    // Older versions saved the lines as a plain array.
+    let mut story: SavedArticle = serde_json::from_slice(&bytes)
+        .or_else(|_| {
+            serde_json::from_slice(&bytes).map(|lines| SavedArticle { lines, video: None })
+        })
+        .ok()?;
+    story.video = story.video.filter(|id| valid_video(id));
+    ((!story.lines.is_empty() || story.video.is_some()) && story.lines.len() <= 300)
+        .then_some(story)
+}
+pub fn saved_article(url: &str) -> Option<SavedArticle> {
     decode_article(fs::File::open(article_file(url)).ok()?)
 }
 fn cache_file(path: &Path, extension: &str) -> bool {
@@ -163,6 +188,15 @@ fn prune(dir: &Path, extension: &str, limit: u64) {
     }
 }
 fn valid_image(url: &str) -> bool {
+    if let Some(path) = url.strip_prefix("https://i.ytimg.com/vi/") {
+        return path.split_once('/').is_some_and(|(id, size)| {
+            valid_video(id)
+                && matches!(
+                    size,
+                    "maxresdefault.jpg" | "sddefault.jpg" | "mqdefault.jpg"
+                )
+        });
+    }
     url.starts_with("https://storage.gta5rp.com/images/news/")
         && url.len() < 1024
         && reqwest::Url::parse(url).is_ok_and(|u| u.path().starts_with("/images/news/"))
@@ -274,7 +308,12 @@ mod tests {
     #[test]
     fn cached_story_is_plain_text_and_bounded() {
         let bytes = br#"["A","B"]"#;
-        assert_eq!(decode_article(&bytes[..]).unwrap(), vec!["A", "B"]);
+        assert_eq!(decode_article(&bytes[..]).unwrap().lines, vec!["A", "B"]);
+        let video = br#"{"lines":[],"video":"0gOSGfqpLfU"}"#;
+        assert_eq!(
+            decode_article(&video[..]).unwrap().video.as_deref(),
+            Some("0gOSGfqpLfU")
+        );
         for invalid in ["[]", "[null]", r#"{"video":"abc"}"#] {
             assert!(decode_article(invalid.as_bytes()).is_none());
         }
@@ -288,6 +327,14 @@ mod tests {
     }
     #[test]
     fn links() {
+        assert!(valid_image(
+            "https://i.ytimg.com/vi/0gOSGfqpLfU/maxresdefault.jpg"
+        ));
+        assert!(!valid_image("https://i.ytimg.com/vi/0gOSGfqpLfU/other.jpg"));
+        assert!(!valid_image("https://i.ytimg.com/vi/../maxresdefault.jpg"));
+        assert!(!valid_image(
+            "https://i.ytimg.com.other.test/vi/0gOSGfqpLfU/maxresdefault.jpg"
+        ));
         assert!(valid_link("article12", "https://gta5rp.com/news/test-1"));
         assert!(!valid_link("server1", "https://gta5rp.com/news/test"));
         assert!(!valid_image(

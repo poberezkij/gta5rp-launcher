@@ -141,8 +141,10 @@ pub fn excerpt(state: &State, id: &str) -> Result<Value> {
     match live_article(&url, id) {
         Ok(data) => Ok(data),
         Err(error) => {
-            if let Some(lines) = cache::saved_article(&url) {
-                Ok(json!({"articleId":id, "lines":lines, "savedStory":true}))
+            if let Some(story) = cache::saved_article(&url) {
+                Ok(
+                    json!({"articleId":id, "lines":story.lines, "video":story.video, "savedStory":true}),
+                )
             } else {
                 Err(error)
             }
@@ -168,7 +170,7 @@ fn live_article(url: &str, id: &str) -> Result<Value> {
         .collect();
     let video = youtube_id(html);
     ensure!(!lines.is_empty() || video.is_some(), "Нет публикации");
-    cache::save_article(url, &lines);
+    cache::save_article(url, &lines, video);
     Ok(json!({"articleId":id,"lines":lines,"video":video}))
 }
 

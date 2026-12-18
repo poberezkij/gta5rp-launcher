@@ -14,6 +14,19 @@ import { receiveArticle, switchSlide, stopPlayback } from './screens/news.js'
 import { diagnostics, showJournal, showServices, observeService } from './screens/diagnostics.js'
 import { storedArray } from './core/storage.js'
 
+function checkThumbnails() {
+  const thumbs = [...content.querySelectorAll('.newsThumb img')].filter(img => img.naturalWidth && img.clientWidth)
+  for (const img of thumbs) {
+    const slot = img.parentElement
+    if (Math.abs(slot.clientWidth * 9 / 16 - slot.clientHeight) > 1 ||
+        Math.abs(img.clientWidth * img.naturalHeight / img.naturalWidth - img.clientHeight) > 1 ||
+        img.clientWidth > slot.clientWidth + 1 || img.clientHeight > slot.clientHeight + 1 ||
+        getComputedStyle(img).objectFit !== 'contain')
+      throw Error('News thumbnail does not fit its rounded frame')
+  }
+  return thumbs
+}
+
 async function capturePreview(name) {
   await new Promise((resolve) => setTimeout(resolve, 290))
   await window.__TAURI__.core.invoke('capture', { name })
@@ -357,7 +370,15 @@ function runPreview() {
       await new Promise((resolve) => setTimeout(resolve, 240))
     }
     navigate('home')
-    if ((state.projectNews?.length || state.news.length) > 1) {
+    for (let n = 0; n < 30 && content.querySelector('.bannerArt:empty'); n++)
+      await new Promise(resolve => setTimeout(resolve, 100))
+    const strip = content.querySelector('.fresh')
+    const stripOffset = strip && Math.min(37, strip.scrollWidth - strip.clientWidth)
+    if (strip) {
+      if (getComputedStyle(strip).scrollSnapType !== 'none') throw Error('Fresh strip snaps')
+      strip.scrollLeft = stripOffset
+    }
+    if (content.querySelector('.headline[tabindex]')) {
       const banner = content.querySelector('.headline')
       const count = banner.querySelectorAll('.dots button').length
       const start = state.slide
@@ -371,6 +392,20 @@ function runPreview() {
     await new Promise((resolve) => setTimeout(resolve, 700))
     let serverSwitches = 0
     const hero = content.querySelector('.headline')
+    const stories = state.projectNews?.length ? state.projectNews : state.news
+    const dots = hero.querySelectorAll('.dots button')
+    if (dots.length !== Math.min(stories.length, 4)) throw Error('Missing news slides')
+    for (const [index, page] of [...hero.querySelectorAll('.bannerPage')].entries()) {
+      const image = page.querySelector('img')
+      if (!image) continue
+      const art = image.parentElement
+      const source = new URL(image.src).searchParams.get('src') || image.src
+      if ((!source.startsWith('https://i.ytimg.com/vi/') && source !== stories[index % dots.length].image) ||
+          image.offsetHeight > art.parentElement.clientHeight + 1 ||
+          Math.abs(image.clientWidth * 9 / 16 - image.clientHeight) > 1 ||
+          art.offsetTop !== 0 || getComputedStyle(art).filter !== 'none' || art.querySelector('canvas'))
+        throw Error('Expected a wide news banner without blur')
+    }
     if (hero.hasAttribute('tabindex')) {
       const bounds = hero.getBoundingClientRect()
       const visible = [...hero.querySelectorAll('.bannerPage')]
@@ -412,14 +447,12 @@ function runPreview() {
     ).length
     const heroY = () => content.querySelector('.bannerPage:not([inert]) h1').offsetTop
 
-    const thumbs = [...content.querySelectorAll('.fresh img')].filter((el) => el.clientWidth)
-    for (const img of thumbs) {
-      if (
-        Math.abs((img.clientWidth * 9) / 16 - img.clientHeight) > 1 ||
-        getComputedStyle(img).objectFit !== 'contain'
-      )
-        throw Error('Thumbnail cropped')
+    if (strip) {
+      if (!strip.isConnected || strip.querySelector('button[hidden]') ||
+          Math.abs(strip.scrollLeft - stripOffset) > 1) throw Error('Banner changed the fresh strip')
+      strip.scrollLeft = 0
     }
+    const thumbs = checkThumbnails()
     const socialIcons = document.querySelectorAll('.social button > i:first-child svg path').length
     if (socialIcons !== 2) throw Error('Missing brand SVG')
     const widths = []
@@ -543,6 +576,7 @@ function runPreview() {
       new Promise(resolve => setTimeout(resolve, 2200)),
     ])
     await capture('news')
+    checkThumbnails()
     if (story.video) {
       content.querySelector('.newsMovie').click()
       await new Promise((resolve) => setTimeout(resolve, 1400))

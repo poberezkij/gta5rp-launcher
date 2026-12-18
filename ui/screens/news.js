@@ -3,17 +3,9 @@ import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { clean, stamp } from '../core/format.js'
 import { bindBanner, bindFreshStrip } from './carousel.js'
+import { cover, showBannerArt, thumbnail, videoPoster } from './newsMedia.js'
 import { navigate } from '../core/navigation.js'
 
-function cover(article) {
-  const img = node('img')
-  img.alt = ''
-  img.decoding = 'async'
-  img.referrerPolicy = 'no-referrer'
-  img.onerror = () => img.remove()
-  loadPicture(img, article.image)
-  return img
-}
 function feedKey() {
   return JSON.stringify([
     articles(),
@@ -23,19 +15,63 @@ function feedKey() {
 }
 function bannerPage(pick) {
   const page = node('div', '', 'bannerPage')
-  const image = cover({ ...pick, image: pick.large || pick.image })
-  // The thumbnail is normally cached by the strip, so a drag never waits for the full cover.
-  if (pick.image && pick.large && pick.large !== pick.image && !image.complete) {
-    const preview = cover(pick)
-    page.append(preview)
-    image.addEventListener('load', () => preview.remove(), { once: true })
+  if (localStorage.covers !== 'false') {
+    const art = node('div', '', 'bannerArt')
+    art.dataset.pending = pick.id
+    page.append(art)
+    // Keep a slow article lookup or video host from leaving a blank banner.
+    setTimeout(() => {
+      if (art.isConnected && !art.childElementCount && !state.inTray && localStorage.covers !== 'false')
+        art.append(cover(pick))
+    }, 1500)
   }
-  page.append(image, node('b', (state.cacheNews ? 'Сохранено · ' : 'Новости, ') + stamp(pick.date)),
+  page.append(node('b', (state.cacheNews ? 'Сохранено · ' : 'Новости, ') + stamp(pick.date)),
     node('h1', clean(pick.title)), button('Читать новость', () => openArticle(pick), 'read'))
   return page
 }
+
+function populateBanner(hero, items) {
+  const slides = items.slice(0, 4)
+  const count = slides.length
+  state.slide %= count
+  const dots = node('div', '', 'dots')
+  bindBanner(hero, count, state.slide, i => bannerPage(slides[i]), i => {
+    state.slide = i
+    for (const [k, el] of [...dots.children].entries()) {
+      el.classList.toggle('current', i === k)
+      el.setAttribute('aria-pressed', String(i === k))
+    }
+    if (dots.contains(document.activeElement)) dots.children[i].focus({ preventScroll: true })
+  })
+  dots.classList.toggle('timed', count > 1 && localStorage.rotate !== 'false')
+  slides.forEach((article, i) => {
+    const dot = button('', () => switchSlide(i), i === state.slide ? 'current' : '')
+    dot.setAttribute('aria-label', clean(article.title))
+    dot.setAttribute('aria-pressed', String(i === state.slide))
+    dots.append(dot)
+  })
+  hero.append(dots)
+  resumeBanner()
+}
+
+export function resumeBanner() {
+  if (state.inTray || localStorage.covers === 'false') return
+  for (const art of content.querySelectorAll('.bannerArt[data-pending]')) {
+    const id = art.dataset.pending
+    const item = articles().find(article => article.id === id)
+    if (!item) continue
+    const video = videos.get(id) || item.video
+    if (!video && !state.cacheNews && !state.excerpts[id]) {
+      requestArticle(id)
+      continue
+    }
+    delete art.dataset.pending
+    showBannerArt(art, item, video)
+  }
+}
+
 function homepage() {
-  const items = state.projectNews?.length ? state.projectNews : state.news
+  const items = articles()
   const hero = node('div', '', 'headline')
   content.append(hero)
   if (!items.length) {
@@ -48,57 +84,22 @@ function homepage() {
     return
   }
   hero.dataset.feed = feedKey()
-  const count = Math.min(4, items.length)
-  state.slide %= count
-  const pick = items[state.slide]
-  const fresh = node('div', '', 'fresh')
-  bindBanner(hero, count, state.slide, i => bannerPage(items[i]), i => {
-    const previous = state.slide
-    state.slide = i
-    for (const [k, el] of [...dots.children].entries()) {
-      el.classList.toggle('current', i === k)
-      el.setAttribute('aria-pressed', String(i === k))
-    }
-    if (dots.contains(document.activeElement)) dots.children[i].focus({ preventScroll: true })
-    const left = fresh.scrollLeft
-    fresh.children[previous].hidden = false
-    fresh.children[i].hidden = true
-    fresh.scrollLeft = left
-  })
-  const dots = node('div', '', 'dots')
-  dots.classList.toggle('timed', items.length > 1 && localStorage.rotate !== 'false')
-  items.slice(0, 4).forEach((a, i) => {
-    const dot = button('', () => switchSlide(i), a === pick ? 'current' : '')
-    dot.setAttribute('aria-label', clean(a.title))
-    dot.setAttribute('aria-pressed', String(a === pick))
-    dots.append(dot)
-  })
-  hero.append(dots)
+  populateBanner(hero, items)
   if (items.length < 2) return
   content.append(heading('Свежее', 'Все новости  ›', () => navigate('news')))
+  const fresh = node('div', '', 'fresh')
   fresh.setAttribute('role', 'region')
   fresh.setAttribute('aria-label', 'Свежие новости')
   for (const a of items) {
     const card = button('', () => openArticle(a))
-    card.hidden = a === pick
     const text = node('div', clean(a.title))
     text.append(node('small', stamp(a.date)))
-    const thumbnail = cover(a)
-    thumbnail.loading = 'lazy'
-    card.append(thumbnail, text)
+    if (localStorage.covers !== 'false') card.append(thumbnail(a))
+    card.append(text)
     fresh.append(card)
   }
   bindFreshStrip(fresh)
   content.append(fresh)
-}
-function loadPicture(img, url) {
-  if (localStorage.covers === 'false' || !/^https:\/\/storage\.gta5rp\.com\/images\/news\//.test(url))
-    return
-  img.onerror = () => {
-    img.onerror = () => img.remove()
-    img.src = url
-  }
-  img.src = 'http://covers.localhost/?src=' + encodeURIComponent(url)
 }
 function switchSlide(i, step) {
   if (state.inTray || (state.runningEdition && document.hidden)) return
@@ -108,6 +109,12 @@ let selected
 const videos = new Map()
 const saved = new Set()
 const loading = new Set()
+
+function requestArticle(id) {
+  if (loading.has(id)) return
+  loading.add(id)
+  post('excerpt:' + id)
+}
 
 function openArticle(article) {
   selected = article.id
@@ -131,34 +138,13 @@ function receiveArticle(id, video, cached) {
   if (cached) saved.add(id)
   else saved.delete(id)
   videos.delete(id)
-  loading.delete(id)
   if (/^[A-Za-z0-9_-]{11}$/.test(video || '')) videos.set(id, video)
+  loading.delete(id)
+  if (state.page === 'home') resumeBanner()
   if (state.page === 'news' && selected === id) {
     const item = articles().find((a) => a.id === id)
     if (item) fillReader(item)
   }
-}
-function videoPoster(video, article) {
-  const image = node('img')
-  image.alt = ''
-  image.referrerPolicy = 'no-referrer'
-  const sizes = ['maxresdefault', 'sddefault', 'hqdefault']
-  function next() {
-    const size = sizes.shift()
-    if (size) image.src = 'https://i.ytimg.com/vi/' + video + '/' + size + '.jpg'
-    else {
-      image.onload = image.onerror = null
-      loadPicture(image, article.image || article.large)
-    }
-  }
-  image.onerror = next
-  image.onload = () => {
-    // Missing thumbnails can be served as a small placeholder.
-    if (image.naturalWidth <= 120) next()
-    else image.classList.add('loaded')
-  }
-  next()
-  return image
 }
 function fillReader(article) {
   const pane = content.querySelector('.newsStory')
@@ -216,9 +202,7 @@ function fillReader(article) {
   if (saved.has(id)) {
     const bar = node('div', '', 'storyStatus')
     const retry = button('Обновить', () => {
-      if (loading.has(id)) return
-      loading.add(id)
-      post('excerpt:' + id)
+      requestArticle(id)
       fillReader(article)
     })
     retry.disabled = loading.has(id)
@@ -229,10 +213,7 @@ function fillReader(article) {
   }
   if (!lines) {
     body.append(node('p', 'Загружаем публикацию…', 'waiting'))
-    if (!loading.has(id)) {
-      loading.add(id)
-      post('excerpt:' + id)
-    }
+    requestArticle(id)
   } else if (!lines.length && !video) {
     body.append(
       node('p', 'Описание недоступно.'),
@@ -266,6 +247,8 @@ function showNews() {
   function select(item) {
     if (view.dataset.selected === item.id) return
     selected = view.dataset.selected = item.id
+    // A failed background lookup should not prevent a fresh request when opening the story.
+    if (!state.excerpts[item.id]?.length && !videos.has(item.id)) delete state.excerpts[item.id]
     for (const btn of list.children)
       btn.setAttribute('aria-pressed', String(btn.dataset.id === selected))
     fillReader(item)
@@ -275,11 +258,7 @@ function showNews() {
     row.dataset.id = article.id
     const text = node('div')
     text.append(node('b', clean(article.title)), node('small', stamp(article.date)))
-    if (localStorage.covers !== 'false') {
-      const img = cover(article)
-      img.loading = 'lazy'
-      row.append(img)
-    }
+    if (localStorage.covers !== 'false') row.append(thumbnail(article))
     row.append(text)
     list.append(row)
   }

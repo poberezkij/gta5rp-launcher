@@ -168,15 +168,14 @@ export function bindFreshStrip(strip) {
     const limit = strip.scrollWidth - strip.clientWidth
     if (limit <= 0 || (e.deltaY < 0 ? strip.scrollLeft <= 0 : strip.scrollLeft >= limit - 1)) return
     e.preventDefault()
-    const distance = e.deltaMode || Math.abs(e.deltaY) >= 80
-      ? (strip.querySelector('button:not([hidden])').offsetWidth + 10) * Math.sign(e.deltaY)
-      : e.deltaY
-    strip.scrollBy({ left: distance, behavior: minimal() || distance === e.deltaY ? 'instant' : 'smooth' })
+    const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+      : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? strip.clientWidth : 1
+    strip.scrollLeft += e.deltaY * unit
   }, { passive: false })
   strip.onkeydown = e => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
     if (!step || e.altKey || e.ctrlKey || e.metaKey) return
-    const cards = [...strip.querySelectorAll('button:not([hidden])')]
+    const cards = [...strip.children]
     const next = cards[cards.indexOf(e.target) + step]
     if (!next) return
     e.preventDefault()
