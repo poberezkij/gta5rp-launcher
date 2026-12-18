@@ -1,0 +1,114 @@
+//! IPC boundary. Validate commands here and run blocking work off the UI thread.
+use crate::{game, hide, platform, portal, preview, refresh, send, start, updates, State, Window};
+use anyhow::{ensure, Context, Result};
+use serde_json::json;
+use std::{path::PathBuf, sync::atomic::Ordering};
+use tauri::Manager;
+fn open_link(url: &str) -> Result<()> {
+    ensure!(url.starts_with("https://"));
+    let ret = unsafe {
+        windows_sys::Win32::UI::Shell::ShellExecuteW(
+            std::ptr::null_mut(),
+            platform::wide("open").as_ptr(),
+            platform::wide(url).as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1,
+        )
+    };
+    ensure!(ret as usize > 32, "Не удалось открыть ссылку");
+    Ok(())
+}
+fn ping(state: &State, id: &str) -> Option<u64> {
+    use std::os::windows::process::CommandExt;
+    let server = state.servers.lock().ok()?.get(id)?.clone();
+    if !server.online || !portal::valid_host(&server.host) {
+        return None;
+    }
+    let path = PathBuf::from(std::env::var_os("SystemRoot")?).join(r"System32\PING.EXE");
+    let out = std::process::Command::new(path)
+        .args(["-4", "-n", "1", "-w", "1500", &server.host])
+        .creation_flags(0x08000000)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().find(|line| line.contains("TTL="))?;
+    regex::Regex::new(r"[=<](\d+)\D+TTL=")
+        .ok()?
+        .captures(line)?[1]
+        .parse()
+        .ok()
+}
+fn handle(w: &Window, cmd: &str) -> Result<()> {
+    let state = w.state::<State>();
+    match cmd {
+        "ready" => start(w)?,
+        "rendered" if state.started.load(Ordering::Acquire) => updates::signal(),
+        "scan" => send(w, json!({"games":game::scan()})),
+        "system" => send(w, game::system()),
+        "watchReleases" | "stopReleases" => {
+            state.watch.store(cmd == "watchReleases", Ordering::Release)
+        }
+        "history" => {
+            if updates::history(w).is_err() {
+                send(w, json!({"releaseError":true}))
+            }
+        }
+        "devRefresh" | "projects" | "refresh" => refresh(w, cmd),
+        "tray" => hide(w)?,
+        "close" => {
+            if !state.installing.load(Ordering::Acquire) {
+                w.close()?
+            }
+        }
+        "max" => {
+            if w.is_maximized()? {
+                w.unmaximize()?
+            } else {
+                w.maximize()?
+            }
+        }
+        "min" => w.minimize()?,
+        "autoOn" | "autoOff" | "pickGame" | "pickRage" | "choose" | "official" | "profit"
+        | "pickProfit" => game::action(w, cmd)?,
+        s if s.starts_with("scale:") => {
+            w.set_zoom(s[6..].parse::<u32>()?.clamp(85, 120) as f64 / 100.)?
+        }
+        s if s.starts_with("install:") => {
+            if let Err(e) = updates::install(w, &s[8..]) {
+                send(w, json!({"installError":e.to_string()}))
+            }
+        }
+        s if s.starts_with("ping:") => send(w, json!({"ping":&s[5..],"ms":ping(&state,&s[5..])})),
+        s if s.starts_with("excerpt:") => send(
+            w,
+            portal::excerpt(&state, &s[8..])
+                .unwrap_or_else(|_| json!({"articleId":&s[8..],"lines":[]})),
+        ),
+        s if s.starts_with("server") => send(w, game::connect(&state, s)?),
+        _ => {
+            let url = portal::link(cmd)
+                .map(str::to_string)
+                .or_else(|| state.links.lock().unwrap().get(cmd).cloned())
+                .context("Неизвестная ссылка")?;
+            if !preview() {
+                open_link(&url)?
+            }
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), String> {
+    if window.label() != "main" || message.len() > 160 {
+        return Err("Некорректная команда".into());
+    }
+    if message == "drag" {
+        return window.start_dragging().map_err(|e| e.to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || handle(&window, &message))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}

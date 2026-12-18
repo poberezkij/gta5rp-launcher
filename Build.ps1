@@ -1,12 +1,7 @@
-param([switch]$PackageOnly)
+param([switch]$PackageOnly, [string]$OutputDirectory)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
-if(Test-Path obj/cargo/bin/cargo.exe){
-    $env:RUSTUP_HOME="$PWD\obj\rustup"
-    $env:CARGO_HOME="$PWD\obj\cargo"
-    $env:PATH="$env:CARGO_HOME\bin;$PWD\obj\mingw\bin;$env:PATH"
-}
-$env:CARGO_TARGET_DIR="$PWD\obj\target"
+. ./scripts/Initialize-Rust.ps1
 $version=(Get-Content src-tauri/tauri.conf.json -Raw|ConvertFrom-Json).version
 if(!$PackageOnly){
     cargo build --locked --release --manifest-path src-tauri/Cargo.toml
@@ -18,7 +13,8 @@ $env:LOADER_DLL="$release\WebView2Loader.dll"
 $env:RUNTIME_ID=(Get-FileHash $env:CORE_DLL).Hash.Substring(0,24)+(Get-FileHash $env:LOADER_DLL).Hash.Substring(0,12)
 $resources=Get-ChildItem "$release\build\gta5rp-launcher*\*\out\libresource.a","$release\build\gta5rp-launcher*\out\libresource.a" -ErrorAction SilentlyContinue|Sort-Object LastWriteTime -Descending|Select-Object -First 1
 if(!$resources){throw 'Windows application resources not found'}
-$dir=New-Item -ItemType Directory -Force "out/v$version"
+if(!$OutputDirectory){ $OutputDirectory="out/v$version" }
+$dir=New-Item -ItemType Directory -Force $OutputDirectory
 $exe=Join-Path $dir.FullName 'GTA5RP-Launcher.exe'
 # Tauri supplies the common-controls v6 manifest. Avoid a second MinGW manifest.
 $linkOptions=@()

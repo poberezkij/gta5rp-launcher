@@ -1,0 +1,191 @@
+import { $, button, dialog, heading, icon, node, popup, toast } from '../core/dom.js'
+import { storedArray } from '../core/storage.js'
+import { state } from '../core/state.js'
+import { clean } from '../core/format.js'
+import { post } from '../core/bridge.js'
+import { navigate } from '../core/navigation.js'
+import { journal } from '../screens/diagnostics.js'
+import { selectedGame } from '../core/select.js'
+
+function readyIcons() {
+  const names = {
+    home: 'house',
+    news: 'newspaper',
+    changes: 'scroll-text',
+    person: 'user',
+    gear: 'settings',
+    chat: 'users',
+    server: 'server',
+    refresh: 'refresh-cw',
+  }
+  for (const el of document.querySelectorAll('[data-icon]'))
+    el.replaceWith(icon(names[el.dataset.icon] || el.dataset.icon))
+  for (const el of document.querySelectorAll('.links button')) el.append(icon('external-link'))
+  for (const [name, id] of [
+    ['min', 'minus'],
+    ['max', 'square'],
+    ['close', 'x'],
+  ])
+    document.querySelector('[data-go=' + name + ']').replaceChildren(icon(id))
+  $('dismiss').replaceChildren(icon('x'))
+  const bell = $('notices')
+  const tray = node('section', '', 'notices')
+  tray.id = 'noticeTray'
+  tray.hidden = true
+  document.body.append(tray)
+  bell.setAttribute('aria-controls', tray.id)
+  bell.setAttribute('aria-expanded', 'false')
+  function hide() {
+    tray.hidden = true
+    bell.setAttribute('aria-expanded', 'false')
+  }
+  bell.onclick = () => {
+    if (!tray.hidden) return hide()
+    tray.hidden = false
+    bell.setAttribute('aria-expanded', 'true')
+    noticeCount()
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (!tray.contains(e.target) && !bell.contains(e.target)) hide()
+  })
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Escape' && !tray.hidden) {
+        e.stopImmediatePropagation()
+        hide()
+        bell.focus()
+      }
+    },
+    true,
+  )
+  window.addEventListener('resize', () => {
+    if (!tray.hidden) noticeCount()
+  })
+}
+function noticeCount() {
+  const tray = $('noticeTray')
+  const read = new Set(storedArray('readItems'))
+  const entries = (state.projectNews || state.news).slice(0, 3).map((a) => ({
+    id: a.id,
+    title: clean(a.title),
+    date: a.date,
+    kind: 'newspaper',
+    open: () => post(a.id),
+  }))
+  const latest = state.availableVersion || state.version
+  if (latest) {
+    const release = state.releases?.find((r) => r.tag === 'v' + latest)
+    entries.unshift({
+      id: (state.availableVersion ? 'new' : 'installed') + latest,
+      title: state.availableVersion ? 'Доступна версия ' + latest : 'Установлена версия ' + latest,
+      kind: 'download',
+      date: release?.date,
+      desc: state.availableVersion ? 'Скачать с GitHub и перезапустить' : release?.body?.split('\n')[0],
+      open: () => {
+        if (state.availableVersion) $('updateNow').click()
+        else {
+          state.updatesTab = 'launcher'
+          navigate('updates')
+        }
+      },
+    })
+  }
+  entries.unshift(
+    ...storedArray('failures')
+      .filter((item) => item?.desc)
+      .map((item) => ({ ...item, kind: 'circle-alert', open: () => showFailure(item.desc) })),
+  )
+  function mark(items) {
+    for (const entry of items) read.add(entry.id)
+    localStorage.readItems = JSON.stringify([...read].slice(-100))
+    noticeCount()
+  }
+  const count = entries.filter((e) => !read.has(e.id)).length
+  $('badge').textContent = localStorage.alerts === 'false' ? '' : count || ''
+  if (tray.hidden) return
+  const bounds = $('notices').getBoundingClientRect()
+  tray.style.right = Math.max(8, innerWidth - bounds.right) + 'px'
+  tray.style.top = document.querySelector('header').getBoundingClientRect().bottom + 'px'
+  const top = heading('Уведомления', 'Прочитать все', () => mark(entries))
+  top.querySelector('button').disabled = !count
+  tray.replaceChildren(top)
+  let group = ''
+  for (const entry of entries.sort((a, b) => Date.parse(b.date || 0) - Date.parse(a.date || 0))) {
+    const date = new Date(entry.date || Date.now())
+    const day =
+      date.toDateString() === new Date().toDateString()
+        ? 'Сегодня'
+        : date.toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })
+    const type =
+      entry.kind === 'download' ? 'Лаунчер' : entry.kind === 'newspaper' ? 'Новости' : 'Ошибки'
+    if (day !== group) {
+      group = day
+      tray.append(node('h3', day, 'noticeDay'))
+    }
+    const row = button(
+      '',
+      () => {
+        mark([entry])
+        $('notices').click()
+        entry.open()
+      },
+      'notice ' + (read.has(entry.id) ? '' : 'unread'),
+    )
+    const text = node('div'),
+      label = node('b', entry.title)
+    label.dataset.tip = entry.title
+    text.append(node('small', type, 'noticeType'), label)
+    if (entry.desc) text.append(node('small', entry.desc))
+    const time = node('small', '')
+    if (entry.date) {
+      const date = new Date(entry.date.replace(' ', 'T')),
+        mins = Math.max(0, Math.floor((Date.now() - date) / 60000))
+      time.textContent =
+        mins < 1
+          ? 'только что'
+          : mins < 60
+            ? mins + ' мин назад'
+            : mins < 1440
+              ? Math.floor(mins / 60) + ' ч назад'
+              : date.toLocaleDateString('ru', { day: 'numeric', month: 'short' })
+    }
+    row.append(icon(entry.kind), text, time)
+    tray.append(row)
+  }
+}
+function failure(message) {
+  journal('Лаунчер', message)
+  const errors = storedArray('failures')
+  errors.unshift({
+    id: 'err' + Date.now(),
+    date: new Date().toISOString(),
+    title: 'Ошибка лаунчера',
+    desc: message,
+    kind: 'circle-alert',
+  })
+  localStorage.failures = JSON.stringify(errors.slice(0, 5))
+  noticeCount()
+  toast(message)
+}
+function showFailure(message) {
+  popup('Диагностика запуска', [
+    node('p', message),
+    node(
+      'p',
+      !selectedGame()
+        ? 'Укажите папку GTA V в настройках.'
+        : !state.rage
+          ? 'Выберите ragemp_v.exe в настройках.'
+          : state.offline
+            ? 'Обновите список серверов и проверьте соединение.'
+            : 'Проверьте окно RAGE MP и вход в игровой магазин. Если процесс уже открыт, дождитесь запуска или закройте его перед повторной попыткой.',
+    ),
+    button('Открыть настройки', () => {
+      dialog.close()
+      navigate('settings')
+    }),
+  ])
+}
+
+export { failure, noticeCount, readyIcons }

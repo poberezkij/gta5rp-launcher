@@ -1,5 +1,7 @@
 # GTA5RP Launcher
 
+[Карта проекта и руководство по разработке](docs/ARCHITECTURE.md)
+
 Неофициальный лаунчер для Windows 10 и 11 x64. Проект не связан с командой GTA5RP, RAGE MP или Rockstar Games.
 
 [Скачать GTA5RP-Launcher.exe](https://github.com/poberezkij/gta5rp-launcher/releases/latest/download/GTA5RP-Launcher.exe) · [История версий](https://github.com/poberezkij/gta5rp-launcher/releases)
@@ -58,12 +60,10 @@
 
 Windows x64, PowerShell 7, Rust stable с целевой платформой x86_64-pc-windows-gnu и MinGW-w64 (gcc, windres в PATH). Пользовательский интерфейс на HTML, CSS и JavaScript встроен в ядро Tauri 2. Запуск требует WebView2. При первом запуске EXE распаковывает две библиотеки в %LOCALAPPDATA%\OrbitGTA5RP\Runtime в каталог с идентификатором сборки и проверяет их содержимое. Отдельная установка .NET не нужна.
 
+Для сборки достаточно `.\Build.ps1`. Для проверки нужны также Node.js 22.13+ и компоненты Rust clippy и rustfmt. Установка npm-пакетов не требуется. Проверочная сборка сохраняется отдельно в `out/check`.
+
 ```powershell
-.\Build.ps1
-$env:PATH="$PWD\obj\target\release;$env:PATH"
-cargo test --manifest-path src-tauri/Cargo.toml --release --locked -- --include-ignored
-Set-Location out/v0.8.3
-(Start-Process .\GTA5RP-Launcher.exe -ArgumentList '--preview' -WindowStyle Hidden -Wait -PassThru).ExitCode
+.\Check.ps1 -Live -Preview
 ```
 
 Сетевые тесты и проверка интерфейса требуют подключения к интернету. Режим --preview использует отдельный профиль WebView2. Проверяйте rust-preview.json и снимки rust-*.png в рабочем каталоге. Они могут содержать локальные пути.

@@ -1,5 +1,5 @@
-@font-face{font-family:Inter;src:url(inter-cyrillic-wght-normal.woff2);font-weight:100 900;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:Inter;src:url(inter-latin-wght-normal.woff2);font-weight:100 900}
+@font-face{font-family:Inter;src:url(../inter-cyrillic-wght-normal.woff2);font-weight:100 900;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Inter;src:url(../inter-latin-wght-normal.woff2);font-weight:100 900}
 body{--surface:#19191c;background:#101012;font-family:Inter,'Segoe UI',sans-serif}
 header{background:inherit}
 h2,h3,.headline b,#play{font-family:Client,Inter,sans-serif}
@@ -25,7 +25,7 @@ body.light{color-scheme:light;--surface:#fff;--line:#17192218;--border:#dadddf;-
 .light :is(aside button,header button,.caption,.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.row,.notice,.themes button,dialog,output,#latest,#select,#mode){color:#292d36}
 .light :is(small,#status,.quick span,.notice p,.changes p,.topic p){color:var(--hint)}
 .light :is(.headline,.headline button,.headline small,#intro){color:white}
-.light #brand{content:url(logo-light.svg)}
+.light #brand{content:url(../logo-light.svg)}
 .light #fallback{color:#20232b}
 .light .themes label{background:#eff0f4;color:#292d36}
 body header button:not(#updateNow):is(:hover,:active,[aria-expanded=true]),body #notices[aria-expanded=true]{background:transparent;box-shadow:none;color:var(--accent)}

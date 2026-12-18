@@ -1,0 +1,178 @@
+import { state } from './core/state.js'
+import { render, settings } from './core/navigation.js'
+import { $, dialog, toast } from './core/dom.js'
+import { post } from './core/bridge.js'
+import { startupProgress } from './shell/intro.js'
+import { journal } from './screens/diagnostics.js'
+import { launchStatus, refreshPing } from './shell/launch.js'
+import { failure, noticeCount } from './shell/notifications.js'
+import { fillGame } from './screens/updates.js'
+import { updateBar, updateNote } from './screens/releases.js'
+import { storedArray } from './core/storage.js'
+import { recordSession } from './domain/sessions.js'
+
+function receive(d) {
+  if ('inTray' in d) {
+    state.inTray = d.inTray
+    document.body.classList.toggle('asleep', state.inTray)
+    if (!state.inTray && Date.now() - state.lastRefresh > 110000) {
+      state.offline = true
+      render()
+      $('status').textContent = 'Обновляем…'
+      post('refresh')
+    }
+    return
+  }
+  startupProgress(d)
+  if (d.unavailable)
+    journal(
+      'Сеть',
+      d.unavailable === 'project' ? 'Не удалось загрузить новости' : 'Не удалось получить Dev Blog',
+    )
+  if (d.desktop) {
+    state.desktop = d.desktop
+    if (state.page === 'settings') render()
+    if (state.version) post('rendered')
+    return
+  }
+  if (d.ping) {
+    state.timings[d.ping] = d.ms
+    launchStatus()
+    return
+  }
+  if ('patches' in d) {
+    if (d.patches.length) state.cacheBlog = d.cached || ''
+    if (d.patches.length || !state.patches?.length) state.patches = d.patches
+    else toast('Не удалось обновить Dev Blog. Показаны предыдущие записи.')
+    for (const item of state.patches) state.excerpts[item.id] = item.lines
+    if (state.page === 'home' || state.page === 'updates') render()
+    else if (state.page === 'servers') render()
+    return
+  }
+  if (d.version) state.version = d.version
+  if ('games' in d) {
+    state.games = d.games
+    state.hardware.games = state.games
+    if (state.page === 'settings') render()
+    else launchStatus()
+    return
+  }
+  if ('system' in d) {
+    state.hardware = d.system
+    state.games = state.hardware.games
+    state.rage = !!state.hardware.ragePath
+    if (state.page === 'settings') render()
+    return
+  }
+  if ('project' in d) {
+    if (d.project.length) state.cacheNews = d.cached || ''
+    if (d.project.length || !state.projectNews?.length) state.projectNews = d.project
+    if (
+      state.page === 'home' ||
+      state.page === 'news' ||
+      (state.page === 'updates' && state.updatesTab === 'game' && !state.patches?.length)
+    )
+      render()
+    else noticeCount()
+    return
+  }
+  if ('articleId' in d) {
+    state.excerpts[d.articleId] = d.lines
+    const p = $('excerpt' + d.articleId)
+    if (p) fillGame(p, d.articleId)
+    return
+  }
+  if ('progress' in d) {
+    state.updateProgress = d.progress
+    updateBar()
+    return
+  }
+  if (d.installError) {
+    state.updateProgress = null
+    updateBar()
+    failure(d.installError)
+    return
+  }
+  if (d.releaseError) {
+    state.checkingRelease = false
+    state.releaseFailed = true
+    journal('GitHub', 'Не удалось проверить обновления')
+    if (!state.releases)
+      state.releases = storedArray('releaseCache').filter(
+        (x) => typeof x?.tag === 'string' && typeof x.date === 'string' && typeof x.body === 'string',
+      )
+    if (state.manualUpdateCheck) toast('Не удалось проверить обновления на GitHub')
+    state.manualUpdateCheck = false
+    if (state.page === 'settings' || (state.page === 'updates' && state.updatesTab === 'launcher'))
+      render()
+    return
+  }
+  if ('history' in d) {
+    state.releaseFailed = false
+    state.checkingRelease = false
+    try {
+      localStorage.releaseCache = JSON.stringify(d.history)
+    } catch {}
+    state.releases = d.history
+    state.availableVersion = d.available
+    state.unsigned = d.unsigned
+    updateBar()
+    noticeCount()
+    if (state.manualUpdateCheck) {
+      state.manualUpdateCheck = false
+      toast(updateNote())
+    }
+    if (state.page === 'settings' || (state.page === 'updates' && state.updatesTab === 'launcher'))
+      render()
+    return
+  }
+
+  if ('game' in d) {
+    const changed = state.runningEdition !== d.game || state.pendingServer !== (d.pending || '')
+    state.pendingServer = d.pending || ''
+    recordSession(d.game)
+    if (d.pending) {
+      const target = state.servers.find((i) => i.name === d.pending)
+      if (target && localStorage.lastServer !== target.id) localStorage.lastServer = target.id
+    }
+    if (d.game) state.retry = false
+    if (d.timedOut) {
+      state.retry = true
+      failure('GTA V пока не обнаружена. Проверьте окно RAGE MP.')
+    }
+    state.runningEdition = d.game
+    if (!('official' in d)) {
+      if (changed && state.runningEdition && localStorage.minimize === 'true')
+        post(localStorage.tray === 'true' ? 'tray' : 'min')
+      if (changed) state.page === 'profile' ? render() : launchStatus()
+      return
+    }
+  }
+  if (d.error) {
+    if (state.pendingServer) {
+      state.pendingServer = ''
+      state.retry = true
+    }
+    launchStatus()
+    return failure(d.error)
+  }
+  if (d.started) return toast(d.started)
+  if ('official' in d) {
+    state.official = d.official
+    state.rage = d.rage
+    if (dialog.open && $('title').textContent === 'Настройки') settings()
+  }
+  if (d.list || d.offline) {
+    state.lastRefresh = Date.now()
+    state.offline = !!d.offline
+    if (state.offline) journal('Сеть', 'Список серверов недоступен')
+    if (d.list) {
+      state.servers = d.list
+      state.news = d.news
+      refreshPing()
+    }
+  }
+  render()
+}
+
+export { receive }

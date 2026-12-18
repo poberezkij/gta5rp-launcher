@@ -2,7 +2,13 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';connect-src 'self' ipc: http://ipc.localhost;img-src 'self' https://gta5rp.com/sidico/ http://covers.localhost https://storage.gta5rp.com;style-src 'self' 'unsafe-inline'">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="layout.css"><link rel="stylesheet" href="identity.css"><link rel="stylesheet" href="redesign.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="hardware.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/layout.css">
+<link rel="stylesheet" href="styles/identity.css">
+<link rel="stylesheet" href="styles/redesign.css">
+<link rel="stylesheet" href="styles/desktop.css">
+<link rel="stylesheet" href="styles/hardware.css">
+
 <div id="intro"><div class="curtain"></div><div id="introLogo"></div><div class="boot"><progress id="bootProgress" max="4" value="0" aria-label="Загрузка"></progress><span id="bootLabel">Подготовка лаунчера</span></div></div>
 <aside>
   <strong><img id="brand" src="logo.svg" alt="GTA5RP" hidden><span id="fallback">GTA5<span>RP</span></span></strong>
@@ -46,5 +52,5 @@
 </footer>
 <dialog><div class="line"><h2 id="title"></h2><button id="dismiss" aria-label="Закрыть окно">✕</button></div><div id="body"></div></dialog>
 <output hidden></output>
-<script src="icons.js"></script><script src="hardware.js"></script><script src="identity.js"></script><script src="features.js"></script><script src="desktop.js"></script><script src="polish.js"></script><script src="bridge.js"></script>
+<script type="module" src="main.js"></script>
 </html>

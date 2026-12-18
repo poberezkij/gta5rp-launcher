@@ -1,4 +1,9 @@
-use super::*;
+use crate::{folder, platform, preview, Window};
+use anyhow::Result;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows_core::{w, Interface, PCWSTR};
 
@@ -61,7 +66,7 @@ pub fn legacy(window: Window) -> Result<bool, String> {
             let result = (|| -> windows_core::Result<()> {
                 let view = platform.controller().CoreWebView2()?;
                 let mapping: ICoreWebView2_3 = view.cast()?;
-                let path = game::wide(&root);
+                let path = platform::wide(&root);
                 mapping.SetVirtualHostNameToFolderMapping(
                     w!("orbit.invalid"),
                     PCWSTR(path.as_ptr()),

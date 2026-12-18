@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
         Mutex, OnceLock,
@@ -18,9 +18,12 @@ use tauri::{
     Emitter, Manager, WebviewUrl, WebviewWindow as Window, WebviewWindowBuilder,
 };
 mod cache;
+mod commands;
 mod game;
 mod migration;
+mod platform;
 mod portal;
+mod screenshots;
 mod theme;
 mod updates;
 
@@ -153,171 +156,13 @@ fn restore(app: &tauri::AppHandle) {
         let _ = t.set_visible(false);
     }
 }
-fn open_link(url: &str) -> Result<()> {
-    ensure!(url.starts_with("https://"));
-    let ret = unsafe {
-        windows_sys::Win32::UI::Shell::ShellExecuteW(
-            std::ptr::null_mut(),
-            game::wide("open").as_ptr(),
-            game::wide(url).as_ptr(),
-            std::ptr::null(),
-            std::ptr::null(),
-            1,
-        )
-    };
-    ensure!(ret as usize > 32, "Не удалось открыть ссылку");
-    Ok(())
-}
-fn ping(state: &State, id: &str) -> Option<u64> {
-    use std::os::windows::process::CommandExt;
-    let server = state.servers.lock().ok()?.get(id)?.clone();
-    if !server.online || !portal::valid_host(&server.host) {
-        return None;
-    }
-    let path = PathBuf::from(std::env::var_os("SystemRoot")?).join(r"System32\PING.EXE");
-    let out = std::process::Command::new(path)
-        .args(["-4", "-n", "1", "-w", "1500", &server.host])
-        .creation_flags(0x08000000)
-        .output()
-        .ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    let line = text.lines().find(|line| line.contains("TTL="))?;
-    regex::Regex::new(r"[=<](\d+)\D+TTL=")
-        .ok()?
-        .captures(line)?[1]
-        .parse()
-        .ok()
-}
-fn handle(w: &Window, cmd: &str) -> Result<()> {
-    let state = w.state::<State>();
-    match cmd {
-        "ready" => start(w)?,
-        "rendered" if state.started.load(Ordering::Acquire) => updates::signal(),
-        "scan" => send(w, json!({"games":game::scan()})),
-        "system" => send(w, game::system()),
-        "watchReleases" | "stopReleases" => {
-            state.watch.store(cmd == "watchReleases", Ordering::Release)
-        }
-        "history" => {
-            if updates::history(w).is_err() {
-                send(w, json!({"releaseError":true}))
-            }
-        }
-        "devRefresh" | "projects" | "refresh" => refresh(w, cmd),
-        "tray" => hide(w)?,
-        "close" => {
-            if !state.installing.load(Ordering::Acquire) {
-                w.close()?
-            }
-        }
-        "max" => {
-            if w.is_maximized()? {
-                w.unmaximize()?
-            } else {
-                w.maximize()?
-            }
-        }
-        "min" => w.minimize()?,
-        "preview" => {}
-        "autoOn" | "autoOff" | "pickGame" | "pickRage" | "choose" | "official" | "profit"
-        | "pickProfit" => game::action(w, cmd)?,
-        s if s.starts_with("scale:") => {
-            w.set_zoom(s[6..].parse::<u32>()?.clamp(85, 120) as f64 / 100.)?
-        }
-        s if s.starts_with("install:") => {
-            if let Err(e) = updates::install(w, &s[8..]) {
-                send(w, json!({"installError":e.to_string()}))
-            }
-        }
-        s if s.starts_with("ping:") => send(w, json!({"ping":&s[5..],"ms":ping(&state,&s[5..])})),
-        s if s.starts_with("excerpt:") => send(
-            w,
-            portal::excerpt(&state, &s[8..])
-                .unwrap_or_else(|_| json!({"articleId":&s[8..],"lines":[]})),
-        ),
-        s if s.starts_with("server") => send(w, game::connect(&state, s)?),
-        _ => {
-            let url = portal::link(cmd)
-                .map(str::to_string)
-                .or_else(|| state.links.lock().unwrap().get(cmd).cloned())
-                .context("Неизвестная ссылка")?;
-            if !preview() {
-                open_link(&url)?
-            }
-        }
-    }
-    Ok(())
-}
-
-#[tauri::command]
-async fn dispatch(window: Window, message: String) -> Result<(), String> {
-    if window.label() != "main" || message.len() > 160 {
-        return Err("Некорректная команда".into());
-    }
-    if message == "drag" {
-        return window.start_dragging().map_err(|e| e.to_string());
-    }
-    tauri::async_runtime::spawn_blocking(move || handle(&window, &message))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
-}
-#[tauri::command]
-fn capture(window: Window, name: String) {
-    if !preview()
-        || !matches!(
-            name.as_str(),
-            "home"
-                | "settings"
-                | "updates"
-                | "servers"
-                | "computer"
-                | "enhanced"
-                | "light"
-                | "notifications"
-                | "journal"
-        )
-    {
-        return;
-    }
-    let _ = window.with_webview(move |platform| unsafe {
-        use webview2_com::{
-            CapturePreviewCompletedHandler,
-            Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
-        };
-        let path = game::wide(format!("rust-{name}.png"));
-        if let Ok(stream) = windows::Win32::UI::Shell::SHCreateStreamOnFileEx(
-            windows_core::PCWSTR(path.as_ptr()),
-            0x1011,
-            0,
-            true,
-            None,
-        ) {
-            if let Ok(view) = platform.controller().CoreWebView2() {
-                let handler = CapturePreviewCompletedHandler::create(Box::new(|hr| hr));
-                let _ = view.CapturePreview(
-                    COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
-                    &stream,
-                    &handler,
-                );
-            }
-        }
-    });
-}
-#[tauri::command]
-fn report(window: Window, data: Value) {
-    if preview() {
-        let _ = fs::write("rust-preview.json", data.to_string());
-        window.app_handle().exit(0);
-    }
-}
 // Separate versions may overlap only during the update handshake.
 fn instance() -> Result<Option<usize>> {
     use windows_sys::Win32::{Foundation::*, System::Threading::*};
     if preview() && !std::env::args().any(|a| a == "--test-instance") {
         return Ok(None);
     }
-    let name = game::wide(format!(r"Local\Orbit-GTA5RP-{}-{}", VERSION, preview()));
+    let name = platform::wide(format!(r"Local\Orbit-GTA5RP-{}-{}", VERSION, preview()));
     unsafe {
         let h = CreateEventW(std::ptr::null(), 0, 0, name.as_ptr());
         let err = GetLastError();
@@ -346,9 +191,9 @@ fn run() {
         })
         .manage(State::default())
         .invoke_handler(tauri::generate_handler![
-            dispatch,
-            report,
-            capture,
+            commands::dispatch,
+            screenshots::report,
+            screenshots::capture,
             migration::legacy
         ])
         .setup(move |app| {
@@ -419,7 +264,7 @@ fn run() {
                 let handle = app.handle().clone();
                 thread::spawn(move || unsafe {
                     use windows_sys::Win32::{Foundation::*, System::Threading::*};
-                    let event = game::Handle(event as HANDLE);
+                    let event = platform::Handle(event as HANDLE);
                     while WaitForSingleObject(event.0, INFINITE) == WAIT_OBJECT_0 {
                         if !preview() {
                             restore(&handle)

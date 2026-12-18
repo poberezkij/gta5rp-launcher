@@ -1,0 +1,152 @@
+import { button, dialog, icon, node, popup } from '../core/dom.js'
+import { selectedGame } from '../core/select.js'
+import { state } from '../core/state.js'
+import { assess } from '../domain/hardware.js'
+import { post } from '../core/bridge.js'
+import { storedArray } from '../core/storage.js'
+import { updateNote } from './releases.js'
+
+function gauge(label, percent, info, color) {
+  const wrap = node('div', '', 'meter'),
+    chart = node('div', '', 'gauge')
+  const value = Number.isFinite(percent) ? Math.min(100, Math.max(0, Math.round(percent))) : null
+  chart.style.setProperty('--tone', value >= 90 ? '#f3a650' : color)
+  chart.style.setProperty('--remaining', String(100 - (value ?? 0)))
+  chart.innerHTML =
+    '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle cx="32" cy="32" r="27" pathLength="100"/></svg>'
+  chart.append(node('b', value === null ? '—' : value + '%'))
+  const details = node('div')
+  details.append(node('b', label), node('small', info))
+  wrap.append(chart, details)
+  return wrap
+}
+function diagnostics(edition = selectedGame()?.edition || 'Legacy') {
+  const wrap = node('div', '', 'diagnostics')
+  if (!state.hardware.volumes) {
+    wrap.append(node('small', 'Проверяем оборудование…'))
+    return wrap
+  }
+  const installed = state.hardware.games.some((g) => g.edition === edition)
+  const { rows, tier, disk, advice } = assess(state.hardware, edition, installed)
+  const titles = [
+    'Ниже минимальных требований',
+    'ПК соответствует минимальным требованиям',
+    'ПК соответствует рекомендуемым требованиям',
+  ]
+  const head = node('div', '', 'pcHead'),
+    text = node('div')
+  wrap.dataset.level = tier
+  text.append(
+    node('small', 'GTA V ' + edition + '  ·  Оценка оборудования'),
+    node('b', titles[tier] || 'Нужна дополнительная проверка', 'verdict'),
+  )
+  const refresh = button('Обновить', () => {
+    refresh.disabled = true
+    refresh.lastChild.textContent = 'Проверяем…'
+    post('system').finally(() => {
+      refresh.disabled = false
+      refresh.lastChild.textContent = 'Обновить'
+    })
+  })
+  refresh.prepend(icon('refresh-cw'))
+  head.append(icon(tier ? 'circle-check' : 'circle-alert'), text, refresh)
+  const metrics = node('div', '', 'meters')
+  const gb = (n) => n.toLocaleString('ru', { maximumFractionDigits: 1 })
+  metrics.append(
+    gauge('Процессор', state.hardware.usage, 'Текущая нагрузка', '#ff984f'),
+    gauge(
+      'Память',
+      state.hardware.usable ? 100 * (1 - state.hardware.available / state.hardware.usable) : null,
+      state.hardware.usable ? 'Свободно ' + gb(state.hardware.available) + ' ГБ' : 'Нет данных',
+      '#a693ff',
+    ),
+    gauge(
+      'Диск ' + (disk?.drive || ''),
+      disk?.total ? 100 * (1 - disk.free / disk.total) : null,
+      disk ? 'Свободно ' + gb(disk.free) + ' ГБ' : 'Нет данных',
+      '#54cbb0',
+    ),
+  )
+  const specs = node('div', '', 'specs')
+  for (const [glyph, name, value, level, target] of rows) {
+    const line = node('div', '', 'spec')
+    const grade = node('span', ['Ниже минимума', 'Минимум', 'Рекоменд.'][level] || 'Уточнить', 'grade')
+    grade.dataset.level = level
+    const label = node('div', '', 'specLabel')
+    label.append(icon(glyph), node('span', name))
+    const model = node('b', value || 'Нет данных')
+    line.append(label, model, node('small', target), grade)
+    specs.append(line)
+  }
+  const tip = node('div', '', 'pcAdvice')
+  const link = button('Требования Rockstar', () => post('requirements'))
+  link.append(icon('external-link'))
+  const subtitle = node('div', '', 'pcFoot')
+  subtitle.append(
+    node('small', 'Оценка по моделям компонентов. Загрузка на диаграммах не влияет на уровень.'),
+    link,
+  )
+  tip.append(icon('circle-alert'), node('div', advice.join(' ')))
+  const labels = node('div', '', 'spec labels')
+  labels.append(
+    ...['Компонент', 'Ваш компьютер', 'Рекомендовано', 'Уровень'].map((v) => node('small', v)),
+  )
+  const status = node('div', '', 'pcStatus')
+  for (const [title, ok] of [
+    ['GTA V ' + edition, installed],
+    ['RAGE MP', !!state.hardware.ragePath],
+  ]) {
+    const item = node('span', title + (ok ? '' : ' · не найден'))
+    item.prepend(icon(ok ? 'circle-check' : 'circle-alert'))
+    item.classList.toggle('missing', !ok)
+    status.append(item)
+  }
+  wrap.append(head, metrics, labels, specs, status, tip, subtitle)
+  return wrap
+}
+function journal(area, message) {
+  const now = Date.now(),
+    log = storedArray('journal').filter((x) => x?.at && typeof x.message === 'string')
+  if (log[0]?.message === message && now - log[0].at < 60000) return
+  log.unshift({ area, at: now, message: String(message).slice(0, 350) })
+  try {
+    localStorage.journal = JSON.stringify(log.slice(0, 40))
+  } catch {}
+}
+function showJournal() {
+  const report = [
+    'GTA5RP Launcher ' + state.version + ' · Windows x64',
+    'GTA V · ' + (state.games.map((g) => g.edition).join(', ') || 'не найдена'),
+    'RAGE MP · ' + (state.rage ? 'найден' : 'не найден'),
+    'Серверы · ' + (state.offline ? 'нет связи' : state.servers.length),
+    'GitHub · ' + updateNote(),
+    '',
+    ...storedArray('journal')
+      .filter((x) => x?.at && x.message)
+      .map((x) => new Date(x.at).toLocaleString('ru') + ' · ' + x.area + '\n' + x.message),
+  ]
+  const area = node('textarea', '', 'logText')
+  area.readOnly = true
+  area.setAttribute('aria-label', 'Диагностика')
+  area.value = report.join('\n').replace(/[a-z]:[\\/][^\n]*/gi, '[локальный путь]')
+  const copy = button('Скопировать отчёт', async () => {
+    area.select()
+    try {
+      await navigator.clipboard.writeText(area.value)
+      copy.textContent = 'Скопировано'
+    } catch {
+      copy.textContent = document.execCommand('copy') ? 'Скопировано' : 'Нажмите Ctrl+C'
+    }
+  })
+  popup('Журнал диагностики', [
+    area,
+    copy,
+    button('Очистить журнал', () => {
+      localStorage.removeItem('journal')
+      dialog.close()
+      showJournal()
+    }),
+  ])
+}
+
+export { diagnostics, journal, showJournal }

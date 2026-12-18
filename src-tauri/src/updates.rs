@@ -1,13 +1,22 @@
 const PUBLIC:&str="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUSQ/eaRXSPj2FAGkD0fksNW59DcMIrt2oJLuIRwbaDUwh83LatMATcOs72XjwuYfDk5LHGjgnzALg/URvfdA9Q==";
-use super::*;
+use crate::{cache, client, executable, platform, preview, send, State, Window, VERSION};
+use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use p256::{
     ecdsa::{signature::Verifier, Signature, VerifyingKey},
     pkcs8::DecodePublicKey,
 };
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Seek, Write};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+use std::{
+    fs,
+    path::Path,
+    sync::atomic::Ordering,
+    time::{Duration, Instant},
+};
+use tauri::Manager;
 use uuid::Uuid;
 use windows_sys::Win32::{Foundation::*, System::Threading::*};
 
@@ -173,7 +182,7 @@ pub fn signal() {
             .strip_prefix("--restart=")
             .and_then(|s| Uuid::parse_str(s).ok())
         {
-            let name = game::wide(format!("GTA5RP-{}", id.simple()));
+            let name = platform::wide(format!("GTA5RP-{}", id.simple()));
             unsafe {
                 let h = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
                 if !h.is_null() {
@@ -234,12 +243,12 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
     );
     drop(file);
     let id = Uuid::new_v4().simple().to_string();
-    let handle = game::Handle(unsafe {
+    let handle = platform::Handle(unsafe {
         CreateEventW(
             std::ptr::null(),
             1,
             0,
-            game::wide(format!("GTA5RP-{id}")).as_ptr(),
+            platform::wide(format!("GTA5RP-{id}")).as_ptr(),
         )
     });
     ensure!(!handle.0.is_null(), "Не удалось подготовить перезапуск");

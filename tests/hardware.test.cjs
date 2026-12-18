@@ -1,8 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const vm=require('node:vm')
-const fs=require('node:fs')
-const assess=vm.runInNewContext(fs.readFileSync(require.resolve('../ui/hardware.js'),'utf8')+'\nassess')
+const {assess}=require('../ui/domain/hardware.js')
 const disk={total:953,free:11,drive:'D:\\',ssd:true}
 const base={cpu:'Intel(R) Core(TM) i5-14450HX',ram:16,build:26100,
  gpu:[{name:'Intel UHD Graphics',vram:.125},{name:'NVIDIA GeForce RTX 5060 Laptop GPU',vram:7.81}],

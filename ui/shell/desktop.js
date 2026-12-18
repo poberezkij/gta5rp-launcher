@@ -1,0 +1,100 @@
+import { $, content, dialog, node } from '../core/dom.js'
+import { saveSession } from '../domain/sessions.js'
+import { configureExtras } from '../screens/appearance.js'
+import { state } from '../core/state.js'
+import { switchSlide } from '../screens/news.js'
+import { refreshPing } from './launch.js'
+import { render } from '../core/navigation.js'
+import { post } from '../core/bridge.js'
+
+function animatePage() {
+  if (document.body.classList.contains('still')) return
+  content.animate(
+    [
+      { opacity: 0.4, transform: 'translateY(5px)' },
+      { opacity: 1, transform: 'none' },
+    ],
+    { duration: 210, easing: 'ease-out' },
+  )
+}
+function initTips() {
+  const tip = node('div', '', 'hintBubble')
+  tip.hidden = true
+  tip.setAttribute('aria-hidden', 'true')
+  document.body.append(tip)
+  let target = null,
+    delay
+  function hide() {
+    clearTimeout(delay)
+    tip.hidden = true
+    target = null
+  }
+  function show(el) {
+    if (el === target) return
+    hide()
+    if (!el || dialog.open) return
+    target = el
+    delay = setTimeout(() => {
+      if (!el.isConnected || dialog.open) return hide()
+      tip.textContent = el.dataset.tip || el.getAttribute('aria-label') || el.textContent
+      tip.hidden = false
+      const rect = el.getBoundingClientRect()
+      tip.style.left =
+        Math.max(
+          8,
+          Math.min(innerWidth - tip.offsetWidth - 8, rect.left + (rect.width - tip.offsetWidth) / 2),
+        ) + 'px'
+      tip.style.top =
+        (rect.bottom + tip.offsetHeight + 12 < innerHeight
+          ? rect.bottom + 7
+          : rect.top - tip.offsetHeight - 7) + 'px'
+    }, 420)
+  }
+  const selector = 'button[aria-label],[data-tip],.path small'
+  document.addEventListener('pointerover', (e) => show(e.target.closest(selector)))
+  document.addEventListener('pointerout', (e) => {
+    if (target && !target.contains(e.relatedTarget)) hide()
+  })
+  document.addEventListener('focusin', (e) =>
+    show(e.target.matches(':focus-visible') ? e.target.closest(selector) : null),
+  )
+  document.addEventListener('focusout', hide)
+  for (const event of ['pointerdown', 'keydown', 'blur', 'resize', 'scroll'])
+    window.addEventListener(event, hide, true)
+}
+function initDesktop() {
+  window.addEventListener('pagehide', saveSession)
+  matchMedia('(prefers-color-scheme:light)').addEventListener('change', configureExtras)
+  initTips()
+  $('status').dataset.tip = 'Общий онлайн GTA5RP'
+  $('mode').dataset.tip = 'Настройки запуска. ICMP показывает время ответа хоста, если оно доступно.'
+  setInterval(() => {
+    if (
+      state.inTray ||
+      document.hidden ||
+      state.page !== 'home' ||
+      dialog.open ||
+      localStorage.rotate === 'false' ||
+      document.body.classList.contains('still')
+    )
+      return
+    const hero = content.querySelector('.headline')
+    if (!hero || hero.matches(':hover,:focus-within')) return
+    const n = hero.querySelectorAll('.dots button').length
+    if (n > 1) switchSlide((state.slide + 1) % n)
+  }, 11000)
+  setInterval(() => {
+    if (!state.inTray && !document.hidden) refreshPing()
+  }, 30000)
+  setInterval(() => {
+    if (!state.inTray && state.page === 'profile' && !document.hidden) render()
+  }, 30000)
+  let lastScan = Date.now()
+  window.addEventListener('focus', () => {
+    if (!state.pendingServer && Date.now() - lastScan > 15000) {
+      lastScan = Date.now()
+      post('scan')
+    }
+  })
+}
+export { animatePage, initDesktop }
