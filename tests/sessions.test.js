@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { recentSessions, activityDays, timeSince } from '../ui/domain/sessions.js'
+import { totals, recentSessions, activityDays, timeSince } from '../ui/domain/sessions.js'
 const row = (start, end, edition = 'Legacy') => ({ start, end, edition })
 test('overlapping observations are merged by edition without changing storage', () => {
   const history = [
@@ -40,4 +40,12 @@ test('week and fortnight end on Sunday even across a year boundary', () => {
     }
     assert.equal(+activityDays([], date, 30).at(-1).day, +date)
   }
+})
+
+test('saved history retains launch server and counts overlapping samples once', () => {
+  const sessions = recentSessions([{ ...row(1, 5), server: 'Mirror' }, row(2, 6), row(8, 11)], 12)
+  assert.equal(sessions[1].server, 'Mirror')
+  assert.equal(sessions[0].server, undefined)
+  assert.deepEqual(totals(sessions, 12), [8, 4, 5])
+  assert.deepEqual(totals([], 12), [0, 0, 0])
 })

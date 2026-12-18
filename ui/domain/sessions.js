@@ -3,7 +3,7 @@ let lastTick = 0
 let liveSession = null
 const sessionKey = 'playHistory'
 let lastSave = 0
-function recordSession(playing, now = Date.now()) {
+function recordSession(playing, now = Date.now(), server) {
   if (
     liveSession &&
     (!playing || liveSession.edition !== playing || now - lastTick > 15000 || now < lastTick)
@@ -16,7 +16,7 @@ function recordSession(playing, now = Date.now()) {
   }
   if (!liveSession || liveSession.edition !== playing || now - lastTick > 15000 || now < lastTick) {
     lastSave = 0
-    liveSession = { start: now, end: now, edition: playing }
+    liveSession = { start: now, end: now, edition: playing, server }
   }
   lastTick = now
   liveSession.end = now
@@ -25,9 +25,7 @@ function recordSession(playing, now = Date.now()) {
 function saveSession() {
   if (!liveSession || lastSave === liveSession.end) return
   const now = (lastSave = liveSession.end)
-  const history = storedArray(sessionKey).filter(
-    (s) => s?.end > now - 100 * 86400000 && s.start !== liveSession.start,
-  )
+  const history = storedArray(sessionKey).filter((s) => s?.end > 0 && s.start !== liveSession.start)
   history.unshift(liveSession)
   localStorage[sessionKey] = JSON.stringify(history.slice(0, 2000))
 }
@@ -72,6 +70,7 @@ export function recentSessions(history, now) {
     if (previous && previous.end >= row.start) previous.end = Math.max(previous.end, end)
     else {
       const session = { start: row.start, end, edition: row.edition }
+      if (typeof row.server === 'string' && row.server) session.server = row.server
       latest.set(row.edition, session)
       merged.push(session)
     }
@@ -87,4 +86,13 @@ export function activityDays(history, now, count) {
     next.setDate(next.getDate() + 1)
     return { day, ms: timeSince(history, +day, Math.min(+now, +next)) }
   })
+}
+
+export function totals(history, now) {
+  const total = timeSince(history, 0, now)
+  return [
+    total,
+    history.length ? total / history.length : 0,
+    history.reduce((max, s) => Math.max(max, s.end - s.start), 0),
+  ]
 }

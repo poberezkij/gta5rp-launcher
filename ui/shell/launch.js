@@ -56,10 +56,16 @@ function launchStatus() {
     pending: 'refresh-cw',
   }[view.phase]
   if (glyph) play.prepend(icon(glyph))
-  $('mode').replaceChildren(
-    node('b', view.label),
-    node('small', view.hint + (view.phase === 'ready' && direct() ? pingText() : '')),
-  )
+  $('mode').replaceChildren(node('b', view.label), node('small', view.hint))
+  if (view.phase === 'ready' && direct() && pingText()) {
+    const ms = state.timings[current()?.id]
+    const ping = node('span', pingText())
+    if (ms != null)
+      ping.style.color =
+        ms < 70 ? 'var(--good, #42bc8d)' : ms < 140 ? 'var(--warn, #eda945)' : 'var(--bad, #ed6767)'
+    ping.dataset.tip = 'ICMP · время ответа узла сервера'
+    $('mode').lastChild.append(ping)
+  }
   $('mode').dataset.tip = view.label + ' · ' + view.hint
 }
 function confirmExit() {

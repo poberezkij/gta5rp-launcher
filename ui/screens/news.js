@@ -24,6 +24,7 @@ function homepage() {
   const hero = node('div', '', 'headline')
   content.append(hero)
   if (!items.length) {
+    if (!state.offline) hero.classList.add('waiting')
     hero.append(
       node('h2', state.offline ? 'Не удалось получить новости' : 'Загружаем новости…'),
       button('Обновить', () => post('refresh')),
@@ -33,6 +34,7 @@ function homepage() {
   hero.dataset.feed = feedKey()
   const pick = items[state.slide % Math.min(4, items.length)]
   const dots = node('div', '', 'dots')
+  dots.classList.toggle('timed', items.length > 1 && localStorage.rotate !== 'false')
   items.slice(0, 4).forEach((a, i) => {
     const dot = button('', () => switchSlide(i), a === pick ? 'current' : '')
     dot.setAttribute('aria-label', clean(a.title))
@@ -104,8 +106,11 @@ function switchSlide(i) {
     }
     if (old) {
       old.className = 'outgoing'
-      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, fill: 'forwards' }).onfinish = () =>
-        old.remove()
+      old.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 480,
+        easing: 'ease-in-out',
+        fill: 'forwards',
+      }).onfinish = () => old.remove()
     }
     hero.querySelector('h1').animate(
       [
@@ -200,7 +205,7 @@ function fillReader(article) {
   }
   const body = document.createDocumentFragment()
   if (!lines) {
-    body.append(node('p', 'Загружаем публикацию…'))
+    body.append(node('p', 'Загружаем публикацию…', 'waiting'))
     if (!loading.has(id)) {
       loading.add(id)
       post('excerpt:' + id)
@@ -220,7 +225,13 @@ function showNews() {
   const items = articles()
   content.append(heading('Новости проекта', 'Все новости ↗', () => post('news')))
   if (!items.length) {
-    content.append(node('p', state.offline ? 'Нет связи с сайтом GTA5RP' : 'Загрузка…'))
+    content.append(
+      node(
+        'p',
+        state.offline ? 'Нет связи с сайтом GTA5RP' : 'Загрузка…',
+        state.offline ? '' : 'waiting',
+      ),
+    )
     return
   }
   const view = node('div', '', 'newsReader')

@@ -9,6 +9,9 @@ use std::{
 type Module = *mut std::ffi::c_void;
 #[link(name = "kernel32")]
 extern "system" {
+    fn OpenEventW(access: u32, inherit: i32, name: *const u16) -> Module;
+    fn WaitForSingleObject(handle: Module, ms: u32) -> u32;
+    fn CloseHandle(handle: Module) -> i32;
     fn LoadLibraryExW(name: *const u16, file: Module, flags: u32) -> Module;
     fn GetProcAddress(module: Module, name: *const u8) -> *const std::ffi::c_void;
 }
@@ -48,10 +51,81 @@ fn materialize(path: &Path, bytes: &[u8]) -> io::Result<fs::File> {
     }
     Ok(file)
 }
+// The pre-0.8.12 updater monitors its direct child until the GUI signals readiness.
+fn setup() -> io::Result<bool> {
+    use std::{os::windows::process::CommandExt, process::Command};
+    let source = env::current_exe()?;
+    let root =
+        std::path::PathBuf::from(env::var_os("LOCALAPPDATA").ok_or(io::ErrorKind::NotFound)?)
+            .join(r"Programs\GTA5RP Launcher");
+    let target = root.join("GTA5RP-Launcher.exe");
+    let restart = env::args().find(|a| {
+        a.strip_prefix("--restart=")
+            .is_some_and(|v| v.len() == 32 && v.bytes().all(|b| b.is_ascii_hexdigit()))
+    });
+    let remove = env::args().any(|a| a == "--uninstall");
+    if source == target && restart.is_none() && !remove {
+        return Ok(false);
+    }
+    let shell = std::path::PathBuf::from(env::var_os("SystemRoot").ok_or(io::ErrorKind::NotFound)?)
+        .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    let mut cmd = Command::new(shell);
+    cmd.creation_flags(0x08000000)
+        .current_dir(env::temp_dir())
+        .env_remove("GTA5RP_REMOVE")
+        .env("GTA5RP_SOURCE", &source)
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            include_str!("install.ps1"),
+        ]);
+    if remove {
+        if source == target
+            && unsafe {
+                MessageBoxW(std::ptr::null_mut(),wide("Удалить GTA5RP Launcher? Настройки и история сохранятся. Сначала закройте лаунчер в трее.").as_ptr(),wide("GTA5RP Launcher").as_ptr(),36)
+            } == 6
+        {
+            cmd.env("GTA5RP_REMOVE", std::process::id().to_string())
+                .spawn()?;
+        }
+        return Ok(true);
+    }
+    if !cmd.status()?.success() {
+        return Err(io::Error::other("Не удалось установить GTA5RP Launcher в локальную папку программ. Проверьте доступ к папке и закройте запущенный лаунчер."));
+    }
+    if source == target {
+        return Ok(false);
+    }
+    let mut installed = Command::new(target);
+    installed.current_dir(root).args(restart.iter());
+    if env::args().any(|a| a == "--tray") {
+        installed.arg("--tray");
+    }
+    let mut child = installed.spawn()?;
+    if let Some(token) = restart {
+        let name = wide(format!("GTA5RP-{}", token.trim_start_matches("--restart=")));
+        let event = unsafe { OpenEventW(0x100000, 0, name.as_ptr()) };
+        if !event.is_null() {
+            for _ in 0..90 {
+                if unsafe { WaitForSingleObject(event, 500) } == 0 || child.try_wait()?.is_some() {
+                    break;
+                }
+            }
+            unsafe {
+                CloseHandle(event);
+            }
+        }
+    }
+    Ok(true)
+}
 fn launch() -> io::Result<()> {
+    if !env::args().any(|a| a == "--preview") && setup()? {
+        return Ok(());
+    }
     let path =
         std::path::PathBuf::from(env::var_os("LOCALAPPDATA").ok_or(io::ErrorKind::NotFound)?)
-            .join(r"OrbitGTA5RP\Runtime")
+            .join(r"GTA5RP Launcher\Runtime")
             .join(env!("RUNTIME_ID"));
     fs::create_dir_all(&path)?;
     let core = path.join("orbit_core.dll");
@@ -76,6 +150,16 @@ fn launch() -> io::Result<()> {
     Ok(())
 }
 fn main() {
+    if env::args().any(|a| a == "--preview") {
+        env::set_var(
+            "GTA5RP_PREVIEW_START",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis()
+                .to_string(),
+        );
+    }
     if let Err(error) = launch() {
         if env::args().any(|a| a == "--preview") {
             let _ = fs::write("rust-preview.json", format!("Startup failed: {error}"));

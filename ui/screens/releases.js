@@ -18,6 +18,9 @@ function checkUpdates(manual = false) {
 }
 function updateBar() {
   const btn = $('updateNow')
+  btn.classList.toggle('downloading', state.updateProgress !== null)
+  btn.style.setProperty('--progress', (state.updateProgress || 0) + '%')
+  btn.setAttribute('aria-live', 'polite')
   btn.hidden = !state.availableVersion && state.updateProgress === null
   btn.disabled = state.updateProgress !== null
   btn.classList.toggle('available', !!state.availableVersion)
@@ -102,3 +105,23 @@ function updateNote() {
 }
 
 export { checkUpdates, syncReleaseMonitor, updateBar, updateNote }
+
+export function whatsNew(notes) {
+  if (localStorage.seenNotes === state.version) return
+  function show() {
+    if (!$('intro').hidden || dialog.open || state.inTray) {
+      setTimeout(show, 600)
+      return
+    }
+    const { intro, groups } = changes(notes)
+    const panel = node('div', '', 'releasePrompt')
+    const list = node('ul')
+    for (const line of Object.values(groups).flat()) list.append(node('li', line))
+    const actions = node('div', '', 'releaseActions')
+    actions.append(button('Понятно', () => dialog.close(), 'installRelease'))
+    panel.append(node('p', intro), list, actions)
+    popup('Что нового в ' + state.version, [panel])
+    localStorage.seenNotes = state.version
+  }
+  setTimeout(show, 1000)
+}

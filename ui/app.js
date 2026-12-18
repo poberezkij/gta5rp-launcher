@@ -16,6 +16,7 @@ import { receive } from './events.js'
 export async function start() {
   bindNavigation({ navigate, render })
   if (!(await connect(receive))) return
+  if (localStorage.lastServer) localStorage.server = localStorage.lastServer
   state.favorites = new Set(storedArray('favorites'))
   readyIcons()
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => post(b.dataset.go)))

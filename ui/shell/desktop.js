@@ -9,6 +9,7 @@ import { post } from '../core/bridge.js'
 
 function animatePage() {
   if (document.body.classList.contains('still')) return
+  content.getAnimations().forEach((a) => a.cancel())
   content.animate(
     [
       { opacity: 0.25, transform: 'translateY(7px)' },
@@ -51,7 +52,7 @@ function initTips() {
             ? rect.bottom + 7
             : rect.top - tip.offsetHeight - 7,
         ) + 'px'
-    }, 340)
+    }, 260)
   }
   const selector = 'button[aria-label],[data-tip],.path small'
   document.addEventListener('pointerover', (e) => show(e.target.closest(selector)))
@@ -71,26 +72,25 @@ function initDesktop() {
   initTips()
   $('status').dataset.tip = 'Общий онлайн GTA5RP'
   $('mode').dataset.tip = 'Настройки запуска. ICMP показывает время ответа хоста, если оно доступно.'
-  setInterval(() => {
-    if (
-      state.inTray ||
-      document.hidden ||
-      state.page !== 'home' ||
-      dialog.open ||
-      localStorage.rotate === 'false' ||
-      document.body.classList.contains('still')
-    )
-      return
-    const hero = content.querySelector('.headline')
-    if (!hero || hero.matches(':hover,:focus-within')) return
-    const n = hero.querySelectorAll('.dots button').length
+  content.addEventListener('animationend', (event) => {
+    if (event.animationName !== 'bannerTime' || !event.target.matches('.dots .current')) return
+    const n = event.target.parentElement.childElementCount
     if (n > 1) switchSlide((state.slide + 1) % n)
-  }, 11000)
+  })
+  document.addEventListener('visibilitychange', () =>
+    document.body.classList.toggle('backgrounded', document.hidden),
+  )
   setInterval(() => {
     if (!state.inTray && !document.hidden) refreshPing()
   }, 30000)
   setInterval(() => {
-    if (!state.inTray && state.page === 'profile' && !document.hidden) render()
+    if (
+      !state.inTray &&
+      state.page === 'profile' &&
+      !document.hidden &&
+      (state.runningEdition || content.querySelector('.heat')?.dataset.day !== new Date().toDateString())
+    )
+      render()
   }, 30000)
   let lastScan = Date.now()
   window.addEventListener('focus', () => {

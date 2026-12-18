@@ -40,7 +40,8 @@ function navigate(value) {
       .finished.then(() => marker.remove())
   }
 }
-function render() {
+let sidebarKey
+function render(chromeOnly = false) {
   const restoreFocus = document.activeElement.matches('.subnav input')
   const cursor = restoreFocus ? document.activeElement.selectionStart : 0
   noticeCount()
@@ -64,33 +65,38 @@ function render() {
       $('status'),
       state.servers.reduce((a, b) => a + b.players, 0),
     )
-  const widths = new Map(
-    [...$('short').children].map((el) => [el.dataset.id, el.querySelector('.track i').style.width]),
-  )
-  $('short').replaceChildren()
-  for (const item of [...state.servers].sort(
-    (a, b) => Number(state.favorites.has(b.id)) - Number(state.favorites.has(a.id)),
-  )) {
-    const quick = button('', () => choose(item), 'quick' + (item.id === s.id ? ' selected' : ''))
-    quick.append(
-      node('b', item.name),
-      node('span', state.offline || !item.online ? '—' : num(item.players) + ' / ' + num(item.max)),
-      track(item),
+  const key = JSON.stringify([state.servers, state.offline, s?.id, [...state.favorites]])
+  if (key !== sidebarKey) {
+    sidebarKey = key
+    const widths = new Map(
+      [...$('short').children].map((el) => [el.dataset.id, el.querySelector('.track i').style.width]),
     )
-    if (state.favorites.has(item.id)) quick.firstChild.prepend(icon('star'))
-    quick.firstChild.prepend(serverBadge(item))
-    quick.dataset.id = item.id
-    $('short').append(quick)
-    const bar = quick.querySelector('.track i'),
-      from = widths.get(item.id)
-    if (
-      from &&
-      from !== bar.style.width &&
-      state.page === 'home' &&
-      !document.body.classList.contains('still')
-    )
-      bar.animate([{ width: from }, { width: bar.style.width }], { duration: 380, easing: 'ease-out' })
+    $('short').replaceChildren()
+    for (const item of [...state.servers].sort(
+      (a, b) => Number(state.favorites.has(b.id)) - Number(state.favorites.has(a.id)),
+    )) {
+      const quick = button('', () => choose(item), 'quick' + (item.id === s.id ? ' selected' : ''))
+      quick.append(
+        node('b', item.name),
+        node('span', state.offline || !item.online ? '—' : num(item.players) + ' / ' + num(item.max)),
+        track(item),
+      )
+      if (state.favorites.has(item.id)) quick.firstChild.prepend(icon('star'))
+      quick.firstChild.prepend(serverBadge(item))
+      quick.dataset.id = item.id
+      $('short').append(quick)
+      const bar = quick.querySelector('.track i'),
+        from = widths.get(item.id)
+      if (
+        from &&
+        from !== bar.style.width &&
+        state.page === 'home' &&
+        !document.body.classList.contains('still')
+      )
+        bar.animate([{ width: from }, { width: bar.style.width }], { duration: 380, easing: 'ease-out' })
+    }
   }
+  if (chromeOnly === true) return
   const scroll = content.scrollTop
   content.onscroll = null
   document

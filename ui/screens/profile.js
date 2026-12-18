@@ -13,6 +13,7 @@ import {
   saveSession,
   recentSessions,
   activityDays,
+  totals,
 } from '../domain/sessions.js'
 
 let period = 7
@@ -165,7 +166,7 @@ function recent(history) {
       row.append(
         node('b', date.toLocaleDateString('ru', { day: 'numeric', month: 'short' })),
         node('small', format(s.start) + ' – ' + format(s.end)),
-        node('span', s.edition),
+        node('span', [s.edition, s.server].filter(Boolean).join(' · ')),
         node('b', duration(s.end - s.start)),
       )
       rows.append(row)
@@ -203,6 +204,57 @@ function favorites() {
   }
   return panel
 }
+function calendar(history, now) {
+  const panel = section('Вся история', 'activity')
+  const stats = node('div', '', 'profileStats')
+  totals(history, +now).forEach((value, i) => {
+    const tile = node('div')
+    tile.append(node('small', ['Всего', 'В среднем за игру', 'Рекорд'][i]), node('b', duration(value)))
+    stats.append(tile)
+  })
+  const grid = node('div', '', 'heat')
+  grid.dataset.day = now.toDateString()
+  const count = 25 * 7 + ((now.getDay() + 6) % 7) + 1
+  for (const { day, ms } of activityDays(history, now, count)) {
+    const cell = node('span')
+    cell.dataset.tip =
+      day.toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' }) +
+      ' · ' +
+      duration(ms)
+    cell.setAttribute('aria-label', cell.dataset.tip)
+    cell.setAttribute('role', 'img')
+    if (ms)
+      cell.style.setProperty(
+        '--strength',
+        [30, 52, 74, 100][Number(ms >= 1800000) + Number(ms >= 3600000) + Number(ms >= 10800000)] + '%',
+      )
+    grid.append(cell)
+  }
+  panel.append(stats, node('small', '26 недель · чем ярче день, тем больше времени в игре'), grid)
+  return panel
+}
+function servers(history, now) {
+  const panel = section('Запуски по серверам', 'server')
+  const names = new Set(history.map((s) => s.server).filter(Boolean))
+  if (!names.size)
+    panel.append(
+      node(
+        'small',
+        'После прямого запуска здесь появится время игры по выбранным серверам.',
+        'emptyProfile',
+      ),
+    )
+  for (const name of names) {
+    const row = node('div', '', 'gameFact')
+    const games = history.filter((s) => s.server === name)
+    row.append(
+      node('b', name),
+      node('small', games.length + ' ×  ·  ' + duration(timeSince(games, 0, +now))),
+    )
+    panel.append(row)
+  }
+  return panel
+}
 export function showProfile() {
   saveSession()
   const now = new Date()
@@ -210,7 +262,14 @@ export function showProfile() {
   const root = node('div', '', 'playerProfile')
   const head = heading('Локальный профиль', 'Кабинет GTA5RP ↗', () => post('profile'))
   const main = node('div', '', 'profileGrid')
-  main.append(activity(history, now), gamePanel(), recent(history), favorites())
+  main.append(
+    activity(history, now),
+    gamePanel(),
+    calendar(history, now),
+    servers(history, now),
+    recent(history),
+    favorites(),
+  )
   root.append(head, main)
   content.append(root)
 }

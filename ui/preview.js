@@ -41,6 +41,10 @@ function checkStoryLayout() {
 }
 
 function runPreview() {
+  window.addEventListener('unhandledrejection', (e) =>
+    window.__TAURI__.core.invoke('report', { data: { error: String(e.reason) } }),
+  )
+  const readyMs = Date.now() - Number(window.previewStarted)
   if (localStorage.check === 'false') checkUpdates()
   setTimeout(
     () =>
@@ -51,7 +55,16 @@ function runPreview() {
   )
   const timer = setInterval(async () => {
     if (startupSteps.size < 4 || !state.releases || !$('intro').hidden) return
+    if (state.previewUpdate && !document.querySelector('dialog[open]')) return
     clearInterval(timer)
+    if (state.previewUpdate) {
+      if (
+        !$('title').textContent.includes(state.version) ||
+        !document.querySelector('.releasePrompt li')
+      )
+        throw Error('Missing update notes')
+      document.querySelector('.releaseActions button').click()
+    }
     const iconsToTest = [...Object.keys(glyphs), ...Object.keys(brands)].map(icon)
     const tray = document.createElement('div')
     tray.style.cssText = 'visibility:hidden;position:fixed;inset:0;pointer-events:none'
@@ -319,7 +332,22 @@ function runPreview() {
     await themeTransition?.finished
     showJournal()
     await capture('journal')
+    document.querySelector('dialog').close()
+    const nodeCounts = []
+    for (let round = 0; round < 4; round++) {
+      for (let i = 0; i < 5; i++) {
+        navigate('servers')
+        navigate('profile')
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      nodeCounts.push(document.querySelectorAll('*').length)
+    }
+    if (!content.querySelector('.heat') || nodeCounts.at(-1) > nodeCounts[0] + 4)
+      throw Error('Profile DOM growth')
     const result = {
+      readyMs,
+      updateNotes: !!state.previewUpdate,
+      nodeCounts,
       version: state.version,
       pc,
       story,

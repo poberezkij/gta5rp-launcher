@@ -48,7 +48,13 @@ fn executable() -> Result<PathBuf> {
     Ok(std::env::current_exe()?)
 }
 fn folder() -> PathBuf {
-    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("OrbitGTA5RP")
+    let base = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
+    let legacy = base.join("OrbitGTA5RP");
+    if legacy.join("TauriWebView").exists() || legacy.join("WebView").exists() {
+        legacy
+    } else {
+        base.join("GTA5RP Launcher")
+    }
 }
 fn client() -> &'static Client {
     static HTTP: OnceLock<Client> = OnceLock::new();
@@ -103,19 +109,31 @@ fn refresh(w: &Window, cmd: &str) {
 fn start(w: &Window) -> Result<()> {
     let state = w.state::<State>();
     let games = game::scan();
-    send(w, game::initial(&games));
+    let mut initial = game::initial(&games);
+    if updates::restarting() {
+        initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
+    }
+    send(w, initial);
     send(w, json!({"games":games}));
     let desktop = game::desktop()?;
     if !state.started.swap(true, Ordering::AcqRel) {
         let window = w.clone();
         thread::spawn(move || updates::monitor(window));
         let window = w.clone();
-        thread::spawn(move || loop {
-            let s = window.state::<State>();
-            let quiet = s.hidden.load(Ordering::Acquire) && s.pending.lock().unwrap().is_none();
-            thread::sleep(Duration::from_millis(if quiet { 7500 } else { 2500 }));
-            if let Ok(status) = game::game_status(&window.state::<State>()) {
-                send(&window, status)
+        thread::spawn(move || {
+            let mut previous = None;
+            loop {
+                let s = window.state::<State>();
+                let quiet = s.hidden.load(Ordering::Acquire) && s.pending.lock().unwrap().is_none();
+                thread::sleep(Duration::from_millis(if quiet { 10000 } else { 2500 }));
+                if let Ok(status) = game::game_status(&window.state::<State>()) {
+                    if status["game"].as_str().is_some_and(|v| !v.is_empty())
+                        || previous.as_ref() != Some(&status)
+                    {
+                        send(&window, status.clone());
+                        previous = Some(status);
+                    }
+                }
             }
         });
         if !preview() && std::env::args().any(|a| a == "--tray") {
@@ -162,12 +180,12 @@ fn instance() -> Result<Option<usize>> {
     if preview() && !std::env::args().any(|a| a == "--test-instance") {
         return Ok(None);
     }
-    let name = platform::wide(format!(r"Local\Orbit-GTA5RP-{}-{}", VERSION, preview()));
+    let name = platform::wide(format!(r"Local\GTA5RP-Community-{}", preview()));
     unsafe {
         let h = CreateEventW(std::ptr::null(), 0, 0, name.as_ptr());
         let err = GetLastError();
         ensure!(!h.is_null(), "Не удалось создать событие запуска");
-        if err == ERROR_ALREADY_EXISTS {
+        if err == ERROR_ALREADY_EXISTS && !updates::restarting() {
             SetEvent(h);
             CloseHandle(h);
             return Ok(Some(0));
@@ -176,7 +194,7 @@ fn instance() -> Result<Option<usize>> {
     }
 }
 fn run() {
-    let instance = instance().unwrap_or(None);
+    let instance = instance().expect("Не удалось проверить запущенные экземпляры");
     if instance == Some(0) {
         return;
     }
@@ -248,7 +266,14 @@ fn run() {
                 .disable_drag_drop_handler()
                 .background_color(tauri::window::Color(16, 16, 18, 255))
                 .data_directory(migration::profile()?)
-                .initialization_script(format!("window.orbitPreview={};", preview()))
+                .initialization_script(format!(
+                    "window.orbitPreview={};window.previewStarted={};",
+                    preview(),
+                    std::env::var("GTA5RP_PREVIEW_START")
+                        .unwrap_or_default()
+                        .parse::<u64>()
+                        .unwrap_or_default()
+                ))
                 .on_navigation(|url| {
                     url.port().is_none()
                         && match (url.scheme(), url.host_str()) {

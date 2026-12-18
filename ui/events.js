@@ -8,7 +8,7 @@ import { journal } from './screens/diagnostics.js'
 import { launchStatus, refreshPing } from './shell/launch.js'
 import { failure, noticeCount } from './shell/notifications.js'
 import { fillGame } from './screens/updates.js'
-import { updateBar, updateNote } from './screens/releases.js'
+import { updateBar, updateNote, whatsNew } from './screens/releases.js'
 import { storedArray } from './core/storage.js'
 import { recordSession } from './domain/sessions.js'
 
@@ -51,6 +51,13 @@ function receive(d) {
     return
   }
   if (d.version) state.version = d.version
+  if (d.releaseNotes) {
+    if (window.orbitPreview) {
+      delete localStorage.seenNotes
+      state.previewUpdate = true
+    }
+    whatsNew(d.releaseNotes)
+  }
   if ('games' in d) {
     if ('rage' in d) state.rage = d.rage
     if ('official' in d) state.official = d.official
@@ -144,10 +151,11 @@ function receive(d) {
     state.rageRunning = !!d.rageRunning
     state.gamePid = d.pid || 0
     state.launchElapsed = d.elapsed || 0
+    const startedOn = d.game && !state.runningEdition ? state.pendingServer : undefined
     state.pendingServer = d.pending || ''
-    recordSession(d.game)
-    if (d.pending) {
-      const target = state.servers.find((i) => i.name === d.pending)
+    recordSession(d.game, Date.now(), startedOn)
+    if (startedOn) {
+      const target = state.servers.find((i) => i.name === startedOn)
       if (target && localStorage.lastServer !== target.id) localStorage.lastServer = target.id
     }
     if (d.game) state.retry = false
@@ -194,7 +202,7 @@ function receive(d) {
       refreshPing()
     }
   }
-  render()
+  render(!!(d.list || d.offline) && ['settings', 'updates'].includes(state.page))
 }
 
 export { receive }

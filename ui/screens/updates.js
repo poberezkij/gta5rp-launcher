@@ -99,7 +99,9 @@ function showUpdates() {
   if (!gameTab && state.releaseFailed && data?.length)
     content.append(node('p', 'GitHub недоступен. Показана сохранённая история.'))
   if (!data?.length) {
-    content.append(node('p', data ? 'Не удалось загрузить список' : 'Загружаем историю…'))
+    content.append(
+      node('p', data ? 'Не удалось загрузить список' : 'Загружаем историю…', data ? '' : 'waiting'),
+    )
     if (data) content.append(button('Повторить', () => post(gameTab ? 'devRefresh' : 'history')))
     return
   }

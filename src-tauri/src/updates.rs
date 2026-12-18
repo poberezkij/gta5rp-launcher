@@ -177,7 +177,13 @@ pub fn monitor(w: Window) {
         }
     }
 }
+pub fn restarting() -> bool {
+    restart_event(false)
+}
 pub fn signal() {
+    restart_event(true);
+}
+fn restart_event(signal: bool) -> bool {
     for arg in std::env::args() {
         if let Some(id) = arg
             .strip_prefix("--restart=")
@@ -187,12 +193,16 @@ pub fn signal() {
             unsafe {
                 let h = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
                 if !h.is_null() {
-                    SetEvent(h);
+                    if signal {
+                        SetEvent(h);
+                    }
                     CloseHandle(h);
+                    return true;
                 }
             }
         }
     }
+    false
 }
 fn digest(file: &mut fs::File) -> Result<String> {
     file.rewind()?;
