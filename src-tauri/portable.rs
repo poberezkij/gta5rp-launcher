@@ -9,6 +9,7 @@ use std::{
 type Module = *mut std::ffi::c_void;
 #[link(name = "kernel32")]
 extern "system" {
+    fn SetEvent(handle: Module) -> i32;
     fn OpenEventW(access: u32, inherit: i32, name: *const u16) -> Module;
     fn WaitForSingleObject(handle: Module, ms: u32) -> u32;
     fn CloseHandle(handle: Module) -> i32;
@@ -77,6 +78,36 @@ fn verify_component(path: &Path, bytes: &[u8]) -> io::Result<fs::File> {
     }
     Ok(file)
 }
+// Wake the installed launcher before unpacking DLLs or offering to reinstall from Downloads.
+fn wake_existing(test: bool) -> bool {
+    let name = wide(format!(r"Local\GTA5RP-Community-{test}"));
+    unsafe {
+        let handle = OpenEventW(2, 0, name.as_ptr());
+        if handle.is_null() {
+            return false;
+        }
+        let signalled = SetEvent(handle) != 0;
+        CloseHandle(handle);
+        signalled
+    }
+}
+fn valid_restart(arg: &str) -> bool {
+    let Some(token) = arg.strip_prefix("--restart=") else {
+        return false;
+    };
+    if token.len() != 32 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return false;
+    }
+    unsafe {
+        let event = OpenEventW(0x100000, 0, wide(format!("GTA5RP-{token}")).as_ptr());
+        if event.is_null() {
+            return false;
+        }
+        let pending = WaitForSingleObject(event, 0) == 258;
+        CloseHandle(event);
+        pending
+    }
+}
 // The pre-0.8.12 updater monitors its direct child until the GUI signals readiness.
 fn setup() -> io::Result<bool> {
     use std::{os::windows::process::CommandExt, process::Command};
@@ -85,11 +116,11 @@ fn setup() -> io::Result<bool> {
         std::path::PathBuf::from(env::var_os("LOCALAPPDATA").ok_or(io::ErrorKind::NotFound)?)
             .join(r"Programs\GTA5RP Launcher");
     let target = root.join("GTA5RP-Launcher.exe");
-    let restart = env::args().find(|a| {
-        a.strip_prefix("--restart=")
-            .is_some_and(|v| v.len() == 32 && v.bytes().all(|b| b.is_ascii_hexdigit()))
-    });
+    let restart = env::args().find(|a| valid_restart(a));
     let remove = env::args().any(|a| a == "--uninstall");
+    if !remove && restart.is_none() && wake_existing(false) {
+        return Ok(true);
+    }
     if source == target && restart.is_none() && !remove {
         return Ok(false);
     }
@@ -159,6 +190,12 @@ fn setup() -> io::Result<bool> {
     Ok(true)
 }
 fn launch() -> io::Result<()> {
+    if env::args().any(|a| a == "--preview")
+        && env::args().any(|a| a == "--test-instance")
+        && wake_existing(true)
+    {
+        return Ok(());
+    }
     if !env::args().any(|a| a == "--preview") && setup()? {
         return Ok(());
     }

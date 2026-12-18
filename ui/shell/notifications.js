@@ -5,8 +5,9 @@ import { openArticle } from '../screens/news.js'
 import { clean } from '../core/format.js'
 import { post } from '../core/bridge.js'
 import { navigate } from '../core/navigation.js'
-import { journal } from '../screens/diagnostics.js'
-import { selectedGame } from '../core/select.js'
+import { journal, showJournal } from '../screens/diagnostics.js'
+import { remedy } from '../domain/remedies.js'
+import { checkUpdates } from '../screens/releases.js'
 
 function readyIcons() {
   const names = {
@@ -97,7 +98,11 @@ function noticeCount() {
   entries.unshift(
     ...storedArray('failures')
       .filter((item) => item?.desc)
-      .map((item) => ({ ...item, kind: 'circle-alert', open: () => showFailure(item.desc) })),
+      .map((item) => ({
+        ...item,
+        kind: 'circle-alert',
+        open: () => showFailure(item.desc, item.source),
+      })),
   )
   function mark(items) {
     for (const entry of items) read.add(entry.id)
@@ -165,40 +170,41 @@ function noticeCount() {
     list.append(row)
   }
 }
-function failure(message) {
-  journal('Лаунчер', message)
+function failure(message, source = '') {
+  const [code, title] = remedy(message, source)
+  journal(code, message)
   const errors = storedArray('failures')
   errors.unshift({
     id: 'err' + Date.now(),
     date: new Date().toISOString(),
-    title: 'Ошибка лаунчера',
+    title: code + ' · ' + title,
+    source,
     desc: message,
     kind: 'circle-alert',
   })
   localStorage.failures = JSON.stringify(errors.slice(0, 5))
   noticeCount()
-  toast(message)
+  toast(code + ' · ' + message)
+  if (!dialog.open && !state.inTray && ['install', 'launch', 'timeout', 'close'].includes(source))
+    showFailure(message, source)
 }
-function showFailure(message) {
-  popup('Диагностика запуска', [
-    node('p', message),
-    node(
-      'p',
-      /окн[оу] GTA V|Путь запущенной игры/.test(message)
-        ? 'Закройте игру через меню паузы. Остальные программы продолжат работу.'
-        : /сервер|соединение/i.test(message)
-          ? 'Обновите список серверов на главной странице или выберите другой доступный сервер.'
-          : !selectedGame()
-            ? 'Укажите папку GTA V в настройках.'
-            : !state.rage
-              ? 'Выберите ragemp_v.exe в настройках.'
-              : state.offline
-                ? 'Обновите список серверов и проверьте соединение.'
-                : 'Проверьте окно RAGE MP и вход в игровой магазин. Если процесс уже открыт, дождитесь запуска или закройте его перед повторной попыткой.',
-    ),
-    button('Открыть настройки', () => {
+function showFailure(message, source) {
+  const [code, title, advice, label, action] = remedy(message, source)
+  const detail = node('div', '', 'pcAdvice')
+  detail.append(icon('circle-alert'), node('div', message))
+  popup(title, [
+    node('small', 'Диагностика · ' + code),
+    detail,
+    node('p', advice),
+    button(label, () => {
       dialog.close()
-      navigate('settings')
+      if (action === 'settings') navigate('settings')
+      else if (action === 'history') checkUpdates(true)
+      else if (action !== 'close') post(action)
+    }),
+    button('Посмотреть и скопировать отчёт', () => {
+      dialog.close()
+      showJournal()
     }),
   ])
 }

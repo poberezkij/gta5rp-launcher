@@ -14,6 +14,10 @@ import { storedArray } from './core/storage.js'
 import { recordSession } from './domain/sessions.js'
 
 function receive(d) {
+  if (d.alreadyRunning) {
+    state.duplicate = true
+    return toast('Лаунчер уже запущен')
+  }
   if ('reporting' in d) {
     state.reporting = d.reporting
     if (!d.version) {
@@ -123,7 +127,7 @@ function receive(d) {
   if (d.installError) {
     state.updateProgress = null
     updateBar()
-    failure(d.installError)
+    failure(d.installError, 'install')
     return
   }
   if (d.releaseError) {
@@ -187,6 +191,7 @@ function receive(d) {
         d.rageRunning
           ? 'За 90 секунд GTA V не запустилась. Проверьте окно RAGE MP и вход в игровой магазин.'
           : 'GTA V не запустилась за 90 секунд. Проверьте пути к игре и RAGE MP, затем повторите запуск.',
+        'timeout',
       )
     }
     if (d.game && !state.runningEdition) state.sessionStart = Date.now()
@@ -219,7 +224,10 @@ function receive(d) {
       state.retry = true
     }
     launchStatus()
-    return failure(d.error)
+    return failure(
+      d.error,
+      d.command?.startsWith('server') ? 'launch' : d.command?.startsWith('closeGame:') ? 'close' : '',
+    )
   }
   if (d.started) return toast(d.started)
   if ('official' in d) {

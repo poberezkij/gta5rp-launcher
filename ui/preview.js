@@ -155,6 +155,31 @@ function runPreview() {
     navigate('home')
     if ((state.projectNews?.length || state.news.length) > 1) switchSlide(1)
     await new Promise((resolve) => setTimeout(resolve, 700))
+    let serverSwitches = 0
+    const hero = content.querySelector('.headline')
+    const quick = [...$('short').children]
+    const start = quick.find((el) => el.classList.contains('selected'))
+    if (start && quick.length > 1 && !state.pendingServer) {
+      const before = hero.getBoundingClientRect()
+      const slide = hero.querySelector('.current')
+      const timer = slide?.getAnimations({ subtree: true })[0]
+      for (const row of [quick.find((el) => el !== start), start]) {
+        row.click()
+        const after = hero.getBoundingClientRect()
+        if (
+          !row.isConnected ||
+          !row.classList.contains('selected') ||
+          !hero.isConnected ||
+          content.getAnimations().length ||
+          before.x !== after.x ||
+          before.y !== after.y ||
+          slide !== hero.querySelector('.current') ||
+          timer !== slide?.getAnimations({ subtree: true })[0]
+        )
+          throw Error('Quick server selection restarted home')
+        serverSwitches++
+      }
+    }
     const pictures = [...content.querySelectorAll('img')].filter(
       (el) => el.naturalWidth && el.src.startsWith('http://covers.localhost/'),
     ).length
@@ -377,6 +402,8 @@ function runPreview() {
       throw Error('Profile DOM growth')
     const result = {
       readyMs,
+      serverSwitches,
+      duplicate: !!state.duplicate,
       updateNotes: !!state.previewUpdate,
       nodeCounts,
       version: state.version,

@@ -33,7 +33,8 @@ function choose(item) {
   state.retry = false
   localStorage.server = item.id
   refreshPing()
-  navigate('home')
+  if (state.page === 'home') render(true)
+  else navigate('home')
 }
 const serverMarks = {
   mirror:

@@ -40,6 +40,7 @@ struct State {
     slots: AtomicBool,
     installing: AtomicBool,
     started: AtomicBool,
+    rendered: AtomicBool,
     hidden: AtomicBool,
     refreshing: [AtomicBool; 3],
 }
@@ -340,8 +341,14 @@ fn run() {
                     use windows_sys::Win32::{Foundation::*, System::Threading::*};
                     let event = platform::Handle(event as HANDLE);
                     while WaitForSingleObject(event.0, INFINITE) == WAIT_OBJECT_0 {
+                        while !handle.state::<State>().rendered.load(Ordering::Acquire) {
+                            thread::sleep(Duration::from_millis(50));
+                        }
                         if !preview() {
                             restore(&handle)
+                        }
+                        if let Some(window) = handle.get_webview_window("main") {
+                            send(&window, json!({"alreadyRunning":true}));
                         }
                     }
                 });

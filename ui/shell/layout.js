@@ -66,7 +66,7 @@ function render(chromeOnly = false) {
       $('status'),
       state.servers.reduce((a, b) => a + b.players, 0),
     )
-  const key = JSON.stringify([state.servers, state.offline, s?.id, [...state.favorites]])
+  const key = JSON.stringify([state.servers, state.offline, [...state.favorites]])
   if (key !== sidebarKey) {
     sidebarKey = key
     const counts = new Map(
@@ -107,6 +107,11 @@ function render(chromeOnly = false) {
       )
         bar.animate([{ width: from }, { width: bar.style.width }], { duration: 380, easing: 'ease-out' })
     }
+  }
+  for (const quick of $('short').children) {
+    const active = quick.dataset.id === String(s?.id)
+    quick.classList.toggle('selected', active)
+    quick.setAttribute('aria-pressed', String(active))
   }
   if (chromeOnly === true) return
   const scroll = content.scrollTop

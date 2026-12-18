@@ -48,7 +48,10 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         }
         s if s.starts_with("jsFault:") => crate::reporting::javascript(&s[8..]),
         "ready" => start(w)?,
-        "rendered" if state.started.load(Ordering::Acquire) => updates::signal(),
+        "rendered" if state.started.load(Ordering::Acquire) => {
+            state.rendered.store(true, Ordering::Release);
+            updates::signal();
+        }
         "scan" => {
             let games = game::scan();
             let info = game::initial(&games);
