@@ -3,3 +3,7 @@ obj/
 out/
 *.user
 *.pdb
+/src-tauri/gen/
+/src-tauri/target/
+rust-preview.json
+rust-*.png

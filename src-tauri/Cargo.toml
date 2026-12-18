@@ -1,0 +1,44 @@
+[package]
+name = "gta5rp-launcher"
+version = "0.8.0"
+edition = "2021"
+build = "build.rs"
+
+[lib]
+name = "orbit_core"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+windows={version="0.62",features=["Win32_UI_Shell","Win32_System_Com"]}
+webview2-com="0.39"
+windows-core="0.62"
+tauri = { version = "2", features = ["tray-icon", "image-ico"] }
+serde_json = {version="1",features=["preserve_order"]}
+serde = {version="1",features=["derive"]}
+anyhow = "1"
+reqwest = {version="0.12",default-features=false,features=["blocking","json","native-tls"]}
+p256 = { version="0.13",features=["ecdsa"] }
+sha2 = "0.10"
+base64 = "0.22"
+regex = "1"
+winreg = "0.55"
+rfd = "0.15"
+chrono = "0.4"
+html-escape = "0.2"
+uuid = {version="1",features=["v4"]}
+windows-sys = {version="0.61",features=["Win32_Foundation","Win32_System_Diagnostics_ToolHelp","Win32_System_Threading","Win32_Security","Win32_System_SystemInformation","Win32_Storage_FileSystem","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"]}
+
+[features]
+default=["custom-protocol"]
+custom-protocol=["tauri/custom-protocol"]
+
+[profile.dev]
+debug=0
+
+[profile.release]
+strip=true
+opt-level="s"

@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id), post=message=>chrome.webview.postMessage(message)
+const $=id=>document.getElementById(id), post=window.orbitPost
 readyIcons()
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>post(b.dataset.go))
 const dialog=document.querySelector('dialog'), out=document.querySelector('output')
@@ -249,7 +249,7 @@ function render(){
  if(page==='home')return homepage()
  showNews()
 }
-chrome.webview.addEventListener('message',({data:d})=>{
+function receive(d){
  if(d.desktop){desktop=d.desktop;if(page==='settings')render();return}
  if(d.ping){timings[d.ping]=d.ms;launchStatus();return}
  if('patches' in d){
@@ -327,7 +327,8 @@ chrome.webview.addEventListener('message',({data:d})=>{
   if(first){first=false;post('preview')}
  }
  render()
-})
+}
+window.addEventListener('orbit-data',e=>receive(e.detail))
 initDesktop();appearance();opening();updateBar();render();post('ready');syncReleaseMonitor()
 setInterval(()=>post('refresh'),120000)
 
@@ -356,3 +357,29 @@ loadIcons().catch(()=>{})
 
 
 window.addEventListener("focus",()=>{if(!pending)post("scan")})
+
+
+if(window.orbitPreview){
+ const timer=setInterval(async()=>{
+  if(!patches||!list.length||!historyData||!project||!$('intro').hidden)return
+  clearInterval(timer)
+  const screens={}
+  for(const name of pages){
+   navigate(name)
+   screens[name]=content.children.length
+   if(['home','settings','updates'].includes(name)){
+    await new Promise(resolve=>setTimeout(resolve,450))
+    await window.__TAURI__.core.invoke('capture',{name})
+    await new Promise(resolve=>setTimeout(resolve,250))
+   }
+  }
+  navigate('updates')
+  if(patches.length){
+   archivePage=Math.ceil(patches.length/pageSize)-1
+   render()
+  }
+  const last=!!document.getElementById('excerpt'+patches.at(-1)?.id)
+  const result={version,logo:brand.naturalWidth,servers:list.length,news:project.length,patches:patches.length,last,games:games.map(g=>g.edition),rage,official,releases:historyData.length,screens,imported:localStorage.orbitImported,sessionCount:storedArray('playHistory').length}
+  window.__TAURI__.core.invoke('report',{data:result})
+ },400)
+}

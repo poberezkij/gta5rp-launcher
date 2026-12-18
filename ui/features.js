@@ -66,7 +66,7 @@ function updateBar(){
  const offered=available
  btn.onclick=()=>popup('Обновить до '+offered+'?',[
   node('p','Лаунчер загрузит подписанную версию с GitHub и перезапустится. Игра останется открытой.'),
-  button('Обновить и перезапустить',()=>{dialog.close();if(offered===available)post('install');else toast('Список обновлений изменился. Выберите версию заново.')}),
+  button('Обновить и перезапустить',()=>{dialog.close();if(offered===available)post('install:'+offered);else toast('Список обновлений изменился. Выберите версию заново.')}),
   button('Позже',()=>dialog.close())])
 }
 function updateNote(){

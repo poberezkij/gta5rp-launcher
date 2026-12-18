@@ -1,0 +1,32 @@
+{
+  "productName": "GTA5RP Launcher",
+  "version": "0.8.0",
+  "identifier": "com.poberezkij.gta5rp-launcher",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "capabilities": [
+        {
+          "identifier": "main",
+          "windows": [
+            "main"
+          ],
+          "permissions": [
+            "core:event:allow-listen",
+            "core:event:allow-unlisten"
+          ]
+        }
+      ]
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "../launcher.ico"
+    ]
+  }
+}

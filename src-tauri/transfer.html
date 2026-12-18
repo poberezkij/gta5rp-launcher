@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">
+<script>
+const data={}
+try{
+ const keys='motion minimize check intro covers tint accent season scheme glass scale alerts rotate tray ping launchMode edition favorites server lastServer playHistory readItems failures'.split(' ')
+ for(const key of keys){
+  const value=localStorage.getItem(key)
+  if(value!==null)data[key]=value
+ }
+}catch{}
+location.replace('http://tauri.localhost/index.html#settings='+encodeURIComponent(JSON.stringify(data)))
+</script>

@@ -1,0 +1,337 @@
+const PUBLIC:&str="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUSQ/eaRXSPj2FAGkD0fksNW59DcMIrt2oJLuIRwbaDUwh83LatMATcOs72XjwuYfDk5LHGjgnzALg/URvfdA9Q==";
+use super::*;
+use base64::{engine::general_purpose::STANDARD, Engine};
+use p256::{
+    ecdsa::{signature::Verifier, Signature, VerifyingKey},
+    pkcs8::DecodePublicKey,
+};
+use sha2::{Digest, Sha256};
+use std::io::{Read, Seek, Write};
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+use uuid::Uuid;
+use windows_sys::Win32::{Foundation::*, System::Threading::*};
+
+const REPO: &str = "poberezkij/gta5rp-launcher";
+const FILE: &str = "GTA5RP-Launcher.exe";
+type Version = [u32; 3];
+fn version(s: &str) -> Option<Version> {
+    let v: Version = s
+        .strip_prefix('v')?
+        .split('.')
+        .map(str::parse)
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?
+        .try_into()
+        .ok()?;
+    (format!("v{}.{}.{}", v[0], v[1], v[2]) == s).then_some(v)
+}
+fn installed() -> Version {
+    version(&format!("v{VERSION}")).unwrap()
+}
+#[derive(Clone, Debug)]
+pub struct Package {
+    v: Version,
+    url: String,
+    size: u64,
+    hash: String,
+}
+fn verify(release: &Value, current: Version) -> Option<Package> {
+    let tag = release["tag_name"].as_str()?;
+    let v = version(tag)?;
+    if v <= current || release["draft"] != false || release["prerelease"] != false {
+        return None;
+    }
+    let url = format!("https://github.com/{REPO}/releases/download/{tag}/{FILE}");
+    let file = release["assets"]
+        .as_array()?
+        .iter()
+        .find(|f| f["browser_download_url"] == url)?;
+    let size = file["size"].as_u64()?;
+    let hash = file["digest"].as_str()?.strip_prefix("sha256:")?;
+    if !(1..=200_000_000).contains(&size)
+        || hash.len() != 64
+        || !hash.bytes().all(|c| c.is_ascii_hexdigit())
+    {
+        return None;
+    }
+    let encoded = release["body"]
+        .as_str()?
+        .split_once("<!-- launcher-signature:")?
+        .1
+        .split_once(" -->")?
+        .0;
+    let sig = Signature::from_slice(&STANDARD.decode(encoded).ok()?).ok()?;
+    let key = VerifyingKey::from_public_key_der(&STANDARD.decode(PUBLIC).ok()?).ok()?;
+    key.verify(
+        format!("{REPO}|{tag}|{FILE}|sha256:{hash}").as_bytes(),
+        &sig,
+    )
+    .ok()?;
+    Some(Package {
+        v,
+        url,
+        size,
+        hash: hash.into(),
+    })
+}
+pub fn history(w: &Window) -> Result<()> {
+    let state = w.state::<State>();
+    let _guard = state.release_lock.lock().unwrap();
+    let data: Vec<Value> = client()
+        .get(format!(
+            "https://api.github.com/repos/{REPO}/releases?per_page=30"
+        ))
+        .send()?
+        .error_for_status()?
+        .json()?;
+    let current = installed();
+    let package = data
+        .iter()
+        .filter_map(|r| verify(r, current))
+        .max_by_key(|p| p.v);
+    let available = package
+        .as_ref()
+        .map(|p| format!("{}.{}.{}", p.v[0], p.v[1], p.v[2]));
+    let mut items: Vec<_> = data
+        .iter()
+        .filter(|r| r["draft"] == false && r["prerelease"] == false)
+        .map(|r| {
+            let body = r["body"]
+                .as_str()
+                .unwrap_or("")
+                .split("<!--")
+                .next()
+                .unwrap()
+                .split("SHA-256")
+                .next()
+                .unwrap()
+                .trim();
+            json!({"tag":r["tag_name"],"date":r["published_at"],"body":body})
+        })
+        .collect();
+    let tag = format!("v{VERSION}");
+    if !items.iter().any(|i| i["tag"] == tag) {
+        let date = executable()?.metadata()?.modified()?;
+        items.insert(0,json!({"tag":tag,"date":chrono::DateTime::<chrono::Utc>::from(date).to_rfc3339(),"body":include_str!("../../release-notes.md")}));
+    }
+    let unsigned = package.is_none()
+        && items.iter().any(|r| {
+            r["tag"]
+                .as_str()
+                .and_then(version)
+                .is_some_and(|v| v > current)
+        });
+    *state.package.lock().unwrap() = package;
+    send(
+        w,
+        json!({"history":items,"available":available,"unsigned":unsigned}),
+    );
+    Ok(())
+}
+pub fn monitor(w: Window) {
+    let Ok(probe) = reqwest::blocking::Client::builder()
+        .user_agent("GTA5RP-Launcher")
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(10))
+        .build()
+    else {
+        return;
+    };
+    let s = w.state::<State>();
+    let mut last = Instant::now();
+    loop {
+        std::thread::sleep(Duration::from_secs(30));
+        if !s.watch.load(Ordering::Acquire) || s.installing.load(Ordering::Acquire) {
+            continue;
+        }
+        let current = s
+            .package
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|p| p.v)
+            .unwrap_or_else(installed);
+        let newer = probe
+            .head(format!("https://github.com/{REPO}/releases/latest"))
+            .send()
+            .ok()
+            .and_then(|r| {
+                let url = r.headers().get("location")?.to_str().ok()?;
+                version(url.strip_prefix(&format!("https://github.com/{REPO}/releases/tag/"))?)
+            })
+            .is_some_and(|v| v > current);
+        if last.elapsed().as_secs() >= 1800 || newer && last.elapsed().as_secs() >= 30 {
+            if history(&w).is_err() {
+                send(&w, json!({"releaseError":true}))
+            }
+            last = Instant::now();
+            if newer {
+                std::thread::sleep(Duration::from_secs(60))
+            }
+        }
+    }
+}
+pub fn signal() {
+    for arg in std::env::args() {
+        if let Some(id) = arg
+            .strip_prefix("--restart=")
+            .and_then(|s| Uuid::parse_str(s).ok())
+        {
+            let name = game::wide(format!("GTA5RP-{}", id.simple()));
+            unsafe {
+                let h = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
+                if !h.is_null() {
+                    SetEvent(h);
+                    CloseHandle(h);
+                }
+            }
+        }
+    }
+}
+fn digest(file: &mut fs::File) -> Result<String> {
+    file.rewind()?;
+    let mut hasher = Sha256::new();
+    std::io::copy(file, &mut hasher)?;
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<()> {
+    ensure!(
+        target
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+            && target.metadata()?.file_attributes() & 0x400 == 0,
+        "Нужен локальный EXE"
+    );
+    let mut src = client()
+        .get(&p.url)
+        .timeout(Duration::from_secs(480))
+        .send()?
+        .error_for_status()?;
+    let mut file = fs::OpenOptions::new()
+        .create_new(true)
+        .read(true)
+        .write(true)
+        .share_mode(0)
+        .open(temp)?;
+    let mut buf = [0; 65536];
+    let mut bytes = 0;
+    let mut last = 0;
+    loop {
+        let n = src.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        bytes += n as u64;
+        ensure!(bytes <= p.size, "Размер не совпадает");
+        file.write_all(&buf[..n])?;
+        let percent = bytes * 100 / p.size;
+        if percent > last {
+            last = percent;
+            send(w, json!({"progress":percent}))
+        }
+    }
+    file.sync_all()?;
+    ensure!(
+        bytes == p.size && digest(&mut file)? == p.hash,
+        "Не совпадает SHA-256"
+    );
+    drop(file);
+    let id = Uuid::new_v4().simple().to_string();
+    let handle = game::Handle(unsafe {
+        CreateEventW(
+            std::ptr::null(),
+            1,
+            0,
+            game::wide(format!("GTA5RP-{id}")).as_ptr(),
+        )
+    });
+    ensure!(!handle.0.is_null(), "Не удалось подготовить перезапуск");
+    let backup = target.with_extension(format!("exe.{VERSION}.{id}.bak"));
+    fs::rename(target, &backup)?;
+    let mut replaced = false;
+    let result = (|| -> Result<()> {
+        fs::rename(temp, target)?;
+        replaced = true;
+        let mut lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(target)?;
+        ensure!(
+            digest(&mut lock)? == p.hash,
+            "Ошибка проверки установленного файла"
+        );
+        let mut child = std::process::Command::new(target)
+            .current_dir(target.parent().unwrap())
+            .arg(format!("--restart={id}"))
+            .spawn()?;
+        for _ in 0..90 {
+            if unsafe { WaitForSingleObject(handle.0, 500) } == WAIT_OBJECT_0 {
+                return Ok(());
+            }
+            if child.try_wait()?.is_some() {
+                break;
+            }
+        }
+        anyhow::bail!("Новая версия не ответила")
+    })();
+    if result.is_err() {
+        if replaced {
+            fs::rename(target, temp)?
+        }
+        fs::rename(backup, target)?;
+    }
+    result
+}
+pub fn install(w: &Window, expected: &str) -> Result<()> {
+    ensure!(!preview());
+    let s = w.state::<State>();
+    let _guard = s.release_lock.lock().unwrap();
+    let pkg = s
+        .package
+        .lock()
+        .unwrap()
+        .clone()
+        .context("Проверьте обновления")?;
+    ensure!(
+        version(&format!("v{expected}")) == Some(pkg.v),
+        "Версия изменилась"
+    );
+    let target = executable()?;
+    let temp = target.with_extension(format!("exe.{}.download", Uuid::new_v4()));
+    s.installing.store(true, Ordering::Release);
+    send(w, json!({"progress":0}));
+    let result = install_file(w, &pkg, &target, &temp);
+    let _ = fs::remove_file(temp);
+    s.installing.store(false, Ordering::Release);
+    if result.is_ok() {
+        w.app_handle().exit(0)
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn versions() {
+        assert!(version("v0.7.5").unwrap() < installed());
+        assert!(version("v0.8.0-beta").is_none());
+        assert!(version("v0.08.0").is_none())
+    }
+    #[test]
+    #[ignore]
+    fn github() {
+        let mut release: Value = client()
+            .get(format!(
+                "https://api.github.com/repos/{REPO}/releases/tags/v0.7.5"
+            ))
+            .send()
+            .unwrap()
+            .json()
+            .unwrap();
+        assert!(verify(&release, [0, 7, 4]).is_some());
+        release["assets"][0]["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
+        assert!(verify(&release, [0, 7, 4]).is_none());
+    }
+}
