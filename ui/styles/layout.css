@@ -15,7 +15,7 @@ aside button{height:40px;font-size:13px;font-weight:500;gap:12px}
 aside button.active{background:linear-gradient(90deg,transparent,#0b0b0d 92%),repeating-linear-gradient(135deg,#ffffff06 0 6px,color-mix(in srgb,var(--accent) 35%,transparent) 6px 7px),color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:none;font-weight:700}
 aside i svg{width:16px;height:16px}
 .links button{font-size:12px;height:35px}
-strong{margin:14px 8px 22px}
+aside strong{margin:14px 8px 22px}
 #brand{width:125px}
 main{grid-template-columns:minmax(0,1fr) clamp(218px,21vw,272px);grid-template-rows:minmax(0,1fr) auto 36px;padding:16px 24px 20px;gap:12px 16px}
 main.wide #content{grid-column:1/3}

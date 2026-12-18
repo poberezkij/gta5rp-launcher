@@ -126,10 +126,11 @@ pub fn history(w: &Window) -> Result<()> {
                 .and_then(version)
                 .is_some_and(|v| v > current)
         });
+    let size = package.as_ref().map(|p| p.size);
     *state.package.lock().unwrap() = package;
     send(
         w,
-        json!({"history":items,"available":available,"unsigned":unsigned}),
+        json!({"history":items,"available":available,"updateSize":size,"unsigned":unsigned}),
     );
     Ok(())
 }
@@ -280,7 +281,15 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
             child.wait()?;
         }
         anyhow::bail!("Новая версия не ответила. Восстановлена предыдущая версия.")
-    })
+    })?;
+    // The parent still runs from this file. Rotate it only after the new UI responds.
+    // If Windows refuses a move, keep the original backup available for recovery.
+    let _ = archive_previous(&backup, &crate::folder().join("Backups"));
+    Ok(())
+}
+fn archive_previous(backup: &Path, dir: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    fs::rename(backup, dir.join("previous.exe.bak"))
 }
 fn replace_and_confirm(
     target: &Path,
@@ -352,6 +361,13 @@ mod tests {
         replace_and_confirm(&target, &temp, &backup, || Ok(()))?;
         assert_eq!(fs::read(&backup)?, b"previous");
         assert_eq!(fs::read(&target)?, b"new");
+        let archive = dir.join("Backups");
+        archive_previous(&backup, &archive)?;
+        assert!(!backup.exists());
+        fs::write(&backup, b"second")?;
+        archive_previous(&backup, &archive)?;
+        assert_eq!(fs::read(archive.join("previous.exe.bak"))?, b"second");
+        assert_eq!(fs::read_dir(archive)?.count(), 1);
         fs::remove_dir_all(dir)?;
         Ok(())
     }

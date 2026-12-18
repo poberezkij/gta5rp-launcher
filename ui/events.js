@@ -119,6 +119,7 @@ function receive(d) {
     } catch {}
     state.releases = d.history
     state.availableVersion = d.available
+    state.updateSize = d.updateSize
     state.unsigned = d.unsigned
     updateBar()
     noticeCount()

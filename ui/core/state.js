@@ -48,6 +48,7 @@ export const state = {
   availableVersion: '',
   unsigned: false,
   updateProgress: null,
+  updateSize: null,
   checkingRelease: false,
   releaseFailed: false,
   manualUpdateCheck: false,

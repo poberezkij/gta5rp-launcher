@@ -29,8 +29,6 @@ body.light{color-scheme:light;--surface:#fff;--line:#17192218;--border:#dadddf;-
 .light .themes label{background:#eff0f4;color:#292d36}
 body header button:not(#updateNow):is(:hover,:active,[aria-expanded=true]),body #notices[aria-expanded=true]{background:transparent;box-shadow:none;color:var(--accent)}
 body header button[data-go=close]:hover{color:#ef5959}
-header button:not(#updateNow) svg{transition:transform .18s}
-header button:not(#updateNow):hover svg{transform:scale(1.13)}
 .hintBubble{position:fixed;pointer-events:none;z-index:1000;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;box-shadow:0 6px 22px #0003;padding:8px 12px;max-width:min(280px,88vw);font:500 12px/1.45 Inter,sans-serif;animation:reveal .16s ease-out}
 .light #body button{background:#20232b08;color:#22252a}
 .light #body button:hover{background:#20232b12}

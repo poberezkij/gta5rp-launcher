@@ -1,5 +1,5 @@
 import { chooseColor, paintTrack } from './color.js'
-import { button, node, toast } from '../core/dom.js'
+import { button, icon, node, toast } from '../core/dom.js'
 import { post } from '../core/bridge.js'
 import { syncSnow } from '../shell/winter.js'
 import {
@@ -87,13 +87,13 @@ function themePanel() {
   }
   const install = (t) => apply(t, lightBackground(t.bg) ? 'light' : 'dark')
   const top = node('div', '', 'themeTop')
-  top.append(node('small', 'Изменения сохраняются автоматически'))
-  top.append(
-    button('Случайная тема', () => {
-      const choices = presets.filter((p) => encode(p.theme) !== encode(theme))
-      install(choices[Math.floor(Math.random() * choices.length)].theme)
-    }),
+  const themeName = node('b')
+  sync.push(
+    () =>
+      (themeName.textContent =
+        presets.find((p) => encode(p.theme) === encode(theme))?.name || 'Своя тема'),
   )
+  top.append(themeName)
   const modes = node('div', '', 'segments')
   for (const [key, label] of [
     ['auto', 'Как в системе'],
@@ -134,9 +134,16 @@ function themePanel() {
     })
     panel.append(pick)
   }
-  editor.append(top, panel)
+  const basic = node('div', '', 'colorGrid')
+  editor.append(top, panel, basic)
   const advanced = node('details', '', 'fineTune')
-  advanced.append(node('summary', 'Тонкая настройка цветов'))
+  function disclosure(title, glyph) {
+    const summary = node('summary')
+    summary.append(icon(glyph), node('b', title), icon('chevron-down'))
+    return summary
+  }
+  const extra = node('div', '', 'colorGrid')
+  advanced.append(disclosure('Дополнительные цвета и эффекты', 'sliders-horizontal'), extra)
   for (const [key, title, description] of colors) {
     const row = node('div', '', 'accentPicker')
     const picker = button(
@@ -150,7 +157,8 @@ function themePanel() {
     field.maxLength = 7
     field.spellcheck = false
     const label = node('div')
-    label.append(node('b', title), node('small', description))
+    label.append(node('b', title))
+    label.dataset.tip = description
     row.append(picker, label)
     if (base()[key] === null) {
       const auto = button('Авто', () => apply({ ...theme, [key]: null }))
@@ -173,7 +181,7 @@ function themePanel() {
       picker.style.backgroundColor = v[key]
       field.value = v[key].toUpperCase()
     })
-    ;(base()[key] === null ? advanced : editor).append(row)
+    ;(['accent', 'bg', 'text'].includes(key) ? basic : extra).append(row)
   }
   for (const [key, title] of [
     ['depth', 'Глубина панелей'],
@@ -199,7 +207,7 @@ function themePanel() {
       slider.disabled = key === 'depth' && !!theme.side && !!theme.surface
     })
     row.append(node('b', title), slider, value)
-    editor.append(row)
+    ;(key === 'radius' ? editor : advanced).append(row)
   }
   const actions = node('div', '', 'themeActions')
   const code = node('input')
@@ -243,7 +251,15 @@ function themePanel() {
     undo,
     button('По умолчанию', () => apply(base(slot(scheme()) === 'themeLight'))),
   )
-  editor.append(advanced, actions)
+  const sharing = node('details', '', 'fineTune themeSharing')
+  sharing.append(disclosure('Обмен темами', 'send'), actions)
+  const tools = node('div', '', 'themeTools')
+  const reset = actions.lastChild
+  tools.append(undo, reset)
+  top.insertBefore(tools, modes)
+  undo.className = 'undoTheme'
+  share.textContent = 'Скопировать код'
+  editor.append(advanced, sharing)
   refresh()
   return editor
 }

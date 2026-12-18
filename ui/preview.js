@@ -1,8 +1,10 @@
+import { glyphs } from './icons.js'
+import { brands } from './brands.js'
 import { syncSnow } from './shell/winter.js'
-import { checkUpdates } from './screens/releases.js'
+import { checkUpdates, showRelease } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
 import { state } from './core/state.js'
-import { $, brand, content } from './core/dom.js'
+import { $, brand, content, icon } from './core/dom.js'
 import { navigate, pages } from './core/navigation.js'
 import { pageSize } from './screens/updates.js'
 import { switchSlide } from './screens/news.js'
@@ -49,6 +51,23 @@ function runPreview() {
   const timer = setInterval(async () => {
     if (startupSteps.size < 4 || !state.releases || !$('intro').hidden) return
     clearInterval(timer)
+    const iconsToTest = [...Object.keys(glyphs), ...Object.keys(brands)].map(icon)
+    const tray = document.createElement('div')
+    tray.style.cssText = 'visibility:hidden;position:fixed;inset:0;pointer-events:none'
+    tray.append(...iconsToTest)
+    document.body.append(tray)
+    for (const el of iconsToTest) {
+      const box = el.firstChild.getBBox()
+      if (
+        !(box.width || box.height) ||
+        box.x < -0.1 ||
+        box.y < -0.1 ||
+        box.x + box.width > 24.1 ||
+        box.y + box.height > 24.1
+      )
+        throw Error('SVG outside viewBox: ' + el.dataset.glyph)
+    }
+    tray.remove()
     const screens = {}
     for (const name of pages) {
       navigate(name)
@@ -167,6 +186,21 @@ function runPreview() {
     trigger.click()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     if (!menu.hidden || document.activeElement !== trigger) throw Error('Escape failed')
+    async function previewRelease(name) {
+      const previous = state.version,
+        size = state.updateSize
+      state.version = '0.8.7'
+      state.updateSize = 17341952
+      showRelease('0.8.8')
+      await capture(name)
+      const prompt = document.querySelector('.releasePrompt')
+      if (prompt.scrollWidth > prompt.clientWidth + 1 || !prompt.querySelector('.installRelease'))
+        throw Error('Release layout')
+      prompt.querySelector('button').click()
+      state.version = previous
+      state.updateSize = size
+    }
+    await previewRelease('release')
     $('notices').click()
     await capture('notifications')
     $('notices').click()
@@ -200,7 +234,7 @@ function runPreview() {
     badge.textContent = '1'
     const { width, height } = badge.getBoundingClientRect()
     if (!width || Math.abs(width - height) > 0.1) throw Error('Notification badge is not square')
-    content.querySelector('.themes').scrollIntoView({ block: 'start', behavior: 'instant' })
+    content.querySelector('.themeEditor').scrollIntoView({ block: 'start', behavior: 'instant' })
     await capture('appearance')
     content.querySelector('.themes button:nth-child(2)').click()
     if (document.body.style.getPropertyValue('--radius') !== '10px') throw Error('OLED radius')
@@ -212,9 +246,10 @@ function runPreview() {
     await capture('color')
     document.querySelector('.colorActions button:last-child').click()
     if (document.body.style.getPropertyValue('--accent') !== '#0fbe32') throw Error('Color not applied')
-    for (let i = 0; i < 2; i++) content.querySelector('.themeActions button:nth-child(4)').click()
+    for (let i = 0; i < 2; i++) content.querySelector('.undoTheme').click()
     const advanced = content.querySelector('.fineTune')
     advanced.open = true
+    content.querySelector('.themeSharing').open = true
     advanced.scrollIntoView({ block: 'center', behavior: 'instant' })
     await capture('sharing')
     advanced.open = false
@@ -226,6 +261,12 @@ function runPreview() {
       return [panel.querySelector('.verdict')?.textContent, panel.querySelectorAll('.gauge').length]
     }
     const pc = await inspect('computer')
+    if (
+      [...content.querySelectorAll('.gauge circle')].some(
+        (el) => getComputedStyle(el).animationName !== 'none',
+      )
+    )
+      throw Error('Gauge replay')
     const icons = document.querySelectorAll('#short .serverBadge :is(img,svg)').length
     const editor = content.querySelector('.themeEditor')
     const buttons = editor.querySelectorAll('.themeActions button')
@@ -233,17 +274,18 @@ function runPreview() {
     code.value = 'GTA5RP-1:#569aff,#0b1121,#f6f6f8,#58d4a2,#ffba63,#fa8787,,,,,100,100,3'
     buttons[1].click()
     if (document.body.style.getPropertyValue('--radius') !== '3px') throw Error('Theme import failed')
-    buttons[2].click()
+    editor.querySelector('.undoTheme').click()
     editor.querySelector('.themes button:last-child').click()
     const enhanced = diagnostics('Enhanced')
     content.querySelector('.diagnostics').replaceWith(enhanced)
     await inspect('enhanced')
     navigate('settings')
     await capture('light')
+    await previewRelease('releaseLight')
     navigate('profile')
     await capture('profileLight')
     navigate('settings')
-    content.querySelector('.themeActions button:nth-child(4)').click()
+    content.querySelector('.undoTheme').click()
     showJournal()
     await capture('journal')
     const result = {
@@ -251,6 +293,7 @@ function runPreview() {
       pc,
       story,
       widths,
+      glyphCount: iconsToTest.length,
       socialIcons,
       thumbnails: thumbs.length,
       badge: [width, height],

@@ -1,3 +1,4 @@
+import { changes } from '../domain/changelog.js'
 import { post } from '../core/bridge.js'
 import { state } from '../core/state.js'
 import { render } from '../core/navigation.js'
@@ -31,19 +32,56 @@ function updateBar() {
   if (btn.hidden) return
   btn.prepend(icon('download'))
   const offered = state.availableVersion
-  btn.onclick = () =>
-    popup('Обновить до ' + offered + '?', [
+  btn.onclick = () => showRelease(offered)
+}
+export function showRelease(offered) {
+  const release = state.releases?.find((r) => r.tag === 'v' + offered)
+  const panel = node('div', '', 'releasePrompt')
+  const version = node('div', '', 'versionPath')
+  version.append(node('span', state.version), icon('arrow-right'), node('strong', offered))
+  const verified = node('span', 'Подпись проверена', 'verifiedRelease')
+  verified.prepend(icon('shield-check'))
+  version.append(verified)
+  panel.append(version)
+  const { groups, intro } = changes(release?.body || '')
+  const highlights = Object.values(groups)
+    .map((group) => group[0])
+    .filter(Boolean)
+    .slice(0, 3)
+  if (highlights.length) {
+    const list = node('ul')
+    for (const text of highlights) list.append(node('li', text))
+    panel.append(list)
+  } else if (intro) panel.append(node('p', intro))
+  const note = state.runningEdition
+    ? 'Лаунчер перезапустится. Игра останется открытой.'
+    : 'После установки лаунчер перезапустится.'
+  const footer = node('div', '', 'releaseActions')
+  const install = button(
+    'Обновить',
+    () => {
+      dialog.close()
+      if (offered === state.availableVersion && state.updateProgress === null) post('install:' + offered)
+      else toast('Список обновлений изменился. Проверьте доступную версию.')
+    },
+    'installRelease',
+  )
+  install.prepend(icon('download'))
+  if (state.updateSize > 0)
+    install.append(
       node(
-        'p',
-        'Лаунчер загрузит подписанную версию с GitHub и перезапустится. Игра останется открытой.',
+        'span',
+        (state.updateSize / 1048576).toLocaleString('ru', { maximumFractionDigits: 1 }) + ' МБ',
       ),
-      button('Обновить и перезапустить', () => {
-        dialog.close()
-        if (offered === state.availableVersion) post('install:' + offered)
-        else toast('Список обновлений изменился. Выберите версию заново.')
-      }),
-      button('Позже', () => dialog.close()),
-    ])
+    )
+  footer.append(
+    button('Позже', () => dialog.close()),
+    install,
+  )
+  panel.append(node('small', note), footer)
+  popup('Обновление лаунчера', [panel])
+  $('title').tabIndex = -1
+  $('title').focus({ preventScroll: true })
 }
 function updateNote() {
   return state.updateProgress !== null

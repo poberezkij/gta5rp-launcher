@@ -41,11 +41,13 @@ const serverMarks = {
     '<path d="M24 8C16 -1 7 6 13 13S28 20 23 25S5 28 6 23S13 19 16 22" fill="none" stroke="#ffac0b" stroke-width="5" stroke-linecap="round"/><path d="M19 5Q23 3 28 7L30 12L23 13L19 9Z"/><circle cx="25" cy="8" r="1.25" fill="#512b08"/><path d="M28 12L29 16L26 18M29 16L31 17" stroke="#ffad15" stroke-width="1.4" fill="none"/>',
   downtown:
     '<path d="M3 29V8L17 3V29ZM19 29V12L29 15V29Z"/><path stroke="#905318" stroke-width="2" d="M8 11V25M12 10V25M23 18V25"/>',
-  eclipse: '<circle cx="19" cy="16" r="12"/><path d="M12 3Q-3 15 12 29Q-9 16 12 3"/>',
+  eclipse:
+    '<circle cx="19" cy="16" r="12"/><path d="M13 3a13 13 0 0 0 0 26A16 16 0 0 1 13 3Z" fill="#ffc955"/>',
   rockford:
     '<path d="M1 12L8 5H24L31 12L16 28Z"/><path d="M2 12H30M13 5L10 12L16 28L22 12L19 5" stroke="#82420a" stroke-width="2" fill="none"/>',
   redwood: '<path d="M16 1L8 13H11L5 22H14V28H9V30H23V28H18V22H27L21 13H24Z"/>',
-  murrieta: '<path d="M15 10Q-1 7 6 23Q12 34 22 27Q34 16 17 10L26 9L29 3Q19 2 15 8Q10 1 4 3L9 8Z"/>',
+  murrieta:
+    '<path d="M16 12C6 5 0 15 6 24Q10 31 16 29Q22 31 26 24C32 15 26 5 16 12ZM16 9Q18 1 28 2Q26 10 16 9ZM14 9Q5 9 4 2Q13 2 14 9Z"/>',
 }
 function serverBadge(item) {
   const badge = node('span', item.name.slice(0, 1), 'serverBadge')

@@ -12,6 +12,8 @@ pub(crate) fn capture(window: Window, name: String) {
                 | "settings"
                 | "appearance"
                 | "community"
+                | "release"
+                | "releaseLight"
                 | "color"
                 | "oled"
                 | "profile"
