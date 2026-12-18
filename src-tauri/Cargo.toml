@@ -1,6 +1,6 @@
 [package]
 name = "gta5rp-launcher"
-version = "0.8.2"
+version = "0.8.3"
 edition = "2021"
 build = "build.rs"
 
@@ -13,7 +13,7 @@ crate-type = ["cdylib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-windows={version="0.62",features=["Win32_UI_Shell","Win32_System_Com"]}
+windows={version="0.62",features=["Win32_UI_Shell","Win32_System_Com","Win32_Graphics_Dxgi","Win32_Graphics_Dxgi_Common"]}
 webview2-com="0.39"
 windows-core="0.62"
 tauri = { version = "2", features = ["tray-icon", "image-ico"] }
@@ -30,7 +30,7 @@ rfd = "0.15"
 time = { version = "0.3", features = ["parsing","formatting"] }
 html-escape = "0.2"
 uuid = {version="1",features=["v4"]}
-windows-sys = {version="0.61",features=["Win32_Foundation","Win32_System_Diagnostics_ToolHelp","Win32_System_Threading","Win32_Security","Win32_System_SystemInformation","Win32_Storage_FileSystem","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"]}
+windows-sys = {version="0.61",features=["Win32_Foundation","Win32_System_Diagnostics_ToolHelp","Win32_System_Threading","Win32_System_Ioctl","Win32_System_IO","Win32_Security","Win32_System_SystemInformation","Win32_Storage_FileSystem","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"]}
 
 [features]
 default=["custom-protocol"]

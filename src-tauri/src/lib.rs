@@ -267,7 +267,15 @@ fn capture(window: Window, name: String) {
     if !preview()
         || !matches!(
             name.as_str(),
-            "home" | "settings" | "updates" | "light" | "notifications" | "journal"
+            "home"
+                | "settings"
+                | "updates"
+                | "servers"
+                | "computer"
+                | "enhanced"
+                | "light"
+                | "notifications"
+                | "journal"
         )
     {
         return;

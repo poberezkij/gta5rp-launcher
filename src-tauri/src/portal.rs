@@ -18,6 +18,7 @@ pub fn link(k: &str) -> Option<&'static str> {
         "buy" => "https://gtav.playkeys.com/purchase",
         "release" => "https://github.com/poberezkij/gta5rp-launcher/releases/latest",
         "devblog" => BLOG,
+        "requirements" => "https://store.rockstargames.com/en/game/buy-gta-v",
         _ => return None,
     })
 }
@@ -79,7 +80,7 @@ pub fn fetch(state: &State, project: bool) -> Result<Value> {
                 }
                 let id = format!("server{id}");
                 let online = item["status"].as_bool().unwrap_or(false);
-                list.push(json!({"id":id,"name":name,"players":item["players"].as_u64().unwrap_or(0),"max":item["max_players"].as_u64().unwrap_or(0),"online":online}));
+                list.push(json!({"id":id,"name":name,"icon":item["ico"].as_str(),"players":item["players"].as_u64().unwrap_or(0),"max":item["max_players"].as_u64().unwrap_or(0),"online":online}));
                 servers.insert(
                     id,
                     Endpoint {

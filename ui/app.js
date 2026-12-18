@@ -88,6 +88,33 @@ $('select').onclick=()=>toggle(!choosing)
 $('refresh').onclick=()=>{post('refresh');$('status').textContent='Обновляем…'}
 document.onkeydown=e=>{if(e.key==='Escape'&&!dialog.open)toggle(false)}
 function choose(item){if(pending)return toast('Идёт запуск '+pending);retry=false;localStorage.server=item.id;refreshPing();navigate('home')}
+const serverMarks={
+ mirror:'<path d="M12 3Q16 -1 20 3L22 5Q28 6 26 12Q30 16 26 20Q28 26 22 27L20 29Q16 33 12 29L10 27Q4 26 6 20Q2 16 6 12Q4 6 10 5Z"/><ellipse cx="16" cy="16" rx="8" ry="12" fill="#ad6424"/><ellipse cx="16" cy="16" rx="7" ry="11" fill="#83d7fa"/><path d="M10 14L18 6Q21 7 22 10L10 22ZM13 24L22 15V18L15 26Z" fill="#dcf7ff"/>',
+ chiliad:'<path d="M1 27L11 9L14 14L20 3L31 27H23L20 22L17 27Z"/><path d="M20 3L14 14L18 12L20 15L22 12L25 14Z" fill="#ffdf88"/><path d="M4 27L11 15L8 27ZM13 27L20 16L16 27Z" fill="#b6630b"/>',
+ blaine:'<path d="M24 8C16 -1 7 6 13 13S28 20 23 25S5 28 6 23S13 19 16 22" fill="none" stroke="#ffac0b" stroke-width="5" stroke-linecap="round"/><path d="M19 5Q23 3 28 7L30 12L23 13L19 9Z"/><circle cx="25" cy="8" r="1.25" fill="#512b08"/><path d="M28 12L29 16L26 18M29 16L31 17" stroke="#ffad15" stroke-width="1.4" fill="none"/>',
+ downtown:'<path d="M3 29V8L17 3V29ZM19 29V12L29 15V29Z"/><path stroke="#905318" stroke-width="2" d="M8 11V25M12 10V25M23 18V25"/>',
+ eclipse:'<circle cx="19" cy="16" r="12"/><path d="M12 3Q-3 15 12 29Q-9 16 12 3"/>',
+ rockford:'<path d="M1 12L8 5H24L31 12L16 28Z"/><path d="M2 12H30M13 5L10 12L16 28L22 12L19 5" stroke="#82420a" stroke-width="2" fill="none"/>',
+ redwood:'<path d="M16 1L8 13H11L5 22H14V28H9V30H23V28H18V22H27L21 13H24Z"/>',
+ murrieta:'<path d="M15 10Q-1 7 6 23Q12 34 22 27Q34 16 17 10L26 9L29 3Q19 2 15 8Q10 1 4 3L9 8Z"/>'
+}
+function serverBadge(item){
+ const badge=node('span',item.name.slice(0,1),'serverBadge')
+ badge.setAttribute('aria-hidden','true')
+ const mark=serverMarks[item.name.toLowerCase()]
+ if(typeof mark==='string'){
+  badge.innerHTML='<svg viewBox="0 0 32 32" fill="#ffb410" xmlns="http://www.w3.org/2000/svg">'+mark+'</svg>'
+  if(['mirror','chiliad','blaine'].includes(item.name.toLowerCase()))return badge
+ }
+ if(/^https:\/\/gta5rp\.com\/sidico\/\d+\.png(?:\?v=\d+)?$/.test(item.icon)){
+  const img=node('img')
+  img.alt=''
+  img.referrerPolicy='no-referrer'
+  img.onload=()=>badge.replaceChildren(img)
+  img.src=item.icon
+ }
+ return badge
+}
 function starFor(item){
  const active=fav.has(item.id)
  const star=button('',()=>{
@@ -132,6 +159,7 @@ function showServers(){
    if(favoritesOnly&&!fav.has(item.id)||!item.name.toLowerCase().includes(filter.trim().toLowerCase()))continue
    const row=node('div','','row'+(item.id===current().id?' selected':''))
    const pick=button(item.name,()=>choose(item))
+   pick.prepend(serverBadge(item))
    pick.append(node('small',offline?'—':item.online?num(item.players)+' / '+num(item.max):'Недоступен'))
    row.append(pick,starFor(item));rows.append(row)
   }
@@ -176,7 +204,7 @@ function showProfile(){
  content.append(heading('Избранное','Выбрать сервер',()=>toggle(true)))
  const saved=list.filter(s=>fav.has(s.id))
  if(!saved.length)content.append(node('p','Нажмите звезду рядом с названием сервера, чтобы добавить его сюда.'))
- for(const item of saved)content.append(button(item.name,()=>choose(item),'article'))
+ for(const item of saved){const b=button(item.name,()=>choose(item),'article savedServer');b.prepend(serverBadge(item));content.append(b)}
 }
 function launchStatus(){
  const ready=current()?.online&&!offline, choice=selectedGame()
@@ -210,6 +238,8 @@ function render(){
  noticeCount()
  const s=current(),live=s?.online&&!offline
  $('name').textContent=s?.name||'—'
+ $('select').querySelector('.serverBadge')?.remove()
+ if(s)$('select').prepend(serverBadge(s))
  launchStatus()
  $('status').classList.toggle('on',!!s&&!offline)
  const oldCount=$('status').textContent
@@ -223,6 +253,7 @@ function render(){
   const quick=button('',()=>choose(item),'quick'+(item.id===s.id?' selected':''))
   quick.append(node('b',item.name),node('span',offline||!item.online?'—':num(item.players)+' / '+num(item.max)),track(item))
   if(fav.has(item.id))quick.firstChild.prepend(icon('star'))
+  quick.firstChild.prepend(serverBadge(item))
   quick.dataset.id=item.id
   $('short').append(quick)
   const bar=quick.querySelector('.track i'),from=widths.get(item.id)
@@ -282,7 +313,7 @@ function receive(d){
   if(page==='settings')render();else launchStatus()
   return
  }
- if('system' in d){system=d.system;if(page==='settings')render();return}
+ if('system' in d){system=d.system;games=system.games;rage=!!system.ragePath;if(page==='settings')render();return}
  if('project' in d){
   if(d.project.length)cacheNews=d.cached||''
   if(d.project.length||!project?.length)project=d.project
@@ -390,7 +421,7 @@ if(window.orbitPreview){
   for(const name of pages){
    navigate(name)
    screens[name]=content.children.length
-   if(['home','settings','updates'].includes(name)){
+   if(['home','settings','updates','servers'].includes(name)){
     await new Promise(resolve=>setTimeout(resolve,450))
     await window.__TAURI__.core.invoke('capture',{name})
     await new Promise(resolve=>setTimeout(resolve,250))
@@ -414,12 +445,25 @@ if(window.orbitPreview){
   $('notices').click()
   await capture('notifications')
   $('notices').click()
+  navigate('settings')
+  await new Promise(resolve=>setTimeout(resolve,750))
+  const inspect=async name=>{
+   const panel=content.querySelector('.diagnostics')
+   panel.parentElement.previousElementSibling.scrollIntoView({block:'start',behavior:'instant'})
+   await capture(name)
+   return [panel.querySelector('.verdict')?.textContent,panel.querySelectorAll('.gauge').length]
+  }
+  const pc=await inspect('computer')
+  const icons=document.querySelectorAll('#short .serverBadge :is(img,svg)').length
   document.body.classList.add('light')
+  const enhanced=diagnostics('Enhanced')
+  content.querySelector('.diagnostics').replaceWith(enhanced)
+  await inspect('enhanced')
   navigate('settings')
   await capture('light')
   showJournal()
   await capture('journal')
-  const result={version,pictures,offline,cacheNews,cacheBlog,slide,log:!!document.querySelector('.logText'),logo:brand.naturalWidth,servers:list.length,news:project.length,patches:patches.length,last,games:games.map(g=>g.edition),rage,official,releases:historyData.length,screens,imported:localStorage.orbitImported,sessionCount:storedArray('playHistory').length}
+  const result={version,pc,icons,pictures,offline,cacheNews,cacheBlog,slide,log:!!document.querySelector('.logText'),logo:brand.naturalWidth,servers:list.length,news:project.length,patches:patches.length,last,games:games.map(g=>g.edition),rage,official,releases:historyData.length,screens,imported:localStorage.orbitImported,sessionCount:storedArray('playHistory').length}
   window.__TAURI__.core.invoke('report',{data:result})
  },400)
 }

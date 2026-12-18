@@ -189,24 +189,3 @@ function themePanel(){
  panel.append(custom)
  return panel
 }
-function diagnostics(){
- const wrap=node('div','','diagnostics')
- const cells=[
- ['memory-stick','Оперативная память',system.ram?system.ram+' ГБ':'Нет данных'],
- ['hard-drive','Диск '+(system.drive||''),system.free!=null?'Свободно '+system.free+' ГБ':'Нет данных'],
- ['gamepad-2','GTA V',system.games?.map(g=>g.edition).join(' · ')||'Не найдена'],
- ['rocket','RAGE Multiplayer',rage?'Установлен':'Не найден'],
- ['cpu','Процессор',system.cpu||'Нет данных'],
- ['monitor','Видеокарта',system.gpu?.join(' · ')||'Нет данных']]
- const title=node('div','','machine')
- const label=node('div')
- label.append(node('b',rage&&edition?'Игра и RAGE MP найдены':'Проверка компьютера'),node('small','Сведения об игре и оборудовании'))
- title.append(icon(rage&&edition?'circle-check':'circle-alert'),label,button('Обновить',()=>post('system')))
- wrap.append(title)
- for(const [symbol,name,value] of cells){
-  const cell=node('div','','component'),text=node('div')
-  text.append(node('b',name),node('small',value))
-  cell.append(icon(symbol),text);wrap.append(cell)
- }
- return wrap
-}
