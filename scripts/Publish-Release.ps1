@@ -13,8 +13,11 @@ $dir = Join-Path $root "out/$Tag"
 $exe = 'GTA5RP-Launcher.exe'
 $version = $Tag.Substring(1)
 $commit = git -C $root rev-parse --verify "refs/tags/$Tag^{commit}"
-if ($LASTEXITCODE -or !$commit -or $commit -cne (git -C $root rev-parse HEAD) -or
+if ($LASTEXITCODE -or !$commit -or
     $commit -cne (Get-Content -LiteralPath "$dir/commit" -Raw).Trim()) {throw 'Check the tag and the build commit'}
+# A publisher-only fix must not require changing an already pushed release tag.
+git -C $root diff --quiet $commit HEAD -- . ':(exclude)scripts/New-UpdateMirror.ps1' ':(exclude)scripts/Publish-Release.ps1'
+if ($LASTEXITCODE) { throw 'Release sources differ from the tagged commit' }
 if (git -C $root status --porcelain --untracked-files=no) {throw 'Commit tracked changes first'}
 $notes = (Get-Content -LiteralPath "$dir/release-notes.md" -Raw -Encoding utf8).TrimEnd()
 $preview = & "$PSScriptRoot/New-ReleaseBody.ps1" -File "$dir/$exe" -Preview

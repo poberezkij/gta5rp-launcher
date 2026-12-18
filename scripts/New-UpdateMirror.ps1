@@ -49,7 +49,7 @@ try {
             tag_name=$name; draft=$false; prerelease=$false; mirrored=$mirrored
             published_at=([DateTimeOffset]::Parse($time)).UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ')
             body=$notes
-            assets=@(@{browser_download_url="https://github.com/$repo/releases/download/$name/$file"; size=$exe.Length; digest="sha256:$hash"})
+            assets=@([ordered]@{digest="sha256:$hash"; browser_download_url="https://github.com/$repo/releases/download/$name/$file"; size=$exe.Length})
         }
     })
     $bytes = $utf8.GetBytes((ConvertTo-Json -InputObject $items -Depth 6 -Compress))
