@@ -19,8 +19,17 @@ async function legalShot(name) {
   await new Promise((resolve) => setTimeout(resolve, 150))
 }
 
+function consentCheckbox(panel) {
+  const input = panel.querySelector('.legalChoice input[type=checkbox]')
+  const box = input.getBoundingClientRect()
+  if (input.hasAttribute('role') || box.width !== box.height ||
+      box.right >= input.nextElementSibling.getBoundingClientRect().left)
+    throw Error('Consent must use a square checkbox before its label')
+  return input
+}
+
 export async function checkWelcome(panel) {
-  const check = panel.querySelector('input')
+  const check = consentCheckbox(panel)
   const go = panel.querySelector('.legalPrimary')
   if (!check.checked || go.disabled || !panel.open) throw Error('Default agreement controls')
   const invoke = window.__TAURI__.core.invoke
@@ -54,7 +63,7 @@ export async function checkWelcome(panel) {
 export async function checkReportOffer(panel) {
   const confirm = panel.querySelector('.legalPrimary')
   const decline = panel.querySelector('.legalPlain')
-  const toggle = panel.querySelector('input[role=switch]')
+  const toggle = consentCheckbox(panel)
   if (!toggle?.checked || confirm.disabled || decline.disabled || !panel.open ||
       document.querySelector('.legalWelcome[open]')) throw Error('Invalid reporting step')
   await legalShot('reports')
@@ -132,7 +141,7 @@ function runPreview() {
     }
     askReporting()
     const reports = document.querySelector('.legalReports')
-    if (!reports.querySelector('input[role=switch]').checked || state.reporting !== false)
+    if (!consentCheckbox(reports).checked || state.reporting !== false)
       throw Error('Sentry changed before confirmation')
     reports.querySelector('.legalPlain').click()
     delete localStorage.directNoticeV1

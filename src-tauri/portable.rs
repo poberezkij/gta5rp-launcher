@@ -131,6 +131,7 @@ fn setup() -> io::Result<bool> {
         .current_dir(env::temp_dir())
         .env_remove("GTA5RP_REMOVE")
         .env("GTA5RP_RUNTIME", env!("RUNTIME_ID"))
+        .env("GTA5RP_INSTALL_UI", include_str!("installer.xaml"))
         .env("GTA5RP_TERMS", include_str!("../ui/legal/terms.txt"))
         .env("GTA5RP_PRIVACY", include_str!("../ui/legal/privacy.txt"))
         .env("GTA5RP_RIGHTS", include_str!("../ui/legal/rights.txt"))

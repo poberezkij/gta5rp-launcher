@@ -15,7 +15,8 @@ test('Terms and data notices have a consistent public contact and no pending pla
     assert.ok(body.split('\n\n').every((b) => b.trim().includes('\n')), file)
   }
   assert.ok(text('README.md').includes(email))
-  assert.ok(text('ui/legal/terms.txt').includes('https://gta5rp.com/download'))
+  const official = text('ui/legal/terms.txt').match(/Официальный клиент можно получить на (\S+)\.$/m)
+  assert.equal(official?.[1], 'https://gta5rp.com/download')
 })
 
 test('Imported preferences cannot consent to diagnostics, terms or registry changes', () => {

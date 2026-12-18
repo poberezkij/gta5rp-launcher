@@ -103,10 +103,6 @@ function decision(panel, text, reject, decline, accept, confirm) {
   const check = node('input')
   check.type = 'checkbox'
   check.defaultChecked = true
-  if (panel.classList.contains('legalReports')) {
-    check.setAttribute('role', 'switch')
-    label.className = 'pref legalToggle'
-  }
   label.append(check, node('span', text))
   const error = node('p', '', 'legalError')
   error.hidden = true
