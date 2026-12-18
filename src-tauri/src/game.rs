@@ -23,6 +23,9 @@ pub fn desktop() -> Result<Value> {
     let enabled = reg(HKEY_CURRENT_USER, RUN, ENTRY).as_deref() == Some(&startup()?);
     Ok(json!({"desktop": {"startup": enabled}}))
 }
+pub fn editions(games: &[Game]) -> Vec<&'static str> {
+    games.iter().map(|g| g.edition).collect()
+}
 pub fn initial(games: &[Game]) -> Value {
     let active = games
         .iter()

@@ -145,9 +145,8 @@ function showSettings() {
     'Оформление, игра и интерфейс. Пути и автозапуск остаются на этом ПК.',
     button('Обмен', transfer),
   )
-  launcher(
-    'Сводка диагностики',
-    'Без путей, имён и истории игры',
+  const exportTools = node('div', '', 'exportTools')
+  exportTools.append(
     button('Скопировать', () =>
       copy(
         JSON.stringify(
@@ -165,7 +164,10 @@ function showSettings() {
         ),
       ),
     ),
+    button('Сохранить…', () => post('saveDiagnostic:' + Number(!!state.offline) + Number(!!state.releaseFailed))),
   )
+  exportTools.lastChild.prepend(icon('download'))
+  launcher('Сводка диагностики', 'Без путей, имён и истории игры', exportTools)
   launcher('Скрывать в трей', 'При автоматическом сворачивании после запуска игры', togglePref('tray'))
   launcher('Сворачивать после запуска', 'При обнаружении запущенной GTA V', togglePref('minimize'))
   launcher(
@@ -213,7 +215,7 @@ function showSettings() {
     sharing,
   )
   launcher('Связь с сервисами', 'Серверы GTA5RP, новости, Dev Blog и обновления', button('Проверить', showServices))
-  launcher('История версий', 'Версии лаунчера, открытые на этом компьютере', button('Открыть', versionHistory))
+  launcher('История версий', 'Установленные версии и результаты обновлений', button('Открыть', versionHistory))
   launcher(
     'Журнал диагностики',
     'Последние 40 ошибок на этом компьютере',

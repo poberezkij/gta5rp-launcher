@@ -1,3 +1,4 @@
+import { canDefer, deferredReady, recordUpdate } from '../domain/updateHistory.js'
 import { changes } from '../domain/changelog.js'
 import { post } from '../core/bridge.js'
 import { state } from '../core/state.js'
@@ -16,7 +17,38 @@ function checkUpdates(manual = false) {
   post('history')
   if (state.page === 'settings') render()
 }
+function beginUpdate(offered, deferred = false) {
+  if (!offered || offered !== state.availableVersion || state.updateProgress !== null) {
+    toast('Список обновлений изменился. Проверьте доступную версию.')
+    return
+  }
+  state.afterGame = ''
+  state.updatePhase = 'check'
+  state.updateSpeed = 0
+  state.updateProgress = 0
+  if (!window.orbitPreview) recordUpdate(localStorage, offered, 'pending')
+  updateBar()
+  post((deferred ? 'installAfter:' : 'install:') + offered)
+}
+
+export function checkDeferred() {
+  if (!state.afterGame) return
+  if (state.afterGame !== state.availableVersion) {
+    state.afterGame = ''
+    toast('Выпуск изменился. Выберите обновление заново.')
+  } else if (deferredReady(state)) beginUpdate(state.afterGame, true)
+}
+
 function updateBar() {
+  const cancel = $('cancelDownload')
+  cancel.hidden = !state.downloadId || state.updateProgress === null || state.updateProgress >= 100
+  cancel.disabled = state.cancelling
+  cancel.onclick = () => {
+    if (!state.downloadId || state.cancelling) return
+    state.cancelling = true
+    post('cancelDownload:' + state.downloadId)
+    updateBar()
+  }
   const btn = $('updateNow')
   btn.classList.toggle('downloading', state.updateProgress !== null)
   btn.style.setProperty('--progress', (state.updateProgress || 0) + '%')
@@ -33,7 +65,7 @@ function updateBar() {
         ? 'Загрузка  ' + state.updateProgress + '%'
         : 'Перезапуск…'
   if (state.updateProgress !== null) {
-    const phases = { retry: 'Повтор загрузки…', verify: 'Проверяем файл…', install: 'Установка…', restart: 'Перезапуск…' }
+    const phases = { check: 'Проверяем выпуск…', retry: 'Повтор загрузки…', verify: 'Проверяем файл…', install: 'Установка…', restart: 'Перезапуск…' }
     btn.textContent = phases[state.updatePhase] || btn.textContent
   }
   delete btn.dataset.tip
@@ -46,6 +78,11 @@ function updateBar() {
     btn.textContent = state.updateProgress + '% · ' + speed + ' · ~' + eta
     btn.dataset.tip = 'Загрузка обновления · ' + speed + ' · осталось около ' + eta
   }
+  if (state.afterGame) {
+    btn.textContent = 'После игры · ' + state.afterGame
+    btn.dataset.tip = 'Изменить время установки'
+  }
+  if (state.cancelling && state.updateProgress < 100) btn.textContent = 'Отменяем…'
   if (btn.hidden) return
   btn.prepend(icon('download'))
   const offered = state.availableVersion
@@ -70,7 +107,21 @@ export function showRelease(offered) {
     for (const text of highlights) list.append(node('li', text))
     panel.append(list)
   } else if (intro) panel.append(node('p', intro))
-  const note = state.runningEdition
+  if (Object.values(groups).flat().length > highlights.length) {
+    const details = node('details', '', 'allChanges')
+    details.append(node('summary', 'Все изменения'))
+    for (const [heading, lines] of Object.entries(groups)) {
+      if (!lines.length) continue
+      const list = node('ul')
+      for (const line of lines) list.append(node('li', line))
+      details.append(node('b', heading), list)
+    }
+    details.ontoggle = () => { panel.querySelector(':scope > ul').hidden = details.open }
+    panel.append(details)
+  }
+  const note = state.afterGame === offered
+    ? 'Установка начнётся после выхода из GTA V, пока лаунчер открыт.'
+    : state.runningEdition
     ? 'Лаунчер перезапустится. Игра останется открытой.'
     : 'После установки лаунчер перезапустится.'
   const footer = node('div', '', 'releaseActions')
@@ -78,8 +129,7 @@ export function showRelease(offered) {
     'Обновить',
     () => {
       dialog.close()
-      if (offered === state.availableVersion && state.updateProgress === null) post('install:' + offered)
-      else toast('Список обновлений изменился. Проверьте доступную версию.')
+      beginUpdate(offered)
     },
     'installRelease',
   )
@@ -91,10 +141,27 @@ export function showRelease(offered) {
         (state.updateSize / 1048576).toLocaleString('ru', { maximumFractionDigits: 1 }) + ' МБ',
       ),
     )
-  footer.append(
-    button('Позже', () => dialog.close()),
-    install,
-  )
+  if (state.afterGame === offered) {
+    footer.append(button('Отменить отложенное', () => {
+      state.afterGame = ''
+      dialog.close()
+      updateBar()
+      toast('Отложенная установка отменена')
+    }))
+  } else {
+    footer.append(button('Позже', () => dialog.close()))
+    if (canDefer(state, offered)) {
+      const after = button('После игры', () => {
+        dialog.close()
+        if (!canDefer(state, offered)) return toast('Статус изменился. Откройте обновление ещё раз.')
+        state.afterGame = offered
+        updateBar()
+        toast('Установим после выхода из GTA V. Оставьте лаунчер открытым.')
+      }, 'afterGame')
+      footer.append(after)
+    }
+  }
+  footer.append(install)
   panel.append(node('small', note), footer)
   popup('Обновление лаунчера', [panel])
   $('title').tabIndex = -1

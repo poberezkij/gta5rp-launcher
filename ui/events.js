@@ -1,3 +1,4 @@
+import { recordUpdate } from './domain/updateHistory.js'
 import { collect, displayLatency } from './screens/servers.js'
 import { state } from './core/state.js'
 import { receiveArticle, stopPlayback } from './screens/news.js'
@@ -9,7 +10,7 @@ import { journal, observeService, rememberVersion } from './screens/diagnostics.
 import { launchStatus, refreshPing } from './shell/launch.js'
 import { failure, noticeCount } from './shell/notifications.js'
 import { fillGame } from './screens/updates.js'
-import { updateBar, updateNote, whatsNew } from './screens/releases.js'
+import { updateBar, updateNote, whatsNew, checkDeferred } from './screens/releases.js'
 import { storedArray } from './core/storage.js'
 import { recordSession } from './domain/sessions.js'
 
@@ -135,7 +136,13 @@ function receive(d) {
     if (p) fillGame(p, d.articleId)
     return
   }
+  if (d.diagnosticSaved) return toast('Сводка сохранена')
   if ('progress' in d) {
+    if (d.downloadId) state.downloadId = d.downloadId
+    if (d.progress >= 100) {
+      state.downloadId = ''
+      state.cancelling = false
+    }
     state.updatePhase = d.phase || 'download'
     state.updateSpeed = d.speed
     state.updateEta = d.eta
@@ -143,9 +150,13 @@ function receive(d) {
     updateBar()
     return
   }
-  if (d.installError) {
+  if (d.installError || d.downloadCancelled) {
+    state.downloadId = ''
+    state.cancelling = false
     state.updateProgress = null
+    if (!window.orbitPreview) recordUpdate(localStorage, '', d.downloadCancelled ? 'cancelled' : 'failed')
     updateBar()
+    if (d.downloadCancelled) return toast('Загрузка отменена')
     failure(d.installError, 'install', d.eventId)
     return
   }
@@ -173,6 +184,7 @@ function receive(d) {
     state.availableVersion = d.available
     state.updateSize = d.updateSize
     state.unsigned = d.unsigned
+    checkDeferred()
     updateBar()
     noticeCount()
     if (state.manualUpdateCheck) {
@@ -234,6 +246,7 @@ function receive(d) {
     if (startedOn) state.activeServer = startedOn
     if (d.game || d.pending) state.reconnect = null
     state.runningEdition = d.game
+    if (changed) checkDeferred()
     if (changed) document.body.classList.toggle('playing', !!d.game)
     if (!('official' in d)) {
       if (changed && state.runningEdition && localStorage.minimize === 'true')

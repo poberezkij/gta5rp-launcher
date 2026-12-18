@@ -42,6 +42,27 @@ export function repairPreferences(storage) {
   const invalid = settingKeys.filter(
     (k) => storage.getItem(k) !== null && !validPreference(k, storage.getItem(k)),
   )
+  const id = /^server\d+$/
+  for (const key of ['server', 'lastServer']) {
+    const value = storage.getItem(key)
+    if (value !== null && !id.test(value)) invalid.push(key)
+  }
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i)
+    if (key?.startsWith('gameFor.') &&
+        (!id.test(key.slice(8)) || !validPreference('edition', storage.getItem(key)))) invalid.push(key)
+  }
   for (const key of invalid) storage.removeItem(key)
+  for (const key of ['favorites', 'watchSlots']) {
+    const raw = storage.getItem(key)
+    if (raw === null) continue
+    let list
+    try { list = JSON.parse(raw) } catch {}
+    const clean = Array.isArray(list) ? [...new Set(list.filter(v => typeof v === 'string' && id.test(v)))] : []
+    if (!Array.isArray(list) || list.length !== clean.length) {
+      storage.setItem(key, JSON.stringify(clean))
+      invalid.push(key)
+    }
+  }
   return invalid
 }

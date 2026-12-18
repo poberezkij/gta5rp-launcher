@@ -4,7 +4,7 @@ import { brands } from './brands.js'
 import { syncSnow } from './shell/winter.js'
 import { presets } from './domain/themes.js'
 import { themeTransition } from './screens/appearance.js'
-import { checkUpdates, showRelease } from './screens/releases.js'
+import { checkUpdates, showRelease, updateBar } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
 import { state } from './core/state.js'
 import { $, brand, content, icon } from './core/dom.js'
@@ -110,15 +110,22 @@ function runPreview() {
   if (window.soak) {
     const start = performance.now(),
       samples = []
-    const loop = setInterval(() => {
-      const elapsed = Math.round((performance.now() - start) / 1000)
-      navigate(['home', 'profile', 'servers', 'updates'][Math.floor(elapsed / 5) % 4])
+    const report = (data) => window.__TAURI__.core.invoke('report', { data })
+    window.addEventListener('error', e => report({ error: e.message || 'Unhandled error' }))
+    window.__TAURI__.event.listen('preview-tick', () => {
+      const elapsed = Math.floor((performance.now() - start) / 1000)
+      const page = ['home', 'profile', 'servers', 'updates'][samples.length % 4]
+      navigate(page)
+      const existing = content.firstElementChild
+      $(page).click()
+      if (state.page !== page || !existing || content.firstElementChild !== existing) {
+        return report({ error: 'Repeated navigation to ' + page, elapsed })
+      }
       samples.push([elapsed, document.querySelectorAll('*').length, performance.memory?.usedJSHeapSize])
       if (elapsed >= (window.shortSoak ? 300 : 3600)) {
-        clearInterval(loop)
-        window.__TAURI__.core.invoke('report', { data: { samples } })
+        report({ samples, version: state.version, readyMs })
       }
-    }, 5000)
+    })
     return
   }
   setTimeout(
@@ -346,6 +353,8 @@ function runPreview() {
           hero.querySelector('.current') !== selectedDot || selectedDot?.getAnimations({ subtree:true })[0] !== progress)
         throw Error('Home restarted at ' + scale)
       checkServerSwitches()
+      if (innerWidth - document.querySelector('header [data-go="close"]').getBoundingClientRect().right > 18)
+        throw Error('Window controls moved at ' + scale)
       if (scale === 150) await capture('scaled')
       if (links.some((b) => b.scrollWidth > b.clientWidth + 1))
         throw Error('Sidebar link overflow at ' + scale)
@@ -408,6 +417,19 @@ function runPreview() {
       state.updateSize = size
     }
     await previewRelease('release')
+    const before = { runningEdition: state.runningEdition, availableVersion: state.availableVersion, releases: state.releases }
+    state.runningEdition = 'Legacy'
+    state.availableVersion = '0.8.99'
+    state.releases = [{ tag: 'v0.8.99', body: '## Добавлено\n- A\n- B\n- C\n- D' }]
+    showRelease(state.availableVersion)
+    if (!document.querySelector('.allChanges')?.textContent.includes('D')) throw Error('Full notes missing')
+    document.querySelector('.afterGame').click()
+    if (state.afterGame !== '0.8.99') throw Error('Deferred update missing')
+    $('updateNow').click()
+    document.querySelector('.releasePrompt .releaseActions button').click()
+    if (state.afterGame) throw Error('Deferred update not cancelled')
+    Object.assign(state, before)
+    updateBar()
     $('notices').click()
     await capture('notifications')
     const unread = $('noticeTray').querySelector('[data-notice=unread]')

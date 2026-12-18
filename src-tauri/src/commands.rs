@@ -37,6 +37,36 @@ fn ping(state: &State, id: &str) -> Option<u64> {
         std::sync::LazyLock::new(|| regex::Regex::new(r"[=<](\d+)\D+TTL=").unwrap());
     RESPONSE.captures(line)?[1].parse().ok()
 }
+fn save_diagnostic(w: &Window, flags: &str) -> Result<()> {
+    ensure!(!preview() && matches!(flags, "00" | "01" | "10" | "11"));
+    let Some(path) = rfd::FileDialog::new()
+        .set_title("Сохранить сводку диагностики")
+        .set_file_name("GTA5RP-Launcher-diagnostics.json")
+        .add_filter("JSON", &["json"])
+        .save_file()
+    else {
+        return Ok(());
+    };
+    ensure!(
+        path.extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("json")),
+        "Выберите файл .json"
+    );
+    let games = game::scan();
+    let data = game::initial(&games);
+    let summary = json!({
+        "version":crate::VERSION, "editions":game::editions(&games),
+        "rage":data["rage"],"official":data["official"],
+        "offline":flags.starts_with('1'), "updateFailed":flags.ends_with('1'),
+        "cacheBytes":crate::cache::manage(false).ok()
+    });
+    let text = serde_json::to_string_pretty(&summary)?;
+    std::fs::write(path, text)
+        .map_err(|_| anyhow::anyhow!("Не удалось сохранить сводку диагностики"))?;
+    send(w, json!({"diagnosticSaved":true}));
+    Ok(())
+}
+
 fn handle(w: &Window, cmd: &str) -> Result<()> {
     let state = w.state::<State>();
     ensure!(
@@ -87,6 +117,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             data["cacheBytes"] = json!(crate::cache::manage(false).ok());
             send(w, data)
         }
+        s if s.starts_with("saveDiagnostic:") => save_diagnostic(w, &s["saveDiagnostic:".len()..])?,
         "clearCache" => send(w, json!({"cacheBytes":crate::cache::manage(true)?})),
         s if s.starts_with("slotsFree:") => {
             if !preview()
@@ -140,8 +171,12 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             let max = if preview() { 150 } else { 120 };
             w.set_zoom(s[6..].parse::<u32>()?.clamp(85, max) as f64 / 100.)?
         }
-        s if s.starts_with("install:") => {
-            if let Err(e) = updates::install(w, &s[8..]) {
+        s if s.starts_with("cancelDownload:") => {
+            state.download.cancel(&s["cancelDownload:".len()..])
+        }
+        s if s.starts_with("install:") || s.starts_with("installAfter:") => {
+            let (action, version) = s.split_once(':').unwrap();
+            if let Err(e) = updates::install(w, version, action == "installAfter") {
                 let event = crate::reporting::capture_id(crate::reporting::Kind::UpdateInstall);
                 send(w, json!({"installError":e.to_string(),"eventId":event}))
             }

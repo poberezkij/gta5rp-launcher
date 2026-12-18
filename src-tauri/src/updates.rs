@@ -239,7 +239,69 @@ fn check_space(target: &Path, size: u64) -> Result<()> {
     space_for_update(free, size)
 }
 
-fn download(w: &Window, p: &Package, file: &mut fs::File) -> Result<()> {
+#[derive(Default)]
+pub(super) struct Download(std::sync::Mutex<Option<(Uuid, bool)>>);
+
+impl Download {
+    fn begin(&self) -> Uuid {
+        let id = Uuid::new_v4();
+        *self.0.lock().unwrap() = Some((id, false));
+        id
+    }
+    pub fn cancel(&self, token: &str) {
+        let mut current = self.0.lock().unwrap();
+        if let Some((id, cancelled)) = current.as_mut() {
+            if Uuid::parse_str(token).is_ok_and(|value| value == *id) {
+                *cancelled = true;
+            }
+        }
+    }
+    fn cancelled(&self) -> bool {
+        matches!(*self.0.lock().unwrap(), Some((_, true)))
+    }
+    // Seal the download before verification. A late click cannot cancel a replacement.
+    fn finish(&self) -> bool {
+        matches!(self.0.lock().unwrap().take(), Some((_, true)))
+    }
+}
+
+fn cleanup_downloads(target: &Path) {
+    let (Some(dir), Some(name)) = (target.parent(), target.file_stem().and_then(|s| s.to_str()))
+    else {
+        return;
+    };
+    let Ok(files) = fs::read_dir(dir) else { return };
+    let prefix = format!("{name}.exe.");
+    for item in files.flatten() {
+        let file_name = item.file_name();
+        let Some(token) = file_name
+            .to_str()
+            .and_then(|s| s.strip_prefix(&prefix))
+            .and_then(|s| s.strip_suffix(".download"))
+        else {
+            continue;
+        };
+        let Ok(id) = Uuid::parse_str(token) else {
+            continue;
+        };
+        if id.to_string() != token || id.get_version_num() != 4 {
+            continue;
+        }
+        let Ok(meta) = item.metadata() else { continue };
+        if meta.is_file()
+            && meta.file_attributes() & 0x400 == 0
+            && meta
+                .modified()
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age >= Duration::from_secs(86400))
+        {
+            let _ = fs::remove_file(item.path());
+        }
+    }
+}
+
+fn download(w: &Window, p: &Package, file: &mut fs::File, gate: &Download) -> Result<()> {
     for attempt in 1..=2 {
         if attempt > 1 {
             send(w, json!({"progress":0,"phase":"retry"}));
@@ -247,6 +309,7 @@ fn download(w: &Window, p: &Package, file: &mut fs::File) -> Result<()> {
             file.rewind()?;
             file.set_len(0)?;
         }
+        ensure!(!gate.cancelled());
         let response = client()
             .get(&p.url)
             .timeout(Duration::from_secs(480))
@@ -259,12 +322,18 @@ fn download(w: &Window, p: &Package, file: &mut fs::File) -> Result<()> {
             }
             _ => anyhow::bail!("Не удалось скачать обновление с GitHub. Проверьте соединение."),
         };
-        let complete = copy_package(&mut src, file, p.size, |bytes, speed| {
-            send(
-                w,
-                json!({"progress":(bytes*100/p.size).min(99),"phase":"download","speed":speed as u64,"eta":((p.size-bytes) as f64/speed).ceil() as u64}),
-            );
-        })?;
+        let complete = copy_package(
+            &mut src,
+            file,
+            p.size,
+            || gate.cancelled(),
+            |bytes, speed| {
+                send(
+                    w,
+                    json!({"progress":(bytes*100/p.size).min(99),"phase":"download","speed":speed as u64,"eta":((p.size-bytes) as f64/speed).ceil() as u64}),
+                );
+            },
+        )?;
         if complete {
             return Ok(());
         }
@@ -275,12 +344,14 @@ fn copy_package(
     src: &mut impl Read,
     file: &mut impl Write,
     size: u64,
+    cancelled: impl Fn() -> bool,
     mut progress: impl FnMut(u64, f64),
 ) -> Result<bool> {
     let mut buf = [0; 65536];
     let (mut bytes, mut last) = (0, 0);
     let started = Instant::now();
     loop {
+        ensure!(!cancelled());
         let n = match src.read(&mut buf) {
             Ok(0) => return Ok(bytes == size),
             Ok(n) => n,
@@ -316,7 +387,17 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
         .write(true)
         .share_mode(0)
         .open(temp)?;
-    download(w, p, &mut file)?;
+    let state = w.state::<State>();
+    let token = state.download.begin();
+    send(
+        w,
+        json!({"progress":0,"phase":"download","downloadId":token.to_string()}),
+    );
+    let result = download(w, p, &mut file, &state.download);
+    if state.download.finish() {
+        return Err(Cancelled.into());
+    }
+    result?;
     send(w, json!({"progress":100,"phase":"verify"}));
     file.sync_all()?;
     ensure!(
@@ -432,7 +513,16 @@ pub fn recover(w: &Window) -> Result<()> {
     let pkg = published(&format!("v{version}"))?;
     apply(w, &state, &pkg)
 }
-pub fn install(w: &Window, expected: &str) -> Result<()> {
+#[derive(Debug)]
+struct Cancelled;
+impl std::fmt::Display for Cancelled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Загрузка отменена")
+    }
+}
+impl std::error::Error for Cancelled {}
+
+pub fn install(w: &Window, expected: &str, deferred: bool) -> Result<()> {
     ensure!(!preview());
     let s = w.state::<State>();
     let _guard = s.release_lock.lock().unwrap();
@@ -446,16 +536,32 @@ pub fn install(w: &Window, expected: &str) -> Result<()> {
         version(&format!("v{expected}")) == Some(pkg.v),
         "Версия изменилась"
     );
+    if deferred {
+        let checked = published(&format!("v{expected}"))?;
+        ensure!(
+            checked.hash == pkg.hash && checked.size == pkg.size,
+            "Выпуск изменился. Проверьте обновления."
+        );
+        let status = crate::game::game_status(&s)?;
+        ensure!(
+            status["game"] == "" && status["pending"].is_null(),
+            "Игра снова запущена. Повторите установку после выхода из игры."
+        );
+    }
     apply(w, &s, &pkg)
 }
 fn apply(w: &Window, s: &State, pkg: &Package) -> Result<()> {
     let target = executable()?;
     let temp = target.with_extension(format!("exe.{}.download", Uuid::new_v4()));
     s.installing.store(true, Ordering::Release);
-    send(w, json!({"progress":0}));
+    cleanup_downloads(&target);
     let result = install_file(w, pkg, &target, &temp);
     let _ = fs::remove_file(temp);
     s.installing.store(false, Ordering::Release);
+    if result.as_ref().is_err_and(|e| e.is::<Cancelled>()) {
+        send(w, json!({"downloadCancelled":true}));
+        return Ok(());
+    }
     if result.is_ok() {
         w.app_handle().exit(0)
     }
@@ -466,10 +572,52 @@ fn apply(w: &Window, s: &State, pkg: &Package) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
+    fn cancellation_belongs_to_one_download() {
+        let handle = Download::default();
+        let first = handle.begin().to_string();
+        handle.cancel(&first);
+        assert!(handle.cancelled());
+        assert!(handle.finish());
+        handle.begin();
+        handle.cancel(&first);
+        assert!(!handle.cancelled());
+        assert!(!handle.finish());
+        let next = handle.begin().to_string();
+        assert!(!handle.finish());
+        handle.cancel(&next);
+        assert!(!handle.cancelled());
+        let mut dest = Vec::new();
+        let result = copy_package(&mut &b"abc"[..], &mut dest, 3, || true, |_, _| {});
+        assert!(result.is_err() && dest.is_empty());
+    }
+    #[test]
+    fn cleanup_preserves_other_files() -> Result<()> {
+        let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir(&dir)?;
+        let target = dir.join(FILE);
+        let fresh = target.with_extension(format!("exe.{}.download", Uuid::new_v4()));
+        let stale = target.with_extension(format!("exe.{}.download", Uuid::new_v4()));
+        let other = dir.join(format!("other.exe.{}.download", Uuid::new_v4()));
+        let invalid = target.with_extension("exe.unknown.download");
+        let backup = target.with_extension("exe.bak");
+        for file in [&other, &invalid, &stale, &backup] {
+            fs::File::create_new(file)?.set_modified(std::time::SystemTime::UNIX_EPOCH)?;
+        }
+        fs::write(&fresh, b"")?;
+        cleanup_downloads(&target);
+        assert!(!stale.exists());
+        for path in [other, invalid, backup, fresh] {
+            fs::remove_file(path)?;
+        }
+        fs::remove_dir(dir)?;
+        Ok(())
+    }
+    #[test]
     fn limits_and_incomplete_downloads() {
         assert!(space_for_update(1024, 1024).is_err());
         assert!(space_for_update(10 * 1024 * 1024, 1024).is_ok());
-        let copy = |size| copy_package(&mut &b"abc"[..], &mut Vec::new(), size, |_, _| {});
+        let copy =
+            |size| copy_package(&mut &b"abc"[..], &mut Vec::new(), size, || false, |_, _| {});
         assert!(copy(2).is_err());
         assert!(copy(3).unwrap());
         assert!(!copy(4).unwrap());

@@ -1,3 +1,4 @@
+import { attempts, recordUpdate, resultNames } from '../domain/updateHistory.js'
 import { button, dialog, icon, node, popup } from '../core/dom.js'
 import { selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
@@ -156,6 +157,7 @@ export { diagnostics, journal, showJournal }
 
 export function rememberVersion(version) {
   if (window.orbitPreview || !/^\d+\.\d+\.\d+$/.test(version)) return
+  recordUpdate(localStorage, version, 'startup')
   const history = storedArray('localVersions')
   if (history[0]?.version === version) return
   history.unshift({ version, at: Date.now() })
@@ -175,7 +177,15 @@ export function versionHistory() {
     const row = statusRow(item.version + (i ? '' : ' · Текущая'), new Date(item.at).toLocaleString('ru'))
     list.append(row)
   }
-  popup('История версий', [node('p', 'Первый запуск каждой версии на этом ПК. История ведётся с 0.8.22.'), list])
+  const results = attempts(localStorage)
+  const panels = []
+  if (results.length) {
+    const log = node('div', '', 'serviceList')
+    for (const item of results)
+      log.append(statusRow(item.version + ' · ' + resultNames[item.result], new Date(item.at).toLocaleString('ru')))
+    panels.push(node('b', 'Обновления'), log)
+  }
+  popup('История версий', [...panels, node('b', 'Первый запуск на этом ПК'), list])
 }
 
 const probes = { refresh: 'Серверы GTA5RP', projects: 'Новости', devRefresh: 'Dev Blog', history: 'Обновления GitHub' }

@@ -41,12 +41,15 @@ struct State {
     watch: AtomicBool,
     slots: AtomicBool,
     installing: AtomicBool,
+    download: updates::Download,
     started: AtomicBool,
     rendered: AtomicBool,
     accepted: AtomicBool,
     upgraded: bool,
     recovery: bool,
     hidden: AtomicBool,
+    poller: OnceLock<thread::Thread>,
+    suspended: AtomicBool,
     refreshing: [AtomicBool; 3],
 }
 fn preview() -> bool {
@@ -134,28 +137,43 @@ fn start(w: &Window) -> Result<()> {
     send(w, json!({"games":games}));
     let desktop = game::desktop()?;
     if !state.started.swap(true, Ordering::AcqRel) {
+        if preview() && std::env::args().any(|a| a == "--soak") {
+            // Hidden WebView2 windows can throttle JavaScript timers during a long run.
+            let window = w.clone();
+            thread::spawn(move || loop {
+                thread::sleep(Duration::from_secs(5));
+                if window.emit("preview-tick", ()).is_err() {
+                    break;
+                }
+            });
+        }
         let window = w.clone();
         thread::spawn(move || updates::monitor(window));
         let window = w.clone();
         thread::spawn(move || {
             let mut previous: Option<Value> = None;
-            let mut paused = false;
+            let _ = window.state::<State>().poller.set(thread::current());
             loop {
                 let s = window.state::<State>();
-                let quiet = s.hidden.load(Ordering::Acquire) && s.pending.lock().unwrap().is_none();
+                let pending = s.pending.lock().unwrap().is_some();
+                let quiet = s.hidden.load(Ordering::Acquire) && !pending;
                 let playing = previous
                     .as_ref()
                     .is_some_and(|v| v["game"].as_str().is_some_and(|s| !s.is_empty()));
-                thread::sleep(Duration::from_millis(if quiet {
-                    10000
-                } else if s.pending.lock().unwrap().is_some() {
+                thread::park_timeout(Duration::from_millis(if quiet {
+                    if s.suspended.load(Ordering::Acquire) {
+                        20000
+                    } else {
+                        10000
+                    }
+                } else if pending {
                     1000
                 } else if playing {
                     5000
                 } else {
                     2500
                 }));
-                if let Ok(mut status) = game::game_status(&window.state::<State>()) {
+                if let Ok(mut status) = game::game_status(&s) {
                     let idle = !s.slots.load(Ordering::Acquire)
                         && s.hidden.load(Ordering::Acquire)
                         && status["game"] == ""
@@ -166,9 +184,8 @@ fn start(w: &Window) -> Result<()> {
                         status["eventId"] =
                             json!(reporting::capture_id(reporting::Kind::LaunchTimeout));
                     }
-                    if paused && !idle {
+                    if !idle && s.suspended.swap(false, Ordering::AcqRel) {
                         suspend(&window, false);
-                        paused = false;
                     }
                     if status["game"].as_str().is_some_and(|v| !v.is_empty())
                         || previous.as_ref() != Some(&status)
@@ -176,9 +193,8 @@ fn start(w: &Window) -> Result<()> {
                         send(&window, status.clone());
                         previous = Some(status);
                     }
-                    if idle && !paused {
+                    if idle && !s.suspended.swap(true, Ordering::AcqRel) {
                         suspend(&window, true);
-                        paused = true;
                     }
                 }
             }
@@ -231,8 +247,13 @@ fn hide(w: &Window) -> Result<()> {
 }
 fn restore(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
-        w.state::<State>().hidden.store(false, Ordering::Release);
+        let state = w.state::<State>();
+        state.hidden.store(false, Ordering::Release);
+        state.suspended.store(false, Ordering::Release);
         suspend(&w, false);
+        if let Some(thread) = state.poller.get() {
+            thread.unpark();
+        }
         send(&w, json!({"inTray":false}));
         let _ = w.show();
         let _ = w.unminimize();

@@ -64,3 +64,16 @@ body ::-webkit-scrollbar-button{display:none;width:0;height:0}
   body .playerProfile>.line{gap:6px}
 }
 @media(prefers-reduced-motion:reduce){body:not(.motionOverride) :is(.pref input,.pref input:before){transition:none}}
+body header{justify-content:flex-end}
+body #cancelDownload:enabled:hover{background:color-mix(in srgb,var(--bad) 14%,var(--surface));color:var(--bad)}
+body .exportTools{display:flex;flex-wrap:wrap;gap:8px}
+body .pref .exportTools button{display:flex;gap:7px;align-items:center;padding:7px 12px;min-height:34px;background:var(--tile);border:1px solid var(--line);border-radius:var(--control-radius)}
+body .pref .exportTools button:enabled:hover{background:var(--hover-fill)}
+body .allChanges summary{color:var(--accentText);font-size:13px;font-weight:600;cursor:pointer}
+body .allChanges b{display:block;margin:14px 0 8px}
+body .allChanges ul{padding:10px 0}
+body .allChanges{max-height:32vh;overflow:auto}
+body #body .releaseActions:has(.afterGame){display:grid;grid-template-columns:1fr 1fr}
+body #body .releaseActions:has(.afterGame) .installRelease{grid-column:span 2}
+body #body .releaseActions button{min-width:0}
+body #body .releaseActions .installRelease{white-space:nowrap}

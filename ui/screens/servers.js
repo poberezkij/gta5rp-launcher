@@ -111,8 +111,10 @@ export function displayLatency(id) {
     badge.dataset.measured = state.measuredAt[id] || ''
   }
 }
-const watched = new Set(storedArray('watchSlots'))
+const watched = new Set()
 export function collect(list) {
+  watched.clear()
+  for (const id of storedArray('watchSlots')) watched.add(id)
   try {
     localStorage.population = JSON.stringify(sample(storedArray('population'), list, Date.now()))
   } catch {}

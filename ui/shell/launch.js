@@ -35,12 +35,16 @@ function launchStatus() {
   const view = launchView(state, direct(), choice, ready, missing)
   const dock = $('editions'),
     play = $('play')
-  dock.replaceChildren()
   const waiting = view.phase === 'pending' && !!state.waitId
   $('waitActions').hidden = !waiting
   $('focusRage').hidden = !state.rageRunning
   dock.hidden = !direct() || !choice || waiting
-  if (!dock.hidden) {
+  const key = dock.hidden ? '' : [choice.edition, state.games.length, !!state.pendingServer].join(':')
+  if (dock.dataset.key !== key) {
+    dock.replaceChildren()
+    dock.dataset.key = key
+  }
+  if (!dock.hidden && !dock.childElementCount) {
     if (state.games.length > 1) {
       const picker = segments({ Legacy: 'Legacy', Enhanced: 'Enhanced' }, choice.edition, selectEdition)
       picker.setAttribute('role', 'group')
