@@ -7,7 +7,7 @@ import { themeTransition } from './screens/appearance.js'
 import { checkUpdates, showRelease, updateBar } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
 import { state } from './core/state.js'
-import { $, brand, content, icon } from './core/dom.js'
+import { $, brand, content, icon, dialog } from './core/dom.js'
 import { navigate, pages, render } from './core/navigation.js'
 import { pageSize } from './screens/updates.js'
 import { receiveArticle, switchSlide, stopPlayback } from './screens/news.js'
@@ -146,7 +146,7 @@ function runPreview() {
       window.__TAURI__.core.invoke('report', {
         data: { error: 'preview timeout', steps: [...startupSteps] },
       }),
-    45000,
+    75000,
   )
   const timer = setInterval(async () => {
     if (startupSteps.size < 4 || !state.releases || !$('intro').hidden) return
@@ -400,7 +400,10 @@ function runPreview() {
       if (!image) continue
       const art = image.parentElement
       const source = new URL(image.src).searchParams.get('src') || image.src
-      if ((!source.startsWith('https://i.ytimg.com/vi/') && source !== stories[index % dots.length].image) ||
+      const bundled = stories[index % dots.length].id === 'article138'
+      if (bundled && (!image.src.endsWith('/media/vice-city-138.png') || (image.complete && image.naturalWidth < 2000)))
+        throw Error('Missing high resolution Vice City artwork')
+      if ((!bundled && !source.startsWith('https://i.ytimg.com/vi/') && source !== (stories[index % dots.length].large || stories[index % dots.length].image)) ||
           image.offsetHeight > art.parentElement.clientHeight + 1 ||
           Math.abs(image.clientWidth * 9 / 16 - image.clientHeight) > 1 ||
           art.offsetTop !== 0 || getComputedStyle(art).filter !== 'none' || art.querySelector('canvas'))
@@ -575,7 +578,20 @@ function runPreview() {
       poster.decode().catch(() => {}),
       new Promise(resolve => setTimeout(resolve, 2200)),
     ])
+    const searchNews = content.querySelector('.newsSearch input')
+    if (searchNews) {
+      searchNews.value = '____no_results____'
+      searchNews.dispatchEvent(new Event('input'))
+      if (!content.querySelector('.newsList button[hidden]')) throw Error('News search missed')
+      searchNews.value = ''
+      searchNews.dispatchEvent(new Event('input'))
+    }
     await capture('news')
+    if (content.querySelector('.newsColumn img.loaded')) {
+      content.querySelector('.zoomCover').click()
+      if (!dialog.open || !dialog.querySelector('.fullCover')) throw Error('Missing cover preview')
+      dialog.close()
+    }
     checkThumbnails()
     if (story.video) {
       content.querySelector('.newsMovie').click()
@@ -600,6 +616,14 @@ function runPreview() {
       const title = content.querySelector('.newsStory h1')
       const left = title.getBoundingClientRect().left
       await capture('article')
+      if (next.dataset.id === 'article138' && localStorage.covers !== 'false') {
+        const original = content.querySelector('.articleCover img')
+        if (original) {
+          await original.decode()
+          if (original.naturalWidth !== 2730 || original.naturalHeight !== 1536)
+            throw Error('Wrong resolution in Vice City story')
+        }
+      }
       if (!title.isConnected || title.getBoundingClientRect().left !== left)
         throw Error('Article header moved while loading')
     }

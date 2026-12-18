@@ -17,3 +17,19 @@ export function recordFailure(previous, entry) {
   const count = match && Number.isSafeInteger(match.count) ? match.count : match ? 1 : 0
   return [{ ...entry, count: count + 1 }, ...previous.filter((e) => e && e !== match)].slice(0, 5)
 }
+
+export function newsMatches(title, query) {
+  const fold = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е')
+  const text = fold(title)
+  return fold(query).trim().split(/\s+/).every(word => text.includes(word))
+}
+
+export function recentNewsIds(ids, id) {
+  return [id, ...ids.filter(key => typeof key === 'string' && key !== id)].slice(0, 250)
+}
+
+export function bannerOrder(count, current) {
+  if (!count) return []
+  const all = Array.from({ length: count }, (_, i) => i)
+  return [...new Set([current, (current + 1) % count, (current + count - 1) % count, ...all])]
+}

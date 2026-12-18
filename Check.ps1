@@ -22,7 +22,7 @@ try {
         $report = Join-Path $dir 'rust-preview.json'
         if (Test-Path $report) { Remove-Item -LiteralPath $report }
         $process = Start-Process -FilePath "$dir\GTA5RP-Launcher.exe" -WorkingDirectory $dir -ArgumentList '--preview' -WindowStyle Hidden -PassThru
-        if (!$process.WaitForExit(55000)) { throw 'Preview timed out' }
+        if (!$process.WaitForExit(85000)) { throw 'Preview timed out' }
         $result = Get-Content $report -Raw | ConvertFrom-Json
         if ($process.ExitCode -ne 0 -or $result.error) { throw "Preview failed. See $report" }
         foreach ($page in 'home','servers','news','profile','updates','settings') {

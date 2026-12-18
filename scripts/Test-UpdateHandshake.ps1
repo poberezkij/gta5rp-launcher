@@ -16,7 +16,7 @@ try {
     # Release the event before the preview clicks Accept, just as the old process would.
     $ready.Dispose()
 }
-if (!$proc.WaitForExit(55000)) { throw 'Restart preview timed out' }
+if (!$proc.WaitForExit(85000)) { throw 'Restart preview timed out' }
 $result = Get-Content -LiteralPath "$target\rust-preview.json" -Raw | ConvertFrom-Json
 if ($proc.ExitCode -ne 0 -or $result.error -or !$result.updateNotes -or !(Test-Path "$target\rust-legal.png")) {
     throw "Restart failed. See $target\rust-preview.json"

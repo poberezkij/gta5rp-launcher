@@ -11,7 +11,7 @@ import { launchStatus } from './launch.js'
 import { clean, num, stamp } from '../core/format.js'
 import { pages } from '../core/navigation.js'
 import { gameArticles, showUpdates } from '../screens/updates.js'
-import { feedKey, homepage, showNews, sameReader } from '../screens/news.js'
+import { feedKey, rememberStrip, homepage, showNews, sameReader } from '../screens/news.js'
 import { showSettings } from '../screens/settings.js'
 import { showProfile } from '../screens/profile.js'
 
@@ -140,6 +140,7 @@ function render(chromeOnly = false) {
   }
   if (chromeOnly === true) return
   const scroll = content.scrollTop
+  rememberStrip()
   content.onscroll = null
   document
     .querySelector('main')

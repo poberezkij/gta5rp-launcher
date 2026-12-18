@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bannerSlot, swipeStep, recordFailure } from '../ui/domain/feed.js'
+import { bannerSlot, swipeStep, recordFailure, newsMatches, recentNewsIds, bannerOrder } from '../ui/domain/feed.js'
 
 test('Carousel always has both neighbours, including across the loop boundary', () => {
   for (const count of [2, 3, 4]) {
@@ -42,4 +42,19 @@ test('The notification window is bounded and keeps distinct failures separate', 
   assert.equal(recordFailure([item(1)], item(0)).length, 2)
   assert.equal(recordFailure([item(0)], { ...item(1), desc:'Другая ошибка' }).length, 2)
   assert.equal(recordFailure([1,2,3,4,5].map(i => item(i * 60)), item(360)).length, 5)
+})
+
+test('News search ignores order, case, spacing and ё', () => {
+  assert.ok(newsMatches('Чёрная пятница', ' ПЯТ  чер '))
+  assert.ok(!newsMatches('Вайс-Сити', 'Зима'))
+  assert.ok(newsMatches('Вайс-Сити', ''))
+})
+test('Read list stays local, unique and bounded', () => {
+  assert.deepEqual(recentNewsIds(['a', 'b', null], 'b'), ['b', 'a'])
+  assert.equal(recentNewsIds(Array.from({ length: 270 }, (_, i) => String(i)), 'latest').length, 250)
+})
+test('Banner priority starts at current card and neighbours', () => {
+  assert.deepEqual(bannerOrder(4, 3), [3, 0, 2, 1])
+  assert.deepEqual(bannerOrder(1, 0), [0])
+  assert.deepEqual(bannerOrder(2, 1), [1, 0])
 })

@@ -3,8 +3,17 @@ import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { clean, stamp } from '../core/format.js'
 import { bindBanner, bindFreshStrip } from './carousel.js'
-import { cover, showBannerArt, thumbnail, videoPoster } from './newsMedia.js'
+import { cover, showBannerArt, thumbnail, videoPoster, zoomCover } from './newsMedia.js'
 import { navigate } from '../core/navigation.js'
+
+import { storedArray } from '../core/storage.js'
+import { bannerOrder, newsMatches, recentNewsIds } from '../domain/feed.js'
+
+let stripLeft = 0
+export function rememberStrip() {
+  const strip = content.querySelector('.fresh')
+  if (strip) stripLeft = strip.scrollLeft
+}
 
 function feedKey() {
   return JSON.stringify([
@@ -56,7 +65,10 @@ function populateBanner(hero, items) {
 
 export function resumeBanner() {
   if (state.inTray || localStorage.covers === 'false') return
-  for (const art of content.querySelectorAll('.bannerArt[data-pending]')) {
+  const slots = content.querySelectorAll('.bannerArt')
+  for (const index of bannerOrder(slots.length, state.slide)) {
+    const art = slots[index]
+    if (!art?.dataset.pending) continue
     const id = art.dataset.pending
     const item = articles().find(article => article.id === id)
     if (!item) continue
@@ -100,6 +112,7 @@ function homepage() {
   }
   bindFreshStrip(fresh)
   content.append(fresh)
+  fresh.scrollLeft = stripLeft
 }
 function switchSlide(i, step) {
   if (state.inTray || (state.runningEdition && document.hidden)) return
@@ -166,11 +179,24 @@ function fillReader(article) {
     pane.replaceChildren(column)
     pane.scrollTop = 0
   }
+  if (lines?.length || video) {
+    const row = [...content.querySelectorAll('.newsList button')].find(btn => btn.dataset.id === id)
+    if (row && !row.querySelector('.readMark')) {
+      markRead(row)
+      try { localStorage.readArticles = JSON.stringify(recentNewsIds(storedArray('readArticles'), id)) }
+      catch { /* Storage is optional for reading. */ }
+    }
+  }
   const text = column.querySelector('.newsText')
   if (lines || video) column.querySelector(':scope > .waiting')?.remove()
+  if (showCover && !column.querySelector('.zoomCover')) zoomCover(column)
   if (showCover && lines && !video && (article.large || article.image) &&
-      !column.querySelector('img, .newsMovie, iframe'))
-    text.before(cover({ ...article, image: article.large || article.image }))
+      !column.querySelector('.articleCover, .newsMovie, iframe')) {
+    const photo = button('', () => column.querySelector('.zoomCover').click(), 'articleCover')
+    photo.setAttribute('aria-label', 'Открыть изображение')
+    photo.append(cover(article))
+    text.before(photo)
+  }
   if (video && !column.querySelector('.newsMovie, iframe')) {
     const play = button(
       '',
@@ -192,7 +218,7 @@ function fillReader(article) {
     play.setAttribute('aria-label', 'Смотреть видео на YouTube · ' + clean(article.title))
     const caption = node('span')
     caption.append(icon('youtube'))
-    column.querySelector(':scope > img')?.remove()
+    column.querySelector('.articleCover')?.remove()
     if (showCover) play.append(videoPoster(video, article))
     else caption.append('Смотреть видео')
     play.append(caption)
@@ -225,6 +251,14 @@ function fillReader(article) {
   } else for (const line of lines) body.append(node('p', line))
   text.replaceChildren(body)
 }
+function markRead(row) {
+  const mark = icon('check')
+  mark.classList.add('readMark')
+  mark.removeAttribute('aria-hidden')
+  mark.setAttribute('role', 'img')
+  mark.setAttribute('aria-label', 'Прочитано')
+  row.append(mark)
+}
 function showNews() {
   const items = articles()
   content.append(heading('Новости проекта', 'Все новости ↗', () => post('news')))
@@ -242,7 +276,30 @@ function showNews() {
   view.dataset.ids = items.map((a) => a.id).join(',')
   const list = node('div', '', 'newsList')
   const pane = node('article', '', 'newsStory')
-  view.append(list, pane)
+  const index = node('div', '', 'newsIndex')
+  const search = node('label', '', 'newsSearch')
+  const input = node('input')
+  input.type = 'search'
+  input.placeholder = 'Поиск по заголовку'
+  input.setAttribute('aria-label', input.placeholder)
+  search.append(icon('search'), input)
+  const empty = node('span', 'Ничего не найдено', 'emptyNews')
+  empty.hidden = true
+  index.append(search, list, empty)
+  view.append(index, pane)
+  const read = new Set(storedArray('readArticles'))
+  input.oninput = () => {
+    let count = 0
+    for (const [i, row] of [...list.children].entries()) {
+      row.hidden = !newsMatches(items[i].title, input.value)
+      if (!row.hidden) count++
+    }
+    empty.hidden = count > 0
+    list.scrollTop = 0
+  }
+  input.onkeydown = e => {
+    if (e.key === 'Enter') list.querySelector('button:not([hidden])')?.click()
+  }
   content.append(view)
   function select(item) {
     if (view.dataset.selected === item.id) return
@@ -260,6 +317,7 @@ function showNews() {
     text.append(node('b', clean(article.title)), node('small', stamp(article.date)))
     if (localStorage.covers !== 'false') row.append(thumbnail(article))
     row.append(text)
+    if (read.has(article.id)) markRead(row)
     list.append(row)
   }
   select(items.find((a) => a.id === selected) || items[0])
