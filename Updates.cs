@@ -38,9 +38,51 @@ partial class Launcher
         return null;
     }
 
-    async Task Releases() {
+    // Poll only the release redirect. Full metadata is still required for signature verification.
+    static readonly HttpClient releaseProbe = new(new HttpClientHandler { AllowAutoRedirect=false }) {
+        Timeout=TimeSpan.FromSeconds(10)
+    };
+    readonly System.Windows.Forms.Timer releaseTimer = new() { Interval=30_000 };
+    bool probing;
+    long lastReleaseRefresh, retryAfter;
+    Version? pendingTag;
+
+    void InitReleaseMonitor() {
+        releaseTimer.Tick+=async (_,_)=>await ProbeRelease();
+        FormClosed+=(_,_)=>releaseTimer.Dispose();
+    }
+
+    async Task ProbeRelease() {
+        if(probing || checking || installing || !releaseTimer.Enabled)return;
+        probing=true;
+        try {
+            if(Environment.TickCount64-lastReleaseRefresh>=1_800_000) {
+                await Releases(true);
+                return;
+            }
+            using var request=new HttpRequestMessage(HttpMethod.Head,$"https://github.com/{Repo}/releases/latest");
+            request.Headers.UserAgent.ParseAdd($"GTA5RP-Launcher/{Installed}");
+            using var response=await releaseProbe.SendAsync(request);
+            if(IsDisposed || !releaseTimer.Enabled || checking || installing)return;
+            var url=response.Headers.Location?.ToString();
+            const string prefix="https://github.com/"+Repo+"/releases/tag/v";
+            if(response.StatusCode!=System.Net.HttpStatusCode.Found || url==null ||
+               !url.StartsWith(prefix,StringComparison.Ordinal) ||
+               !Version.TryParse(url[prefix.Length..],out var tag) || tag.Build<0 || tag.Revision>=0 ||
+               tag<=(next?.Version??Installed))return;
+            if(tag==pendingTag && Environment.TickCount64<retryAfter)return;
+            pendingTag=tag;
+            retryAfter=Environment.TickCount64+90_000;
+            await Releases(true);
+        } catch(Exception ex) when(ex is HttpRequestException or TaskCanceledException) {
+            // A temporary connection failure must not clear an already verified update.
+        } finally { probing=false; }
+    }
+
+    async Task Releases(bool background=false) {
         if(checking || installing) return;
         checking=true;
+        lastReleaseRefresh=Environment.TickCount64;
         try {
             using var request=new HttpRequestMessage(HttpMethod.Get,$"https://api.github.com/repos/{Repo}/releases?per_page=30");
             request.Headers.UserAgent.ParseAdd($"GTA5RP-Launcher/{Installed}");
@@ -57,12 +99,12 @@ partial class Launcher
                 using var notes=new StreamReader(typeof(Launcher).Assembly.GetManifestResourceStream("release-notes.md")!);
                 history=history.Prepend(new {tag=(string?)("v"+BuildLabel),date=(string?)File.GetLastWriteTimeUtc(Environment.ProcessPath!).ToString("O"),body=notes.ReadToEnd()}).ToArray();
             }
+            if(IsDisposed || background&&!releaseTimer.Enabled)return;
             next=stable.Select(VerifyRelease).Where(p=>p!=null).OrderByDescending(p=>p!.Version).FirstOrDefault();
             bool unsigned=next==null && history.Any(r=>Version.TryParse(r.tag?.TrimStart('v'),out var v)&&v>Installed);
             if(!IsDisposed) Send(new {history,available=next?.Version.ToString(),unsigned});
         } catch {
-            next=null;
-            if(!IsDisposed) Send(new {history=Array.Empty<object>(),available=(string?)null});
+            if(!IsDisposed) Send(new {releaseError=true});
         } finally { checking=false; }
     }
 
@@ -74,7 +116,8 @@ partial class Launcher
     }
 
     async Task Install() {
-        if(installing || checking || next is not Package package) return;
+        if(installing || next is not Package package) return;
+        if(checking){ Send(new {installError="Идёт проверка обновлений. Повторите через несколько секунд."}); return; }
         installing=true;
         var target=Environment.ProcessPath!;
         var temp=target+"."+Guid.NewGuid().ToString("N")+".download";

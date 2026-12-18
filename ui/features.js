@@ -42,7 +42,12 @@ function segments(values,active,select){
  for(const [id,label] of Object.entries(values))group.append(button(label,()=>select(id),id===active?'chosen':''))
  return group
 }
-let checkingRelease=false
+let checkingRelease=false,releaseFailed=false
+function syncReleaseMonitor(){
+ const enabled=localStorage.check!=='false'
+ post(enabled?'watchReleases':'stopReleases')
+ if(enabled)checkUpdates()
+}
 function checkUpdates(manual=false){
  if(progress!==null||checkingRelease)return
  requested=manual
@@ -58,13 +63,14 @@ function updateBar(){
  btn.textContent=progress===null?(available?'Обновить до '+available:''):progress<100?'Загрузка  '+progress+'%':'Перезапуск…'
  if(btn.hidden)return
  btn.prepend(icon('download'))
- btn.onclick=()=>popup('Обновить до '+available+'?',[
+ const offered=available
+ btn.onclick=()=>popup('Обновить до '+offered+'?',[
   node('p','Лаунчер загрузит подписанную версию с GitHub и перезапустится. Игра останется открытой.'),
-  button('Обновить и перезапустить',()=>{dialog.close();post('install')}),
+  button('Обновить и перезапустить',()=>{dialog.close();if(offered===available)post('install');else toast('Список обновлений изменился. Выберите версию заново.')}),
   button('Позже',()=>dialog.close())])
 }
 function updateNote(){
- return progress!==null?'Обновление…':checkingRelease?'Проверяем GitHub…':!historyData?'Проверка ещё не выполнялась':!historyData.length?'GitHub недоступен':unsigned?'Новый выпуск без проверенной подписи':available?'Доступна версия '+available:'Установлена актуальная версия'
+ return progress!==null?'Обновление…':checkingRelease?'Проверяем GitHub…':releaseFailed?'Не удалось проверить GitHub':!historyData?'Проверка ещё не выполнялась':!historyData.length?'GitHub недоступен':unsigned?'Новый выпуск без проверенной подписи':available?'Доступна версия '+available:'Установлена актуальная версия'
 }
 function changes(body){
  const groups={},intro=[]
@@ -196,7 +202,7 @@ function showSettings(){
  }
  function togglePref(name,def=false){
   const sw=node('input');sw.type='checkbox';sw.checked=(localStorage[name]??String(def))==='true'
-  sw.onchange=()=>{localStorage[name]=sw.checked;if(name==='check'&&sw.checked)checkUpdates();appearance();noticeCount();refreshPing();launchStatus()}
+  sw.onchange=()=>{localStorage[name]=sw.checked;if(name==='check')syncReleaseMonitor();appearance();noticeCount();refreshPing();launchStatus()}
   return sw
  }
  const gameRows=group('Игра','gamepad-2')
@@ -221,7 +227,7 @@ function showSettings(){
  launcher('GTA5RP Profit',desktop.profit||'Выберите GTA5RP Profit.exe',button('Изменить',()=>post('pickProfit')))
  if(desktop.profit)launcher('Открыть Profit','Запустить выбранное приложение',button('Открыть',()=>post('profit')))
  launcher('Сворачивать после запуска','При обнаружении запущенной GTA V',togglePref('minimize'))
- launcher('Проверять обновления','При запуске и каждые 30 минут. Установка по кнопке.',togglePref('check',true))
+ launcher('Проверять обновления','При запуске и каждые 30 секунд. Установка по кнопке.',togglePref('check',true))
  launcher('Версия '+version,updateNote(),button(available?'Обновить':'Проверить',()=>available?$('updateNow').click():checkUpdates(true)))
  gameRows('Пинг сервера','Время ответа по ICMP, если хост отвечает. В игре задержка может отличаться.',togglePref('ping'))
  const look=group('Оформление','paintbrush')

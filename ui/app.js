@@ -65,7 +65,7 @@ function navigate(value){
  const previous=$(page).getBoundingClientRect()
  query=''
  page=value
- if(page==='updates'&&!historyData)checkUpdates()
+ if(page==='updates'&&(!historyData||releaseFailed))checkUpdates()
  if(page==='settings')post('system')
  choosing=value==='servers'
  filter=''
@@ -282,7 +282,17 @@ chrome.webview.addEventListener('message',({data:d})=>{
  }
  if('progress' in d){progress=d.progress;updateBar();return}
  if(d.installError){progress=null;updateBar();failure(d.installError);return}
+ if(d.releaseError){
+  checkingRelease=false
+  releaseFailed=true
+  if(!historyData)historyData=[]
+  if(requested)toast('Не удалось проверить обновления на GitHub')
+  requested=false
+  if(page==='settings'||page==='updates'&&tab==='launcher')render()
+  return
+ }
  if('history' in d){
+  releaseFailed=false
   checkingRelease=false
   historyData=d.history;available=d.available;unsigned=d.unsigned
   updateBar();noticeCount()
@@ -318,8 +328,7 @@ chrome.webview.addEventListener('message',({data:d})=>{
  }
  render()
 })
-initDesktop();appearance();opening();updateBar();render();post('ready');if(localStorage.check!=='false')checkUpdates()
-setInterval(()=>{if(localStorage.check!=='false'&&!available)checkUpdates()},1800000)
+initDesktop();appearance();opening();updateBar();render();post('ready');syncReleaseMonitor()
 setInterval(()=>post('refresh'),120000)
 
 const brand=$('brand')

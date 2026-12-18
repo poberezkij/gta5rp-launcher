@@ -45,6 +45,7 @@ partial class Launcher : Form
         ClientSize = full ? area.Size : new Size(Math.Min(area.Width, 1320 * DeviceDpi / 96), Math.Min(area.Height, 820 * DeviceDpi / 96));
         Controls.Add(view);
         InitDesktop();
+        InitReleaseMonitor();
         FormClosing += (_, e) => { if(installing) e.Cancel=true; };
         MaximizedBounds = area;
         Shown += async (_,_) => {
@@ -132,6 +133,8 @@ partial class Launcher : Form
             case "projects": await ProjectHistory(); break;
             case "game": GameState(); break;
             case "pickRage": PickRage(); break;
+            case "watchReleases": releaseTimer.Start(); break;
+            case "stopReleases": releaseTimer.Stop(); break;
             case "history": await Releases(); break;
             case "refresh": await RefreshPortal(); break;
             case "choose":

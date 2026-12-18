@@ -98,7 +98,7 @@ function resetPreferences(){
    for(const k of settingKeys)localStorage.removeItem(k)
    if(desktop.startup)post('autoOff')
    document.body.style.removeProperty('--accent')
-   query='';dialog.close();appearance();render()
+   query='';dialog.close();appearance();syncReleaseMonitor();render()
   }),button('Отмена',()=>dialog.close())])
 }
 function searchSettings(nav,links,panels){
