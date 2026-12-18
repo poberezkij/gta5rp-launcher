@@ -72,8 +72,12 @@ function Assert-ReleaseAsset($Release,[string]$Name) {
     $assets = @($Release.assets | Where-Object name -CEQ $Name)
     $local = Get-Item -LiteralPath "$dir/$Name"
     $sha = (Get-FileHash -LiteralPath $local.FullName).Hash.ToLowerInvariant()
+    $prefix = "https://github.com/$repo/releases/download/"
+    $url = $assets[0].browser_download_url
+    # GitHub gives drafts temporary URLs until the release becomes public.
+    $draftUrl = $Release.draft -and $url -cmatch ('^' + [regex]::Escape($prefix) + 'untagged-[a-f0-9]+/' + [regex]::Escape($Name) + '$')
     if ($assets.Count -ne 1 -or $assets[0].state -cne 'uploaded' -or $assets[0].size -ne $local.Length -or
-        $assets[0].digest -cne "sha256:$sha" -or $assets[0].browser_download_url -cne "https://github.com/$repo/releases/download/$Tag/$Name") {
+        $assets[0].digest -cne "sha256:$sha" -or (!$draftUrl -and $url -cne "$prefix$Tag/$Name")) {
         throw "GitHub asset verification failed for $Name"
     }
     Write-Host "$Name verified $sha"
