@@ -21,9 +21,15 @@ function popup(title,items){
  dialog.showModal()
 }
 $('dismiss').onclick=()=>dialog.close()
+const socialIcons=new Map()
 $('community').onclick=()=>popup('Сообщество',[
  ['Форум','forum'],['Вики','wiki'],['Discord','discord'],['Telegram','telegram'],['ВКонтакте','vk'],['YouTube','youtube']
-].map(([label,key])=>button(label+' ↗',()=>post(key))))
+].map(([label,key])=>{
+ const row=button('',()=>post(key),'communityLink')
+ const fallback={forum:'messages-square',wiki:'globe',discord:'users',telegram:'send',vk:'users',youtube:'play'}
+ row.append(socialIcons.get(key)?.cloneNode(true)||icon(fallback[key]),node('span',label),icon('external-link'))
+ return row
+}))
 function settings(){if(mini)post('full');navigate('settings')}
 let games=[]
 function selectedGame(){
@@ -59,7 +65,7 @@ function navigate(value){
  const previous=$(page).getBoundingClientRect()
  query=''
  page=value
- if(page==='updates'&&!historyData)post('history')
+ if(page==='updates'&&!historyData)checkUpdates()
  if(page==='settings')post('system')
  choosing=value==='servers'
  filter=''
@@ -90,7 +96,7 @@ function starFor(item){
  },active?'star marked':'star')
  star.append(icon('star'))
  star.setAttribute('aria-pressed',String(active))
- star.title=active?'Убрать из избранного':'В избранное'
+ star.setAttribute('aria-label',active?'Убрать из избранного':'В избранное')
  return star
 }
 function track(item){
@@ -264,7 +270,12 @@ chrome.webview.addEventListener('message',({data:d})=>{
   return
  }
  if('system' in d){system=d.system;if(page==='settings')render();return}
- if('project' in d){project=d.project;render();return}
+ if('project' in d){
+  project=d.project
+  if(page==='home'||page==='news'||page==='updates'&&tab==='game'&&!patches?.length)render()
+  else noticeCount()
+  return
+ }
  if('articleId' in d){
   excerpts[d.articleId]=d.lines
   const p=$('excerpt'+d.articleId)
@@ -274,10 +285,11 @@ chrome.webview.addEventListener('message',({data:d})=>{
  if('progress' in d){progress=d.progress;updateBar();return}
  if(d.installError){progress=null;updateBar();failure(d.installError);return}
  if('history' in d){
+  checkingRelease=false
   historyData=d.history;available=d.available;unsigned=d.unsigned
   updateBar();noticeCount()
   if(requested){requested=false;toast(updateNote())}
-  if(['settings','updates'].includes(page))render()
+  if(page==='settings'||page==='updates'&&tab==='launcher')render()
   return
  }
  if('edition' in d)edition=d.edition
@@ -287,7 +299,7 @@ chrome.webview.addEventListener('message',({data:d})=>{
   recordSession(d.game)
   if(d.pending){
    const target=list.find(i=>i.name===d.pending)
-   if(target)localStorage.lastServer=target.id
+   if(target&&localStorage.lastServer!==target.id)localStorage.lastServer=target.id
   }
   if(d.game)retry=false
   if(d.timedOut){retry=true;failure('GTA V пока не обнаружена. Проверьте окно RAGE MP.')}
@@ -308,7 +320,9 @@ chrome.webview.addEventListener('message',({data:d})=>{
  }
  render()
 })
-initDesktop();appearance();opening();updateBar();render();post('ready');if(localStorage.check!=='false')post('history');setInterval(()=>post('refresh'),120000)
+initDesktop();appearance();opening();updateBar();render();post('ready');if(localStorage.check!=='false')checkUpdates()
+setInterval(()=>{if(localStorage.check!=='false'&&!available)checkUpdates()},1800000)
+setInterval(()=>post('refresh'),120000)
 
 const brand=$('brand')
 brand.decode().then(()=>{
@@ -326,9 +340,9 @@ async function loadIcons(){
   el.innerHTML='<svg><use href="sprite.svg#'+name+'"/></svg>'
   return el
  }
- for(const [key,name] of [['discord','social-discord'],['telegram','social-tg']]){
+ for(const [key,name] of [['discord','social-discord'],['telegram','social-tg'],['vk','social-vk'],['youtube','social-yt']]){
   const el=icon(name)
-  if(el)document.querySelector('[data-go='+key+']').prepend(el)
+  if(el){socialIcons.set(key,el);document.querySelector('[data-go='+key+']')?.prepend(el)}
  }
 }
 loadIcons().catch(()=>{})

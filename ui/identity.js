@@ -7,7 +7,7 @@ function icon(name){
 function readyIcons(){
  const names={home:'house',news:'newspaper',changes:'scroll-text',person:'user',gear:'settings',chat:'users',server:'server',refresh:'refresh-cw'}
  for(const el of document.querySelectorAll('[data-icon]'))el.replaceWith(icon(names[el.dataset.icon]||el.dataset.icon))
- for(const el of document.querySelectorAll('.links button'))el.append(icon(el.id==='profit'?'coins':'external-link'))
+ for(const el of document.querySelectorAll('.links button'))el.append(icon('external-link'))
  for(const [name,id] of [['min','minus'],['max','square'],['close','x']])
   document.querySelector('[data-go='+name+']').replaceChildren(icon(id))
  $('dismiss').replaceChildren(icon('x'))
@@ -58,7 +58,7 @@ function noticeCount(){
  for(const entry of entries){
   const row=button('',()=>{mark([entry]);$('notices').click();entry.open()},'notice '+(read.has(entry.id)?'':'unread'))
   const text=node('div'), label=node('b',entry.title)
-  label.title=entry.title
+  label.dataset.tip=entry.title
   text.append(label)
   if(entry.desc)text.append(node('small',entry.desc))
   const time=node('small','')

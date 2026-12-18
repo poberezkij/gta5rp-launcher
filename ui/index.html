@@ -14,7 +14,6 @@
     <button id="profile"><i data-icon="person"></i>Профиль</button>
   </nav>
   <div class="links">
-    <button id="profit">GTA5RP Profit</button>
     <button data-go="forum">Форум</button>
     <button data-go="donate">Пополнение</button>
     <button data-go="music">Бумбокс</button>
@@ -26,17 +25,17 @@
 <header>
   <span class="caption">GTA5RP Launcher <small>Неофициальный</small></span>
   <span id="status">Получаем данные…</span>
-  <button id="updateNow" hidden></button><button id="notices" title="Уведомления"><i data-icon="bell"></i><b id="badge"></b></button>
-  <button id="compact" title="Компактный режим"><i data-icon="panel-top"></i></button>
-  <button id="hideTray" title="Скрыть в трей"><i data-icon="arrow-down-to-line"></i></button>
-  <button data-go="min" title="Свернуть">─</button>
-  <button data-go="max" title="Размер окна">□</button>
-  <button data-go="close" title="Закрыть">✕</button>
+  <button id="updateNow" hidden></button><button id="notices" aria-label="Уведомления"><i data-icon="bell"></i><b id="badge"></b></button>
+  <button id="compact" aria-label="Компактный режим"><i data-icon="panel-top"></i></button>
+  <button id="hideTray" aria-label="Скрыть в трей"><i data-icon="arrow-down-to-line"></i></button>
+  <button data-go="min" aria-label="Свернуть">─</button>
+  <button data-go="max" aria-label="Размер окна">□</button>
+  <button data-go="close" aria-label="Закрыть">✕</button>
 </header>
 <main>
   <section id="content"></section>
   <section class="summary">
-    <div class="line"><h2>Серверы</h2><button id="refresh" title="Обновить список"><i data-icon="refresh"></i></button></div>
+    <div class="line"><h2>Серверы</h2><button id="refresh" aria-label="Обновить список"><i data-icon="refresh"></i></button></div>
     <div id="short"></div>
   </section>
   <button id="latest"></button><div class="social"><button data-go="discord">Discord ↗</button><button data-go="telegram">Telegram ↗</button></div>
@@ -48,7 +47,7 @@
   <div id="editions"></div>
   <button id="play">ИГРАТЬ</button>
 </footer>
-<dialog><div class="line"><h2 id="title"></h2><button id="dismiss">✕</button></div><div id="body"></div></dialog>
+<dialog><div class="line"><h2 id="title"></h2><button id="dismiss" aria-label="Закрыть окно">✕</button></div><div id="body"></div></dialog>
 <output hidden></output>
 <script src="icons.js"></script><script src="identity.js"></script><script src="features.js"></script><script src="desktop.js"></script><script src="app.js"></script>
 </html>

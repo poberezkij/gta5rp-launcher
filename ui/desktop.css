@@ -39,7 +39,21 @@ body.light{color-scheme:light;--surface:#fff;--line:#17192218;--border:#dadddf;-
 .light :is(aside button,header button,.caption,.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.row,.notice,.themes button,dialog,output,#latest,#select,#mode){color:#292d36}
 .light :is(small,#status,.quick span,.notice p,.changes p,.topic p){color:var(--hint)}
 .light :is(.headline,.headline button,.headline small,#intro){color:white}
-.light #brand{background:#19191c;border-radius:10px;padding:8px}
+.light #brand{content:url(logo-light.svg)}
+.light #fallback{color:#20232b}
+.light .themes label{background:#eff0f4;color:#292d36}
+body header button:not(#updateNow):is(:hover,:active,[aria-expanded=true]),body #notices[aria-expanded=true],body .miniTop button:hover{background:transparent;box-shadow:none;color:var(--accent)}
+body header button[data-go=close]:hover{color:#ef5959}
+header button:not(#updateNow) svg,.miniTop button svg{transition:transform .18s}
+header button:not(#updateNow):hover svg,.miniTop button:hover svg{transform:scale(1.13)}
+.hintBubble{position:fixed;pointer-events:none;z-index:1000;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;box-shadow:0 6px 22px #0003;padding:8px 12px;max-width:min(280px,88vw);font:500 12px/1.45 Inter,sans-serif;animation:reveal .16s ease-out}
+.light #body button{background:#20232b08;color:#22252a}
+.light #body button:hover{background:#20232b12}
+#body .communityLink{gap:13px;border-radius:10px;min-height:46px}
+.communityLink span{flex:1}
+.communityLink i:first-child svg{width:19px;height:19px}
+.communityLink i:last-child svg{width:14px;height:14px;color:var(--hint)}
+.communityLink:hover i:first-child{color:var(--accent)}
 .light :is(.segments,.pref>button,.changes>div,.topic,.track,.themes button,input:not([type=checkbox])){background:#eff0f4}
 .light :is(.segments button.chosen,.subnav button.chosen){background:white;color:#19191c;box-shadow:0 1px 5px #1112}
 .light :is(aside button.active,.quick.selected,.subnav button.chosen){background:var(--soft);color:#17181b}
@@ -74,3 +88,6 @@ details[open] .previewPatch{display:none}
 .topicGrid.single{display:block}
 .light .topic>b,.light #content .topic p{color:#222834}
 .light .topic mark{color:#995000}
+#dismiss{width:32px;height:32px;padding:0;border-radius:50%}
+#dismiss:hover,.light #dismiss:hover{color:#ef5959;background:transparent}
+#dismiss:focus-visible{outline-offset:0;outline-width:1px}

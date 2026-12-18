@@ -47,6 +47,12 @@ internal static class ClientTheme
         {
             return new();
         }
+        if (assets.TryGetValue("logo.svg", out var logo))
+        {
+            var svg = System.Text.Encoding.UTF8.GetString(logo);
+            assets["logo-light.svg"] = System.Text.Encoding.UTF8.GetBytes(
+                svg.Replace("#ECEDF0", "#20232B", StringComparison.OrdinalIgnoreCase));
+        }
         return assets;
     }
 }

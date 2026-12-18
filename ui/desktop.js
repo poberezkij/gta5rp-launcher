@@ -4,13 +4,21 @@ const settingKeys=['motion','minimize','check','intro','covers','tint','accent',
 function storedArray(key){
  try{const items=JSON.parse(localStorage[key]||'[]');return Array.isArray(items)?items:[]}catch{return []}
 }
+let lastSave=0
 function recordSession(playing,now=Date.now()){
+ if(liveSession&&(!playing||liveSession.edition!==playing||now-lastTick>15000||now<lastTick))saveSession()
  if(!playing){lastTick=0;liveSession=null;return}
  if(!liveSession||liveSession.edition!==playing||now-lastTick>15000||now<lastTick){
+  lastSave=0
   liveSession={start:now,end:now,edition:playing}
  }
  lastTick=now
  liveSession.end=now
+ if(now-lastSave>=30000)saveSession()
+}
+function saveSession(){
+ if(!liveSession||lastSave===liveSession.end)return
+ const now=lastSave=liveSession.end
  const history=storedArray(sessionKey).filter(s=>s.end>now-100*86400000&&s.start!==liveSession.start)
  history.unshift(liveSession)
  localStorage[sessionKey]=JSON.stringify(history.slice(0,2000))
@@ -31,6 +39,7 @@ function duration(ms){
  return (minutes>=60?Math.floor(minutes/60)+' ч ':'')+minutes%60+' мин'
 }
 function sessionPanel(){
+ saveSession()
  const panel=node('div','','sessions')
  panel.append(node('h3','Время в GTA V'))
  const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate())
@@ -79,7 +88,7 @@ function miniView(){
  const controls=node('div','','miniTop')
  controls.append(node('b','GTA5RP'),node('small',game?'В игре · '+game:pending?'Запуск…':'Быстрый вход'))
  for(const [title,glyph,action] of [['Полное окно','panel-top','full'],['Свернуть','minus','min'],['Закрыть','x','close']]){
-  const el=button('',()=>post(action));el.append(icon(glyph));el.title=title;controls.append(el)
+  const el=button('',()=>post(action));el.append(icon(glyph));el.setAttribute('aria-label',title);controls.append(el)
  }
  const picker=node('select')
  picker.setAttribute('aria-label','Сервер')
@@ -156,20 +165,49 @@ function animatePage(){
  if(document.body.classList.contains('still'))return
  content.animate([{opacity:.4,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:210,easing:'ease-out'})
 }
+function initTips(){
+ const tip=node('div','','hintBubble')
+ tip.hidden=true
+ tip.setAttribute('aria-hidden','true')
+ document.body.append(tip)
+ let target=null,delay
+ function hide(){clearTimeout(delay);tip.hidden=true;target=null}
+ function show(el){
+  if(el===target)return
+  hide()
+  if(!el||dialog.open)return
+  target=el
+  delay=setTimeout(()=>{
+   if(!el.isConnected||dialog.open)return hide()
+   tip.textContent=el.dataset.tip||el.getAttribute('aria-label')
+   tip.hidden=false
+   const rect=el.getBoundingClientRect()
+   tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+(rect.width-tip.offsetWidth)/2))+'px'
+   tip.style.top=(rect.bottom+tip.offsetHeight+12<innerHeight?rect.bottom+7:rect.top-tip.offsetHeight-7)+'px'
+  },420)
+ }
+ const selector='button[aria-label],[data-tip]'
+ document.addEventListener('pointerover',e=>show(e.target.closest(selector)))
+ document.addEventListener('pointerout',e=>{if(target&&!target.contains(e.relatedTarget))hide()})
+ document.addEventListener('focusin',e=>show(e.target.matches(':focus-visible')?e.target.closest(selector):null))
+ document.addEventListener('focusout',hide)
+ for(const event of ['pointerdown','keydown','blur','resize','scroll'])window.addEventListener(event,hide,true)
+}
 function initDesktop(){
+ window.addEventListener('pagehide',saveSession)
  $('compact').onclick=()=>post('mini')
  $('hideTray').onclick=()=>post('tray')
  matchMedia('(prefers-color-scheme:light)').addEventListener('change',configureExtras)
- $('profit').onclick=()=>post('profit')
- $('status').title='Общий онлайн GTA5RP'
- $('mode').title='Настройки запуска. ICMP показывает время ответа хоста, если оно доступно.'
+ initTips()
+ $('status').dataset.tip='Общий онлайн GTA5RP'
+ $('mode').dataset.tip='Настройки запуска. ICMP показывает время ответа хоста, если оно доступно.'
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mini&&!dialog.open)post('full')})
  setInterval(()=>{
   if(document.hidden||mini||page!=='home'||dialog.open||localStorage.rotate==='false'||document.body.classList.contains('still'))return
   const hero=content.querySelector('.headline')
   if(!hero||hero.matches(':hover,:focus-within'))return
   const n=hero.querySelectorAll('.dots button').length
-  if(n>1){slide=(slide+1)%n;render()}
+  if(n>1){slide=(slide+1)%n;content.replaceChildren();homepage()}
  },11000)
  setInterval(()=>{if(!document.hidden)refreshPing()},30000)
  setInterval(()=>{if(page==='profile'&&!document.hidden)render()},30000)

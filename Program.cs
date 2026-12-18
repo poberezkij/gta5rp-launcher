@@ -259,11 +259,30 @@ partial class Launcher : Form
                     })()
                     """);
                 File.WriteAllText("search-test.txt",searchTest);
-                await view.CoreWebView2.ExecuteScriptAsync("navigate('home');document.body.classList.add('light')");
+                await view.CoreWebView2.ExecuteScriptAsync("navigate('home');document.body.classList.add('light');$('hideTray').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}))");
                 await Task.Delay(600);
                 using(var light=File.Create("light.png"))
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,light);
-                await view.CoreWebView2.ExecuteScriptAsync("document.body.classList.remove('light')");
+                var headerTest=await view.CoreWebView2.ExecuteScriptAsync("""
+                    (()=>{
+                        const old=available, btn=$('updateNow');
+                        const tooltip=!document.querySelector('.hintBubble').hidden;
+                        available=null;updateBar();
+                        const hidden=btn.hidden;
+                        available='1.2.3';updateBar();
+                        const shown=!btn.hidden && btn.textContent.includes('1.2.3');
+                        available=old;updateBar();
+                        $('hideTray').dispatchEvent(new PointerEvent('pointerout',{bubbles:true}));
+                        document.body.classList.remove('light');
+                        $('community').click();
+                        return {tooltip,hidden,shown,icons:document.querySelectorAll('.communityLink i:first-child svg').length};
+                    })()
+                    """);
+                File.WriteAllText("header-test.json",headerTest);
+                await Task.Delay(500);
+                using(var community=File.Create("community.png"))
+                    await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,community);
+                await view.CoreWebView2.ExecuteScriptAsync("dialog.close()");
                 Compact(true);
                 await Task.Delay(600);
                 using(var small=File.Create("compact.png"))
