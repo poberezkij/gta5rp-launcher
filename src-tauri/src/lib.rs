@@ -122,16 +122,30 @@ fn start(w: &Window) -> Result<()> {
         let window = w.clone();
         thread::spawn(move || {
             let mut previous = None;
+            let mut paused = false;
             loop {
                 let s = window.state::<State>();
                 let quiet = s.hidden.load(Ordering::Acquire) && s.pending.lock().unwrap().is_none();
                 thread::sleep(Duration::from_millis(if quiet { 10000 } else { 2500 }));
                 if let Ok(status) = game::game_status(&window.state::<State>()) {
+                    let idle = s.hidden.load(Ordering::Acquire)
+                        && status["game"] == ""
+                        && status["pending"].is_null()
+                        && !status["rageRunning"].as_bool().unwrap_or_default()
+                        && !s.installing.load(Ordering::Acquire);
+                    if paused && !idle {
+                        suspend(&window, false);
+                        paused = false;
+                    }
                     if status["game"].as_str().is_some_and(|v| !v.is_empty())
                         || previous.as_ref() != Some(&status)
                     {
                         send(&window, status.clone());
                         previous = Some(status);
+                    }
+                    if idle && !paused {
+                        suspend(&window, true);
+                        paused = true;
                     }
                 }
             }
@@ -150,6 +164,26 @@ fn start(w: &Window) -> Result<()> {
     }
     Ok(())
 }
+fn suspend(w: &Window, pause: bool) {
+    use webview2_com::{
+        Microsoft::Web::WebView2::Win32::ICoreWebView2_3, TrySuspendCompletedHandler,
+    };
+    use windows_core::Interface;
+    let _ = w.with_webview(move |web| unsafe {
+        if let Ok(view) = web
+            .controller()
+            .CoreWebView2()
+            .and_then(|v| v.cast::<ICoreWebView2_3>())
+        {
+            if pause {
+                let handler = TrySuspendCompletedHandler::create(Box::new(|hr, _| hr));
+                let _ = view.TrySuspend(&handler);
+            } else {
+                let _ = view.Resume();
+            }
+        }
+    });
+}
 fn hide(w: &Window) -> Result<()> {
     if !w.state::<State>().installing.load(Ordering::Acquire) {
         w.app_handle()
@@ -165,6 +199,7 @@ fn hide(w: &Window) -> Result<()> {
 fn restore(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         w.state::<State>().hidden.store(false, Ordering::Release);
+        suspend(&w, false);
         send(&w, json!({"inTray":false}));
         let _ = w.show();
         let _ = w.unminimize();
@@ -267,12 +302,13 @@ fn run() {
                 .background_color(tauri::window::Color(16, 16, 18, 255))
                 .data_directory(migration::profile()?)
                 .initialization_script(format!(
-                    "window.orbitPreview={};window.previewStarted={};",
+                    "window.orbitPreview={};window.previewStarted={};window.soak={};",
                     preview(),
                     std::env::var("GTA5RP_PREVIEW_START")
                         .unwrap_or_default()
                         .parse::<u64>()
-                        .unwrap_or_default()
+                        .unwrap_or_default(),
+                    preview() && std::env::args().any(|a| a == "--soak")
                 ))
                 .on_navigation(|url| {
                     url.port().is_none()

@@ -19,7 +19,13 @@ export async function start() {
   if (localStorage.lastServer) localStorage.server = localStorage.lastServer
   state.favorites = new Set(storedArray('favorites'))
   readyIcons()
-  document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => post(b.dataset.go)))
+  document
+    .querySelectorAll('[data-go]')
+    .forEach(
+      (b) =>
+        (b.onclick = () =>
+          post(b.dataset.go === 'close' && localStorage.onClose === 'tray' ? 'tray' : b.dataset.go)),
+    )
   $('dismiss').onclick = () => dialog.close()
   bindCommunity()
   bindLaunch()

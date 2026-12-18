@@ -7,6 +7,7 @@ import { navigate } from '../core/navigation.js'
 function cover(article) {
   const img = node('img')
   img.alt = ''
+  img.decoding = 'async'
   img.referrerPolicy = 'no-referrer'
   img.onerror = () => img.remove()
   loadPicture(img, article.image)
@@ -25,6 +26,7 @@ function homepage() {
   content.append(hero)
   if (!items.length) {
     if (!state.offline) hero.classList.add('waiting')
+    if (state.offline) hero.classList.add('offlineHero')
     hero.append(
       node('h2', state.offline ? 'Не удалось получить новости' : 'Загружаем новости…'),
       button('Обновить', () => post('refresh')),
@@ -252,7 +254,11 @@ function showNews() {
     row.dataset.id = article.id
     const text = node('div')
     text.append(node('b', clean(article.title)), node('small', stamp(article.date)))
-    if (localStorage.covers !== 'false') row.append(cover(article))
+    if (localStorage.covers !== 'false') {
+      const img = cover(article)
+      img.loading = 'lazy'
+      row.append(img)
+    }
     row.append(text)
     list.append(row)
   }

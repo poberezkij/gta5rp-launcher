@@ -31,6 +31,11 @@ pub fn text(url: &str) -> Result<String> {
 fn put(path: &Path, bytes: &[u8]) -> Result<()> {
     let _guard = WRITER.lock().unwrap();
     fs::create_dir_all(root())?;
+    if fs::metadata(path).is_ok_and(|m| m.len() == bytes.len() as u64)
+        && fs::read(path).is_ok_and(|v| v == bytes)
+    {
+        return Ok(());
+    }
     let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
     let result = fs::write(&tmp, bytes).and_then(|_| fs::rename(&tmp, path));
     if result.is_err() {
@@ -201,6 +206,36 @@ pub fn cover(query: &str) -> tauri::http::Response<Vec<u8>> {
             .unwrap()
     })
 }
+pub fn manage(clear: bool) -> Result<u64> {
+    let _guard = WRITER.lock().unwrap();
+    let mut size = 0;
+    if !root().exists() {
+        return Ok(0);
+    }
+    ensure!(!root().symlink_metadata()?.file_type().is_symlink());
+    for file in fs::read_dir(root())? {
+        let file = file?;
+        if !file.file_type()?.is_file() {
+            continue;
+        }
+        let path = file.path();
+        let name = file.file_name();
+        let name = name.to_string_lossy();
+        if matches!(name.as_ref(), "patches.json" | "project.json")
+            || name
+                .strip_suffix(".img")
+                .is_some_and(|id| id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit()))
+        {
+            if clear {
+                fs::remove_file(path)?
+            } else {
+                size += file.metadata()?.len()
+            }
+        }
+    }
+    Ok(size)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

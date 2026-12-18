@@ -67,6 +67,14 @@ function receive(d) {
     else launchStatus()
     return
   }
+  if ('cacheBytes' in d) {
+    state.cacheBytes = d.cacheBytes
+    if (!d.system) {
+      toast('Кэш очищен')
+      if (state.page === 'settings') render()
+      return
+    }
+  }
   if ('system' in d) {
     state.hardware = d.system
     state.games = state.hardware.games

@@ -42,6 +42,7 @@ function navigate(value) {
 }
 let sidebarKey
 function render(chromeOnly = false) {
+  CSS.highlights?.delete('match')
   const restoreFocus = document.activeElement.matches('.subnav input')
   const cursor = restoreFocus ? document.activeElement.selectionStart : 0
   noticeCount()
@@ -122,6 +123,7 @@ function render(chromeOnly = false) {
   }
   if (state.page === 'home' && content.querySelector('.headline')?.dataset.feed === feedKey()) return
   if (state.page === 'news' && sameReader()) return
+  content.onscroll = null
   content.replaceChildren()
   if (state.page === 'settings') {
     showSettings()

@@ -25,3 +25,14 @@ body #updateNow.downloading{position:relative;overflow:hidden;opacity:1;min-widt
 .heat span{height:clamp(10px,1.1vw,17px);border-radius:min(3px,var(--radius));background:color-mix(in srgb,var(--accent) var(--strength,0%),var(--tile))}
 .heat span:hover{outline:1px solid var(--hint);outline-offset:1px}
 .sessionLine{grid-template-columns:1fr 1.4fr 1.65fr 1fr}
+
+
+::highlight(match){background:var(--accent);color:#111}
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--hint) 45%,transparent) transparent}
+body dialog textarea{width:100%;min-height:94px;padding:12px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);resize:vertical}
+input[type=range]::-webkit-slider-thumb{transition:scale var(--quick) var(--ease)}
+input[type=range]:active::-webkit-slider-thumb{scale:1.25}
+body .offlineHero{background:var(--surface);color:var(--text);gap:12px;justify-content:center;align-items:center}
+.offlineHero:after{display:none}
+body .offlineHero button{padding:10px 18px;background:var(--accent);color:#141414}
+@media(max-width:1080px){.panels .pref{flex-wrap:wrap;gap:10px}.pref>div:first-child{min-width:0;flex:1 1 180px}.pref small{overflow-wrap:anywhere}.themeTop,.themeActions{flex-wrap:wrap}.profileStats b{font-size:19px}}

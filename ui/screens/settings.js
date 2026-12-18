@@ -1,3 +1,4 @@
+import { decode } from '../domain/themes.js'
 import { $, button, content, dialog, icon, node, popup, segments, toast } from '../core/dom.js'
 import { diagnostics, showJournal } from './diagnostics.js'
 import { appearance, themePanel, clearThemeHistory } from './appearance.js'
@@ -117,6 +118,53 @@ function showSettings() {
     'Открывать в трее при входе в систему',
     customSwitch(!!state.desktop.startup, (on) => post(on ? 'autoOn' : 'autoOff')),
   )
+  launcher(
+    'При закрытии окна',
+    'Действие кнопки ×',
+    options('onClose', { exit: 'Выйти', tray: 'В трей' }, 'exit'),
+  )
+  launcher(
+    'Кэш новостей',
+    state.cacheBytes == null
+      ? 'Обложки и публикации'
+      : (state.cacheBytes / 1048576).toFixed(1) + ' МБ на диске',
+    button('Очистить', () =>
+      popup('Очистить кэш?', [
+        node('p', 'Для повторной загрузки новостей понадобится интернет.'),
+        button('Отмена', () => dialog.close()),
+        button('Очистить', () => {
+          dialog.close()
+          post('clearCache')
+        }),
+      ]),
+    ),
+  )
+  launcher(
+    'Перенос настроек',
+    'Оформление, игра и интерфейс. Пути и автозапуск остаются на этом ПК.',
+    button('Обмен', transfer),
+  )
+  launcher(
+    'Сводка диагностики',
+    'Без путей, имён и истории игры',
+    button('Скопировать', () =>
+      copy(
+        JSON.stringify(
+          {
+            version: state.version,
+            editions: state.games.map((g) => g.edition),
+            rage: !!state.rage,
+            official: !!state.official,
+            offline: state.offline,
+            cacheBytes: state.cacheBytes,
+            updateFailed: !!state.releaseFailed,
+          },
+          null,
+          2,
+        ),
+      ),
+    ),
+  )
   launcher('Скрывать в трей', 'При автоматическом сворачивании после запуска игры', togglePref('tray'))
   launcher('Сворачивать после запуска', 'При обнаружении запущенной GTA V', togglePref('minimize'))
   launcher(
@@ -225,6 +273,7 @@ function showSettings() {
   content.onscroll()
 }
 const settingKeys = [
+  'onClose',
   'motion',
   'minimize',
   'check',
@@ -285,6 +334,20 @@ function searchSettings(nav, links, panels) {
       link.hidden = h.hidden = block.hidden = ![...block.children].some((el) => !el.hidden)
       if (!block.hidden) count++
     }
+    if (window.Highlight && CSS.highlights) {
+      const ranges = new Highlight()
+      if (state.settingsQuery)
+        for (const el of panels.querySelectorAll('.pref b,.pref small,h3')) {
+          const text = el.firstChild
+          const at = el.textContent.toLowerCase().indexOf(state.settingsQuery)
+          if (at < 0 || text?.nodeType !== 3 || text.length < at + state.settingsQuery.length) continue
+          const r = new Range()
+          r.setStart(text, at)
+          r.setEnd(text, at + state.settingsQuery.length)
+          ranges.add(r)
+        }
+      CSS.highlights.set('match', ranges)
+    }
     empty.hidden = !!count
   }
   input.oninput = () => {
@@ -311,3 +374,72 @@ function options(key, choices, def) {
 }
 
 export { showSettings }
+
+async function copy(value) {
+  try {
+    await navigator.clipboard.writeText(value)
+    toast('Скопировано')
+  } catch {
+    toast('Буфер обмена недоступен')
+  }
+}
+function transfer() {
+  const values = Object.fromEntries(
+    settingKeys.filter((k) => localStorage.getItem(k) !== null).map((k) => [k, localStorage[k]]),
+  )
+  const field = node('textarea')
+  field.placeholder = 'Вставьте код настроек'
+  field.maxLength = 8192
+  const note = node('small', 'Импорт заменит текущие настройки.')
+  const choices = {
+    motion: 'true false system',
+    scale: '90 100 110 120',
+    season: 'auto off on',
+    snowDensity: 'normal heavy soft',
+    scheme: 'dark light auto',
+    edition: 'Legacy Enhanced',
+    launchMode: 'direct official rage',
+    onClose: 'tray exit',
+  }
+  popup('Перенос настроек', [
+    button('Скопировать настройки', () => copy(JSON.stringify({ format: 'GTA5RP-1', values }))),
+    field,
+    note,
+    button('Импортировать', () => {
+      try {
+        if (state.pendingServer) throw Error()
+        const data = JSON.parse(field.value)
+        if (
+          data.format !== 'GTA5RP-1' ||
+          !data.values ||
+          typeof data.values !== 'object' ||
+          Array.isArray(data.values)
+        )
+          throw Error()
+        for (const [k, v] of Object.entries(data.values)) {
+          if (
+            !settingKeys.includes(k) ||
+            typeof v !== 'string' ||
+            !(k.startsWith('theme')
+              ? decode(v)
+              : ['accent', 'tint'].includes(k)
+                ? /^#[0-9a-f]{6}$/i.test(v)
+                : (choices[k] || 'true false').split(' ').includes(v))
+          )
+            throw Error()
+        }
+        for (const k of settingKeys)
+          if (k in data.values) localStorage[k] = data.values[k]
+          else localStorage.removeItem(k)
+        clearThemeHistory()
+        dialog.close()
+        appearance()
+        syncReleaseMonitor()
+        render()
+        toast('Настройки применены')
+      } catch {
+        note.textContent = 'Проверьте код и дождитесь завершения запуска игры.'
+      }
+    }),
+  ])
+}

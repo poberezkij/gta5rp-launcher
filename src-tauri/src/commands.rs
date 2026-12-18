@@ -59,7 +59,12 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
                 json!({"started":"Запрос отправлен. Подтвердите выход в окне GTA V."}),
             );
         }
-        "system" => send(w, game::system()),
+        "system" => {
+            let mut data = game::system();
+            data["cacheBytes"] = json!(crate::cache::manage(false).ok());
+            send(w, data)
+        }
+        "clearCache" => send(w, json!({"cacheBytes":crate::cache::manage(true)?})),
         "watchReleases" | "stopReleases" => {
             state.watch.store(cmd == "watchReleases", Ordering::Release)
         }

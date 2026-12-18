@@ -46,6 +46,20 @@ function runPreview() {
   )
   const readyMs = Date.now() - Number(window.previewStarted)
   if (localStorage.check === 'false') checkUpdates()
+  if (window.soak) {
+    const start = performance.now(),
+      samples = []
+    const loop = setInterval(() => {
+      const elapsed = Math.round((performance.now() - start) / 1000)
+      navigate(['home', 'profile', 'servers', 'updates'][Math.floor(elapsed / 5) % 4])
+      samples.push([elapsed, document.querySelectorAll('*').length, performance.memory?.usedJSHeapSize])
+      if (elapsed >= 3600) {
+        clearInterval(loop)
+        window.__TAURI__.core.invoke('report', { data: { samples } })
+      }
+    }, 5000)
+    return
+  }
   setTimeout(
     () =>
       window.__TAURI__.core.invoke('report', {
