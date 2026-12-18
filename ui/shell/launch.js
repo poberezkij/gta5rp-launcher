@@ -34,8 +34,11 @@ function launchStatus() {
   const dock = $('editions'),
     play = $('play')
   dock.replaceChildren()
-  dock.hidden = !direct() || !choice
-  if (direct() && choice) {
+  const waiting = view.phase === 'pending' && !!state.waitId
+  $('waitActions').hidden = !waiting
+  $('focusRage').hidden = !state.rageRunning
+  dock.hidden = !direct() || !choice || waiting
+  if (!dock.hidden) {
     if (state.games.length > 1) {
       const picker = segments({ Legacy: 'Legacy', Enhanced: 'Enhanced' }, choice.edition, selectEdition)
       picker.setAttribute('role', 'group')
@@ -50,6 +53,11 @@ function launchStatus() {
   play.disabled = !!view.disabled
   play.classList.toggle('running', view.phase === 'running')
   play.dataset.phase = view.phase
+  if (view.phase === 'pending' && play.dataset.stage === view.label + view.hint && play.lastChild?.nodeType === Node.TEXT_NODE) {
+    play.lastChild.data = view.action
+    return
+  }
+  play.dataset.stage = view.label + view.hint
   play.textContent = view.action
   const glyph = {
     ready: 'play',
@@ -108,9 +116,17 @@ export { launchStatus, refreshPing, selectEdition }
 
 export function bindLaunch() {
   $('mode').onclick = $('settings').onclick = settings
+  $('focusRage').onclick = () => post('focusRage')
+  $('stopWait').onclick = async () => {
+    if (!state.waitId) return
+    $('stopWait').disabled = true
+    try { await post('stopWait:' + state.waitId) }
+    finally { $('stopWait').disabled = false }
+  }
   $('play').onclick = () => {
     if (state.runningEdition && state.gamePid) return confirmExit()
     if (state.runningEdition || state.pendingServer || state.launchChecking) return
+    if ($('play').dataset.phase === 'waiting') return post('focusRage')
     if ($('play').dataset.phase === 'refresh') {
       post('refresh')
       return toast('Обновляем список серверов…')

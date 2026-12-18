@@ -211,6 +211,96 @@ fn digest(file: &mut fs::File) -> Result<String> {
     Ok(format!("{:x}", hasher.finalize()))
 }
 
+fn space_for_update(free: u64, size: u64) -> Result<()> {
+    ensure!(
+        free >= size.saturating_add(8 * 1024 * 1024),
+        "Недостаточно места для обновления. Освободите не менее {} МБ.",
+        (size + 8 * 1024 * 1024)
+            .saturating_sub(free)
+            .div_ceil(1024 * 1024)
+    );
+    Ok(())
+}
+fn check_space(target: &Path, size: u64) -> Result<()> {
+    let dir = target.parent().context("Нет папки лаунчера")?;
+    let mut free = 0;
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+            platform::wide(dir.as_os_str()).as_ptr(),
+            &mut free,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    ensure!(
+        ok != 0,
+        "Не удалось проверить свободное место в папке лаунчера"
+    );
+    space_for_update(free, size)
+}
+
+fn download(w: &Window, p: &Package, file: &mut fs::File) -> Result<()> {
+    for attempt in 1..=2 {
+        if attempt > 1 {
+            send(w, json!({"progress":0,"phase":"retry"}));
+            std::thread::sleep(Duration::from_secs(2));
+            file.rewind()?;
+            file.set_len(0)?;
+        }
+        let response = client()
+            .get(&p.url)
+            .timeout(Duration::from_secs(480))
+            .send();
+        let mut src = match response {
+            Ok(r) if r.status().is_success() => r,
+            Ok(r) if r.status().is_server_error() && attempt == 1 => continue,
+            Err(e) if attempt == 1 && (e.is_timeout() || e.is_connect() || e.is_request()) => {
+                continue
+            }
+            _ => anyhow::bail!("Не удалось скачать обновление с GitHub. Проверьте соединение."),
+        };
+        let complete = copy_package(&mut src, file, p.size, |bytes, speed| {
+            send(
+                w,
+                json!({"progress":(bytes*100/p.size).min(99),"phase":"download","speed":speed as u64,"eta":((p.size-bytes) as f64/speed).ceil() as u64}),
+            );
+        })?;
+        if complete {
+            return Ok(());
+        }
+    }
+    anyhow::bail!("Загрузка прервалась дважды. Проверьте соединение и повторите обновление.")
+}
+fn copy_package(
+    src: &mut impl Read,
+    file: &mut impl Write,
+    size: u64,
+    mut progress: impl FnMut(u64, f64),
+) -> Result<bool> {
+    let mut buf = [0; 65536];
+    let (mut bytes, mut last) = (0, 0);
+    let started = Instant::now();
+    loop {
+        let n = match src.read(&mut buf) {
+            Ok(0) => return Ok(bytes == size),
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => return Ok(false),
+        };
+        bytes += n as u64;
+        ensure!(bytes <= size, "Размер обновления не совпадает с релизом");
+        file.write_all(&buf[..n])
+            .context("Не удалось записать обновление на диск")?;
+        let percent = bytes * 100 / size;
+        if percent > last {
+            last = percent;
+            progress(
+                bytes,
+                bytes as f64 / started.elapsed().as_secs_f64().max(0.001),
+            );
+        }
+    }
+}
 fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<()> {
     ensure!(
         target
@@ -219,43 +309,18 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
             && target.metadata()?.file_attributes() & 0x400 == 0,
         "Нужен локальный EXE"
     );
-    let mut src = client()
-        .get(&p.url)
-        .timeout(Duration::from_secs(480))
-        .send()?
-        .error_for_status()?;
+    check_space(target, p.size)?;
     let mut file = fs::OpenOptions::new()
         .create_new(true)
         .read(true)
         .write(true)
         .share_mode(0)
         .open(temp)?;
-    let mut buf = [0; 65536];
-    let mut bytes = 0;
-    let mut last = 0;
-    let started = Instant::now();
-    loop {
-        let n = src.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        bytes += n as u64;
-        ensure!(bytes <= p.size, "Размер не совпадает");
-        file.write_all(&buf[..n])?;
-        let percent = bytes * 100 / p.size;
-        if percent > last {
-            last = percent;
-            let seconds = started.elapsed().as_secs_f64().max(0.001);
-            let speed = bytes as f64 / seconds;
-            send(
-                w,
-                json!({"progress":percent,"speed":speed as u64,"eta":((p.size-bytes) as f64/speed).ceil() as u64}),
-            )
-        }
-    }
+    download(w, p, &mut file)?;
+    send(w, json!({"progress":100,"phase":"verify"}));
     file.sync_all()?;
     ensure!(
-        bytes == p.size && digest(&mut file)? == p.hash,
+        file.metadata()?.len() == p.size && digest(&mut file)? == p.hash,
         "Не совпадает SHA-256"
     );
     drop(file);
@@ -270,6 +335,7 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
     });
     ensure!(!handle.0.is_null(), "Не удалось подготовить перезапуск");
     let backup = target.with_extension(format!("exe.{VERSION}.{id}.bak"));
+    send(w, json!({"progress":100,"phase":"install"}));
     replace_and_confirm(target, temp, &backup, || {
         let mut lock = fs::OpenOptions::new()
             .read(true)
@@ -279,6 +345,7 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
             digest(&mut lock)? == p.hash,
             "Ошибка проверки установленного файла"
         );
+        send(w, json!({"progress":100,"phase":"restart"}));
         let mut child = std::process::Command::new(target)
             .current_dir(target.parent().unwrap())
             .arg(format!("--restart={id}"))
@@ -296,7 +363,7 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
             child.kill()?;
             child.wait()?;
         }
-        anyhow::bail!("Новая версия не ответила. Восстановлена предыдущая версия.")
+        anyhow::bail!("Новая версия не ответила.")
     })?;
     // The parent still runs from this file. Rotate it only after the new UI responds.
     // If Windows refuses a move, keep the original backup available for recovery.
@@ -327,6 +394,7 @@ fn replace_and_confirm(
         }
         fs::rename(backup, target)
             .with_context(|| format!("Восстановите файл {}", backup.display()))?;
+        return result.context("Обновление не удалось. Восстановлена предыдущая версия лаунчера.");
     }
     result
 }
@@ -397,6 +465,15 @@ fn apply(w: &Window, s: &State, pkg: &Package) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn limits_and_incomplete_downloads() {
+        assert!(space_for_update(1024, 1024).is_err());
+        assert!(space_for_update(10 * 1024 * 1024, 1024).is_ok());
+        let copy = |size| copy_package(&mut &b"abc"[..], &mut Vec::new(), size, |_, _| {});
+        assert!(copy(2).is_err());
+        assert!(copy(3).unwrap());
+        assert!(!copy(4).unwrap());
+    }
     #[test]
     fn file_rollback() -> Result<()> {
         let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());

@@ -5,7 +5,7 @@ import { render, settings } from './core/navigation.js'
 import { $, dialog, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
 import { startupProgress } from './shell/intro.js'
-import { journal } from './screens/diagnostics.js'
+import { journal, observeService, rememberVersion } from './screens/diagnostics.js'
 import { launchStatus, refreshPing } from './shell/launch.js'
 import { failure, noticeCount } from './shell/notifications.js'
 import { fillGame } from './screens/updates.js'
@@ -14,6 +14,7 @@ import { storedArray } from './core/storage.js'
 import { recordSession } from './domain/sessions.js'
 
 function receive(d) {
+  observeService(d)
   if ('previousPatch' in d) state.previousPatch = d.previousPatch
   if ('integrity' in d) {
     state.verifying = false
@@ -66,7 +67,7 @@ function receive(d) {
   if (d.ping) {
     state.measuredAt[d.ping] = Date.now()
     state.timings[d.ping] = d.ms
-    launchStatus()
+    if (!state.pendingServer && !state.runningEdition) launchStatus()
     return
   }
   if ('patches' in d) {
@@ -78,7 +79,10 @@ function receive(d) {
     else if (state.page === 'servers') render()
     return
   }
-  if (d.version) state.version = d.version
+  if (d.version) {
+    state.version = d.version
+    rememberVersion(d.version)
+  }
   if (d.releaseNotes) {
     if (window.orbitPreview) {
       delete localStorage.seenNotes
@@ -131,6 +135,7 @@ function receive(d) {
     return
   }
   if ('progress' in d) {
+    state.updatePhase = d.phase || 'download'
     state.updateSpeed = d.speed
     state.updateEta = d.eta
     state.updateProgress = d.progress
@@ -140,7 +145,7 @@ function receive(d) {
   if (d.installError) {
     state.updateProgress = null
     updateBar()
-    failure(d.installError, 'install')
+    failure(d.installError, 'install', d.eventId)
     return
   }
   if (d.releaseError) {
@@ -180,6 +185,12 @@ function receive(d) {
 
   if ('game' in d) {
     if (state.launchChecking && !d.game && !d.pending && !d.timedOut) return
+    if (d.waitId && d.waitId === state.cancelledWait) return
+    if (d.cancelled) {
+      state.cancelledWait = d.cancelled
+      state.retry = true
+      toast('Ожидание отменено. Запущенные приложения остались открыты.')
+    }
     const changed = state.runningEdition !== d.game || state.pendingServer !== (d.pending || '')
     const stageChanged =
       state.launchChecking ||
@@ -191,6 +202,7 @@ function receive(d) {
     state.gamePid = d.pid || 0
     state.launchElapsed = d.elapsed || 0
     const startedOn = d.game && !state.runningEdition ? state.pendingServer : undefined
+    state.waitId = d.waitId || ''
     state.pendingServer = d.pending || ''
     recordSession(d.game, Date.now(), startedOn)
     if (startedOn) {
@@ -205,6 +217,7 @@ function receive(d) {
           ? 'За 90 секунд GTA V не запустилась. Проверьте окно RAGE MP и вход в игровой магазин.'
           : 'GTA V не запустилась за 90 секунд. Проверьте пути к игре и RAGE MP, затем повторите запуск.',
         'timeout',
+        d.eventId,
       )
     }
     if (d.game && !state.runningEdition) state.sessionStart = Date.now()
@@ -230,6 +243,7 @@ function receive(d) {
     }
   }
   if (d.error) {
+    if (d.command === 'focusRage') return toast(d.error)
     if (d.command?.startsWith('closeGame:')) state.requestedExit = false
     if (d.command?.startsWith('server')) {
       state.launchChecking = false
@@ -241,6 +255,7 @@ function receive(d) {
     return failure(
       d.error,
       d.command?.startsWith('server') ? 'launch' : d.command?.startsWith('closeGame:') ? 'close' : '',
+      d.eventId,
     )
   }
   if (d.started) return toast(d.started)

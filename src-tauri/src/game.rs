@@ -1,13 +1,13 @@
 //! Client selection, startup settings and desktop actions.
 mod close;
 mod hardware;
-pub use close::request as request_close;
+pub use close::{focus_rage, request as request_close};
 mod launch;
 mod library;
 use crate::{executable, folder, platform::reg, preview, send, theme, Window, VERSION};
 use anyhow::{ensure, Result};
 pub use hardware::system;
-pub use launch::{connect, game_status};
+pub use launch::{connect, game_status, stop_waiting};
 use launch::{processes, spawn};
 use library::{edition, local, rage, valid, Game};
 pub use library::{official, scan};
@@ -29,7 +29,8 @@ pub fn initial(games: &[Game]) -> Value {
         .find(|g| g.active)
         .map(|g| g.edition)
         .unwrap_or_default();
-    json!({"official":official().is_file(),"rage":rage().is_some(),"edition":active,"game":processes().unwrap_or_default().0,"version":VERSION})
+    let (game, client, pid) = processes().unwrap_or_default();
+    json!({"pid":pid,"rageRunning":client != 0,"official":official().is_file(),"rage":rage().is_some(),"edition":active,"game":game,"version":VERSION})
 }
 pub fn action(w: &Window, cmd: &str) -> Result<()> {
     ensure!(!preview(), "Предпросмотр");

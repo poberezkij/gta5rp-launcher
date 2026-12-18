@@ -49,3 +49,18 @@ body .offlineHero button{padding:10px 18px;background:var(--accent);color:#14141
 .tools .segments button.chosen{background:var(--surface);color:var(--accentText)}
 @media(max-width:1180px){.tools{flex-wrap:wrap}.tools input{flex-basis:100%}.row button:first-child{flex-wrap:wrap;gap:6px;padding:8px}.row button:first-child .spark+small{width:auto;margin-left:auto}.row .latency{width:auto}.spark{width:76px}}
 @media(max-width:950px){.row button:first-child .spark{order:3;flex-basis:100%;height:12px}}
+
+#waitActions:not([hidden]){display:flex;align-items:center;gap:6px}
+#waitActions button{background:var(--surface);border:1px solid var(--line);border-radius:min(8px,var(--radius));height:38px;padding:0 12px;font-size:12px;white-space:nowrap}
+#waitActions button:hover{color:var(--accentText);border-color:var(--accent)}
+body #play[data-phase="waiting"]{font-size:14px;white-space:nowrap;padding:0 6px}
+body #play[data-phase="pending"]{font-size:14px;padding:0 5px;font-variant-numeric:tabular-nums}
+body #play[data-phase="pending"] i svg{fill:none}
+body:not(.still,.asleep) #play[data-phase="pending"] i{animation:launchSpin 1.4s linear infinite}
+@keyframes launchSpin{to{transform:rotate(360deg)}}
+.serviceList{display:grid;gap:6px;max-height:47vh;overflow:auto}
+.serviceRow{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;gap:10px;border-radius:min(10px,var(--radius));background:color-mix(in srgb,var(--text) 5%,transparent)}
+.serviceRow small{font-size:12px;color:var(--hint);font-variant-numeric:tabular-nums}
+.serviceRow[data-ok=true] small{color:var(--good)}
+.serviceRow[data-ok=false] small{color:var(--bad)}
+@media(max-width:850px){#waitActions button{padding:0 6px}#waitActions #focusRage{display:none}}

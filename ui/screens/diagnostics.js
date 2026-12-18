@@ -105,11 +105,11 @@ function diagnostics(edition = selectedGame()?.edition || 'Legacy') {
   wrap.append(head, status, metrics, labels, specs, tip, subtitle)
   return wrap
 }
-function journal(area, message) {
+function journal(area, message, eventId) {
   const now = Date.now(),
     log = storedArray('journal').filter((x) => x?.at && typeof x.message === 'string')
-  if (log[0]?.message === message && now - log[0].at < 60000) return
-  log.unshift({ area, at: now, message: String(message).slice(0, 350) })
+  if (!eventId && log[0]?.message === message && now - log[0].at < 60000) return
+  log.unshift({ area, at: now, version: state.version, eventId, message: String(message).slice(0, 350) })
   try {
     localStorage.journal = JSON.stringify(log.slice(0, 40))
   } catch {}
@@ -124,7 +124,9 @@ function showJournal() {
     '',
     ...storedArray('journal')
       .filter((x) => x?.at && x.message)
-      .map((x) => new Date(x.at).toLocaleString('ru') + ' · ' + x.area + '\n' + x.message),
+      .map((x) => new Date(x.at).toLocaleString('ru') + ' · ' + x.area +
+          (x.version ? ' · ' + x.version : '') + '\n' + x.message +
+          (x.eventId ? '\nID отчёта Sentry · ' + x.eventId : '')),
   ]
   const area = node('textarea', '', 'logText')
   area.readOnly = true
@@ -151,3 +153,67 @@ function showJournal() {
 }
 
 export { diagnostics, journal, showJournal }
+
+export function rememberVersion(version) {
+  if (window.orbitPreview || !/^\d+\.\d+\.\d+$/.test(version)) return
+  const history = storedArray('localVersions')
+  if (history[0]?.version === version) return
+  history.unshift({ version, at: Date.now() })
+  try { localStorage.localVersions = JSON.stringify(history.slice(0, 30)) } catch {}
+}
+
+function statusRow(title, status) {
+  const row = node('div', '', 'serviceRow')
+  row.append(node('b', title), node('small', status))
+  return row
+}
+
+export function versionHistory() {
+  const items = storedArray('localVersions').filter((x) => x?.version && Number.isFinite(x.at))
+  const list = node('div', '', 'serviceList')
+  for (const [i, item] of items.entries()) {
+    const row = statusRow(item.version + (i ? '' : ' · Текущая'), new Date(item.at).toLocaleString('ru'))
+    list.append(row)
+  }
+  popup('История версий', [node('p', 'Первый запуск каждой версии на этом ПК. История ведётся с 0.8.22.'), list])
+}
+
+const probes = { refresh: 'Серверы GTA5RP', projects: 'Новости', devRefresh: 'Dev Blog', history: 'Обновления GitHub' }
+let activeCheck
+export function observeService(d) {
+  if (!activeCheck) return
+  if (d.list || d.offline) activeCheck('refresh', !d.offline && d.list?.length > 0)
+  if (d.project) activeCheck('projects', !d.unavailable && d.project.length > 0)
+  if (d.patches) activeCheck('devRefresh', !d.unavailable && d.patches.length > 0)
+  if (d.history || d.releaseError) activeCheck('history', !d.releaseError)
+}
+
+export function showServices() {
+  const list = node('div', '', 'serviceList')
+  const rows = new Map()
+  for (const [key, name] of Object.entries(probes)) {
+    const row = statusRow(name, 'Проверяем…')
+    list.append(row)
+    rows.set(key, row)
+  }
+  const retry = button('Проверить ещё раз', () => { if (!retry.disabled) showServices() })
+  retry.disabled = true
+  popup('Связь с сервисами', [node('p', 'Проверяем доступность источников данных лаунчера. Вход в игру не требуется.'), list, retry])
+  const finish = (key, ok) => {
+    const row = rows.get(key)
+    if (!row) return
+    row.dataset.ok = String(ok)
+    row.lastChild.textContent = ok ? 'Доступно' : 'Нет ответа'
+    rows.delete(key)
+    if (!rows.size) { retry.disabled = false; stop() }
+  }
+  const timeout = setTimeout(() => { for (const key of rows.keys()) finish(key, false) }, 20000)
+  function stop() {
+    clearTimeout(timeout)
+    if (activeCheck === finish) activeCheck = null
+    dialog.removeEventListener('close', stop)
+  }
+  activeCheck = finish
+  dialog.addEventListener('close', stop)
+  for (const key of rows.keys()) post(key)
+}

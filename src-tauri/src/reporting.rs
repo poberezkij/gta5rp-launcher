@@ -124,10 +124,12 @@ fn classify(command: &str, error: &str) -> Kind {
     };
     Kind::Connection(edition, cause)
 }
-pub fn launch(command: &str, error: &str) {
+pub fn launch(command: &str, error: &str) -> Option<String> {
     if enabled() && !error.contains("уже запущены") && !error.contains("Идёт запуск")
     {
-        capture(classify(command, error))
+        capture_id(classify(command, error))
+    } else {
+        None
     }
 }
 pub fn pending() -> usize {
@@ -328,19 +330,19 @@ fn read(p: &PathBuf) -> Option<Report> {
     let r: Report = serde_json::from_slice(&fs::read(p).ok()?).ok()?;
     (r.at <= now() && now().saturating_sub(r.at) < TTL && r.kind != Kind::SentryTest).then_some(r)
 }
-fn queue(kind: Kind, frames: Vec<Position>) {
+fn queue(kind: Kind, frames: Vec<Position>) -> Option<String> {
     if !enabled() {
-        return;
+        return None;
     }
-    let Ok(_guard) = LOCK.try_lock() else { return };
+    let _guard = LOCK.try_lock().ok()?;
     if !enabled() {
-        return;
+        return None;
     }
     if let Ok(mut recent) = RECENT.try_lock() {
         let t = now();
         recent.retain(|(_, _, at)| t.saturating_sub(*at) < 300);
         if recent.len() >= LIMIT || recent.iter().any(|(k, f, _)| *k == kind && *f == frames) {
-            return;
+            return None;
         }
         recent.push((kind, frames.clone(), t));
     }
@@ -350,20 +352,27 @@ fn queue(kind: Kind, frames: Vec<Position>) {
         if read(p).is_some_and(|old| {
             old.kind == kind && old.frames == r.frames && r.at.saturating_sub(old.at) < 300
         }) {
-            return;
+            return None;
         }
     }
     for path in paths.iter().take(paths.len().saturating_sub(LIMIT - 1)) {
         let _ = fs::remove_file(path);
     }
-    if let Ok(bytes) = serde_json::to_vec(&r) {
-        let _ = fs::write(dir().join(format!("{}.json", r.id)), bytes);
-    }
+    fs::write(
+        dir().join(format!("{}.json", r.id)),
+        serde_json::to_vec(&r).ok()?,
+    )
+    .ok()?;
+    Some(r.id)
 }
 #[track_caller]
 pub fn capture(kind: Kind) {
+    capture_id(kind);
+}
+#[track_caller]
+pub fn capture_id(kind: Kind) -> Option<String> {
     if !enabled() {
-        return;
+        return None;
     }
     let p = std::panic::Location::caller();
     queue(
@@ -398,7 +407,7 @@ pub fn javascript(data: &str) {
         })
         .collect::<Vec<_>>();
     frames.reverse();
-    queue(kind, frames)
+    queue(kind, frames);
 }
 struct Delivery {
     http: reqwest::blocking::Client,

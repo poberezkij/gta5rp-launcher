@@ -170,9 +170,9 @@ function noticeCount() {
     list.append(row)
   }
 }
-function failure(message, source = '') {
+function failure(message, source = '', eventId) {
   const [code, title] = remedy(message, source)
-  journal(code, message)
+  journal(code, message, eventId)
   const errors = storedArray('failures')
   errors.unshift({
     id: 'err' + Date.now(),

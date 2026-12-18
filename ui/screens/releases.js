@@ -32,6 +32,10 @@ function updateBar() {
       : state.updateProgress < 100
         ? 'Загрузка  ' + state.updateProgress + '%'
         : 'Перезапуск…'
+  if (state.updateProgress !== null) {
+    const phases = { retry: 'Повтор загрузки…', verify: 'Проверяем файл…', install: 'Установка…', restart: 'Перезапуск…' }
+    btn.textContent = phases[state.updatePhase] || btn.textContent
+  }
   delete btn.dataset.tip
   if (state.updateProgress !== null && state.updateProgress < 100 && state.updateSpeed) {
     const speed =

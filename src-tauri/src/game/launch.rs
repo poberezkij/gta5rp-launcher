@@ -12,7 +12,7 @@ use windows_sys::Win32::{
     System::{Diagnostics::ToolHelp::*, Threading::*},
 };
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
-pub fn processes() -> Result<(&'static str, bool, u32)> {
+pub fn processes() -> Result<(&'static str, u32, u32)> {
     unsafe {
         let raw = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         ensure!(
@@ -25,7 +25,7 @@ pub fn processes() -> Result<(&'static str, bool, u32)> {
         let mut more = Process32FirstW(handle.0, &mut info);
         ensure!(more != 0, "Не удалось прочитать список процессов");
         let mut game = "";
-        let mut running = false;
+        let mut running = 0;
         let mut pid = 0;
         while more != 0 {
             let n = info
@@ -47,7 +47,7 @@ pub fn processes() -> Result<(&'static str, bool, u32)> {
                 game = "Legacy";
                 pid = info.th32ProcessID;
             } else if is(b"ragemp_v.exe") {
-                running = true
+                running = info.th32ProcessID;
             }
             more = Process32NextW(handle.0, &mut info);
         }
@@ -58,19 +58,35 @@ pub fn processes() -> Result<(&'static str, bool, u32)> {
         Ok((game, running, pid))
     }
 }
+fn cancel(pending: &mut Option<(String, Instant, String)>, token: &str) -> bool {
+    if pending.as_ref().is_some_and(|(_, _, id)| id == token) {
+        *pending = None;
+        return true;
+    }
+    false
+}
+pub fn stop_waiting(state: &State, token: &str) -> Result<Value> {
+    ensure!(!preview(), "Предпросмотр");
+    let cancelled = cancel(&mut state.pending.lock().unwrap(), token);
+    let mut snapshot = game_status(state)?;
+    if cancelled && snapshot["game"] == "" {
+        snapshot["cancelled"] = json!(token);
+    }
+    Ok(snapshot)
+}
 pub fn game_status(state: &State) -> Result<Value> {
     let mut pending = state.pending.lock().unwrap();
     let (game, rage, pid) = processes()?;
     let elapsed = pending
         .as_ref()
-        .map(|(_, time)| time.elapsed().as_secs())
+        .map(|(_, time, _)| time.elapsed().as_secs())
         .unwrap_or_default();
     let timeout = game.is_empty() && elapsed >= 90;
     if timeout || !game.is_empty() {
         *pending = None
     }
     Ok(
-        json!({"game":game,"pid":pid,"rageRunning":rage,"elapsed":elapsed,"pending":pending.as_ref().map(|(name,_)|name),"timedOut":timeout}),
+        json!({"game":game,"pid":pid,"rageRunning":rage != 0,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.0),"waitId":pending.as_ref().map(|p| &p.2),"timedOut":timeout}),
     )
 }
 
@@ -170,7 +186,7 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
     let result = (|| {
         let (playing, running, _) = processes()?;
         ensure!(
-            playing.is_empty() && !running && pending.is_none(),
+            playing.is_empty() && running == 0 && pending.is_none(),
             "GTA V или RAGE MP уже запущены. Проверьте окно клиента и завершите предыдущий запуск."
         );
         let game = scan()
@@ -191,8 +207,9 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
             spawn(&exe)
                 .context("Не удалось запустить RAGE MP. Проверьте доступ к файлу ragemp_v.exe.")
         })?;
-        *pending = Some((server.name.clone(), Instant::now()));
-        Ok(json!({"game":"","pending":server.name,"rageRunning":true,"elapsed":0}))
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        *pending = Some((server.name.clone(), Instant::now(), id.clone()));
+        Ok(json!({"game":"","pending":server.name,"waitId":id,"rageRunning":true,"elapsed":0}))
     })();
     unsafe {
         ReleaseMutex(gate.0);
@@ -204,6 +221,13 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
 mod tests {
     use super::*;
     use std::{path::PathBuf, time::Duration};
+    #[test]
+    fn stop_only_matching_attempt() {
+        let mut pending = Some(("Mirror".to_string(), Instant::now(), "new".into()));
+        assert!(!cancel(&mut pending, "old"));
+        assert!(cancel(&mut pending, "new"));
+        assert!(!cancel(&mut pending, "new"));
+    }
     #[test]
     fn rollback() {
         let root = RegKey::predef(HKEY_CURRENT_USER);

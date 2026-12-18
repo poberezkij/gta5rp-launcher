@@ -34,3 +34,12 @@ test('Exit needs a PID, and the play action returns after both processes exit', 
 test('Bundled community logos have local SVG paths', () => {
   for (const name of ['discord', 'telegram', 'vk', 'youtube']) assert.match(brands[name], /^[Mm][0-9]/)
 })
+
+test('A lingering RAGE client offers its existing window, never a second launch', () => {
+  for (const retry of [true, false]) {
+    const item = view({ rageRunning: true, retry })
+    assert.equal(item.action,'Открыть RAGE MP')
+    assert.ok(!item.disabled)
+  }
+  assert.equal(view({pendingServer:'Mirror', rageRunning:true}).phase, 'pending')
+})

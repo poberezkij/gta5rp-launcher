@@ -10,7 +10,7 @@ import { $, brand, content, icon } from './core/dom.js'
 import { navigate, pages } from './core/navigation.js'
 import { pageSize } from './screens/updates.js'
 import { switchSlide, stopPlayback } from './screens/news.js'
-import { diagnostics, showJournal } from './screens/diagnostics.js'
+import { diagnostics, showJournal, showServices, observeService } from './screens/diagnostics.js'
 import { storedArray } from './core/storage.js'
 
 async function legalShot(name) {
@@ -469,6 +469,10 @@ function runPreview() {
     navigate('settings')
     content.querySelector('.undoTheme').click()
     await themeTransition?.finished
+    showServices()
+    for (const result of [{offline:true}, {project:[]}, {patches:[{}]}, {history:[]}]) observeService(result)
+    if (document.querySelectorAll('.serviceRow[data-ok=true]').length !== 2) throw Error('Service status')
+    document.querySelector('dialog').close()
     showJournal()
     await capture('journal')
     document.querySelector('dialog').close()

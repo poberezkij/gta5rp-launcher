@@ -1,7 +1,7 @@
 import { askReporting, documentsButton } from './legal.js'
 import { settingKeys, validPreference } from '../domain/preferences.js'
 import { $, button, content, dialog, icon, node, popup, segments, toast } from '../core/dom.js'
-import { diagnostics, showJournal } from './diagnostics.js'
+import { diagnostics, showJournal, showServices, versionHistory } from './diagnostics.js'
 import { appearance, themePanel, clearThemeHistory } from './appearance.js'
 import { checkUpdates, syncReleaseMonitor, updateNote } from './releases.js'
 import { noticeCount } from '../shell/notifications.js'
@@ -212,6 +212,8 @@ function showSettings() {
       : 'Отправка отключена. Включить её можно после подтверждения.',
     sharing,
   )
+  launcher('Связь с сервисами', 'Серверы GTA5RP, новости, Dev Blog и обновления', button('Проверить', showServices))
+  launcher('История версий', 'Версии лаунчера, открытые на этом компьютере', button('Открыть', versionHistory))
   launcher(
     'Журнал диагностики',
     'Последние 40 ошибок на этом компьютере',

@@ -33,11 +33,9 @@ fn ping(state: &State, id: &str) -> Option<u64> {
         .ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     let line = text.lines().find(|line| line.contains("TTL="))?;
-    regex::Regex::new(r"[=<](\d+)\D+TTL=")
-        .ok()?
-        .captures(line)?[1]
-        .parse()
-        .ok()
+    static RESPONSE: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"[=<](\d+)\D+TTL=").unwrap());
+    RESPONSE.captures(line)?[1].parse().ok()
 }
 fn handle(w: &Window, cmd: &str) -> Result<()> {
     let state = w.state::<State>();
@@ -66,6 +64,8 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             state.rendered.store(true, Ordering::Release);
             updates::signal();
         }
+        "focusRage" => game::focus_rage()?,
+        s if s.starts_with("stopWait:") => send(w, game::stop_waiting(&state, &s[9..])?),
         "scan" => {
             let games = game::scan();
             let info = game::initial(&games);
@@ -141,8 +141,8 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         }
         s if s.starts_with("install:") => {
             if let Err(e) = updates::install(w, &s[8..]) {
-                crate::reporting::capture(crate::reporting::Kind::UpdateInstall);
-                send(w, json!({"installError":e.to_string()}))
+                let event = crate::reporting::capture_id(crate::reporting::Kind::UpdateInstall);
+                send(w, json!({"installError":e.to_string(),"eventId":event}))
             }
         }
         s if s.starts_with("ping:") => send(w, json!({"ping":&s[5..],"ms":ping(&state,&s[5..])})),
@@ -193,7 +193,12 @@ pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), Stri
         let result = handle(&window, &message);
         if let Err(error) = &result {
             if message.starts_with("server") {
-                crate::reporting::launch(&message, &error.to_string())
+                let id = crate::reporting::launch(&message, &error.to_string());
+                send(
+                    &window,
+                    json!({"error":error.to_string(),"command":message,"eventId":id}),
+                );
+                return Ok(());
             }
         }
         result

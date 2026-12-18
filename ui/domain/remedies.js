@@ -1,5 +1,9 @@
 // Store the diagnostic code at failure time. The machine state may change before it is opened.
 export function remedy(message, source = '') {
+  if (source === 'install' && message.includes('Восстановлена'))
+    return ['UPD-03', 'Откат выполнен', 'Можно продолжать пользоваться лаунчером. Повторите обновление позже.', 'Понятно', 'close']
+  if (source === 'install' && message.includes('места'))
+    return ['UPD-02', 'Недостаточно места', 'Освободите место на диске с лаунчером и повторите попытку.', 'Проверить обновления', 'history']
   if (source === 'install' || /обновлени[ея] лаунчера|установленного файла/i.test(message))
     return [
       'UPD-01',

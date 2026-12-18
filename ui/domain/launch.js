@@ -38,9 +38,8 @@ export function launchView(s, direct, choice, ready) {
   if (s.rageRunning)
     return {
       label: 'RAGE MP открыт',
-      hint: 'Завершите предыдущий запуск',
-      action: 'Ожидание',
-      disabled: true,
+      hint: s.retry ? 'GTA V не запустилась · проверьте окно клиента' : 'Закройте клиент перед повторным запуском',
+      action: 'Открыть RAGE MP',
       phase: 'waiting',
     }
   if (!ready)

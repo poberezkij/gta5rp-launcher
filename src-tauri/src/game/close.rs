@@ -8,20 +8,57 @@ use windows_sys::Win32::{Foundation::*, System::Threading::*, UI::WindowsAndMess
 struct Target {
     pid: u32,
     sent: bool,
+    focus: bool,
 }
 unsafe extern "system" fn visit(hwnd: HWND, param: LPARAM) -> i32 {
     let target = &mut *(param as *mut Target);
     let mut pid = 0;
     GetWindowThreadProcessId(hwnd, &mut pid);
-    if pid == target.pid
-        && IsWindowVisible(hwnd) != 0
-        && GetWindow(hwnd, GW_OWNER).is_null()
-        && PostMessageW(hwnd, WM_CLOSE, 0, 0) != 0
-    {
-        target.sent = true;
-        return 0;
+    if pid == target.pid && IsWindowVisible(hwnd) != 0 && GetWindow(hwnd, GW_OWNER).is_null() {
+        if target.focus {
+            if IsIconic(hwnd) != 0 {
+                ShowWindowAsync(hwnd, SW_RESTORE);
+            }
+            target.sent = SetForegroundWindow(hwnd) != 0;
+        } else {
+            target.sent = PostMessageW(hwnd, WM_CLOSE, 0, 0) != 0;
+        }
+        if target.sent {
+            return 0;
+        }
     }
     1
+}
+pub fn focus_rage() -> Result<()> {
+    ensure!(!preview(), "Предпросмотр");
+    let (_, pid, _) = processes()?;
+    ensure!(pid != 0, "RAGE MP уже закрыт");
+    let expected = super::library::rage().context("Укажите ragemp_v.exe в настройках")?;
+    let process = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) });
+    let mut path = vec![0u16; 32768];
+    let mut size = path.len() as u32;
+    ensure!(
+        !process.0.is_null()
+            && unsafe { QueryFullProcessImageNameW(process.0, 0, path.as_mut_ptr(), &mut size) }
+                != 0,
+        "Не удалось проверить процесс RAGE MP"
+    );
+    ensure!(
+        std::fs::canonicalize(std::ffi::OsString::from_wide(&path[..size as usize]))?
+            == expected.canonicalize()?,
+        "Открыта другая копия RAGE MP"
+    );
+    let mut target = Target {
+        pid,
+        sent: false,
+        focus: true,
+    };
+    unsafe { EnumWindows(Some(visit), &mut target as *mut Target as LPARAM) };
+    ensure!(
+        target.sent,
+        "Окно RAGE MP недоступно. Проверьте клиент через Alt+Tab."
+    );
+    Ok(())
 }
 pub fn request(id: &str) -> Result<()> {
     ensure!(!preview(), "Предпросмотр");
@@ -55,7 +92,11 @@ pub fn request(id: &str) -> Result<()> {
         std::fs::canonicalize(actual)? == expected.canonicalize()?,
         "Путь запущенной игры отличается. Выйдите через меню GTA V."
     );
-    let mut target = Target { pid, sent: false };
+    let mut target = Target {
+        pid,
+        sent: false,
+        focus: false,
+    };
     unsafe { EnumWindows(Some(visit), &mut target as *mut Target as LPARAM) };
     ensure!(
         target.sent,

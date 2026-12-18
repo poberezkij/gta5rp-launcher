@@ -35,7 +35,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 struct State {
     links: Mutex<HashMap<String, String>>,
     servers: Mutex<HashMap<String, portal::Endpoint>>,
-    pending: Mutex<Option<(String, Instant)>>,
+    pending: Mutex<Option<(String, Instant, String)>>,
     package: Mutex<Option<updates::Package>>,
     release_lock: Mutex<()>,
     watch: AtomicBool,
@@ -148,12 +148,14 @@ fn start(w: &Window) -> Result<()> {
                     .is_some_and(|v| v["game"].as_str().is_some_and(|s| !s.is_empty()));
                 thread::sleep(Duration::from_millis(if quiet {
                     10000
+                } else if s.pending.lock().unwrap().is_some() {
+                    1000
                 } else if playing {
                     5000
                 } else {
                     2500
                 }));
-                if let Ok(status) = game::game_status(&window.state::<State>()) {
+                if let Ok(mut status) = game::game_status(&window.state::<State>()) {
                     let idle = !s.slots.load(Ordering::Acquire)
                         && s.hidden.load(Ordering::Acquire)
                         && status["game"] == ""
@@ -161,7 +163,8 @@ fn start(w: &Window) -> Result<()> {
                         && !status["rageRunning"].as_bool().unwrap_or_default()
                         && !s.installing.load(Ordering::Acquire);
                     if status["timedOut"] == true {
-                        reporting::capture(reporting::Kind::LaunchTimeout);
+                        status["eventId"] =
+                            json!(reporting::capture_id(reporting::Kind::LaunchTimeout));
                     }
                     if paused && !idle {
                         suspend(&window, false);
