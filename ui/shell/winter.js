@@ -101,7 +101,9 @@ export function syncSnow() {
   layers = hosts.map((host) => layers.find((l) => l.canvas.parentElement === host) || layer(host))
   if (!active || document.hidden || document.body.classList.contains('asleep')) return
   const pause =
-    document.body.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.body.classList.contains('playing') ||
+    document.body.classList.contains('still') ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches
   let last = -Infinity
   function tick(now) {
     if (now - last >= 32) {

@@ -1,10 +1,11 @@
+import { byFavorite, moveFavorite } from '../domain/population.js'
 import { storedArray } from '../core/storage.js'
 import { $, button, content, heading, node, icon, segments } from '../core/dom.js'
 import { post } from '../core/bridge.js'
 import { current, direct, selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
 import { choose, serverBadge } from './servers.js'
-import { toggle, settings } from '../core/navigation.js'
+import { toggle, settings, render } from '../core/navigation.js'
 import { num } from '../core/format.js'
 import {
   sessionKey,
@@ -184,7 +185,7 @@ function recent(history) {
 function favorites() {
   const panel = section('Избранное', 'star')
   panel.firstChild.append(button('Все серверы ›', () => toggle(true)))
-  const saved = state.servers.filter((s) => state.favorites.has(s.id))
+  const saved = state.servers.filter((s) => state.favorites.has(s.id)).sort(byFavorite(state.favorites))
   if (!saved.length)
     panel.append(
       node(
@@ -195,12 +196,37 @@ function favorites() {
         'emptyProfile',
       ),
     )
-  for (const item of saved) {
+  for (const [i, item] of saved.entries()) {
     const entry = button('', () => choose(item), 'favoriteEntry')
     const info = node('div')
     info.append(node('b', item.name), node('small', online(item)))
     entry.append(serverBadge(item), info, icon(item.id === current()?.id ? 'check' : 'chevron-right'))
-    panel.append(entry)
+    const line = node('div', '', 'favoriteLine')
+    line.append(entry)
+    if (saved.length > 1)
+      for (const [delta, glyph, label] of [
+        [-1, 'chevron-up', 'Поднять'],
+        [1, 'chevron-down', 'Опустить'],
+      ]) {
+        const other = saved[i + delta]
+        const move = button(
+          '',
+          () => {
+            state.favorites = moveFavorite(state.favorites, item.id, other.id)
+            localStorage.favorites = JSON.stringify([...state.favorites])
+            render()
+            content
+              .querySelectorAll('.favoriteLine .favoriteEntry')
+              [i + delta]?.focus({ preventScroll: true })
+          },
+          'moveFavorite',
+        )
+        move.setAttribute('aria-label', label + ' ' + item.name)
+        move.disabled = !other
+        move.append(icon(glyph))
+        line.append(move)
+      }
+    panel.append(line)
   }
   return panel
 }
@@ -247,10 +273,23 @@ function servers(history, now) {
   for (const name of names) {
     const row = node('div', '', 'gameFact')
     const games = history.filter((s) => s.server === name)
-    row.append(
+    const total = timeSince(games, 0, +now)
+    const label = node('div')
+    label.append(
       node('b', name),
-      node('small', games.length + ' ×  ·  ' + duration(timeSince(games, 0, +now))),
+      node(
+        'small',
+        'Последний вход · ' +
+          new Date(games[0].start).toLocaleDateString('ru', { day: 'numeric', month: 'short' }),
+      ),
     )
+    const stats = node('div')
+    stats.append(
+      node('b', duration(total)),
+      node('small', games.length + ' × · в среднем ' + duration(total / games.length)),
+    )
+    row.classList.add('sessionByServer')
+    row.append(label, stats)
     panel.append(row)
   }
   return panel

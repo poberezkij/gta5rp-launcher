@@ -1,6 +1,6 @@
 import { storedArray } from '../core/storage.js'
 import { post } from '../core/bridge.js'
-import { sample, hourly, free } from '../domain/population.js'
+import { sample, hourly, free, byFavorite, populationSummary } from '../domain/population.js'
 import { state } from '../core/state.js'
 import { num } from '../core/format.js'
 import { button, content, heading, icon, node, toast, segments } from '../core/dom.js'
@@ -103,8 +103,10 @@ export function collect(list) {
   try {
     localStorage.population = JSON.stringify(sample(storedArray('population'), list, Date.now()))
   } catch {}
+  const freed = []
   for (const item of list)
     if (watched.has(item.id) && free(item)) {
+      freed.push(item.id)
       watched.delete(item.id)
       const alert = {
         title: item.name + ' · есть свободные места',
@@ -115,7 +117,8 @@ export function collect(list) {
       localStorage.slotAlerts = JSON.stringify([alert, ...storedArray('slotAlerts')].slice(0, 5))
       toast(alert.title)
     }
-  syncWatch()
+  if (state.inTray && freed.length) post('slotsFree:' + freed.slice(0, 8).join(',')).finally(syncWatch)
+  else syncWatch()
 }
 function syncWatch() {
   localStorage.watchSlots = JSON.stringify([...watched])
@@ -167,12 +170,13 @@ function showServers() {
   )
   function draw() {
     rows.replaceChildren()
+    const favoriteOrder = byFavorite(state.favorites)
     for (const item of [...state.servers].sort((a, b) =>
       order === 'online'
         ? b.players - a.players
         : order === 'ping'
           ? (state.timings[a.id] ?? Infinity) - (state.timings[b.id] ?? Infinity)
-          : Number(state.favorites.has(b.id)) - Number(state.favorites.has(a.id)),
+          : favoriteOrder(a, b),
     )) {
       if (
         (state.favoritesOnly && !state.favorites.has(item.id)) ||
@@ -209,11 +213,18 @@ function showServers() {
       )
       if (item.online && !state.offline && pct >= 80)
         status.style.color = pct >= 95 ? 'var(--bad)' : 'var(--warn)'
+      status.dataset.tip = populationSummary(samples, item.id, now)
       pick.append(bars, status)
-      if (order === 'ping')
-        pick.append(
-          node('span', state.timings[item.id] == null ? '—' : state.timings[item.id] + ' мс', 'latency'),
+      if (order === 'ping') {
+        const latency = node(
+          'span',
+          state.timings[item.id] == null ? '—' : state.timings[item.id] + ' мс',
+          'latency',
         )
+        latency.dataset.tip = 'ICMP · время ответа узла'
+        latency.dataset.measured = state.measuredAt[item.id] || ''
+        pick.append(latency)
+      }
       row.append(pick)
       if (watched.has(item.id) || (!state.offline && item.online && item.max && !free(item))) {
         const bell = button(

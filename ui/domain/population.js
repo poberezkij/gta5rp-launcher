@@ -27,3 +27,36 @@ export function elapsed(ms) {
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
 }
+
+export function byFavorite(ids) {
+  const ranks = new Map([...ids].map((id, i) => [id, i]))
+  return (a, b) => (ranks.get(a.id) ?? ids.size) - (ranks.get(b.id) ?? ids.size)
+}
+export function moveFavorite(ids, id, other) {
+  const order = [...ids]
+  const i = order.indexOf(id),
+    j = order.indexOf(other)
+  if (i < 0 || j < 0) return ids
+  ;[order[i], order[j]] = [order[j], order[i]]
+  return new Set(order)
+}
+export function pingAge(timestamp, now) {
+  if (!Number.isFinite(timestamp)) return 'Нет замера'
+  const seconds = Math.max(0, Math.floor((now - timestamp) / 1000))
+  return seconds < 60 ? seconds + ' с назад' : Math.floor(seconds / 60) + ' мин назад'
+}
+export function populationSummary(samples, id, now) {
+  const values = samples
+    .filter((row) => row?.time > now - 24 * hour && row.time <= now)
+    .map((row) => row.counts?.[id])
+    .filter(Number.isFinite)
+  if (!values.length) return 'Нет данных за 24 часа'
+  return (
+    'За 24 ч · средний онлайн ' +
+    Math.round(values.reduce((sum, n) => sum + n, 0) / values.length) +
+    ' · пик ' +
+    Math.max(...values) +
+    ' · замеров ' +
+    values.length
+  )
+}

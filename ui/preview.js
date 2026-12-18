@@ -8,7 +8,7 @@ import { state } from './core/state.js'
 import { $, brand, content, icon } from './core/dom.js'
 import { navigate, pages } from './core/navigation.js'
 import { pageSize } from './screens/updates.js'
-import { switchSlide } from './screens/news.js'
+import { switchSlide, stopPlayback } from './screens/news.js'
 import { diagnostics, showJournal } from './screens/diagnostics.js'
 import { storedArray } from './core/storage.js'
 
@@ -287,6 +287,10 @@ function runPreview() {
       content.querySelector('.newsMovie').click()
       await new Promise((resolve) => setTimeout(resolve, 1400))
       await capture('movie')
+      stopPlayback()
+      if (content.querySelector('.newsStory iframe') || !content.querySelector('.newsMovie'))
+        throw Error('Video still active in tray')
+      story.posterRestored = true
     }
     const next = content.querySelector('.newsList button:nth-child(4)')
     if (next) {

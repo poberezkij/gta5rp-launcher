@@ -1,3 +1,4 @@
+import { byFavorite } from '../domain/population.js'
 import { $, button, content, icon, node } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { checkUpdates } from '../screens/releases.js'
@@ -14,7 +15,9 @@ import { feedKey, homepage, showNews, sameReader } from '../screens/news.js'
 import { showSettings } from '../screens/settings.js'
 import { showProfile } from '../screens/profile.js'
 
+const positions = new Map()
 function navigate(value) {
+  if (state.page !== value) positions.set(state.page, content.scrollTop)
   document.querySelectorAll('.movingMark').forEach((el) => el.remove())
   const previous = $(state.page).getBoundingClientRect()
   state.settingsQuery = ''
@@ -25,7 +28,7 @@ function navigate(value) {
   state.serverFilter = ''
   state.favoritesOnly = false
   render()
-  content.scrollTop = 0
+  content.scrollTop = positions.get(value) || 0
   animatePage()
   if (!document.body.classList.contains('still')) {
     const delta = previous.top - $(state.page).getBoundingClientRect().top
@@ -79,9 +82,7 @@ function render(chromeOnly = false) {
       [...$('short').children].map((el) => [el.dataset.id, el.querySelector('.track i').style.width]),
     )
     $('short').replaceChildren()
-    for (const item of [...state.servers].sort(
-      (a, b) => Number(state.favorites.has(b.id)) - Number(state.favorites.has(a.id)),
-    )) {
+    for (const item of [...state.servers].sort(byFavorite(state.favorites))) {
       const quick = button('', () => choose(item), 'quick' + (item.id === s.id ? ' selected' : ''))
       quick.append(
         node('b', item.name),

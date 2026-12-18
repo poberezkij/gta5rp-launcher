@@ -1,3 +1,4 @@
+import { pingAge } from '../domain/population.js'
 import { $, content, dialog, node } from '../core/dom.js'
 import { saveSession } from '../domain/sessions.js'
 import { configureExtras } from '../screens/appearance.js'
@@ -38,6 +39,8 @@ function initTips() {
     delay = setTimeout(() => {
       if (!el.isConnected || dialog.open) return hide()
       tip.textContent = el.dataset.tip || el.getAttribute('aria-label') || el.textContent
+      if (el.dataset.measured)
+        tip.textContent += ' · ' + pingAge(Number(el.dataset.measured), Date.now())
       tip.hidden = false
       const rect = el.getBoundingClientRect()
       tip.style.left =

@@ -65,6 +65,7 @@ function launchStatus() {
     if (ms != null)
       ping.style.color =
         ms < 70 ? 'var(--good, #42bc8d)' : ms < 140 ? 'var(--warn, #eda945)' : 'var(--bad, #ed6767)'
+    ping.dataset.measured = state.measuredAt[current()?.id] || ''
     ping.dataset.tip = 'ICMP · время ответа узла сервера'
     $('mode').lastChild.append(ping)
   }

@@ -79,13 +79,16 @@ function switchSlide(i) {
   const items = state.projectNews?.length ? state.projectNews : state.news,
     pick = items[i]
   if (!pick) return
+  if (state.inTray || (state.runningEdition && document.hidden)) return
   const next = cover({ ...pick, image: pick.large || pick.image })
   hero.querySelector('.incoming')?.remove()
   hero.querySelector('.outgoing')?.remove()
   next.className = 'incoming'
   hero.prepend(next)
   const visit = hero.querySelector('.dots')?.contains(document.activeElement)
+  let fallback
   const finish = () => {
+    clearTimeout(fallback)
     if (!next.isConnected || !next.classList.contains('incoming')) return
     const old = hero.querySelector('img:not(.incoming)')
     state.slide = i
@@ -126,7 +129,7 @@ function switchSlide(i) {
   else {
     next.addEventListener('load', finish, { once: true })
     next.addEventListener('error', finish, { once: true, capture: true })
-    setTimeout(finish, 2300)
+    fallback = setTimeout(finish, 2300)
   }
 }
 let selected
@@ -194,6 +197,7 @@ function fillReader(article) {
           'https://www.youtube-nocookie.com/embed/' +
           video +
           (window.orbitPreview ? '?autoplay=0' : '?autoplay=1&playsinline=1')
+        frame.restorePoster = () => frame.replaceWith(play)
         play.replaceWith(frame)
       },
       'newsMovie',
@@ -266,4 +270,7 @@ function showNews() {
   list.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
 }
 
+export function stopPlayback() {
+  content.querySelector('.newsStory iframe')?.restorePoster?.()
+}
 export { feedKey, homepage, showNews, switchSlide, openArticle, receiveArticle, sameReader }

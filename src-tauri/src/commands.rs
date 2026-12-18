@@ -73,6 +73,26 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             send(w, data)
         }
         "clearCache" => send(w, json!({"cacheBytes":crate::cache::manage(true)?})),
+        s if s.starts_with("slotsFree:") => {
+            if !preview()
+                && state.hidden.load(Ordering::Acquire)
+                && state.slots.load(Ordering::Acquire)
+            {
+                let servers = state.servers.lock().unwrap();
+                let names = s[10..]
+                    .split(',')
+                    .take(8)
+                    .filter_map(|id| servers.get(id))
+                    .filter(|s| s.online)
+                    .map(|s| s.name.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                drop(servers);
+                if !names.is_empty() {
+                    platform::slot_notice(w, &names);
+                }
+            }
+        }
         "watchSlots" | "stopSlots" => state.slots.store(cmd == "watchSlots", Ordering::Release),
         "watchReleases" | "stopReleases" => {
             state.watch.store(cmd == "watchReleases", Ordering::Release)

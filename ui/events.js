@@ -1,6 +1,6 @@
 import { collect } from './screens/servers.js'
 import { state } from './core/state.js'
-import { receiveArticle } from './screens/news.js'
+import { receiveArticle, stopPlayback } from './screens/news.js'
 import { render, settings } from './core/navigation.js'
 import { $, dialog, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
@@ -31,6 +31,7 @@ function receive(d) {
   }
   if ('inTray' in d) {
     state.inTray = d.inTray
+    if (d.inTray) stopPlayback()
     document.body.classList.toggle('asleep', state.inTray)
     if (!state.inTray && Date.now() - state.lastRefresh > 110000) {
       state.offline = true
@@ -53,6 +54,7 @@ function receive(d) {
     return
   }
   if (d.ping) {
+    state.measuredAt[d.ping] = Date.now()
     state.timings[d.ping] = d.ms
     launchStatus()
     return
@@ -207,6 +209,7 @@ function receive(d) {
     if (startedOn) state.activeServer = startedOn
     if (d.game || d.pending) state.reconnect = null
     state.runningEdition = d.game
+    if (changed) document.body.classList.toggle('playing', !!d.game)
     if (!('official' in d)) {
       if (changed && state.runningEdition && localStorage.minimize === 'true')
         post(localStorage.tray === 'true' ? 'tray' : 'min')
@@ -240,6 +243,8 @@ function receive(d) {
     state.offline = !!d.offline
     if (state.offline) journal('Сеть', 'Список серверов недоступен')
     if (d.list) {
+      $('refresh').dataset.tip =
+        'Обновить серверы · данные на ' + new Date(state.lastRefresh).toLocaleTimeString('ru')
       collect(d.list)
       state.servers = d.list
       state.news = d.news

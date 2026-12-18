@@ -26,6 +26,7 @@ export const state = {
   servers: [],
   favorites: new Set(),
   timings: {},
+  measuredAt: {},
   offline: false,
   lastRefresh: 0,
   news: [],

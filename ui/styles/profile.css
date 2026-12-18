@@ -61,3 +61,12 @@
   .playerProfile>.line h2{font-size:20px}
   .profileStats b{font-size:19px}
 }
+
+
+.favoriteLine{display:flex;align-items:center;gap:4px}
+.favoriteLine .favoriteEntry{flex:1;min-width:0}
+.moveFavorite{width:28px;height:30px;color:var(--hint);border-radius:min(7px,var(--radius))}
+.moveFavorite:disabled{opacity:.23}
+.sessionByServer{padding:10px 0;flex-wrap:wrap}
+.sessionByServer div{display:grid;gap:5px}
+.sessionByServer div:last-child{margin-left:auto;text-align:right}

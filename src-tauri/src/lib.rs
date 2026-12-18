@@ -130,12 +130,21 @@ fn start(w: &Window) -> Result<()> {
         thread::spawn(move || updates::monitor(window));
         let window = w.clone();
         thread::spawn(move || {
-            let mut previous = None;
+            let mut previous: Option<Value> = None;
             let mut paused = false;
             loop {
                 let s = window.state::<State>();
                 let quiet = s.hidden.load(Ordering::Acquire) && s.pending.lock().unwrap().is_none();
-                thread::sleep(Duration::from_millis(if quiet { 10000 } else { 2500 }));
+                let playing = previous
+                    .as_ref()
+                    .is_some_and(|v| v["game"].as_str().is_some_and(|s| !s.is_empty()));
+                thread::sleep(Duration::from_millis(if quiet {
+                    10000
+                } else if playing {
+                    5000
+                } else {
+                    2500
+                }));
                 if let Ok(status) = game::game_status(&window.state::<State>()) {
                     let idle = !s.slots.load(Ordering::Acquire)
                         && s.hidden.load(Ordering::Acquire)
