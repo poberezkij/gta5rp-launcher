@@ -1,0 +1,72 @@
+/* The first-run dialog is displayed before the saved theme is applied. */
+body:has(.legalWelcome[open]) #intro{visibility:hidden}
+body:has(.legalWelcome[open]) dialog.legalPanel{--radius:14px}
+body .legalPanel .legalHeading:focus{outline:none}
+body dialog.legalPanel{
+  --paper:var(--surface,#191b20);--rule:var(--line,#30333a);--note:var(--hint,#b8bec9);
+  --action:var(--accent,#ff893b);--mark:var(--action);--tile:color-mix(in srgb,var(--text,#eee) 4%,var(--paper));
+  margin:auto;width:min(576px,95vw);max-height:94vh;padding:26px 28px 22px;
+  border:1px solid var(--rule);border-radius:clamp(6px,var(--radius,16px),18px);background:var(--paper);
+  color:var(--text,#f7f8fa);font:500 14px/1.48 Inter,'Segoe UI',sans-serif;
+  box-shadow:0 24px 76px #0005;overscroll-behavior:contain
+}
+body.light dialog.legalPanel,.light .privacyStrip{--mark:color-mix(in srgb,var(--accent) 52%,#121212)}
+body dialog.legalWelcome::backdrop{background:radial-gradient(ellipse at 50% 20%,#201c1a,#0e0f12 70%)}
+body dialog.legalPanel:not(.legalWelcome)::backdrop{background:#05060ac2}
+.legalHeading,.legalPoint,.legalChoice,.legalActions,.legalLinks,.legalTabs,.privacyStrip,.privacyStrip>span{display:flex;align-items:center}
+.legalHeading{gap:15px;-webkit-app-region:no-drag}
+.legalHeading>i{background:color-mix(in srgb,var(--action) 12%,transparent);color:var(--mark);border-radius:13px;width:50px;height:50px;justify-content:center;flex:none}
+.legalHeading>i svg{width:26px;height:26px}
+.legalHeading small{display:block;color:var(--mark);font-weight:700;font-size:11px;letter-spacing:1px;text-transform:uppercase}
+.legalHeading h2{color:inherit;margin:3px 0 0;font-weight:720;font-size:23px;line-height:1.2;letter-spacing:-.6px}
+.legalPanel p,.legalPanel h3{margin:0;color:inherit;line-height:1.54}
+.legalPanel p.legalLead{margin:19px 0;color:var(--note)}
+.legalPoint{gap:13px;align-items:flex-start;margin:8px 0;background:var(--tile);border-radius:min(var(--radius,12px),12px);padding:14px 15px}
+.legalPoint>i{flex:none;color:var(--mark);margin-top:1px}
+.legalPoint>i svg{width:19px;height:19px}
+.legalPoint p{font-size:13px;color:var(--note);margin-top:3px}
+.legalPoint b{font-size:14px}
+.legalLinks{flex-wrap:wrap;justify-content:space-between;margin:9px 0 13px;gap:4px}
+.legalReports .legalLinks{justify-content:flex-start;gap:14px}
+body .legalPanel button.legalLink,.privacyStrip button.legalLink{font-size:12px;padding:0 3px;color:var(--note,var(--hint));gap:6px;min-height:30px}
+.legalPanel button.legalLink i svg,.privacyStrip button.legalLink i svg{width:15px;height:15px}
+body .legalPanel .legalLink:hover,.privacyStrip .legalLink:hover{color:var(--text,#fff);background:var(--tile)}
+.legalChoice{gap:12px;cursor:pointer;font-size:13px;border-top:1px solid var(--rule);padding:18px 0 0}
+body .legalPanel .legalChoice input[type=checkbox]{flex:none;appearance:none;margin:0;width:19px;height:19px;background:var(--bg,#111317);border:1.5px solid var(--note);border-radius:5px;cursor:pointer;display:grid;place-items:center}
+body .legalPanel .legalChoice input:checked{background:var(--action);border-color:var(--action)}
+body .legalPanel .legalChoice input:after{content:none}
+body .legalPanel .legalChoice input:checked:after{content:"";width:9px;height:5px;background:none;border:solid var(--ink,#18120d);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg);position:static;border-radius:0}
+.legalActions{margin-top:22px;gap:9px;justify-content:flex-end;flex-wrap:wrap}
+body .legalActions .legalLink{margin-right:auto}
+body .legalPanel button.legalPrimary,body .legalPanel button.legalPlain{font-size:13px;font-weight:700;min-height:41px;padding:0 17px}
+body .legalPanel .legalPrimary{color:var(--ink,#1d1209);background:var(--action)}
+body .legalPanel .legalPrimary:disabled{background:var(--tile);color:var(--note);opacity:.56;cursor:not-allowed}
+body .legalPanel .legalPrimary:enabled:hover{filter:brightness(1.09)}
+body .legalPanel .legalPlain{background:var(--tile);border:1px solid var(--rule)}
+body .legalPanel .legalClose{margin-left:auto;padding:0;min-width:36px;color:var(--note)}
+.legalPanel button.legalPlain:hover,.legalPanel button.legalClose:hover{background:color-mix(in srgb,currentColor 10%,var(--paper))}
+body .legalPanel :focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.legalPanel p.legalError{margin-top:10px;font-size:13px;color:var(--bad,#ff9898)}
+body dialog.legalReader{width:min(808px,96vw)}
+body dialog.legalReader[open]{display:flex;flex-direction:column;height:min(696px,92vh)}
+.legalTabs{margin:20px 0 12px;gap:3px;flex-wrap:wrap}
+body .legalPanel .legalTabs button{color:var(--note);padding:0 10px;font-size:12px}
+.legalTabs button[aria-pressed=true]{color:var(--mark)!important;background:color-mix(in srgb,var(--action) 11%,var(--paper))}
+.legalText{flex:1;min-height:100px;overflow:auto;overscroll-behavior:contain;user-select:text;cursor:text;border-block:1px solid var(--rule);scrollbar-gutter:stable;overflow-wrap:anywhere}
+.legalText section{display:block;margin:20px 14px 20px 0}
+.legalText h3{margin:0 0 5px;font-size:15px}
+.legalText p{font-size:14px;color:var(--note);white-space:pre-line}
+.legalText pre{white-space:pre-wrap;font:13px/1.55 Consolas,monospace}
+.legalReader .legalActions{margin-top:14px}
+.privacyStrip{color:var(--hint);border-block:1px solid var(--line);margin:0 0 18px;gap:8px 24px;padding:9px 0;flex-wrap:wrap;font-size:12px;--mark:var(--accent)}
+.privacyStrip span{gap:7px}
+.privacyStrip span i{color:var(--mark)}
+.privacyStrip span svg{width:16px;height:16px}
+.privacyStrip .legalLink{margin-left:auto}
+@media(max-height:680px){
+  body dialog.legalPanel{padding:18px 22px}
+  .legalPanel p.legalLead,.legalPanel .legalLinks{margin:11px 0}
+  .legalPoint{padding:11px 13px}
+  .legalActions{margin-top:14px}
+  .legalChoice{padding-top:12px}
+}

@@ -7,7 +7,7 @@ use sentry::{
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex,
@@ -159,7 +159,7 @@ fn dir() -> PathBuf {
     folder().join("Diagnostics")
 }
 fn marker() -> PathBuf {
-    dir().join("consent-v1")
+    dir().join("consent-v2")
 }
 pub fn enabled() -> bool {
     ENABLED.load(Ordering::Acquire)
@@ -265,43 +265,58 @@ fn event(r: &Report) -> Option<Event<'static>> {
     Some(event)
 }
 fn files() -> Vec<PathBuf> {
+    queued_files(&dir()).unwrap_or_default()
+}
+fn queued_files(base: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut paths = Vec::new();
-    if let Ok(entries) = fs::read_dir(dir()) {
-        for e in entries.flatten() {
-            let p = e.path();
-            if p.extension().is_some_and(|x| x == "json")
-                && p.file_stem()
-                    .and_then(|x| x.to_str())
-                    .is_some_and(|x| Uuid::parse_str(x).is_ok())
-                && e.file_type().is_ok_and(|t| t.is_file())
-            {
-                paths.push(p)
-            }
+    let entries = match fs::read_dir(base) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(paths),
+        Err(e) => return Err(e),
+    };
+    for entry in entries {
+        let entry = entry?;
+        let p = entry.path();
+        if p.extension().is_some_and(|x| x == "json")
+            && p.file_stem()
+                .and_then(|x| x.to_str())
+                .is_some_and(|x| Uuid::parse_str(x).is_ok())
+            && entry.file_type()?.is_file()
+        {
+            paths.push(p)
         }
     }
     paths.sort_by_key(|p| p.metadata().and_then(|m| m.modified()).ok());
-    paths
+    Ok(paths)
 }
+fn reset_reports(base: &Path) -> anyhow::Result<()> {
+    for name in ["consent-v2", "consent-v1"] {
+        let path = base.join(name);
+        if path.try_exists()? {
+            fs::remove_file(path)?;
+        }
+    }
+    for p in queued_files(base)? {
+        fs::remove_file(p)?;
+    }
+    Ok(())
+}
+
 pub fn consent(allow: bool) -> anyhow::Result<()> {
     anyhow::ensure!(!preview());
     let _guard = LOCK
         .lock()
         .map_err(|_| anyhow::anyhow!("Диагностика недоступна"))?;
-    if allow {
-        fs::create_dir_all(dir())?;
-        fs::write(marker(), b"yes")?;
-        ENABLED.store(true, Ordering::Release)
-    } else {
+    if !allow || !enabled() {
         ENABLED.store(false, Ordering::Release);
         if let Ok(mut recent) = RECENT.lock() {
             recent.clear()
         }
         NEXT.store(0, Ordering::Release);
-        if marker().exists() {
-            fs::remove_file(marker())?
-        }
-        for p in files() {
-            fs::remove_file(p)?
+        reset_reports(&dir())?;
+        if allow {
+            crate::legal::record(&marker(), crate::legal::REPORTS)?;
+            ENABLED.store(true, Ordering::Release);
         }
     }
     Ok(())
@@ -484,10 +499,12 @@ pub fn start() {
         }
         return;
     }
-    ENABLED.store(
-        fs::read(marker()).is_ok_and(|v| v == b"yes"),
-        Ordering::Release,
-    );
+    // Never replay reports collected under an older disclosure.
+    if crate::legal::recorded(&marker(), crate::legal::REPORTS) {
+        ENABLED.store(true, Ordering::Release);
+    } else {
+        let _ = consent(false);
+    }
     let old = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if enabled() {
@@ -510,6 +527,30 @@ pub fn start() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn migration_and_revocation_discard_only_local_reports() -> anyhow::Result<()> {
+        let base = std::env::temp_dir().join(format!("launcher-diag-{}", Uuid::new_v4()));
+        fs::create_dir(&base)?;
+        let legacy = base.join("consent-v1");
+        let current = base.join("consent-v2");
+        let unrelated = base.join("settings.json");
+        let queued = base.join(format!("{}.json", Uuid::new_v4().simple()));
+        fs::write(&legacy, "yes")?;
+        fs::write(&queued, "{}")?;
+        fs::write(&unrelated, "{}")?;
+        assert!(!crate::legal::recorded(&current, crate::legal::REPORTS));
+        reset_reports(&base)?;
+        assert!(!legacy.exists() && !queued.exists());
+        crate::legal::record(&current, crate::legal::REPORTS)?;
+        assert!(crate::legal::recorded(&current, crate::legal::REPORTS));
+        assert!(queued_files(&base)?.is_empty());
+        fs::write(&queued, "{}")?;
+        reset_reports(&base)?;
+        assert!(!current.exists() && !queued.exists());
+        fs::remove_file(unrelated)?;
+        fs::remove_dir(base)?;
+        Ok(())
+    }
     #[test]
     fn launch_tags_are_closed_enums() {
         let kind = classify("server33:Enhanced", r"Путь C:\Users\Private\ragemp_v.exe");

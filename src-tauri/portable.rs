@@ -131,6 +131,9 @@ fn setup() -> io::Result<bool> {
         .current_dir(env::temp_dir())
         .env_remove("GTA5RP_REMOVE")
         .env("GTA5RP_RUNTIME", env!("RUNTIME_ID"))
+        .env("GTA5RP_TERMS", include_str!("../ui/legal/terms.txt"))
+        .env("GTA5RP_PRIVACY", include_str!("../ui/legal/privacy.txt"))
+        .env("GTA5RP_RIGHTS", include_str!("../ui/legal/rights.txt"))
         .env(
             "GTA5RP_SETUP",
             if !remove && restart.is_none() && !env::args().any(|a| a == "--tray") {

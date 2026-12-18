@@ -20,6 +20,7 @@ use tauri::{
 mod cache;
 mod commands;
 mod game;
+mod legal;
 mod migration;
 mod platform;
 mod portal;
@@ -42,6 +43,8 @@ struct State {
     installing: AtomicBool,
     started: AtomicBool,
     rendered: AtomicBool,
+    accepted: AtomicBool,
+    upgraded: bool,
     recovery: bool,
     hidden: AtomicBool,
     refreshing: [AtomicBool; 3],
@@ -124,7 +127,7 @@ fn start(w: &Window) -> Result<()> {
         initial["previousPatch"] = json!(updates::previous_patch());
     }
     initial["reporting"] = json!(reporting::enabled());
-    if updates::restarting() {
+    if state.upgraded {
         initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
     }
     send(w, initial);
@@ -261,7 +264,11 @@ fn run() {
         return;
     }
 
-    reporting::start();
+    let accepted = legal::accepted();
+    let upgraded = updates::restarting();
+    if accepted {
+        reporting::start()
+    }
     let recovery = startup::begin();
     let mut context = tauri::generate_context!();
     context.assets = Box::new(theme::Theme(context.assets));
@@ -271,9 +278,10 @@ fn run() {
                 responder.respond(cache::cover(request.uri().query().unwrap_or_default()));
             });
         })
-        .manage(State{recovery,..State::default()})
+        .manage(State{recovery,upgraded,accepted:AtomicBool::new(accepted),..State::default()})
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
+            legal::agreement,
             screenshots::report,
             screenshots::capture,
             migration::legacy

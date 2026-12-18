@@ -9,6 +9,10 @@ pub(crate) fn capture(window: Window, name: String) {
         || !matches!(
             name.as_str(),
             "home"
+                | "welcome"
+                | "legal"
+                | "reports"
+                | "direct"
                 | "settings"
                 | "appearance"
                 | "community"

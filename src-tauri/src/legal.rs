@@ -1,0 +1,126 @@
+//! Local, versioned decisions. Settings imports and web storage cannot grant consent.
+use crate::{preview, startup, updates, State, Window};
+use anyhow::{ensure, Result};
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::atomic::Ordering,
+    time::UNIX_EPOCH,
+};
+use tauri::Manager;
+
+pub const TERMS: &str = include_str!("../../ui/legal/terms.txt");
+pub const REPORTS: &str = include_str!("../../ui/legal/reports.txt");
+
+fn location() -> PathBuf {
+    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
+        .join(r"GTA5RP Launcher\Agreements\terms-v1.json")
+}
+fn digest(text: &str) -> String {
+    format!("{:x}", Sha256::digest(text.replace('\r', "").as_bytes()))
+}
+
+pub fn recorded(path: &Path, text: &str) -> bool {
+    let Some(value) = fs::read_to_string(path)
+        .ok()
+        .filter(|v| v.len() <= 512)
+        .and_then(|v| serde_json::from_str::<serde_json::Value>(&v).ok())
+    else {
+        return false;
+    };
+    value["sha256"] == digest(text) && value["acceptedAt"].as_u64().is_some_and(|t| t > 0)
+}
+pub fn record(path: &Path, text: &str) -> Result<()> {
+    let data = json!({"acceptedAt":UNIX_EPOCH.elapsed()?.as_secs(), "sha256":digest(text), "version":crate::VERSION});
+    fs::create_dir_all(path.parent().unwrap())?;
+    fs::write(path, serde_json::to_vec(&data)?)?;
+    ensure!(recorded(path, text), "Не удалось сохранить выбор");
+    Ok(())
+}
+pub fn accepted() -> bool {
+    !preview() && recorded(&location(), TERMS)
+}
+
+pub fn permitted(state: &State, cmd: &str) -> bool {
+    state.accepted.load(Ordering::Acquire) || matches!(cmd, "close" | "min" | "max" | "download")
+}
+
+// The visible consent screen is a usable UI. Never wait for a human on the updater timeout.
+#[tauri::command]
+pub fn agreement(window: Window, action: String) -> Result<bool, String> {
+    let state = window.state::<State>();
+    if window.label() != "main" {
+        return Err("Неожиданный запрос соглашения".into());
+    }
+    let accepted = state.accepted.load(Ordering::Acquire);
+    if action == "status" {
+        return Ok(accepted);
+    }
+    if accepted {
+        return Err("Неожиданный запрос соглашения".into());
+    }
+    match action.as_str() {
+        "shown" => {
+            if !preview() {
+                window.show().map_err(|e| e.to_string())?;
+                let _ = window.set_focus();
+            }
+            startup::ready();
+            state.rendered.store(true, Ordering::Release);
+            updates::signal();
+        }
+        "accept" if state.rendered.load(Ordering::Acquire) => {
+            if !preview() {
+                record(&location(), TERMS).map_err(|_| {
+                    "Не удалось сохранить выбор. Проверьте доступ к локальным данным."
+                })?;
+            }
+            if !state.accepted.swap(true, Ordering::AcqRel) {
+                crate::reporting::start()
+            }
+        }
+        _ => return Err("Сначала откройте условия".into()),
+    }
+    Ok(state.accepted.load(Ordering::Acquire))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn versioned_decisions_are_independent() -> Result<()> {
+        let path =
+            std::env::temp_dir().join(format!("launcher-terms-{}.json", uuid::Uuid::new_v4()));
+        assert!(!recorded(&path, TERMS));
+        fs::write(&path, "yes")?;
+        assert!(!recorded(&path, TERMS));
+        record(&path, TERMS)?;
+        assert!(recorded(&path, &TERMS.replace('\n', "\r\n")));
+        assert!(!recorded(&path, REPORTS));
+        assert!(!recorded(&path, &format!("{TERMS}changed")));
+        fs::remove_file(path)?;
+        Ok(())
+    }
+    #[test]
+    fn no_active_commands_before_agreement() {
+        let s = State::default();
+        for cmd in [
+            "ready",
+            "refresh",
+            "reportsOn",
+            "server2:Legacy",
+            "official",
+            "history",
+            "autoOn",
+            "ping:server1",
+            "profile",
+        ] {
+            assert!(!permitted(&s, cmd));
+        }
+        assert!(permitted(&s, "close") && permitted(&s, "download"));
+        s.accepted.store(true, Ordering::Release);
+        assert!(permitted(&s, "ready"));
+    }
+}

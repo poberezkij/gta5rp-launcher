@@ -1,3 +1,4 @@
+import { welcome } from './screens/legal.js'
 import { readyIcons } from './shell/notifications.js'
 import { connect, post } from './core/bridge.js'
 import { $, brand, dialog, button, node, popup, toast } from './core/dom.js'
@@ -55,6 +56,7 @@ function recoveryNotice(repaired) {
 export async function start() {
   bindNavigation({ navigate, render })
   if (!(await connect(receive))) return
+  await welcome(window.orbitPreview ? (await import('./preview.js')).checkWelcome : null)
   const repaired = repairPreferences(localStorage)
   if (localStorage.lastServer) localStorage.server = localStorage.lastServer
   state.favorites = new Set(storedArray('favorites'))

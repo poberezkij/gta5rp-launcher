@@ -41,6 +41,10 @@ fn ping(state: &State, id: &str) -> Option<u64> {
 }
 fn handle(w: &Window, cmd: &str) -> Result<()> {
     let state = w.state::<State>();
+    ensure!(
+        crate::legal::permitted(&state, cmd),
+        "Сначала примите условия использования"
+    );
     match cmd {
         "reportsOn" | "reportsOff" => {
             crate::reporting::consent(cmd == "reportsOn")?;

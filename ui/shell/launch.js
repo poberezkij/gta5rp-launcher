@@ -1,3 +1,4 @@
+import { confirmDirect } from '../screens/legal.js'
 import { elapsed } from '../domain/population.js'
 let sessionClock
 import { launchView } from '../domain/launch.js'
@@ -121,6 +122,7 @@ export function bindLaunch() {
         return toast('Укажите ragemp_v.exe в настройках игры')
       }
       if (!current()?.online || state.offline) return toast('Нет актуального адреса доступного сервера')
+      if (localStorage.directNoticeV1 !== 'seen') return confirmDirect(() => $('play').click())
       state.launchChecking = true
       state.launchElapsed = 0
       state.pendingServer = current().name

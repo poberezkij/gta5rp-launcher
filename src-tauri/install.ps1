@@ -24,7 +24,7 @@ $wantDesktop = (Test-Path -LiteralPath $desktopLink) -and $shell.CreateShortcut(
 if ($interactive) {
     Add-Type -AssemblyName PresentationFramework
     [xml]$template = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="GTA5RP Launcher" Width="482" SizeToContent="Height" WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" FontFamily="Segoe UI" Foreground="#F6F6F8">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="GTA5RP Launcher" Width="548" SizeToContent="Height" WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" FontFamily="Segoe UI" Foreground="#F6F6F8">
  <Window.Resources>
   <Style TargetType="Button">
    <Setter Property="Cursor" Value="Hand"/>
@@ -32,22 +32,43 @@ if ($interactive) {
     <Border Name="Surface" CornerRadius="9" Padding="18,11" Background="{TemplateBinding Background}">
      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
-    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.86"/></Trigger></ControlTemplate.Triggers>
+    <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.43"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.86"/></Trigger></ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  </Window.Resources>
  <Border Background="#141518" BorderBrush="#35363A" BorderThickness="1" CornerRadius="18" Padding="28">
-  <StackPanel>
+  <Grid>
+  <StackPanel Name="Overview">
    <DockPanel><TextBlock Text="GTA5RP Launcher" FontSize="16" FontWeight="Bold" Foreground="#FF903E"/><TextBlock Name="Build" HorizontalAlignment="Right" Foreground="#ADB0B8"/></DockPanel>
-   <TextBlock Name="Heading" Margin="0,25,0,6" FontWeight="SemiBold" FontSize="26">Установка лаунчера</TextBlock>
+   <TextBlock Foreground="#FFAC72" FontWeight="SemiBold" FontSize="11" Margin="0,18,0,0">НЕОФИЦИАЛЬНЫЙ ПРОЕКТ</TextBlock>
+   <TextBlock Name="Heading" Margin="0,3,0,6" FontWeight="SemiBold" FontSize="26">Установка лаунчера</TextBlock>
    <TextBlock Foreground="#C4C6CA" TextWrapping="Wrap" LineHeight="21">Только для текущего пользователя. Ярлык появится в меню «Пуск». Настройки и история игр сохранятся.</TextBlock>
-   <Border CornerRadius="8" Padding="13" Background="#202126" Margin="0,18,0,18"><TextBlock Name="PathText" TextWrapping="Wrap" Foreground="#D1D2D5" FontSize="13"/></Border>
+   <Border CornerRadius="10" Background="#242227" Padding="14,12" Margin="0,15,0,4">
+    <StackPanel>
+     <TextBlock FontWeight="SemiBold" FontSize="14" Foreground="#FFC69D">Риск для игрового аккаунта</TextBlock>
+     <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="19" Foreground="#D2CFD4" Margin="0,4,0,0">Независимая разработка игрока. Проект не связан с GTA5RP, RAGE Multiplayer, Rockstar Games или Take-Two Interactive. Стороннее ПО может привести к блокировке. Автор не управляет решениями игровых сервисов.</TextBlock>
+    </StackPanel>
+   </Border>
+   <StackPanel Orientation="Horizontal" Margin="-16,1,0,0">
+    <Button Name="Terms" Background="Transparent" Foreground="#FFA363">Соглашение</Button>
+    <Button Name="Privacy" Background="Transparent" Foreground="#FFA363">Конфиденциальность</Button>
+    <Button Name="Rights" Background="Transparent" Foreground="#FFA363">Права на материалы</Button>
+   </StackPanel>
+   <Border CornerRadius="8" Padding="13" Background="#202126" Margin="0,4,0,14"><TextBlock Name="PathText" TextWrapping="Wrap" Foreground="#D1D2D5" FontSize="13"/></Border>
    <CheckBox Name="Desktop" Foreground="#F1F1F3" FontSize="14" VerticalContentAlignment="Center"> Создать ярлык на рабочем столе</CheckBox>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,28,0,0">
+   <CheckBox Name="Agree" Foreground="#F6F6F8" FontSize="14" VerticalContentAlignment="Center" Margin="0,12,0,0"> Я принимаю пользовательское соглашение</CheckBox>
+   <TextBlock Margin="20,5,0,0" FontSize="12" Foreground="#B9BCC7">Отправка отчётов в Sentry требует отдельного согласия.</TextBlock>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
     <Button Name="Cancel" IsCancel="True" Background="#25262B" Foreground="White" Margin="0,0,10,0">Отмена</Button>
-    <Button Name="Install" IsDefault="True" Background="#FF8A36" FontWeight="SemiBold" Foreground="#18110C">Установить и запустить</Button>
+    <Button Name="Install" IsEnabled="{Binding IsChecked, ElementName=Agree}" IsDefault="True" Background="#FF8A36" FontWeight="SemiBold" Foreground="#18110C">Установить и запустить</Button>
    </StackPanel>
   </StackPanel>
+  <StackPanel Name="Reader" Visibility="Collapsed">
+   <TextBlock Name="DocTitle" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,16"/>
+   <TextBox Name="DocText" FontSize="14" Foreground="#E1E2E7" Background="#1B1C20" TextWrapping="Wrap" Padding="12" IsReadOnly="True" BorderThickness="0" VerticalScrollBarVisibility="Auto" Height="345"/>
+   <Button Name="Back" HorizontalAlignment="Right" Margin="0,16,0,0" Background="#303137" Foreground="White">Назад</Button>
+  </StackPanel>
+  </Grid>
  </Border>
 </Window>
 '@
@@ -59,9 +80,29 @@ if ($interactive) {
         $window.FindName('Heading').Text = 'Восстановление лаунчера'
         $window.FindName('Install').Content = 'Восстановить и запустить'
     }
+    $window.MaxHeight = [Windows.SystemParameters]::WorkArea.Height
+    $window.MaxWidth = [Windows.SystemParameters]::WorkArea.Width
+    function Show-LauncherDocument([string]$text) {
+        $parts = $text -split "\n",2
+        $window.FindName('DocTitle').Text = $parts[0].Trim()
+        $window.FindName('DocText').Text = $parts[1].Trim()
+        $window.FindName('Overview').Visibility = 'Collapsed'
+        $window.FindName('Reader').Visibility = 'Visible'
+        $window.FindName('DocText').ScrollToHome()
+        $window.FindName('Back').Focus() | Out-Null
+    }
+    $window.FindName('Terms').Add_Click({Show-LauncherDocument $env:GTA5RP_TERMS})
+    $window.FindName('Privacy').Add_Click({Show-LauncherDocument $env:GTA5RP_PRIVACY})
+    $window.FindName('Rights').Add_Click({Show-LauncherDocument $env:GTA5RP_RIGHTS})
+    $window.FindName('Back').Add_Click({
+        $window.FindName('Reader').Visibility = 'Collapsed'
+        $window.FindName('Overview').Visibility = 'Visible'
+        $window.FindName('Terms').Focus() | Out-Null
+    })
     $window.Add_MouseLeftButtonDown({ if ($_.ButtonState -eq 'Pressed') { $window.DragMove() } })
     $window.FindName('Install').Add_Click({ $window.DialogResult = $true })
     if (!$window.ShowDialog()) { exit 2 }
+    if (!$window.FindName('Agree').IsChecked -or !$env:GTA5RP_TERMS) { exit 2 }
     $wantDesktop = $window.FindName('Desktop').IsChecked
 }
 if ($env:GTA5RP_REMOVE) {
@@ -124,6 +165,18 @@ if ((Get-ItemProperty -LiteralPath $run -ErrorAction SilentlyContinue).$entry -e
 }
 
 
+
+if ($interactive) {
+    $agreements = Join-Path $env:LOCALAPPDATA 'GTA5RP Launcher\Agreements'
+    [IO.Directory]::CreateDirectory($agreements) | Out-Null
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($env:GTA5RP_TERMS.Replace([string][char]13,''))
+        $digest = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+    $record = @{sha256=$digest;version=$version;acceptedAt=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()} | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText((Join-Path $agreements 'terms-v1.json'),$record)
+}
 
 # Only legacy, versioned launcher backups. Keep the single rollback slot.
 $archive = Join-Path $env:LOCALAPPDATA 'OrbitGTA5RP\Backups'

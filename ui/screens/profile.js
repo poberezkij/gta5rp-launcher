@@ -1,3 +1,4 @@
+import { profilePrivacy } from './legal.js'
 import { byFavorite, moveFavorite } from '../domain/population.js'
 import { storedArray } from '../core/storage.js'
 import { $, button, content, heading, node, icon, segments } from '../core/dom.js'
@@ -309,6 +310,6 @@ export function showProfile() {
     recent(history),
     favorites(),
   )
-  root.append(head, main)
+  root.append(head, profilePrivacy(), main)
   content.append(root)
 }

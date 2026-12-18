@@ -1,3 +1,4 @@
+import { askReporting, documentsButton } from './legal.js'
 import { settingKeys, validPreference } from '../domain/preferences.js'
 import { $, button, content, dialog, icon, node, popup, segments, toast } from '../core/dom.js'
 import { diagnostics, showJournal } from './diagnostics.js'
@@ -202,25 +203,7 @@ function showSettings() {
       post('reportsOff')
       return
     }
-    popup('Включить отчёты Sentry?', [
-      node(
-        'p',
-        'При сбое лаунчер отправит в облако Sentry тип ошибки, этап работы, версию лаунчера, сборку Windows, время и номера строк кода. Для ошибок запуска указывается Legacy или Enhanced. Незакрытый сеанс отмечается отдельно.',
-      ),
-      node(
-        'p',
-        'Текст журнала, локальные пути и данные аккаунта не отправляются. При соединении Sentry видит IP-адрес. Без сети до 30 отчётов хранятся до 7 дней. Отключение очищает очередь.',
-      ),
-      button('Отмена', () => dialog.close()),
-      button(
-        'Разрешить отправку',
-        () => {
-          dialog.close()
-          post('reportsOn')
-        },
-        'installRelease',
-      ),
-    ])
+    askReporting()
   })
   launcher(
     'Отчёты об ошибках · Sentry',
@@ -228,7 +211,7 @@ function showSettings() {
       ? 'В очереди при последней проверке · ' +
           (state.reportsPending ?? 0) +
           ' · отключите, чтобы очистить очередь'
-      : 'По желанию · помогает исправлять ошибки лаунчера',
+      : 'Выключены · для отправки нужно отдельное согласие',
     sharing,
   )
   launcher(
@@ -287,7 +270,12 @@ function showSettings() {
     button('GitHub ↗', () => post('release')),
   )
   about(
-    'Поддержка',
+    'Документы и права',
+    'Соглашение, конфиденциальность, отчёты, лицензии и контакты разработчика',
+    documentsButton('terms', 'Документы'),
+  )
+  about(
+    'Поддержка игры',
     'Обращения на сайте GTA5RP',
     button('Открыть ↗', () => post('support')),
   )

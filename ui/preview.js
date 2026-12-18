@@ -1,3 +1,4 @@
+import { askReporting, confirmDirect } from './screens/legal.js'
 import { glyphs } from './icons.js'
 import { brands } from './brands.js'
 import { syncSnow } from './shell/winter.js'
@@ -11,6 +12,40 @@ import { pageSize } from './screens/updates.js'
 import { switchSlide, stopPlayback } from './screens/news.js'
 import { diagnostics, showJournal } from './screens/diagnostics.js'
 import { storedArray } from './core/storage.js'
+
+async function legalShot(name) {
+  await new Promise((resolve) => setTimeout(resolve, 290))
+  await window.__TAURI__.core.invoke('capture', { name })
+  await new Promise((resolve) => setTimeout(resolve, 150))
+}
+
+export async function checkWelcome(panel) {
+  const check = panel.querySelector('input')
+  const go = panel.querySelector('.legalPrimary')
+  if (check.checked || !go.disabled) throw Error('Agreement must require a choice')
+  const invoke = window.__TAURI__.core.invoke
+  if (await invoke('agreement', { action: 'status' })) throw Error('Unexpected agreement on preview')
+  const refused = await invoke('dispatch', { message: 'watchReleases' }).then(() => false, () => true)
+  if (!refused) throw Error('Release monitor started before acceptance')
+  await legalShot('welcome')
+  panel.querySelector('.legalLinks button').click()
+  const reader = document.querySelector('.legalReader')
+  for (const tab of reader.querySelectorAll('.legalTabs button')) {
+    tab.click()
+    const page = reader.querySelector('.legalText')
+    for (let n = 0; n < 60 && !page.children.length; n++)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    if (page.textContent.length < 500) throw Error('Document unavailable: ' + tab.dataset.key)
+    if (tab.dataset.key === 'terms') await legalShot('legal')
+    if (tab.dataset.key === 'licenses' && !page.textContent.includes('WebView2Loader'))
+      throw Error('Missing licence notices')
+  }
+  reader.querySelector('.legalPlain').click()
+  if (!panel.open || !go.disabled) throw Error('Viewing documents accepted them')
+  check.click()
+  if (go.disabled) throw Error('Missing agreement action')
+  go.click()
+}
 
 // Force a scrollbar transition at narrow and wide reading widths.
 function checkStoryLayout() {
@@ -79,6 +114,16 @@ function runPreview() {
         throw Error('Missing update notes')
       document.querySelector('.releaseActions button').click()
     }
+    askReporting()
+    const reports = document.querySelector('.legalReports')
+    if (!reports.querySelector('.legalPrimary').disabled || state.reporting) throw Error('Sentry opt-in')
+    await legalShot('reports')
+    reports.querySelector('.legalPlain').click()
+    delete localStorage.directNoticeV1
+    confirmDirect(() => { throw Error('Unexpected game launch') })
+    await legalShot('direct')
+    document.querySelector('.legalDirect .legalPlain').click()
+    if (localStorage.directNoticeV1) throw Error('Cancelled launch remembered')
     navigate('servers')
     if (!state.offline && content.querySelectorAll('.spark span').length !== 24 * state.servers.length)
       throw Error('Server history')
