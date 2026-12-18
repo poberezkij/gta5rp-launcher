@@ -14,7 +14,8 @@ function checkStoryLayout() {
   const pane = document.createElement('article')
   pane.className = 'newsStory'
   pane.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;height:240px'
-  pane.innerHTML = '<div class="newsColumn"><h1>Заголовок</h1><div class="newsText"><p>Загрузка…</p></div></div>'
+  pane.innerHTML =
+    '<div class="newsColumn"><h1>Заголовок</h1><div class="newsText"><p>Загрузка…</p></div></div>'
   content.append(pane)
   try {
     const shifts = []
@@ -52,12 +53,18 @@ function runPreview() {
     for (const name of pages) {
       navigate(name)
       screens[name] = content.children.length
-      if (['home', 'settings', 'updates', 'servers'].includes(name)) {
+      if (['home', 'settings', 'updates', 'servers', 'profile'].includes(name)) {
         await new Promise((resolve) => setTimeout(resolve, 450))
         await window.__TAURI__.core.invoke('capture', { name })
         await new Promise((resolve) => setTimeout(resolve, 250))
       }
     }
+    navigate('profile')
+    for (const [i, n] of [7, 14, 30].entries()) {
+      content.querySelectorAll('.chartControls button')[i].click()
+      if (content.querySelectorAll('.dayColumn').length !== n) throw Error('Wrong activity period')
+    }
+    content.querySelector('.chartControls button').click()
     navigate('updates')
     if (state.patches.length) {
       state.archivePage = Math.ceil(state.patches.length / pageSize) - 1
@@ -89,13 +96,21 @@ function runPreview() {
     if (socialIcons !== 2) throw Error('Missing brand SVG')
     const widths = []
     const links = [...document.querySelectorAll('aside .links button')]
-    if (links.length !== 4 || links.some(b => !b.querySelector('i:first-child svg path') ||
-      !b.querySelector('i:last-child[data-glyph="external-link"]'))) throw Error('Sidebar icons missing')
+    if (
+      links.length !== 4 ||
+      links.some(
+        (b) =>
+          !b.querySelector('i:first-child svg path') ||
+          !b.querySelector('i:last-child[data-glyph="external-link"]'),
+      )
+    )
+      throw Error('Sidebar icons missing')
     for (const scale of [90, 100, 110, 120]) {
       await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + scale })
       await new Promise((resolve) => setTimeout(resolve, 140))
       widths.push(innerWidth)
-      if (links.some(b => b.scrollWidth > b.clientWidth + 1)) throw Error('Sidebar link overflow at ' + scale)
+      if (links.some((b) => b.scrollWidth > b.clientWidth + 1))
+        throw Error('Sidebar link overflow at ' + scale)
       for (const id of ['play', 'select', 'notices']) {
         const rect = $(id).getBoundingClientRect()
         if (
@@ -115,7 +130,29 @@ function runPreview() {
     await capture('winter')
     if (!content.querySelector('.headline .snow')) throw Error('Snow missing')
     if (heroY() !== beforeSnow) throw Error('Snow moved the headline')
+    const heroStyle = getComputedStyle(content.querySelector('.headline'))
+    if (heroStyle.clipPath === 'none' || heroStyle.boxShadow !== 'none')
+      throw Error('Banner edge clipping')
     document.body.classList.remove('winter')
+    const trigger = $('community'),
+      menu = $('communityMenu')
+    trigger.click()
+    await capture('community')
+    if (
+      menu.hidden ||
+      menu.children.length !== 6 ||
+      menu.getBoundingClientRect().bottom > trigger.getBoundingClientRect().top ||
+      document.querySelector('dialog').open
+    )
+      throw Error('Community menu position')
+    trigger.click()
+    if (!menu.hidden) throw Error('Community toggle failed')
+    trigger.click()
+    content.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    if (!menu.hidden) throw Error('Outside click failed')
+    trigger.click()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    if (!menu.hidden || document.activeElement !== trigger) throw Error('Escape failed')
     $('notices').click()
     await capture('notifications')
     $('notices').click()
@@ -178,6 +215,9 @@ function runPreview() {
     await inspect('enhanced')
     navigate('settings')
     await capture('light')
+    navigate('profile')
+    await capture('profileLight')
+    navigate('settings')
     content.querySelector('.themeActions button:nth-child(4)').click()
     showJournal()
     await capture('journal')

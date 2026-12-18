@@ -23,7 +23,8 @@ header{background:#101114;border:none;padding-right:10px}
 header button{height:32px;border-radius:8px;width:36px}
 #updateNow{border-radius:9px}
 main{padding-top:8px;gap:14px 18px}
-.headline{border-radius:18px;box-shadow:inset 0 0 0 1px var(--line);padding:30px}
+/* Clip the composited image, snow and scrim once to prevent bright antialiasing seams. */
+.headline{border-radius:0;clip-path:inset(0 round var(--radius,10px));padding:30px}
 .headline img{transition:scale .55s}
 .headline:hover img{scale:1.025}
 .headline:after{background:linear-gradient(0deg,#07070afc,transparent 74%),linear-gradient(90deg,#09090ba0,transparent 76%)}

@@ -127,7 +127,11 @@ function render() {
     }
     return
   }
-  if (state.page === 'profile') return showProfile()
+  if (state.page === 'profile') {
+    showProfile()
+    content.scrollTop = scroll
+    return
+  }
   if (state.page === 'updates') return showUpdates()
   if (state.choosing) return showServers()
   if (state.page === 'home') return homepage()

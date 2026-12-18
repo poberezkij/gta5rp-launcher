@@ -26,7 +26,7 @@ function saveSession() {
   if (!liveSession || lastSave === liveSession.end) return
   const now = (lastSave = liveSession.end)
   const history = storedArray(sessionKey).filter(
-    (s) => s.end > now - 100 * 86400000 && s.start !== liveSession.start,
+    (s) => s?.end > now - 100 * 86400000 && s.start !== liveSession.start,
   )
   history.unshift(liveSession)
   localStorage[sessionKey] = JSON.stringify(history.slice(0, 2000))
@@ -51,3 +51,39 @@ function duration(ms) {
 }
 
 export { sessionKey, timeSince, duration, recordSession, saveSession }
+
+// Different launcher instances can observe the same game at overlapping times.
+export function recentSessions(history, now) {
+  const merged = []
+  const latest = new Map()
+  for (const row of history
+    .filter(
+      (s) =>
+        Number.isSafeInteger(s?.start) &&
+        Number.isSafeInteger(s.end) &&
+        s.start >= 0 &&
+        s.start < now &&
+        s.end > s.start &&
+        ['Legacy', 'Enhanced'].includes(s.edition),
+    )
+    .sort((a, b) => a.start - b.start)) {
+    const previous = latest.get(row.edition)
+    const end = Math.min(row.end, now)
+    if (previous && previous.end >= row.start) previous.end = Math.max(previous.end, end)
+    else {
+      const session = { start: row.start, end, edition: row.edition }
+      latest.set(row.edition, session)
+      merged.push(session)
+    }
+  }
+  return merged.sort((a, b) => b.end - a.end)
+}
+
+export function activityDays(history, now, count) {
+  return Array.from({ length: count }, (_, i) => {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - count + 1 + i)
+    const next = new Date(day)
+    next.setDate(next.getDate() + 1)
+    return { day, ms: timeSince(history, +day, Math.min(+now, +next)) }
+  })
+}

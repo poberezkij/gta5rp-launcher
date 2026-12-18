@@ -1,93 +1,214 @@
 import { storedArray } from '../core/storage.js'
-import { $, button, content, heading, node } from '../core/dom.js'
+import { $, button, content, heading, node, icon, segments } from '../core/dom.js'
 import { post } from '../core/bridge.js'
 import { current, direct, selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
 import { choose, serverBadge } from './servers.js'
-import { toggle } from '../core/navigation.js'
+import { toggle, settings } from '../core/navigation.js'
+import { num } from '../core/format.js'
+import {
+  sessionKey,
+  timeSince,
+  duration,
+  saveSession,
+  recentSessions,
+  activityDays,
+} from '../domain/sessions.js'
 
-import { sessionKey, timeSince, duration, saveSession } from '../domain/sessions.js'
-function sessionPanel() {
-  saveSession()
-  const panel = node('div', '', 'sessions')
-  panel.append(node('h3', 'Время в GTA V'))
-  const now = new Date(),
-    today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const monday = new Date(today)
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
-  const history = storedArray(sessionKey)
-  const stats = node('div', '', 'sessionStats')
-  for (const [text, start] of [
-    ['Сегодня', today],
-    ['Эта неделя', monday],
-    ['Этот месяц', new Date(now.getFullYear(), now.getMonth(), 1)],
-  ]) {
-    const stat = node('div')
-    stat.append(node('small', text), node('b', duration(timeSince(history, +start, +now))))
-    stats.append(stat)
-  }
-  panel.append(
-    stats,
-    node('small', 'Учитывается время работы GTA V при открытом лаунчере, включая режим в трее.'),
+let period = 7
+let expanded = false
+function online(server) {
+  if (state.offline || !server) return 'Нет данных'
+  if (!server.online) return 'Офлайн'
+  return num(server.players) + (server.max ? ' / ' + num(server.max) : '') + ' онлайн'
+}
+function section(title, glyph) {
+  const panel = node('section', '', 'profilePanel')
+  const head = node('div', '', 'profileHead')
+  head.append(icon(glyph), node('h3', title))
+  panel.append(head)
+  return panel
+}
+function gamePanel() {
+  const panel = section('Моя игра', 'gamepad-2')
+  panel.classList.add('gamePanel')
+  const edit = button('Настройки', settings)
+  edit.prepend(icon('settings'))
+  panel.firstChild.append(edit)
+  const server = current()
+  const pick = button('', () => toggle(true), 'profileServer')
+  const identity = node('div')
+  identity.append(
+    node('small', 'Выбранный сервер'),
+    node('b', server?.name || 'Выбрать сервер'),
+    node('small', online(server)),
   )
-  const recent = history.filter((s) => s.end > s.start).slice(0, 5)
-  for (const s of recent) {
-    const row = node('div', '', 'article')
-    row.append(
-      node(
-        'span',
-        new Date(s.start).toLocaleString('ru', {
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        }) +
-          ' · ' +
-          s.edition,
-      ),
-      node('small', duration(s.end - s.start)),
-    )
+  pick.append(server ? serverBadge(server) : icon('server'), identity, icon('chevron-right'))
+  panel.append(pick)
+  const status = state.runningEdition
+    ? 'В игре · ' + state.runningEdition
+    : state.pendingServer
+      ? 'Запуск · ' + state.pendingServer
+      : 'Не запущена'
+  for (const [label, value] of [
+    ['GTA V', status],
+    ['Выбрана версия', selectedGame()?.edition || 'Не найдена'],
+    ['Запуск', direct() ? 'RAGE MP' : 'Клиент GTA5RP'],
+    ['Клиент GTA5RP', state.official ? 'Найден' : 'Не найден'],
+  ]) {
+    const row = node('div', '', 'gameFact')
+    row.append(node('small', label), node('b', value))
     panel.append(row)
   }
-  content.append(panel)
-}
-function showProfile() {
-  content.append(heading('Локальный профиль', 'Кабинет GTA5RP ↗', () => post('profile')))
-  const rows = [
-    ['Сервер', current()?.name || '—'],
-    ['Выбрана версия', selectedGame()?.edition || 'Не определена'],
-    ['Состояние игры', state.runningEdition ? 'Запущена · ' + state.runningEdition : 'Не запущена'],
-    ['Клиент GTA5RP', state.official ? 'Найден' : 'Не найден'],
-    ['Запуск', direct() ? 'RAGE MP' : 'Официальный клиент'],
-  ]
-  for (const [key, value] of rows) {
-    const row = node('div', '', 'article')
-    row.append(node('span', key), node('small', value))
-    content.append(row)
-  }
-  const last = state.servers.find((i) => i.id === localStorage.lastServer)
-  if (last && direct()) {
+  const last = state.servers.find((s) => s.id === localStorage.lastServer)
+  if (last && direct() && !state.runningEdition && !state.pendingServer && !state.rageRunning) {
     const again = button(
       'Снова играть · ' + last.name,
       () => {
         choose(last)
         $('play').click()
       },
-      'again',
+      'playAgain',
     )
-    again.disabled = !!state.runningEdition || !!state.pendingServer || state.offline || !last.online
-    content.append(again)
+    again.prepend(icon('play'))
+    again.disabled = state.offline || !last.online
+    panel.append(again)
   }
-  sessionPanel()
-  content.append(heading('Избранное', 'Выбрать сервер', () => toggle(true)))
+  return panel
+}
+function activity(history, now) {
+  const panel = section('Время в GTA V', 'activity')
+  panel.classList.add('activityPanel')
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const monday = new Date(today)
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+  const stats = node('div', '', 'profileStats')
+  for (const [label, start] of [
+    ['Сегодня', today],
+    ['Эта неделя', monday],
+    ['Этот месяц', new Date(now.getFullYear(), now.getMonth(), 1)],
+  ]) {
+    const tile = node('div')
+    tile.append(node('small', label), node('b', duration(timeSince(history, +start, +now))))
+    stats.append(tile)
+  }
+  const chart = node('div', '', 'activityChart')
+  const controls = node('div', '', 'chartControls')
+  const summary = node('b')
+  const options = segments({ 7: '7 дней', 14: '14 дней', 30: '30 дней' }, String(period), (value) => {
+    period = Number(value)
+    draw()
+  })
+  controls.append(summary, options)
+  function draw() {
+    const days = activityDays(history, now, period)
+    const peak = Math.max(60000, ...days.map((d) => d.ms))
+    const total = days.reduce((sum, d) => sum + d.ms, 0)
+    summary.textContent = total ? 'За период · ' + duration(total) : 'За этот период игр нет'
+    for (const [i, option] of [...options.children].entries()) {
+      const active = [7, 14, 30][i] === period
+      option.classList.toggle('chosen', active)
+      option.setAttribute('aria-pressed', String(active))
+    }
+    chart.replaceChildren()
+    for (const [i, { day, ms }] of days.entries()) {
+      const col = node('div', '', 'dayColumn')
+      const label = day.toLocaleDateString('ru', { day: 'numeric', month: 'long' })
+      col.dataset.tip = label + ' · ' + duration(ms)
+      col.setAttribute('aria-label', col.dataset.tip)
+      col.setAttribute('role', 'img')
+      const plot = node('div')
+      const bar = node('span')
+      bar.style.height = ms ? 'max(4px,' + (100 * ms) / peak + '%)' : '0'
+      plot.append(bar)
+      const tick =
+        period === 7
+          ? day.toLocaleDateString('ru', { weekday: 'short' })
+          : period === 14 || i % 5 === 0 || i === period - 1
+            ? String(day.getDate())
+            : ''
+      col.append(plot, node('small', tick))
+      chart.append(col)
+    }
+  }
+  draw()
+  panel.append(
+    stats,
+    controls,
+    chart,
+    node(
+      'small',
+      'Лаунчер учитывает время работы GTA V, в том числе когда свёрнут в трей.',
+      'profileNote',
+    ),
+  )
+  return panel
+}
+function recent(history) {
+  const panel = section('Последние сессии', 'clock')
+  const rows = node('div')
+  const more = button('', () => {
+    expanded = !expanded
+    draw()
+  })
+  function draw() {
+    more.textContent = expanded ? 'Свернуть' : 'Показать ещё'
+    more.setAttribute('aria-expanded', String(expanded))
+    rows.replaceChildren()
+    for (const s of history.slice(0, expanded ? 30 : 5)) {
+      const row = node('div', '', 'sessionLine')
+      const date = new Date(s.start)
+      const format = (time) =>
+        new Date(time).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })
+      row.append(
+        node('b', date.toLocaleDateString('ru', { day: 'numeric', month: 'short' })),
+        node('small', format(s.start) + ' – ' + format(s.end)),
+        node('span', s.edition),
+        node('b', duration(s.end - s.start)),
+      )
+      rows.append(row)
+    }
+  }
+  if (history.length > 5) panel.firstChild.append(more)
+  if (!history.length)
+    panel.append(
+      node('small', 'Здесь появятся сессии после первой игры с открытым лаунчером.', 'emptyProfile'),
+    )
+  draw()
+  panel.append(rows)
+  return panel
+}
+function favorites() {
+  const panel = section('Избранное', 'star')
+  panel.firstChild.append(button('Все серверы ›', () => toggle(true)))
   const saved = state.servers.filter((s) => state.favorites.has(s.id))
   if (!saved.length)
-    content.append(node('p', 'Нажмите звезду рядом с названием сервера, чтобы добавить его сюда.'))
+    panel.append(
+      node(
+        'small',
+        state.favorites.size
+          ? 'Ждём список серверов…'
+          : 'Нажмите звезду рядом с сервером, чтобы он появился здесь.',
+        'emptyProfile',
+      ),
+    )
   for (const item of saved) {
-    const b = button(item.name, () => choose(item), 'article savedServer')
-    b.prepend(serverBadge(item))
-    content.append(b)
+    const entry = button('', () => choose(item), 'favoriteEntry')
+    const info = node('div')
+    info.append(node('b', item.name), node('small', online(item)))
+    entry.append(serverBadge(item), info, icon(item.id === current()?.id ? 'check' : 'chevron-right'))
+    panel.append(entry)
   }
+  return panel
 }
-
-export { showProfile }
+export function showProfile() {
+  saveSession()
+  const now = new Date()
+  const history = recentSessions(storedArray(sessionKey), +now)
+  const root = node('div', '', 'playerProfile')
+  const head = heading('Локальный профиль', 'Кабинет GTA5RP ↗', () => post('profile'))
+  const main = node('div', '', 'profileGrid')
+  main.append(activity(history, now), gamePanel(), recent(history), favorites())
+  root.append(head, main)
+  content.append(root)
+}
