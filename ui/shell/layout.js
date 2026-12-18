@@ -38,6 +38,7 @@ function navigate(value) {
   animatePage()
   if (!document.body.classList.contains('still')) {
     const delta = previous.top - $(state.page).getBoundingClientRect().top
+    if (delta === 0) return
     const marker = document.createElement('span')
     marker.className = 'movingMark'
     $(state.page).append(marker)

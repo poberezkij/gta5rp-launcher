@@ -137,7 +137,8 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             game::action(w, cmd)?
         }
         s if s.starts_with("scale:") => {
-            w.set_zoom(s[6..].parse::<u32>()?.clamp(85, 120) as f64 / 100.)?
+            let max = if preview() { 150 } else { 120 };
+            w.set_zoom(s[6..].parse::<u32>()?.clamp(85, max) as f64 / 100.)?
         }
         s if s.starts_with("install:") => {
             if let Err(e) = updates::install(w, &s[8..]) {

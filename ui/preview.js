@@ -2,6 +2,7 @@ import { askReporting, confirmDirect } from './screens/legal.js'
 import { glyphs } from './icons.js'
 import { brands } from './brands.js'
 import { syncSnow } from './shell/winter.js'
+import { presets } from './domain/themes.js'
 import { themeTransition } from './screens/appearance.js'
 import { checkUpdates, showRelease } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
@@ -333,7 +334,7 @@ function runPreview() {
       )
     )
       throw Error('Sidebar icons missing')
-    for (const scale of [90, 100, 110, 120]) {
+    for (const scale of [90, 100, 110, 120, 125, 150]) {
       await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + scale })
       await new Promise((resolve) => setTimeout(resolve, 140))
       widths.push(innerWidth)
@@ -345,6 +346,7 @@ function runPreview() {
           hero.querySelector('.current') !== selectedDot || selectedDot?.getAnimations({ subtree:true })[0] !== progress)
         throw Error('Home restarted at ' + scale)
       checkServerSwitches()
+      if (scale === 150) await capture('scaled')
       if (links.some((b) => b.scrollWidth > b.clientWidth + 1))
         throw Error('Sidebar link overflow at ' + scale)
       for (const id of ['play', 'select', 'notices']) {
@@ -482,6 +484,18 @@ function runPreview() {
     document.body.classList.add('still')
     content.querySelector('.themes button:first-child').click()
     if (themeTransition) throw Error('Unexpected theme animation')
+    const themes = [...content.querySelectorAll('.themes button')]
+    if (themes.length !== presets.length) throw Error('Theme gallery incomplete')
+    for (const [index, option] of themes.entries()) {
+      option.click()
+      const { name, theme } = presets[index]
+      const style = getComputedStyle(document.body)
+      if (style.getPropertyValue('--accent').trim() !== theme.accent ||
+          style.getPropertyValue('--radius').trim() !== theme.radius + 'px' ||
+          content.scrollWidth > content.clientWidth + 2)
+        throw Error('Theme controls changed size or palette: ' + name)
+    }
+    themes[0].click()
     content.querySelector('.themes button:nth-child(2)').click()
     document.body.classList.toggle('still', still)
     if (document.body.style.getPropertyValue('--radius') !== '10px') throw Error('OLED radius')
@@ -566,6 +580,7 @@ function runPreview() {
       pc,
       story,
       widths,
+      themesChecked: themes.length,
       glyphCount: iconsToTest.length,
       themeSweep: !!sweep,
       socialIcons,

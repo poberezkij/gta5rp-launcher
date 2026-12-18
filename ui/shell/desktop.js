@@ -14,10 +14,10 @@ function animatePage() {
   content.getAnimations().forEach((a) => a.cancel())
   content.animate(
     [
-      { opacity: 0.25, transform: 'translateY(7px)' },
-      { opacity: 1, transform: 'none' },
+      { opacity: 0.45 },
+      { opacity: 1 },
     ],
-    { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' },
+    { duration: 165, easing: 'cubic-bezier(.2,.8,.2,1)' },
   )
 }
 function initTips() {

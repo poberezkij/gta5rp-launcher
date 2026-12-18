@@ -17,8 +17,15 @@ function icon(name) {
 }
 function segments(values, active, select) {
   const group = node('div', '', 'segments')
-  for (const [id, label] of Object.entries(values))
-    group.append(button(label, () => select(id), id === active ? 'chosen' : ''))
+  group.setAttribute('role', 'group')
+  for (const [id, label] of Object.entries(values)) {
+    const option = button(label, () => {
+      select(id)
+      for (const el of group.children) el.setAttribute('aria-pressed',String(el.classList.contains('chosen')))
+    }, id === active ? 'chosen' : '')
+    option.setAttribute('aria-pressed',String(id === active))
+    group.append(option)
+  }
   return group
 }
 const $ = (id) => document.getElementById(id)

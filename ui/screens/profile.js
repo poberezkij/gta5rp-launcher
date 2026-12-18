@@ -19,6 +19,26 @@ import {
   sessionsOn, weeklyProgress, serverStats,
 } from '../domain/sessions.js'
 
+const previousTotals = new Map()
+function timeValue(key, value) {
+  const before = previousTotals.get(key)
+  previousTotals.set(key, value)
+  const target = duration(value)
+  const label = node('b', target)
+  if (before == null || duration(before) === target || document.hidden || state.inTray ||
+      document.body.classList.contains('still')) return label
+  label.setAttribute('aria-label', target)
+  const start = performance.now()
+  function frame(t) {
+    if (!label.isConnected) return
+    const fraction = Math.min(1, Math.max(0, (t - start) / 280))
+    label.textContent = fraction === 1 ? target : duration(Math.round(before + (value - before) * (1 - (1 - fraction) ** 3)))
+    if (fraction < 1) requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+  return label
+}
+
 let period = 7
 let visibleSessions = 5
 function online(server) {
@@ -93,7 +113,7 @@ function activity(history, now) {
     ['Этот месяц', new Date(now.getFullYear(), now.getMonth(), 1)],
   ]) {
     const tile = node('div')
-    tile.append(node('small', label), node('b', duration(timeSince(history, +start, +now))))
+    tile.append(node('small', label), timeValue(label, timeSince(history, +start, +now)))
     stats.append(tile)
   }
   const chart = node('div', '', 'activityChart')
@@ -238,7 +258,7 @@ function calendar(history, now) {
   const stats = node('div', '', 'profileStats')
   totals(history, +now).forEach((value, i) => {
     const tile = node('div')
-    tile.append(node('small', ['Всего', 'В среднем за игру', 'Рекорд'][i]), node('b', duration(value)))
+    tile.append(node('small', ['Всего', 'В среднем за игру', 'Рекорд'][i]), timeValue('total' + i, value))
     stats.append(tile)
   })
   const grid = node('div', '', 'heat')
