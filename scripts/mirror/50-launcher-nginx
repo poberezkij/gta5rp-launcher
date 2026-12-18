@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+[ "${RENEWED_LINEAGE:-}" = /etc/letsencrypt/live/5rphub.ru ] || exit 0
+[ -L /etc/nginx/sites-enabled/launcher-updates ] || exit 0
+/usr/sbin/nginx -t -q
+/usr/bin/systemctl reload nginx

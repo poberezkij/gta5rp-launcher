@@ -178,7 +178,7 @@ function developerSettings(pane) {
   verify.disabled = !!state.verifying
   dev(
     'Целостность лаунчера',
-    state.verifying ? 'Сверяем файл с подписанным релизом…' : state.integrity || 'Сравнить установленный EXE с релизом на GitHub',
+    state.verifying ? 'Сверяем файл с подписанным релизом…' : state.integrity || 'Сравнить установленный EXE с подписанным выпуском',
     verify,
     'package-check',
   )

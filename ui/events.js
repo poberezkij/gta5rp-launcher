@@ -169,12 +169,14 @@ function receive(d) {
   if (d.releaseError) {
     state.checkingRelease = false
     state.releaseFailed = true
-    journal('GitHub', 'Не удалось проверить обновления')
+    state.releaseRetryAt = Number(d.retryAt) * 1000 || 0
+    state.releaseSource = ''
+    journal('Обновления', updateNote())
     if (!state.releases)
       state.releases = storedArray('releaseCache').filter(
         (x) => typeof x?.tag === 'string' && typeof x.date === 'string' && typeof x.body === 'string',
       )
-    if (state.manualUpdateCheck) toast('Не удалось проверить обновления на GitHub')
+    if (state.manualUpdateCheck) toast(updateNote())
     state.manualUpdateCheck = false
     if (state.page === 'settings' || (state.page === 'updates' && state.updatesTab === 'launcher'))
       render()
@@ -182,6 +184,8 @@ function receive(d) {
   }
   if ('history' in d) {
     state.releaseFailed = false
+    state.releaseRetryAt = 0
+    state.releaseSource = d.releaseSource === 'mirror' ? '5rphub.ru' : 'GitHub'
     state.checkingRelease = false
     try {
       localStorage.releaseCache = JSON.stringify(d.history)

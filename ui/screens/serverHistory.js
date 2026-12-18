@@ -4,7 +4,6 @@ import { loadPopulation } from '../core/bridge.js'
 import { num } from '../core/format.js'
 import { state } from '../core/state.js'
 import { storedArray } from '../core/storage.js'
-import { hourly, populationSummary } from '../domain/population.js'
 import { apiRange, chartSeries, periods } from '../domain/populationChart.js'
 import { populationPlot } from './populationPlot.js'
 
@@ -20,16 +19,7 @@ export function historyButton(item) {
   const open = button('', () => showHistory(item), 'serverHistory')
   open.setAttribute('aria-label', 'График онлайна · ' + item.name)
   open.append(icon('chart-column'))
-  open.onpointerenter = open.onfocus = () => {
-    const samples = storedArray('population')
-    const now = Date.now()
-    const points = hourly(samples, item.id, now)
-    open.dataset.tip = 'На этом ПК · ' + populationSummary(samples, item.id, now)
-    if (points.some(value => value != null)) {
-      open.dataset.graph = JSON.stringify(points)
-      open.dataset.capacity = Math.max(1, item.max || 0, ...points)
-    } else delete open.dataset.graph
-  }
+  open.dataset.noTip = ''
   return open
 }
 

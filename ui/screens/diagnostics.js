@@ -121,7 +121,7 @@ function showJournal() {
     'GTA V · ' + (state.games.map((g) => g.edition).join(', ') || 'не найдена'),
     'RAGE MP · ' + (state.rage ? 'найден' : 'не найден'),
     'Серверы · ' + (state.offline ? 'нет связи' : state.servers.length),
-    'GitHub · ' + updateNote(),
+    (state.releaseSource || 'Обновления') + ' · ' + updateNote(),
     '',
     ...storedArray('journal')
       .filter((x) => x?.at && x.message)
@@ -188,7 +188,7 @@ export function versionHistory() {
   popup('История версий', [...panels, node('b', 'Первый запуск на этом ПК'), list])
 }
 
-const probes = { refresh: 'Серверы GTA5RP', projects: 'Новости', devRefresh: 'Dev Blog', history: 'Обновления GitHub' }
+const probes = { refresh: 'Серверы GTA5RP', projects: 'Новости', devRefresh: 'Dev Blog', history: 'Обновления лаунчера' }
 let activeCheck
 export function observeService(d) {
   if (!activeCheck) return

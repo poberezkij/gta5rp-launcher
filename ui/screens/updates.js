@@ -4,6 +4,7 @@ import { render } from '../core/navigation.js'
 import { clean, stamp } from '../core/format.js'
 import { post } from '../core/bridge.js'
 
+import { updateNote } from './releases.js'
 import { changes } from '../domain/changelog.js'
 const pageSize = 20
 function archive(items) {
@@ -71,7 +72,7 @@ function showUpdates() {
               '–' +
               state.patches[0].date.slice(0, 4)
             : 'Dev Blog недоступен · новости проекта'
-        : 'Релизы лаунчера с GitHub',
+        : 'Выпуски лаунчера' + (state.releaseSource ? ' · ' + state.releaseSource : ''),
     ),
   )
   if (gameTab && state.cacheBlog) title.lastChild.textContent += ' · копия от ' + stamp(state.cacheBlog)
@@ -97,10 +98,10 @@ function showUpdates() {
   if (gameTab && state.patches?.length) return archive(state.patches)
   const data = gameTab ? gameArticles() : state.releases
   if (!gameTab && state.releaseFailed && data?.length)
-    content.append(node('p', 'GitHub недоступен. Показана сохранённая история.'))
+    content.append(node('p', updateNote() + '. Показана сохранённая история.'))
   if (!data?.length) {
     content.append(
-      node('p', data ? 'Не удалось загрузить список' : 'Загружаем историю…', data ? '' : 'waiting'),
+      node('p', !gameTab && state.releaseFailed ? updateNote() : data ? 'Не удалось загрузить список' : 'Загружаем историю…', data ? '' : 'waiting'),
     )
     if (data) content.append(button('Повторить', () => post(gameTab ? 'devRefresh' : 'history')))
     return

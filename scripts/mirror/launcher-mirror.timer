@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for signed launcher releases
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=2min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

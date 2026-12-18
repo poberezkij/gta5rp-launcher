@@ -61,5 +61,7 @@ export const state = {
   updateSize: null,
   checkingRelease: false,
   releaseFailed: false,
+  releaseRetryAt: 0,
+  releaseSource: '',
   manualUpdateCheck: false,
 }

@@ -18,23 +18,6 @@ export function sample(history, servers, now) {
   return [...previous, { time: now, counts }].slice(-750)
 }
 
-function* today(history, id, now) {
-  const start = midnight(now)
-  for (const row of history) {
-    if (!Number.isFinite(row?.time) || row.time < start || row.time > now) continue
-    const players = row.counts?.[id]
-    if (Number.isFinite(players)) yield { time: row.time, players }
-  }
-}
-
-export function hourly(history, id, now) {
-  const hours = Array.from({ length: 24 }, () => [])
-  for (const { time, players } of today(history, id, now))
-    hours[new Date(time).getHours()].push(players)
-  return hours.map((values) =>
-    values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null,
-  )
-}
 export function free(s) {
   return s.online && s.max > 0 && s.players < s.max
 }
@@ -62,22 +45,6 @@ export function pingAge(timestamp, now) {
   const seconds = Math.max(0, Math.floor((now - timestamp) / 1000))
   return seconds < 60 ? seconds + ' с назад' : Math.floor(seconds / 60) + ' мин назад'
 }
-export function populationStats(samples, id, now) {
-  const values = Array.from(today(samples, id, now), row => row.players)
-  if (!values.length) return null
-  return {
-    average: Math.round(values.reduce((sum, n) => sum + n, 0) / values.length),
-    peak: Math.max(...values),
-    count: values.length,
-  }
-}
-
-export function populationSummary(samples, id, now) {
-  const stats = populationStats(samples, id, now)
-  if (!stats) return 'Сегодня ещё нет данных'
-  return 'Сегодня · средний онлайн ' + stats.average + ' · пик ' + stats.peak + ' · замеров ' + stats.count
-}
-
 export function occupancy(item) {
   if (!item.online || !(item.max > 0) || !Number.isFinite(item.players)) return null
   const ratio = item.players / item.max

@@ -1,0 +1,12 @@
+[Unit]
+Description=Activate HTTPS for the signed launcher mirror after DNS delegation
+Wants=network-online.target nginx.service
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/launcher-https
+ExecStart=/usr/local/sbin/launcher-https
+StateDirectory=launcher-https
+StateDirectoryMode=0700
+TimeoutStartSec=8min

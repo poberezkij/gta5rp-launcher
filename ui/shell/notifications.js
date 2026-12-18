@@ -88,7 +88,7 @@ function noticeCount() {
       title: state.availableVersion ? 'Доступна версия ' + latest : 'Установлена версия ' + latest,
       kind: 'download',
       date: release?.date,
-      desc: state.availableVersion ? 'Скачать с GitHub и перезапустить' : release?.body?.split('\n')[0],
+      desc: state.availableVersion ? 'Скачать обновление и перезапустить' : release?.body?.split('\n')[0],
       open: () => {
         if (state.availableVersion) $('updateNow').click()
         else {

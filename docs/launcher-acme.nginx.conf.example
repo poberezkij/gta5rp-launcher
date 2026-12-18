@@ -1,0 +1,17 @@
+server {
+    listen 80;
+    server_name 5rphub.ru;
+    server_tokens off;
+    access_log off;
+    log_not_found off;
+    if ($host != 5rphub.ru) { return 404; }
+    location ~ ^/\.well-known/acme-challenge/[A-Za-z0-9_-]+$ {
+        limit_except GET { deny all; }
+        root /var/www/launcher-acme;
+        default_type text/plain;
+        disable_symlinks on;
+        try_files $uri =404;
+    }
+    location = / { return 308 https://5rphub.ru/; }
+    location / { return 404; }
+}

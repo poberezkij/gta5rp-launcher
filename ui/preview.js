@@ -193,7 +193,14 @@ function runPreview() {
         }
       }
       page.style.width = ''
-      historyButtons[0].click()
+      const openChart = historyButtons[0]
+      openChart.focus({ preventScroll: true })
+      openChart.dispatchEvent(new PointerEvent('pointerenter'))
+      openChart.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+      await new Promise(resolve => setTimeout(resolve, 350))
+      if (document.querySelector('.hintBubble:not([hidden])') || dialog.open || !openChart.getAttribute('aria-label'))
+        throw Error('Graph button should stay quiet until activated')
+      openChart.click()
       const plot = document.querySelector('dialog[open] canvas.populationPlot')
       if (!plot?.width || !plot.height || !document.querySelector('.populationMetrics') ||
           document.querySelectorAll('.populationControls .segments button').length !== 4)

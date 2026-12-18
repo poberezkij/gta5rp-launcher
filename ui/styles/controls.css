@@ -42,7 +42,6 @@ body .pref .segments{max-width:100%;flex-wrap:wrap}
 body :is(.tools,.profileHead,.pref) .segments button{padding-inline:9px}
 body #content .row button.dragFavorite:hover{color:var(--accentText)}
 body .row .trend{font-weight:600}
-body :is(.tipGraph,.tipAxis){max-width:100%}
 body .hintBubble{max-width:min(310px,calc(100vw - 24px))}
 body :is(.noticeList,.newsList,.newsStory,.legalText,#body .logText,#content,.summary,dialog,.subnav){scrollbar-color:auto;scrollbar-width:auto}
 body ::-webkit-scrollbar{width:10px;height:10px}

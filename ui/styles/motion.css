@@ -77,10 +77,6 @@ body #content .headline[tabindex]:focus-visible{outline:none}
 #noticeTray .noticeFilter button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--tile));color:var(--accentText)}
 .noticeEmpty{text-align:center;padding:26px 8px;color:var(--hint)}
 
-.tipGraph{height:74px;width:255px;display:flex;align-items:flex-end;gap:3px;margin:12px 0 6px}
-.tipGraph span{background:var(--accent);border-radius:2px;flex:1}
-.tipGraph span.unknown{background:var(--hint);opacity:.5}
-.tipAxis{display:flex;justify-content:space-between;font-size:11px;color:var(--hint)}
 body #content .row button.dragFavorite{cursor:grab;touch-action:none;width:24px;padding:3px;color:var(--hint);justify-content:center}
 .row.dragging{opacity:.55}
 .row.dropAbove{box-shadow:0 -2px var(--accent)}

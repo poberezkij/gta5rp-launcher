@@ -1,5 +1,5 @@
 import { probe } from '../screens/servers.js'
-import { dayAxis, pingAge } from '../domain/population.js'
+import { pingAge } from '../domain/population.js'
 import { $, content, dialog, node } from '../core/dom.js'
 import { saveSession } from '../domain/sessions.js'
 import { configureExtras } from '../screens/appearance.js'
@@ -35,25 +35,13 @@ function initTips() {
   function show(el) {
     if (el === target) return
     hide()
-    if (!el || dialog.open) return
+    if (!el || dialog.open || el.hasAttribute('data-no-tip')) return
     target = el
     delay = setTimeout(() => {
       if (!el.isConnected || dialog.open) return hide()
       tip.textContent = el.dataset.tip || el.getAttribute('aria-label') || el.textContent
       if (el.dataset.measured)
         tip.textContent += ' · ' + pingAge(Number(el.dataset.measured), Date.now())
-      if (el.dataset.graph) {
-        const graph = node('div', '', 'tipGraph')
-        for (const v of JSON.parse(el.dataset.graph)) {
-          const bar = node('span')
-          bar.style.height = (v == null ? 3 : Math.max(5, Math.min(100, 100 * v / Math.max(1, Number(el.dataset.capacity))))) + '%'
-          if (v == null) bar.className = 'unknown'
-          graph.append(bar)
-        }
-        const axis = node('div', '', 'tipAxis')
-        axis.append(node('span', dayAxis[0]), node('span', dayAxis.at(-1)))
-        tip.append(graph, axis)
-      }
       tip.hidden = false
       const rect = el.getBoundingClientRect()
       tip.style.left =

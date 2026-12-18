@@ -20,6 +20,8 @@ use tauri::Manager;
 use uuid::Uuid;
 use windows_sys::Win32::{Foundation::*, System::Threading::*};
 
+mod feed;
+
 const REPO: &str = "poberezkij/gta5rp-launcher";
 const FILE: &str = "GTA5RP-Launcher.exe";
 type Version = [u32; 3];
@@ -41,8 +43,14 @@ fn installed() -> Version {
 pub struct Package {
     v: Version,
     url: String,
+    mirror: Option<String>,
     size: u64,
     hash: String,
+}
+fn verify_signature(message: &[u8], encoded: &str) -> Option<()> {
+    let sig = Signature::from_slice(&STANDARD.decode(encoded).ok()?).ok()?;
+    let key = VerifyingKey::from_public_key_der(&STANDARD.decode(PUBLIC).ok()?).ok()?;
+    key.verify(message, &sig).ok()
 }
 fn verify(release: &Value, current: Version) -> Option<Package> {
     let tag = release["tag_name"].as_str()?;
@@ -69,16 +77,14 @@ fn verify(release: &Value, current: Version) -> Option<Package> {
         .1
         .split_once(" -->")?
         .0;
-    let sig = Signature::from_slice(&STANDARD.decode(encoded).ok()?).ok()?;
-    let key = VerifyingKey::from_public_key_der(&STANDARD.decode(PUBLIC).ok()?).ok()?;
-    key.verify(
+    verify_signature(
         format!("{REPO}|{tag}|{FILE}|sha256:{hash}").as_bytes(),
-        &sig,
-    )
-    .ok()?;
+        encoded,
+    )?;
     Some(Package {
         v,
         url,
+        mirror: None,
         size,
         hash: hash.into(),
     })
@@ -86,13 +92,18 @@ fn verify(release: &Value, current: Version) -> Option<Package> {
 pub fn history(w: &Window) -> Result<()> {
     let state = w.state::<State>();
     let _guard = state.release_lock.lock().unwrap();
-    let data: Vec<Value> = serde_json::from_str(&cache::text(&format!(
-        "https://api.github.com/repos/{REPO}/releases?per_page=30"
-    ))?)?;
     let current = installed();
+    let floor = state
+        .package
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map_or(current, |pkg| pkg.v);
+    let feed = feed::load(None, floor)?;
+    let data = &feed.rows;
     let package = data
         .iter()
-        .filter_map(|r| verify(r, current))
+        .filter_map(|r| feed.package(r, current))
         .max_by_key(|p| p.v);
     let available = package
         .as_ref()
@@ -130,50 +141,22 @@ pub fn history(w: &Window) -> Result<()> {
     *state.package.lock().unwrap() = package;
     send(
         w,
-        json!({"history":items,"available":available,"updateSize":size,"unsigned":unsigned}),
+        json!({"history":items,"releaseSource":feed.source(),"available":available,"updateSize":size,"unsigned":unsigned}),
     );
     Ok(())
 }
+pub fn report_failure(w: &Window) {
+    send(w, json!({"releaseError":true,"retryAt":feed::retry_at()}))
+}
 pub fn monitor(w: Window) {
-    let Ok(probe) = reqwest::blocking::Client::builder()
-        .user_agent("GTA5RP-Launcher")
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(10))
-        .build()
-    else {
-        return;
-    };
     let s = w.state::<State>();
-    let mut last = Instant::now();
     loop {
-        std::thread::sleep(Duration::from_secs(30));
-        if !s.watch.load(Ordering::Acquire) || s.installing.load(Ordering::Acquire) {
-            continue;
-        }
-        let current = s
-            .package
-            .lock()
-            .unwrap()
-            .as_ref()
-            .map(|p| p.v)
-            .unwrap_or_else(installed);
-        let newer = probe
-            .head(format!("https://github.com/{REPO}/releases/latest"))
-            .send()
-            .ok()
-            .and_then(|r| {
-                let url = r.headers().get("location")?.to_str().ok()?;
-                version(url.strip_prefix(&format!("https://github.com/{REPO}/releases/tag/"))?)
-            })
-            .is_some_and(|v| v > current);
-        if last.elapsed().as_secs() >= 1800 || newer && last.elapsed().as_secs() >= 30 {
-            if history(&w).is_err() {
-                send(&w, json!({"releaseError":true}))
-            }
-            last = Instant::now();
-            if newer {
-                std::thread::sleep(Duration::from_secs(60))
-            }
+        std::thread::sleep(feed::interval());
+        if s.watch.load(Ordering::Acquire)
+            && !s.installing.load(Ordering::Acquire)
+            && history(&w).is_err()
+        {
+            report_failure(&w);
         }
     }
 }
@@ -310,17 +293,26 @@ fn download(w: &Window, p: &Package, file: &mut fs::File, gate: &Download) -> Re
             file.set_len(0)?;
         }
         ensure!(!gate.cancelled());
-        let response = client()
-            .get(&p.url)
-            .timeout(Duration::from_secs(480))
-            .send();
+        let primary = attempt == 1 && p.mirror.is_some();
+        let response = if let (1, Some(url)) = (attempt, &p.mirror) {
+            feed::mirror_client()
+                .and_then(|http| Ok(http.get(url).timeout(Duration::from_secs(90)).send()?))
+        } else {
+            client()
+                .get(&p.url)
+                .timeout(Duration::from_secs(480))
+                .send()
+                .map_err(Into::into)
+        };
         let mut src = match response {
-            Ok(r) if r.status().is_success() => r,
-            Ok(r) if r.status().is_server_error() && attempt == 1 => continue,
-            Err(e) if attempt == 1 && (e.is_timeout() || e.is_connect() || e.is_request()) => {
-                continue
+            Ok(r)
+                if r.status() == reqwest::StatusCode::OK
+                    && r.content_length().is_none_or(|len| len == p.size) =>
+            {
+                r
             }
-            _ => anyhow::bail!("Не удалось скачать обновление с GitHub. Проверьте соединение."),
+            _ if attempt == 1 => continue,
+            _ => anyhow::bail!("Не удалось скачать обновление. Проверьте соединение."),
         };
         let complete = copy_package(
             &mut src,
@@ -333,13 +325,25 @@ fn download(w: &Window, p: &Package, file: &mut fs::File, gate: &Download) -> Re
                     json!({"progress":(bytes*100/p.size).min(99),"phase":"download","speed":speed as u64,"eta":((p.size-bytes) as f64/speed).ceil() as u64}),
                 );
             },
-        )?;
-        if complete {
+        );
+        if primary && complete.as_ref().is_err_and(|e| e.is::<Oversized>()) {
+            continue;
+        }
+        if complete? && (!primary || digest(file)? == p.hash) {
             return Ok(());
         }
     }
     anyhow::bail!("Загрузка прервалась дважды. Проверьте соединение и повторите обновление.")
 }
+#[derive(Debug)]
+struct Oversized;
+impl std::fmt::Display for Oversized {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Размер обновления не совпадает с релизом")
+    }
+}
+impl std::error::Error for Oversized {}
+
 fn copy_package(
     src: &mut impl Read,
     file: &mut impl Write,
@@ -359,7 +363,7 @@ fn copy_package(
             Err(_) => return Ok(false),
         };
         bytes += n as u64;
-        ensure!(bytes <= size, "Размер обновления не совпадает с релизом");
+        ensure!(bytes <= size, Oversized);
         file.write_all(&buf[..n])
             .context("Не удалось записать обновление на диск")?;
         let percent = bytes * 100 / size;
@@ -480,14 +484,14 @@ fn replace_and_confirm(
     result
 }
 fn published(tag: &str) -> Result<Package> {
-    let raw = cache::text(&format!(
-        "https://api.github.com/repos/{REPO}/releases/tags/{tag}"
-    ))
-    .context("Не удалось получить релиз с GitHub")?;
-    let release: Value = serde_json::from_str(&raw)?;
-    let package = verify(&release, [0; 3]).context("Подпись релиза не подтверждена")?;
-    ensure!(Some(package.v) == version(tag), "Версия не совпадает");
-    Ok(package)
+    let feed = feed::load(Some(tag), installed()).context("Не удалось получить выпуск")?;
+    let row = feed
+        .rows
+        .iter()
+        .find(|r| r["tag_name"] == tag)
+        .context("Версия не совпадает")?;
+    feed.package(row, [0; 3])
+        .context("Подпись релиза не подтверждена")
 }
 pub fn integrity() -> Result<()> {
     let package = published(&format!("v{VERSION}"))?;

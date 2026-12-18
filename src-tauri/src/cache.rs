@@ -16,7 +16,7 @@ static ACTIVE: LazyLock<Mutex<std::collections::HashSet<String>>> = LazyLock::ne
 fn root() -> PathBuf {
     folder().join(if preview() { "PreviewCache" } else { "Cache" })
 }
-fn bounded(source: impl Read, max: u64) -> Result<Vec<u8>> {
+pub(super) fn bounded(source: impl Read, max: u64) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     source.take(max + 1).read_to_end(&mut bytes)?;
     ensure!(bytes.len() as u64 <= max, "Слишком большой ответ");

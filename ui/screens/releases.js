@@ -168,21 +168,19 @@ export function showRelease(offered) {
   $('title').focus({ preventScroll: true })
 }
 function updateNote() {
-  return state.updateProgress !== null
-    ? 'Обновление…'
-    : state.checkingRelease
-      ? 'Проверяем GitHub…'
-      : state.releaseFailed
-        ? 'Не удалось проверить GitHub'
-        : !state.releases
-          ? 'Проверка ещё не выполнялась'
-          : !state.releases.length
-            ? 'GitHub недоступен'
-            : state.unsigned
-              ? 'Новый выпуск без проверенной подписи'
-              : state.availableVersion
-                ? 'Доступна версия ' + state.availableVersion
-                : 'Установлена актуальная версия'
+  if (state.updateProgress !== null) return 'Обновление…'
+  if (state.checkingRelease) return 'Проверяем обновления…'
+  if (state.releaseFailed) {
+    if (state.releaseRetryAt > Date.now()) {
+      const time = new Date(state.releaseRetryAt).toLocaleTimeString('ru-RU')
+      return 'Лимит запросов GitHub · повторите после ' + time
+    }
+    return 'Не удалось проверить обновления'
+  }
+  if (!state.releases) return 'Проверка ещё не выполнялась'
+  if (!state.releases.length) return 'Нет данных об обновлениях'
+  if (state.unsigned) return 'Новый выпуск без проверенной подписи'
+  return state.availableVersion ? 'Доступна версия ' + state.availableVersion : 'Установлена актуальная версия'
 }
 
 export { checkUpdates, syncReleaseMonitor, updateBar, updateNote }

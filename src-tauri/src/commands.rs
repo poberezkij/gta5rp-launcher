@@ -146,7 +146,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         "history" => {
             if updates::history(w).is_err() {
                 crate::reporting::capture(crate::reporting::Kind::ReleaseCheck);
-                send(w, json!({"releaseError":true}))
+                updates::report_failure(w)
             }
         }
         "devRefresh" | "projects" | "refresh" => refresh(w, cmd),

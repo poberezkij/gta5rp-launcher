@@ -6,7 +6,7 @@
 
 [Карта проекта](ARCHITECTURE.md) · [Проверка прав на материалы](RIGHTS-REVIEW.md) · [Аудит](../AUDIT.md) · [Лицензия Inter](../ui/INTER-LICENSE.txt)
 
-- [Windows](https://github.com/poberezkij/gta5rp-launcher/actions/workflows/windows.yml) собирает EXE, запускает тесты интерфейса и Rust, проверяет форматирование, Clippy и установщик. Тестовые сборки основной ветки доступны семь дней. Для обновлений используются только подписанные метаданные GitHub Releases.
+- [Windows](https://github.com/poberezkij/gta5rp-launcher/actions/workflows/windows.yml) собирает EXE, запускает тесты интерфейса и Rust, проверяет форматирование, Clippy и установщик. Тестовые сборки основной ветки доступны семь дней. К установке допускаются только выпуски с проверенной подписью разработчика.
 - [CodeQL](https://github.com/poberezkij/gta5rp-launcher/actions/workflows/codeql.yml) анализирует Rust, JavaScript и сценарии GitHub Actions при изменениях в main, в запросах на слияние и раз в неделю.
 - [Dependabot](../.github/dependabot.yml) проверяет Cargo и GitHub Actions по понедельникам. Предложения обновлений проходят проверку перед слиянием. При смене версий зависимостей нужно актуализировать уведомления в `ui/legal/licenses.txt`.
 
@@ -34,10 +34,20 @@ Windows x64, PowerShell 7, Rust stable с целевой платформой x8
 
 ## Публикация
 
-Обновите версии в `src-tauri/Cargo.toml`, `Cargo.lock`, `tauri.conf.json` и описание в `release-notes.md`. Проверьте установщик и перезапуск командами `pwsh -NoProfile -File ./scripts/Test-Install.ps1` и `./scripts/Test-UpdateHandshake.ps1`. Для предварительного просмотра без подписи выполните `./scripts/New-ReleaseBody.ps1 -File out/check/GTA5RP-Launcher.exe -Preview`. Подготовьте текст релиза из проверенного EXE.
+Обновите версии в `src-tauri/Cargo.toml`, `Cargo.lock`, `tauri.conf.json` и описание в `release-notes.md`. Проверьте установщик и перезапуск командами `pwsh -NoProfile -File ./scripts/Test-Install.ps1` и `./scripts/Test-UpdateHandshake.ps1`. Для предварительного просмотра без подписи выполните `./scripts/New-ReleaseBody.ps1 -File out/check/GTA5RP-Launcher.exe -Preview`. Выпуск подписывается на компьютере издателя. Закрытый ключ Windows CNG на сервер не передаётся.
+
+После проверок зафиксируйте исходники. В примере тег и папка для версии должны быть новыми. Скрипт публикации проверяет тег на GitHub, подписи и контрольные суммы загруженных файлов. Для доступа он использует GH_TOKEN, GITHUB_TOKEN или учётные данные Git для этого репозитория.
 
 ```powershell
-./scripts/New-ReleaseBody.ps1 -File out/check/GTA5RP-Launcher.exe
+$tag = 'v' + (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+$dir = New-Item -ItemType Directory -Path "out/$tag"
+Copy-Item out/check/GTA5RP-Launcher.exe $dir.FullName
+git rev-parse HEAD | Set-Content "$dir/commit" -NoNewline
+./scripts/New-ReleaseBody.ps1 -File "$dir/GTA5RP-Launcher.exe" | Set-Content "$dir/release-notes.md" -NoNewline -Encoding utf8NoBOM
+git tag $tag
+git push --atomic origin main "refs/tags/$tag"
+./scripts/Publish-Release.ps1 -Tag $tag
+./scripts/Publish-Release.ps1 -Tag $tag -Publish
 ```
 
-Скрипт берёт первый блок `> [!WARNING]` из [README](../README.md) и добавляет к описанию предупреждение и подпись метаданных. Используйте полученный текст целиком для тега vX.Y.Z и загрузите неизменённый EXE под именем GTA5RP-Launcher.exe. Закрытый ключ Windows CNG остаётся на компьютере издателя. Для независимой сборки замените ключ проверки и адреса репозитория своими.
+Первый вызов создаёт черновик с EXE и подписанным каталогом. Второй публикует выпуск и проверяет на [зеркале](UPDATE-MIRROR.md) каталог, файл версии и ссылку с сайта. При повторном запуске проверяется уже созданный релиз. Не изменяйте вручную файлы опубликованной версии. Для независимой сборки замените ключ проверки, адреса репозитория и зеркала своими.
