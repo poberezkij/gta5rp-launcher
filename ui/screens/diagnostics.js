@@ -49,7 +49,7 @@ function diagnostics(edition = selectedGame()?.edition || 'Legacy') {
     })
   })
   refresh.prepend(icon('refresh-cw'))
-  head.append(icon(tier ? 'circle-check' : 'circle-alert'), text, refresh)
+  head.append(icon(tier > 0 ? 'circle-check' : 'circle-alert'), text, refresh)
   const metrics = node('div', '', 'meters')
   const gb = (n) => n.toLocaleString('ru', { maximumFractionDigits: 1 })
   metrics.append(
@@ -96,12 +96,13 @@ function diagnostics(edition = selectedGame()?.edition || 'Legacy') {
     ['GTA V ' + edition, installed],
     ['RAGE MP', !!state.hardware.ragePath],
   ]) {
-    const item = node('span', title + (ok ? '' : ' · не найден'))
+    const item = node('span', title)
     item.prepend(icon(ok ? 'circle-check' : 'circle-alert'))
     item.classList.toggle('missing', !ok)
+    item.append(node('small', ok ? 'Установлено' : 'Не найдено'))
     status.append(item)
   }
-  wrap.append(head, metrics, labels, specs, status, tip, subtitle)
+  wrap.append(head, status, metrics, labels, specs, tip, subtitle)
   return wrap
 }
 function journal(area, message) {

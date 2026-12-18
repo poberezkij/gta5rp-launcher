@@ -10,6 +10,7 @@ pub(crate) fn capture(window: Window, name: String) {
             name.as_str(),
             "home"
                 | "settings"
+                | "appearance"
                 | "updates"
                 | "servers"
                 | "computer"

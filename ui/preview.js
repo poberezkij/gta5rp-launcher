@@ -52,6 +52,14 @@ function runPreview() {
     $('notices').click()
     navigate('settings')
     await new Promise((resolve) => setTimeout(resolve, 750))
+    const badge = $('badge')
+    const original = badge.textContent
+    badge.textContent = '1'
+    const { width, height } = badge.getBoundingClientRect()
+    if (!width || Math.abs(width - height) > 0.1) throw Error('Notification badge is not square')
+    content.querySelector('.themes').scrollIntoView({ block: 'start', behavior: 'instant' })
+    await capture('appearance')
+    badge.textContent = original
     const inspect = async (name) => {
       const panel = content.querySelector('.diagnostics')
       panel.parentElement.previousElementSibling.scrollIntoView({ block: 'start', behavior: 'instant' })
@@ -71,6 +79,7 @@ function runPreview() {
     const result = {
       version: state.version,
       pc,
+      badge: [width, height],
       icons,
       pictures,
       offline: state.offline,

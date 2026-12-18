@@ -19,8 +19,8 @@
 .diagnostics [data-level="2"],.diagnostics[data-level="2"]{--level:var(--good)}
 .diagnostics [data-level="null"]{--level:var(--hint)}
 .pcHead,.pcFoot,.specLabel,.meter,.pcStatus,.pcStatus span,.pcAdvice{display:flex;align-items:center;gap:10px}
-.pcHead>i{width:44px;height:44px;flex:none;justify-content:center;border-radius:14px;background:color-mix(in srgb,var(--level) 11%,transparent);color:var(--level)}
-.pcHead>i svg{width:26px;height:26px}
+.pcHead>i{width:46px;height:46px;flex:none;justify-content:center;color:var(--level)}
+.pcHead>i svg{width:46px;height:46px;stroke-width:2}
 .pcHead small,.meter small,.pcFoot small,.spec small,.specLabel{color:var(--hint);font-size:12px;line-height:1.45}
 .verdict{display:block;font:700 clamp(16px,2.1cqw,20px)/1.22 Inter;letter-spacing:-.4px;margin-top:3px;text-wrap:balance}
 .pcHead button,.pcFoot button{margin-left:auto;white-space:nowrap;gap:7px;flex:none;border-radius:8px;height:32px;font-size:12px}
@@ -45,8 +45,9 @@
 .grade{font-size:11px;color:var(--level);border-radius:6px;padding:4px 8px;background:color-mix(in srgb,var(--level) 10%,transparent)}
 .pcAdvice{border-radius:9px;padding:11px 13px;background:var(--tile);font-size:12px;line-height:1.5}
 .pcAdvice i{color:var(--level)}
-.pcStatus{gap:20px;margin:13px 0;font-size:12px}
-.pcStatus span{gap:6px}
+.pcStatus{gap:10px;margin:14px 0 0;font-size:12px;flex-wrap:wrap}
+.pcStatus span{flex:1 1 175px;gap:8px;padding:12px;background:var(--tile);border-radius:8px;font-weight:600}
+.pcStatus small{margin-left:auto;color:var(--hint);font-size:11px;font-weight:500}
 .pcStatus i{color:var(--good)}
 .pcStatus .missing i{color:var(--warn)}
 .pcFoot{margin-top:7px}

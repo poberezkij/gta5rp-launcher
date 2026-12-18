@@ -19,32 +19,46 @@ function themePanel() {
   }
   const input = node('input')
   input.type = 'color'
-  input.value = localStorage.tint || '#ff943e'
+  input.value = localStorage.tint || '#ff8a36'
+  const value = node('code', input.value.toUpperCase())
+  function select(entry, name) {
+    const active = entry.dataset.theme === name
+    entry.classList.toggle('picked', active)
+    entry.setAttribute('aria-pressed', String(active))
+  }
   function apply(name, color) {
     localStorage.accent = name
     localStorage.tint = color
     input.value = color
     appearance()
-    for (const entry of panel.children) entry.classList.toggle('picked', entry.dataset.theme === name)
+    value.textContent = color.toUpperCase()
+    for (const entry of panel.children) select(entry, name)
   }
   for (const [key, [title, color]] of Object.entries(colors)) {
-    const pick = button(title, () => apply(key, color))
+    const pick = button('', () => apply(key, color))
+    const preview = node('span', '', 'themePreview')
+    preview.setAttribute('aria-hidden', 'true')
+    preview.append(node('span'))
+    pick.append(preview, node('span', title))
     pick.dataset.theme = key
     pick.style.setProperty('--swatch', color)
-    pick.classList.toggle('picked', key === (localStorage.accent || 'orange'))
+    select(pick, localStorage.accent || 'orange')
     panel.append(pick)
   }
   input.oninput = () => apply('custom', input.value)
-  const custom = node('label', 'Свой цвет')
-  custom.append(input)
-  panel.append(custom)
-  return panel
+  const custom = node('label', '', 'accentPicker')
+  const description = node('span')
+  description.append(node('b', 'Акцент'), node('small', 'Кнопки, выделение и активные пункты меню'))
+  custom.append(input, description, value)
+  const editor = node('div')
+  editor.append(panel, custom)
+  return editor
 }
 function appearance() {
   configureExtras()
-  if (/^#[a-f0-9]{6}$/i.test(localStorage.tint))
-    document.body.style.setProperty('--accent', localStorage.tint)
-  const hex = localStorage.tint || '#ff943e'
+  const hex = /^#[a-f0-9]{6}$/i.test(localStorage.tint) ? localStorage.tint : '#ff8a36'
+  document.body.style.setProperty('--accent', hex)
+  document.body.style.setProperty('--soft', 'color-mix(in srgb,var(--accent) 12%,transparent)')
   const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   document.body.style.setProperty(
     '--ink',

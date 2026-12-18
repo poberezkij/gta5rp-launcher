@@ -21,7 +21,6 @@ header{background:#101114;border:none;padding-right:10px}
 .caption small{font-weight:500;font-size:11px;padding:4px 8px;border-radius:6px;color:var(--hint);background:#ffffff09}
 #notices{border:none}
 header button{height:32px;border-radius:8px;width:36px}
-#badge:not(:empty){top:0;right:9px;border-radius:5px}
 #updateNow{border-radius:9px}
 main{padding-top:8px;gap:14px 18px}
 .headline{border-radius:18px;box-shadow:inset 0 0 0 1px var(--line);padding:30px}
