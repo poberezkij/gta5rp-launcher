@@ -14,13 +14,70 @@ $legacy = Join-Path $apps 'GTA5RP Launcher (Orbit).lnk'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GTA5RP-Community-Launcher'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $entry = 'GTA5RP-Community-Launcher'
-$shell = New-Object -ComObject WScript.Shell
+# WScript.Shell loses non-ANSI shortcut names on Windows with another system locale.
+Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+using System.Text;
+
+public static class LauncherLink {
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    private class ShellLink {}
+
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellLinkW {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr find, uint flags);
+        void GetIDList(out IntPtr list);
+        void SetIDList(IntPtr list);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder name, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string name);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder dir, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string dir);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder args, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string args);
+        void GetHotkey(out short key);
+        void SetHotkey(short key);
+        void GetShowCmd(out int show);
+        void SetShowCmd(int show);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder file, int size, out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string file, int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr window, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+    }
+
+    public static bool PointsTo(string file, string exe) {
+        if (!File.Exists(file)) return false;
+        var link = (IShellLinkW)new ShellLink();
+        try {
+            ((IPersistFile)link).Load(file, 0);
+            var path = new StringBuilder(32768);
+            link.GetPath(path, path.Capacity, IntPtr.Zero, 4); // SLGP_RAWPATH, no search or prompts
+            return String.Equals(path.ToString(), exe, StringComparison.OrdinalIgnoreCase);
+        } catch (COMException) {
+            return false;
+        } finally { Marshal.ReleaseComObject(link); }
+    }
+
+    public static void Save(string file, string exe) {
+        var link = (IShellLinkW)new ShellLink();
+        try {
+            link.SetPath(exe);
+            link.SetWorkingDirectory(Path.GetDirectoryName(exe));
+            link.SetIconLocation(exe, 0);
+            ((IPersistFile)link).Save(file, true);
+        } finally { Marshal.ReleaseComObject(link); }
+    }
+}
+'@
 $registered = (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).DisplayIcon
 $version = (Get-Item -LiteralPath $source).VersionInfo.ProductVersion
 if ((Test-Path -LiteralPath $root) -and ((Get-Item -LiteralPath $root).Attributes -band 1024)) { throw 'Invalid install folder' }
 $desktopLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'GTA5RP Launcher (Неофициальный).lnk'
 $interactive = $env:GTA5RP_SETUP -eq 'interactive' -and $source -ne $exe
-$wantDesktop = (Test-Path -LiteralPath $desktopLink) -and $shell.CreateShortcut($desktopLink).TargetPath -eq $exe
+$wantDesktop = [LauncherLink]::PointsTo($desktopLink, $exe)
 if ($interactive) {
     Add-Type -AssemblyName PresentationFramework
     [xml]$template = $env:GTA5RP_INSTALL_UI
@@ -71,7 +128,7 @@ if ($env:GTA5RP_REMOVE) {
     if ((Get-LauncherDigest $exe) -ne $hash) { throw 'Installation changed' }
     Remove-Item -LiteralPath $exe
     if ($wantDesktop) { Remove-Item -LiteralPath $desktopLink }
-    if ((Test-Path -LiteralPath $link) -and $shell.CreateShortcut($link).TargetPath -eq $exe) { Remove-Item -LiteralPath $link }
+    if ([LauncherLink]::PointsTo($link, $exe)) { Remove-Item -LiteralPath $link }
     if ((Get-ItemProperty -LiteralPath $run -ErrorAction SilentlyContinue).$entry -eq ('"'+$exe+'" --tray')) {
         Remove-ItemProperty -LiteralPath $run -Name $entry
     }
@@ -100,25 +157,16 @@ New-Item -Path $key -Force | Out-Null
 @{DisplayName='GTA5RP Launcher (Неофициальный)'; DisplayIcon=$exe; DisplayVersion=$version; InstallLocation=$root; UninstallString=('"'+$exe+'" --uninstall')}.GetEnumerator() | ForEach-Object {
     Set-ItemProperty -LiteralPath $key -Name $_.Key -Value $_.Value
 }
-$shortcut = $shell.CreateShortcut($link)
-$shortcut.TargetPath = $exe
-$shortcut.WorkingDirectory = $root
-$shortcut.IconLocation = "$exe,0"
-$shortcut.Save()
+[LauncherLink]::Save($link, $exe)
 if ($interactive) {
-    if ($wantDesktop) {
-        if (!(Test-Path -LiteralPath $desktopLink) -or $shell.CreateShortcut($desktopLink).TargetPath -eq $exe) {
-            $desktop = $shell.CreateShortcut($desktopLink)
-            $desktop.TargetPath = $exe
-            $desktop.WorkingDirectory = $root
-            $desktop.IconLocation = "$exe,0"
-            $desktop.Save()
-        }
-    } elseif ((Test-Path -LiteralPath $desktopLink) -and $shell.CreateShortcut($desktopLink).TargetPath -eq $exe) {
+    $managedDesktop = [LauncherLink]::PointsTo($desktopLink, $exe)
+    if ($wantDesktop -and ($managedDesktop -or !(Test-Path -LiteralPath $desktopLink))) {
+        [LauncherLink]::Save($desktopLink, $exe)
+    } elseif (!$wantDesktop -and $managedDesktop) {
         Remove-Item -LiteralPath $desktopLink
     }
 }
-if ((Test-Path -LiteralPath $legacy) -and $shell.CreateShortcut($legacy).TargetPath -eq $source) { Remove-Item -LiteralPath $legacy }
+if ([LauncherLink]::PointsTo($legacy, $source)) { Remove-Item -LiteralPath $legacy }
 if ((Get-ItemProperty -LiteralPath $run -ErrorAction SilentlyContinue).$entry -eq ('"'+$source+'" --tray')) {
     Set-ItemProperty -LiteralPath $run -Name $entry -Value ('"'+$exe+'" --tray')
 }

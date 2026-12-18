@@ -1,7 +1,7 @@
 param([switch]$Fixture)
 $ErrorActionPreference='Stop'
 $id=[guid]::NewGuid().ToString("N")
-$test=New-Item -ItemType Directory -Path "obj\install test $id"
+$test=New-Item -ItemType Directory -Path "obj\install тест 中文 $id"
 # Run in a separate pwsh process. All persistent Windows targets are redirected.
 if ($Fixture) {
     # Exercise setup before the Rust build on a clean Windows runner.
@@ -91,7 +91,11 @@ Invoke-SetupTest 'repair'
 Invoke-SetupTest 'reinstall'
 if(!(Get-ChildItem $desk -Filter '*.lnk')){throw 'desktop shortcut'}
 if((Get-FileHash $dest).Hash -ne (Get-FileHash $source).Hash){throw 'hash'}
-if((New-Object -ComObject WScript.Shell).CreateShortcut("$test\GTA5RP Launcher (Неофициальный).lnk").TargetPath -ne $dest){throw 'link'}
+$shell=New-Object -ComObject Shell.Application
+foreach ($folder in $test,$desk) {
+    $shortcut=$shell.NameSpace($folder.FullName).ParseName('GTA5RP Launcher (Неофициальный).lnk')
+    if (!$shortcut -or $shortcut.GetLink.Path -ne $dest) { throw "Invalid shortcut in $folder" }
+}
 if((Test-Path "$archive\$old") -or (Get-ChildItem $archive).Count -ne 2){throw 'backups'}
 $source=$dest
 Invoke-SetupTest 'uninstall'
