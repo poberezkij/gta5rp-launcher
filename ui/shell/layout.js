@@ -69,6 +69,12 @@ function render(chromeOnly = false) {
   const key = JSON.stringify([state.servers, state.offline, s?.id, [...state.favorites]])
   if (key !== sidebarKey) {
     sidebarKey = key
+    const counts = new Map(
+      [...$('short').children].map((el) => [
+        el.dataset.id,
+        el.querySelector(':scope > span')?.dataset.count,
+      ]),
+    )
     const widths = new Map(
       [...$('short').children].map((el) => [el.dataset.id, el.querySelector('.track i').style.width]),
     )
@@ -86,6 +92,11 @@ function render(chromeOnly = false) {
       quick.firstChild.prepend(serverBadge(item))
       quick.dataset.id = item.id
       $('short').append(quick)
+      if (item.online && !state.offline) {
+        const number = quick.querySelector(':scope > span')
+        if (counts.has(item.id)) number.dataset.count = counts.get(item.id)
+        counter(number, item.players, ' / ' + num(item.max))
+      }
       const bar = quick.querySelector('.track i'),
         from = widths.get(item.id)
       if (

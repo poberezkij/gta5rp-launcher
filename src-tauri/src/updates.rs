@@ -233,6 +233,7 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
     let mut buf = [0; 65536];
     let mut bytes = 0;
     let mut last = 0;
+    let started = Instant::now();
     loop {
         let n = src.read(&mut buf)?;
         if n == 0 {
@@ -244,7 +245,12 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
         let percent = bytes * 100 / p.size;
         if percent > last {
             last = percent;
-            send(w, json!({"progress":percent}))
+            let seconds = started.elapsed().as_secs_f64().max(0.001);
+            let speed = bytes as f64 / seconds;
+            send(
+                w,
+                json!({"progress":percent,"speed":speed as u64,"eta":((p.size-bytes) as f64/speed).ceil() as u64}),
+            )
         }
     }
     file.sync_all()?;

@@ -56,6 +56,9 @@ function initTips() {
   }
   const selector = 'button[aria-label],[data-tip],.path small'
   document.addEventListener('pointerover', (e) => show(e.target.closest(selector)))
+  new MutationObserver(() => {
+    if (target && !target.isConnected) hide()
+  }).observe(content, { childList: true, subtree: true })
   document.addEventListener('pointerout', (e) => {
     if (target && !target.contains(e.relatedTarget)) hide()
   })

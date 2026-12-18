@@ -8,7 +8,7 @@ import { refreshPing } from '../shell/launch.js'
 import { navigate, render, toggle } from '../core/navigation.js'
 import { current } from '../core/select.js'
 
-function counter(el, value) {
+function counter(el, value, suffix = ' онлайн') {
   const from = Number(el.dataset.count)
   el.dataset.count = value
   if (
@@ -23,7 +23,7 @@ function counter(el, value) {
   function frame(time) {
     if (el.dataset.count !== String(value) || state.offline) return
     const t = Math.min(1, Math.max(0, (time - begin) / 320))
-    el.textContent = num(Math.round(value + (from - value) * (1 - t) ** 3)) + ' онлайн'
+    el.textContent = num(Math.round(value + (from - value) * (1 - t) ** 3)) + suffix
     if (t < 1) requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)

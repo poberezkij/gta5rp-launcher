@@ -38,6 +38,12 @@ export async function start() {
   document.onkeydown = (e) => {
     if (e.key === 'Escape' && !dialog.open) toggle(false)
   }
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && e.key === 'F4' && localStorage.onClose === 'tray') {
+      e.preventDefault()
+      post('tray')
+    }
+  })
   initDesktop()
   appearance()
   opening()

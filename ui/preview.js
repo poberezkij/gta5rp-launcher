@@ -79,6 +79,23 @@ function runPreview() {
         throw Error('Missing update notes')
       document.querySelector('.releaseActions button').click()
     }
+    navigate('servers')
+    if (!state.offline && content.querySelectorAll('.spark span').length !== 24 * state.servers.length)
+      throw Error('Server history')
+    content.querySelector('.tools .segments button:nth-child(2)').click()
+    const online = [...content.querySelectorAll('.row small')]
+      .map((el) => Number(el.textContent.split(' / ')[0].replace(/\s/g, '')))
+      .filter(Number.isFinite)
+    if (online.some((n, i) => i && online[i - 1] < n)) throw Error('Server sort')
+    content.querySelector('.tools .segments button').click()
+    navigate('settings')
+    const search = content.querySelector('.subnav input')
+    search.value = 'кэш'
+    search.dispatchEvent(new Event('input'))
+    if (!content.querySelector('.pref:not([hidden])') || !CSS.highlights.get('match')?.size)
+      throw Error('Search highlight')
+    search.value = ''
+    search.dispatchEvent(new Event('input'))
     const iconsToTest = [...Object.keys(glyphs), ...Object.keys(brands)].map(icon)
     const tray = document.createElement('div')
     tray.style.cssText = 'visibility:hidden;position:fixed;inset:0;pointer-events:none'

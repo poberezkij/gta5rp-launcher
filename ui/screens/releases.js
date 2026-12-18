@@ -32,6 +32,16 @@ function updateBar() {
       : state.updateProgress < 100
         ? 'Загрузка  ' + state.updateProgress + '%'
         : 'Перезапуск…'
+  delete btn.dataset.tip
+  if (state.updateProgress !== null && state.updateProgress < 100 && state.updateSpeed) {
+    const speed =
+      state.updateSpeed < 1048576
+        ? Math.ceil(state.updateSpeed / 1024) + ' КБ/с'
+        : (state.updateSpeed / 1048576).toFixed(1) + ' МБ/с'
+    const eta = state.updateEta >= 60 ? Math.ceil(state.updateEta / 60) + ' мин' : state.updateEta + ' с'
+    btn.textContent = state.updateProgress + '% · ' + speed + ' · ~' + eta
+    btn.dataset.tip = 'Загрузка обновления · ' + speed + ' · осталось около ' + eta
+  }
   if (btn.hidden) return
   btn.prepend(icon('download'))
   const offered = state.availableVersion

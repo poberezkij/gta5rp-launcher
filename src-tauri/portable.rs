@@ -23,6 +23,26 @@ fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     s.as_ref().encode_wide().chain([0]).collect()
 }
 fn materialize(path: &Path, bytes: &[u8]) -> io::Result<fs::File> {
+    match verify_component(path, bytes) {
+        Ok(file) => Ok(file),
+        Err(e) if e.kind() == io::ErrorKind::InvalidData => {
+            if !path.symlink_metadata()?.is_file() {
+                return Err(e);
+            }
+            let bad = path.with_extension(format!("{}.damaged", std::process::id()));
+            fs::rename(path, &bad)?;
+            let result = verify_component(path, bytes);
+            if result.is_ok() {
+                let _ = fs::remove_file(bad);
+            } else if !path.exists() {
+                let _ = fs::rename(bad, path);
+            }
+            result
+        }
+        Err(e) => Err(e),
+    }
+}
+fn verify_component(path: &Path, bytes: &[u8]) -> io::Result<fs::File> {
     if !path.exists() {
         let temp = path.with_extension(format!("{}.tmp", std::process::id()));
         let mut writer = fs::OpenOptions::new()
@@ -41,12 +61,18 @@ fn materialize(path: &Path, bytes: &[u8]) -> io::Result<fs::File> {
     let mut file = fs::OpenOptions::new().read(true).share_mode(1).open(path)?;
     let mut buf = [0; 65536];
     if file.metadata()?.len() != bytes.len() as u64 {
-        return Err(io::Error::other("Повреждён компонент лаунчера"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Повреждён компонент лаунчера",
+        ));
     }
     for part in bytes.chunks(buf.len()) {
         file.read_exact(&mut buf[..part.len()])?;
         if &buf[..part.len()] != part {
-            return Err(io::Error::other("Не совпадает содержимое компонента"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Не совпадает содержимое компонента",
+            ));
         }
     }
     Ok(file)
@@ -73,6 +99,15 @@ fn setup() -> io::Result<bool> {
     cmd.creation_flags(0x08000000)
         .current_dir(env::temp_dir())
         .env_remove("GTA5RP_REMOVE")
+        .env("GTA5RP_RUNTIME", env!("RUNTIME_ID"))
+        .env(
+            "GTA5RP_SETUP",
+            if !remove && restart.is_none() && !env::args().any(|a| a == "--tray") {
+                "interactive"
+            } else {
+                "quiet"
+            },
+        )
         .env("GTA5RP_SOURCE", &source)
         .args([
             "-NoProfile",
@@ -91,7 +126,11 @@ fn setup() -> io::Result<bool> {
         }
         return Ok(true);
     }
-    if !cmd.status()?.success() {
+    let status = cmd.status()?;
+    if status.code() == Some(2) {
+        return Ok(true);
+    }
+    if !status.success() {
         return Err(io::Error::other("Не удалось установить GTA5RP Launcher в локальную папку программ. Проверьте доступ к папке и закройте запущенный лаунчер."));
     }
     if source == target {

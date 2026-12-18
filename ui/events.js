@@ -103,6 +103,8 @@ function receive(d) {
     return
   }
   if ('progress' in d) {
+    state.updateSpeed = d.speed
+    state.updateEta = d.eta
     state.updateProgress = d.progress
     updateBar()
     return
