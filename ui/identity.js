@@ -31,7 +31,7 @@ function readyIcons(){
 }
 function noticeCount(){
  const tray=$('noticeTray')
- const read=new Set(JSON.parse(localStorage.readItems||'[]'))
+ const read=new Set(storedArray('readItems'))
  const entries=(project||news).slice(0,3).map(a=>({id:a.id,title:clean(a.title),date:a.date,kind:'newspaper',open:()=>post(a.id)}))
  const latest=available||version
  if(latest){
@@ -40,7 +40,7 @@ function noticeCount(){
    desc:available?'Скачать с GitHub и перезапустить':release?.body?.split('\n')[0],
    open:()=>{if(available)$('updateNow').click();else{tab='launcher';navigate('updates')}}})
  }
- entries.unshift(...storedArray('failures').map(item=>({...item,open:()=>showFailure(item.desc)})))
+ entries.unshift(...storedArray('failures').filter(item=>item?.desc).map(item=>({...item,kind:"circle-alert",open:()=>showFailure(item.desc)})))
  function mark(items){
   for(const entry of items)read.add(entry.id)
   localStorage.readItems=JSON.stringify([...read].slice(-100))
@@ -55,11 +55,16 @@ function noticeCount(){
  const top=heading('Уведомления','Прочитать все',()=>mark(entries))
  top.querySelector('button').disabled=!count
  tray.replaceChildren(top)
- for(const entry of entries){
+ let group=''
+ for(const entry of entries.sort((a,b)=>Date.parse(b.date||0)-Date.parse(a.date||0))){
+  const date=new Date(entry.date||Date.now())
+  const day=date.toDateString()===new Date().toDateString()?'Сегодня':date.toLocaleDateString('ru',{day:'numeric',month:'long',year:'numeric'})
+  const type=entry.kind==='download'?'Лаунчер':entry.kind==='newspaper'?'Новости':'Ошибки'
+  if(day!==group){group=day;tray.append(node('h3',day,'noticeDay'))}
   const row=button('',()=>{mark([entry]);$('notices').click();entry.open()},'notice '+(read.has(entry.id)?'':'unread'))
   const text=node('div'), label=node('b',entry.title)
   label.dataset.tip=entry.title
-  text.append(label)
+  text.append(node("small",type,"noticeType"),label)
   if(entry.desc)text.append(node('small',entry.desc))
   const time=node('small','')
   if(entry.date){
@@ -96,6 +101,7 @@ async function opening(replay=false){
    end()
   }
  }
+ veil.classList.toggle('replay',replay)
  veil.dataset.active='1'
  veil.hidden=false
  veil.onclick=end
@@ -127,11 +133,10 @@ async function opening(replay=false){
   if(layers){
    scene.append(star,letters)
    // Keep the star centred during its entrance. Its two arcs lead the wordmark.
-   run(star,[{opacity:0,transform:'scale(.64) rotate(-8deg)'},{opacity:1,transform:'scale(1) rotate(0deg)'}],490,200)
-   run(star,[{maskPosition:'77% 0%'},{maskPosition:'34% 0%'}],500,570,glide)
-   run(star,[{filter:'drop-shadow(0 0 0 #ff942e00)'},{filter:'drop-shadow(0 0 15px #ff942e44)'},{filter:'drop-shadow(0 0 0 #ff942e00)'}],940,210,'ease-in-out')
-   run(letters,[{maskPosition:'90% 0%'},{maskPosition:'0% 0%'}],510,710,glide)
-   run(letters,[{opacity:0,transform:'translateY(5%)'},{opacity:1,transform:'none'}],390,765)
+   run(star,[{opacity:0,transform:'translateY(4%) scale(.86)'},{opacity:1,transform:'none'}],410,80)
+   run(star,[{maskPosition:'76% 0%'},{maskPosition:'0% 0%'}],460,300,glide)
+   run(letters,[{maskPosition:'90% 0%'},{maskPosition:'0% 0%'}],420,460,glide)
+   run(letters,[{opacity:0,transform:'translateX(-2%)'},{opacity:1,transform:'none'}],320,490)
   }else{
    scene.append(full.naturalWidth?full:node('div','GTA5RP'))
   }
@@ -145,12 +150,12 @@ async function opening(replay=false){
    if(!layers)run(scene,[{opacity:0},{opacity:1}],400,120)
    run(scene,[
     {offset:0,transform:layers?'translate(33.25%,0%) scale(1)':center,easing:glide},
-    {offset:.29,transform:layers?'translate(33.25%,0%) scale(1)':center,easing:glide},
+    {offset:.21,transform:layers?'translate(33.25%,0%) scale(1)':center,easing:glide},
     {offset:.56,transform:center},
     {offset:.77,transform:center,easing:glide},
     {offset:1,transform:dock}
-   ],2100,0,'linear')
-   run(curtain,[{opacity:1},{opacity:0}],440,1660,'ease-in-out')
+   ],1520,0,'linear')
+   run(curtain,[{opacity:1},{opacity:0}],340,1180,'ease-in-out')
    await animations.at(-1).finished
   }else{
    await run(veil,[{opacity:1},{opacity:0}],160,420).finished

@@ -77,13 +77,9 @@ fn verify(release: &Value, current: Version) -> Option<Package> {
 pub fn history(w: &Window) -> Result<()> {
     let state = w.state::<State>();
     let _guard = state.release_lock.lock().unwrap();
-    let data: Vec<Value> = client()
-        .get(format!(
-            "https://api.github.com/repos/{REPO}/releases?per_page=30"
-        ))
-        .send()?
-        .error_for_status()?
-        .json()?;
+    let data: Vec<Value> = serde_json::from_str(&cache::text(&format!(
+        "https://api.github.com/repos/{REPO}/releases?per_page=30"
+    ))?)?;
     let current = installed();
     let package = data
         .iter()
@@ -112,7 +108,7 @@ pub fn history(w: &Window) -> Result<()> {
     let tag = format!("v{VERSION}");
     if !items.iter().any(|i| i["tag"] == tag) {
         let date = executable()?.metadata()?.modified()?;
-        items.insert(0,json!({"tag":tag,"date":chrono::DateTime::<chrono::Utc>::from(date).to_rfc3339(),"body":include_str!("../../release-notes.md")}));
+        items.insert(0,json!({"tag":tag,"date":time::OffsetDateTime::from(date).format(&time::format_description::well_known::Rfc3339)?,"body":include_str!("../../release-notes.md")}));
     }
     let unsigned = package.is_none()
         && items.iter().any(|r| {
@@ -248,11 +244,7 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
     });
     ensure!(!handle.0.is_null(), "Не удалось подготовить перезапуск");
     let backup = target.with_extension(format!("exe.{VERSION}.{id}.bak"));
-    fs::rename(target, &backup)?;
-    let mut replaced = false;
-    let result = (|| -> Result<()> {
-        fs::rename(temp, target)?;
-        replaced = true;
+    replace_and_confirm(target, temp, &backup, || {
         let mut lock = fs::OpenOptions::new()
             .read(true)
             .share_mode(1)
@@ -273,13 +265,34 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
                 break;
             }
         }
-        anyhow::bail!("Новая версия не ответила")
-    })();
+        // Only the child spawned here can be stopped on failed startup.
+        if child.try_wait()?.is_none() {
+            child.kill()?;
+            child.wait()?;
+        }
+        anyhow::bail!("Новая версия не ответила. Восстановлена предыдущая версия.")
+    })
+}
+fn replace_and_confirm(
+    target: &Path,
+    temp: &Path,
+    backup: &Path,
+    confirm: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    ensure!(!backup.exists(), "Резервная копия уже существует");
+    fs::rename(target, backup)?;
+    let replacement = fs::rename(temp, target);
+    let replaced = replacement.is_ok();
+    let result = replacement
+        .map_err(anyhow::Error::from)
+        .and_then(|_| confirm());
     if result.is_err() {
         if replaced {
-            fs::rename(target, temp)?
+            fs::rename(target, temp)
+                .with_context(|| format!("Закройте лаунчер и восстановите {}", backup.display()))?
         }
-        fs::rename(backup, target)?;
+        fs::rename(backup, target)
+            .with_context(|| format!("Восстановите файл {}", backup.display()))?;
     }
     result
 }
@@ -314,7 +327,28 @@ pub fn install(w: &Window, expected: &str) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
+    fn file_rollback() -> Result<()> {
+        let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir(&dir)?;
+        let target = dir.join("launcher");
+        let temp = dir.join("next");
+        let backup = dir.join("backup");
+        fs::write(&target, b"previous")?;
+        assert!(replace_and_confirm(&target, &temp, &backup, || Ok(())).is_err());
+        assert_eq!(fs::read(&target)?, b"previous");
+        fs::write(&temp, b"new")?;
+        assert!(replace_and_confirm(&target, &temp, &backup, || anyhow::bail!("timeout")).is_err());
+        assert_eq!(fs::read(&target)?, b"previous");
+        assert_eq!(fs::read(&temp)?, b"new");
+        replace_and_confirm(&target, &temp, &backup, || Ok(()))?;
+        assert_eq!(fs::read(&backup)?, b"previous");
+        assert_eq!(fs::read(&target)?, b"new");
+        fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+    #[test]
     fn versions() {
+        assert!(version("v0.8.0").unwrap() < installed());
         assert!(version("v0.7.5").unwrap() < installed());
         assert!(version("v0.8.0-beta").is_none());
         assert!(version("v0.08.0").is_none())
@@ -324,14 +358,14 @@ mod tests {
     fn github() {
         let mut release: Value = client()
             .get(format!(
-                "https://api.github.com/repos/{REPO}/releases/tags/v0.7.5"
+                "https://api.github.com/repos/{REPO}/releases/tags/v0.8.0"
             ))
             .send()
             .unwrap()
             .json()
             .unwrap();
-        assert!(verify(&release, [0, 7, 4]).is_some());
+        assert!(verify(&release, [0, 7, 5]).is_some());
         release["assets"][0]["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
-        assert!(verify(&release, [0, 7, 4]).is_none());
+        assert!(verify(&release, [0, 7, 5]).is_none());
     }
 }

@@ -3,7 +3,7 @@ readyIcons()
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>post(b.dataset.go))
 const dialog=document.querySelector('dialog'), out=document.querySelector('output')
 let list=[],news=[],choosing=false,offline=false,official=false,rage=false,timer,first=true
-let fav=new Set(JSON.parse(localStorage.favorites||'[]'))
+let fav=new Set(storedArray('favorites'))
 const num=n=>n.toLocaleString('ru').replace(/\s/g,' ')
 const current=()=>list.find(s=>s.id===localStorage.server)||list.find(s=>s.name==='Mirror')||list[0]
 function node(tag,text='',cls=''){
@@ -62,6 +62,7 @@ let page='home',filter='',favoritesOnly=false,edition='',game='',historyData=nul
 const pages=['home','servers','news','profile','updates','settings']
 const content=$('content')
 function navigate(value){
+ document.querySelectorAll('.movingMark').forEach(el=>el.remove())
  const previous=$(page).getBoundingClientRect()
  query=''
  page=value
@@ -149,7 +150,7 @@ function showNews(){
   link.append(node('small',date+'  ↗'))
   content.append(link)
  }
- if(!news.length)content.append(node('p',offline?'Нет связи с сайтом GTA5RP':'Загрузка…'))
+ if(!news.length&&!project?.length)content.append(node('p',offline?'Нет связи с сайтом GTA5RP':'Загрузка…'))
 }
 function showProfile(){
  content.append(heading('Локальный профиль','Кабинет GTA5RP ↗',()=>post('profile')))
@@ -215,12 +216,17 @@ function render(){
  $('status').textContent=offline?'Данные недоступны':s?num(list.reduce((a,b)=>a+b.players,0))+' онлайн':'Получаем данные…'
  if(oldCount!==$('status').textContent&&!document.body.classList.contains('still'))$('status').animate([{opacity:.3},{opacity:1}],220)
  for(const id of pages)$(id).classList.toggle('active',id===page)
+ if(s&&!offline)counter($('status'),list.reduce((a,b)=>a+b.players,0))
+ const widths=new Map([...$('short').children].map(el=>[el.dataset.id,el.querySelector('.track i').style.width]))
  $('short').replaceChildren()
  for(const item of [...list].sort((a,b)=>Number(fav.has(b.id))-Number(fav.has(a.id)))){
   const quick=button('',()=>choose(item),'quick'+(item.id===s.id?' selected':''))
   quick.append(node('b',item.name),node('span',offline||!item.online?'—':num(item.players)+' / '+num(item.max)),track(item))
   if(fav.has(item.id))quick.firstChild.prepend(icon('star'))
+  quick.dataset.id=item.id
   $('short').append(quick)
+  const bar=quick.querySelector('.track i'),from=widths.get(item.id)
+  if(from&&from!==bar.style.width&&page==='home'&&!document.body.classList.contains('still'))bar.animate([{width:from},{width:bar.style.width}],{duration:380,easing:'ease-out'})
  }
  const scroll=content.scrollTop
  content.onscroll=null
@@ -232,6 +238,7 @@ function render(){
   latest.replaceChildren(node('small',(item.lines?'Dev Blog · ':'Новости · ')+stamp(item.date)),node('b',clean(item.title),'lastPatch'),node('small',item.count?item.count+' изм.   ›':'История обновлений  ›'))
   latest.onclick=()=>{archiveYear='';archivePage=0;tab='game';if(item.lines)expanded.set(item.id,true);navigate('updates')}
  }
+ if(page==='home'&&content.querySelector('.headline')?.dataset.feed===feedKey())return
  content.replaceChildren()
  if(page==='settings'){
   showSettings()
@@ -250,9 +257,17 @@ function render(){
  showNews()
 }
 function receive(d){
- if(d.desktop){desktop=d.desktop;if(page==='settings')render();return}
+ if('inTray' in d){
+  inTray=d.inTray;document.body.classList.toggle('asleep',inTray)
+  if(!inTray&&Date.now()-lastRefresh>110000){offline=true;render();$('status').textContent='Обновляем…';post('refresh')}
+  return
+ }
+ startupProgress(d)
+ if(d.unavailable)journal('Сеть',d.unavailable==='project'?'Не удалось загрузить новости':'Не удалось получить Dev Blog')
+ if(d.desktop){desktop=d.desktop;if(page==='settings')render();if(version)post('rendered');return}
  if(d.ping){timings[d.ping]=d.ms;launchStatus();return}
  if('patches' in d){
+  if(d.patches.length)cacheBlog=d.cached||''
   if(d.patches.length||!patches?.length)patches=d.patches
   else toast('Не удалось обновить Dev Blog. Показаны предыдущие записи.')
   for(const item of patches)excerpts[item.id]=item.lines
@@ -269,7 +284,8 @@ function receive(d){
  }
  if('system' in d){system=d.system;if(page==='settings')render();return}
  if('project' in d){
-  project=d.project
+  if(d.project.length)cacheNews=d.cached||''
+  if(d.project.length||!project?.length)project=d.project
   if(page==='home'||page==='news'||page==='updates'&&tab==='game'&&!patches?.length)render()
   else noticeCount()
   return
@@ -285,7 +301,8 @@ function receive(d){
  if(d.releaseError){
   checkingRelease=false
   releaseFailed=true
-  if(!historyData)historyData=[]
+  journal('GitHub','Не удалось проверить обновления')
+  if(!historyData)historyData=storedArray('releaseCache').filter(x=>typeof x?.tag==='string'&&typeof x.date==='string'&&typeof x.body==='string')
   if(requested)toast('Не удалось проверить обновления на GitHub')
   requested=false
   if(page==='settings'||page==='updates'&&tab==='launcher')render()
@@ -294,6 +311,7 @@ function receive(d){
  if('history' in d){
   releaseFailed=false
   checkingRelease=false
+  try{localStorage.releaseCache=JSON.stringify(d.history)}catch{}
   historyData=d.history;available=d.available;unsigned=d.unsigned
   updateBar();noticeCount()
   if(requested){requested=false;toast(updateNote())}
@@ -322,7 +340,9 @@ function receive(d){
  if(d.started)return toast(d.started)
  if('official' in d){official=d.official;rage=d.rage;if(dialog.open&&$('title').textContent==='Настройки')settings()}
  if(d.list||d.offline){
+  lastRefresh=Date.now()
   offline=!!d.offline
+  if(offline)journal('Сеть','Список серверов недоступен')
   if(d.list){list=d.list;news=d.news;refreshPing()}
   if(first){first=false;post('preview')}
  }
@@ -330,7 +350,7 @@ function receive(d){
 }
 window.addEventListener('orbit-data',e=>receive(e.detail))
 initDesktop();appearance();opening();updateBar();render();post('ready');syncReleaseMonitor()
-setInterval(()=>post('refresh'),120000)
+setInterval(()=>{if(!inTray)post('refresh')},120000)
 
 const brand=$('brand')
 brand.decode().then(()=>{
@@ -356,12 +376,15 @@ async function loadIcons(){
 loadIcons().catch(()=>{})
 
 
-window.addEventListener("focus",()=>{if(!pending)post("scan")})
+let lastScan=Date.now()
+window.addEventListener("focus",()=>{if(!pending&&Date.now()-lastScan>15000){lastScan=Date.now();post("scan")}})
 
 
 if(window.orbitPreview){
+ if(localStorage.check==='false')checkUpdates()
+ setTimeout(()=>window.__TAURI__.core.invoke("report",{data:{error:"preview timeout",steps:[...startupSteps]}}),35000)
  const timer=setInterval(async()=>{
-  if(!patches||!list.length||!historyData||!project||!$('intro').hidden)return
+  if(startupSteps.size<4||!historyData||!$('intro').hidden)return
   clearInterval(timer)
   const screens={}
   for(const name of pages){
@@ -379,7 +402,24 @@ if(window.orbitPreview){
    render()
   }
   const last=!!document.getElementById('excerpt'+patches.at(-1)?.id)
-  const result={version,logo:brand.naturalWidth,servers:list.length,news:project.length,patches:patches.length,last,games:games.map(g=>g.edition),rage,official,releases:historyData.length,screens,imported:localStorage.orbitImported,sessionCount:storedArray('playHistory').length}
+  const capture=async name=>{
+   await new Promise(resolve=>setTimeout(resolve,480))
+   await window.__TAURI__.core.invoke('capture',{name})
+   await new Promise(resolve=>setTimeout(resolve,240))
+  }
+  navigate('home')
+  if((project?.length||news.length)>1)switchSlide(1)
+  await new Promise(resolve=>setTimeout(resolve,700))
+  const pictures=[...content.querySelectorAll('img')].filter(el=>el.naturalWidth&&el.src.startsWith('http://covers.localhost/')).length
+  $('notices').click()
+  await capture('notifications')
+  $('notices').click()
+  document.body.classList.add('light')
+  navigate('settings')
+  await capture('light')
+  showJournal()
+  await capture('journal')
+  const result={version,pictures,offline,cacheNews,cacheBlog,slide,log:!!document.querySelector('.logText'),logo:brand.naturalWidth,servers:list.length,news:project.length,patches:patches.length,last,games:games.map(g=>g.edition),rage,official,releases:historyData.length,screens,imported:localStorage.orbitImported,sessionCount:storedArray('playHistory').length}
   window.__TAURI__.core.invoke('report',{data:result})
  },400)
 }

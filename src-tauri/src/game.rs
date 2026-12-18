@@ -129,6 +129,8 @@ pub fn scan() -> Vec<Game> {
                 libs.push(PathBuf::from(m[1].replace(r"\\", r"\")))
             }
         }
+        libs.sort();
+        libs.dedup();
         for l in libs {
             for n in names {
                 add(l.join(r"steamapps\common").join(n), "steam")
@@ -139,7 +141,9 @@ pub fn scan() -> Vec<Game> {
         PathBuf::from(std::env::var_os("ProgramData").unwrap_or_else(|| r"C:\ProgramData".into()))
             .join(r"Epic\EpicGamesLauncher\Data\Manifests");
     for file in fs::read_dir(root).into_iter().flatten().flatten() {
-        if file.path().extension().is_some_and(|x| x == "item") {
+        if file.path().extension().is_some_and(|x| x == "item")
+            && file.metadata().is_ok_and(|m| m.len() <= 4_194_304)
+        {
             if let Some(item) = fs::read(file.path())
                 .ok()
                 .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
@@ -165,10 +169,17 @@ pub fn scan() -> Vec<Game> {
         active.clone().into(),
         &reg(HKEY_CURRENT_USER, RAGE, "type").unwrap_or_default(),
     );
-    if let Some(dir) = config("game-directory.txt") {
-        add(dir, "")
+    let manual = config("game-directory.txt");
+    if let Some(dir) = &manual {
+        add(dir.clone(), "")
     }
-    games.sort_by_key(|g| (!g.active, std::cmp::Reverse(g.edition)));
+    games.sort_by_key(|g| {
+        (
+            manual.as_ref() != Some(&g.dir),
+            !g.active,
+            std::cmp::Reverse(g.edition),
+        )
+    });
     let mut seen = std::collections::HashSet::new();
     games.retain(|g| seen.insert(g.edition));
     games.sort_by_key(|g| std::cmp::Reverse(g.edition));
@@ -179,7 +190,9 @@ pub struct Handle(pub HANDLE);
 impl Drop for Handle {
     fn drop(&mut self) {
         unsafe {
-            CloseHandle(self.0);
+            if !self.0.is_null() && self.0 != INVALID_HANDLE_VALUE {
+                CloseHandle(self.0);
+            }
         }
     }
 }
@@ -194,6 +207,7 @@ pub fn processes() -> Result<(&'static str, bool)> {
         let mut info: PROCESSENTRY32W = std::mem::zeroed();
         info.dwSize = std::mem::size_of_val(&info) as _;
         let mut more = Process32FirstW(handle.0, &mut info);
+        ensure!(more != 0, "Не удалось прочитать список процессов");
         let mut game = "";
         let mut running = false;
         while more != 0 {
@@ -202,17 +216,26 @@ pub fn processes() -> Result<(&'static str, bool)> {
                 .iter()
                 .position(|v| *v == 0)
                 .unwrap_or(info.szExeFile.len());
-            match String::from_utf16_lossy(&info.szExeFile[..n])
-                .to_ascii_lowercase()
-                .as_str()
-            {
-                "gta5_enhanced.exe" => game = "Enhanced",
-                "gta5.exe" if game.is_empty() => game = "Legacy",
-                "ragemp_v.exe" => running = true,
-                _ => (),
+            let is = |name: &[u8]| {
+                n == name.len()
+                    && info.szExeFile[..n]
+                        .iter()
+                        .zip(name)
+                        .all(|(&c, b)| u8::try_from(c).is_ok_and(|v| v.eq_ignore_ascii_case(b)))
+            };
+            if is(b"GTA5_Enhanced.exe") {
+                game = "Enhanced"
+            } else if game.is_empty() && is(b"GTA5.exe") {
+                game = "Legacy"
+            } else if is(b"ragemp_v.exe") {
+                running = true
             }
             more = Process32NextW(handle.0, &mut info);
         }
+        ensure!(
+            GetLastError() == ERROR_NO_MORE_FILES,
+            "Неполный список процессов"
+        );
         Ok((game, running))
     }
 }
@@ -248,22 +271,27 @@ fn transaction(
             Err(e) => Err(e),
         })
         .collect::<std::io::Result<_>>()?;
+    let mut written = 0;
     let result = (|| {
         for (k, v) in values {
-            key.set_value(k, v)?
+            key.set_value(k, v)?;
+            written += 1
         }
         start()
     })();
     if result.is_err() {
-        for ((k, _), prior) in values.iter().zip(old) {
+        let mut failed = false;
+        for ((k, _), prior) in values.iter().zip(old).take(written).rev() {
             if let Some(v) = prior {
-                key.set_raw_value(k, &v)?
+                failed |= key.set_raw_value(k, &v).is_err();
             } else if let Err(e) = key.delete_value(k) {
-                if e.kind() != std::io::ErrorKind::NotFound {
-                    return Err(e.into());
-                }
+                failed |= e.kind() != std::io::ErrorKind::NotFound;
             }
         }
+        ensure!(
+            !failed,
+            "Не удалось полностью восстановить настройки RAGE MP"
+        );
     }
     result
 }
@@ -376,8 +404,7 @@ pub fn system() -> Value {
     );
     json!({"system":{"games":scan(),"cpu":cpu,"ram":(ram+524288)>>20,"gpu":cards,"free":free>>30,"drive":drive,"ragePath":rage(),"official":official()}})
 }
-pub fn initial() -> Value {
-    let games = scan();
+pub fn initial(games: &[Game]) -> Value {
     let active = games
         .iter()
         .find(|g| g.active)
@@ -443,7 +470,7 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
                     theme::reload(w);
                     w.reload()?
                 } else {
-                    send(w, initial());
+                    send(w, initial(&scan()));
                     send(w, system());
                     send(w, desktop()?);
                     if cmd == "profit" {
@@ -494,6 +521,12 @@ mod tests {
             };
             let vals = settings(&s, &game, Path::new(r"C:\RAGEMP\ragemp_v.exe")).unwrap();
             assert!(vals.contains(&("game_v_path", edition.to_string())));
+            let mut expired = s.clone();
+            expired.timestamp = Instant::now() - Duration::from_secs(181);
+            assert!(settings(&expired, &game, Path::new("ragemp_v.exe")).is_err());
+            let mut offline = s.clone();
+            offline.online = false;
+            assert!(settings(&offline, &game, Path::new("ragemp_v.exe")).is_err());
         }
         s.host = "other.example".into();
         assert!(!portal::valid_host(&s.host));

@@ -61,6 +61,7 @@ function sessionPanel(){
  content.append(panel)
 }
 function failure(message){
+ journal('Лаунчер',message)
  const errors=storedArray('failures')
  errors.unshift({id:'err'+Date.now(),date:new Date().toISOString(),title:'Ошибка лаунчера',desc:message,kind:'circle-alert'})
  localStorage.failures=JSON.stringify(errors.slice(0,5))
@@ -148,14 +149,14 @@ function initTips(){
   target=el
   delay=setTimeout(()=>{
    if(!el.isConnected||dialog.open)return hide()
-   tip.textContent=el.dataset.tip||el.getAttribute('aria-label')
+   tip.textContent=el.dataset.tip||el.getAttribute('aria-label')||el.textContent
    tip.hidden=false
    const rect=el.getBoundingClientRect()
    tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+(rect.width-tip.offsetWidth)/2))+'px'
    tip.style.top=(rect.bottom+tip.offsetHeight+12<innerHeight?rect.bottom+7:rect.top-tip.offsetHeight-7)+'px'
   },420)
  }
- const selector='button[aria-label],[data-tip]'
+ const selector='button[aria-label],[data-tip],.path small'
  document.addEventListener('pointerover',e=>show(e.target.closest(selector)))
  document.addEventListener('pointerout',e=>{if(target&&!target.contains(e.relatedTarget))hide()})
  document.addEventListener('focusin',e=>show(e.target.matches(':focus-visible')?e.target.closest(selector):null))
@@ -169,12 +170,12 @@ function initDesktop(){
  $('status').dataset.tip='Общий онлайн GTA5RP'
  $('mode').dataset.tip='Настройки запуска. ICMP показывает время ответа хоста, если оно доступно.'
  setInterval(()=>{
-  if(document.hidden||page!=='home'||dialog.open||localStorage.rotate==='false'||document.body.classList.contains('still'))return
+  if(inTray||document.hidden||page!=='home'||dialog.open||localStorage.rotate==='false'||document.body.classList.contains('still'))return
   const hero=content.querySelector('.headline')
   if(!hero||hero.matches(':hover,:focus-within'))return
   const n=hero.querySelectorAll('.dots button').length
-  if(n>1){slide=(slide+1)%n;content.replaceChildren();homepage()}
+  if(n>1)switchSlide((slide+1)%n)
  },11000)
- setInterval(()=>{if(!document.hidden)refreshPing()},30000)
- setInterval(()=>{if(page==='profile'&&!document.hidden)render()},30000)
+ setInterval(()=>{if(!inTray&&!document.hidden)refreshPing()},30000)
+ setInterval(()=>{if(!inTray&&page==='profile'&&!document.hidden)render()},30000)
 }

@@ -1,0 +1,213 @@
+use super::*;
+use sha2::{Digest, Sha256};
+use std::io::Read;
+use std::sync::LazyLock;
+const MB: u64 = 1024 * 1024;
+static WRITER: Mutex<()> = Mutex::new(());
+static ACTIVE: LazyLock<Mutex<std::collections::HashSet<String>>> = LazyLock::new(Default::default);
+fn root() -> PathBuf {
+    folder().join(if preview() { "PreviewCache" } else { "Cache" })
+}
+fn bounded(source: impl Read, max: u64) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    source.take(max + 1).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() as u64 <= max, "Слишком большой ответ");
+    Ok(bytes)
+}
+pub fn text(url: &str) -> Result<String> {
+    Ok(String::from_utf8(bounded(
+        client().get(url).send()?.error_for_status()?,
+        12 * MB,
+    )?)?)
+}
+fn put(path: &Path, bytes: &[u8]) -> Result<()> {
+    let _guard = WRITER.lock().unwrap();
+    fs::create_dir_all(root())?;
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    let result = fs::write(&tmp, bytes).and_then(|_| fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(tmp);
+    }
+    result?;
+    Ok(())
+}
+pub fn save(key: &str, data: &Value, state: &State) {
+    let Some(rows) = data[key].as_array().filter(|v| !v.is_empty()) else {
+        return;
+    };
+    let links = state.links.lock().unwrap();
+    let urls: HashMap<_, _> = rows
+        .iter()
+        .filter_map(|row| {
+            let id = row["id"].as_str()?;
+            Some((id, links.get(id)?))
+        })
+        .collect();
+    let bytes = serde_json::to_vec(&(data, urls)).unwrap_or_default();
+    drop(links);
+    if bytes.len() <= 8 * MB as usize {
+        let _ = put(&root().join(format!("{key}.json")), &bytes);
+    }
+}
+fn valid_link(id: &str, url: &str) -> bool {
+    (id.strip_prefix("article")
+        .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+        && url
+            .strip_prefix("https://gta5rp.com/news/")
+            .is_some_and(|s| {
+                !s.is_empty()
+                    && s.bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
+            }))
+        || (id.starts_with("p-")
+            && id.len() == 26
+            && id[2..].bytes().all(|c| c.is_ascii_hexdigit())
+            && url == format!("https://wiki.gta5rp.com/dev-blog#{id}"))
+}
+pub fn load(key: &str, state: &State) -> Option<Value> {
+    let file = fs::File::open(root().join(format!("{key}.json"))).ok()?;
+    let modified = file.metadata().ok()?.modified().ok()?;
+    let (data, urls): (Value, HashMap<String, String>) =
+        serde_json::from_slice(&bounded(file, 8 * MB).ok()?).ok()?;
+    let rows = data[key].as_array()?;
+    if rows.is_empty()
+        || !rows.iter().all(|r| {
+            r["id"]
+                .as_str()
+                .is_some_and(|id| urls.get(id).is_some_and(|url| valid_link(id, url)))
+                && r["title"].is_string()
+                && r["date"].is_string()
+                && if key == "patches" {
+                    r["lines"]
+                        .as_array()
+                        .is_some_and(|v| v.iter().all(Value::is_string))
+                } else {
+                    r.get("lines").is_none()
+                }
+        })
+    {
+        return None;
+    }
+    let mut links = state.links.lock().unwrap();
+    for (id, url) in urls {
+        if valid_link(&id, &url) {
+            links.entry(id).or_insert(url);
+        }
+    }
+    Some(
+        json!({(key): rows,"cached":time::OffsetDateTime::from(modified).format(&time::format_description::well_known::Rfc3339).ok()?}),
+    )
+}
+fn prune(dir: &Path) {
+    let mut files: Vec<_> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|f| {
+            let path = f.path();
+            if path.extension()? != "img" {
+                return None;
+            }
+            let meta = f.metadata().ok()?;
+            Some((meta.modified().ok()?, meta.len(), path))
+        })
+        .collect();
+    files.sort_unstable_by_key(|x| std::cmp::Reverse(x.0));
+    let mut total = 0;
+    for (_, size, path) in files {
+        total += size;
+        if total > 32 * MB {
+            let _ = fs::remove_file(path);
+        }
+    }
+}
+fn valid_image(url: &str) -> bool {
+    url.starts_with("https://storage.gta5rp.com/images/news/")
+        && url.len() < 1024
+        && reqwest::Url::parse(url).is_ok_and(|u| u.path().starts_with("/images/news/"))
+}
+fn picture(url: &str) -> Result<Vec<u8>> {
+    ensure!(valid_image(url));
+    let file = root().join(format!("{:x}.img", Sha256::digest(url.as_bytes())));
+    let local = fs::File::open(&file)
+        .ok()
+        .and_then(|f| bounded(f, 5 * MB).ok());
+    if let Some(bytes) = local {
+        return Ok(bytes);
+    }
+    let res = client().get(url).send()?.error_for_status()?;
+    ensure!(valid_image(res.url().as_str()));
+    let bytes = bounded(res, 5 * MB)?;
+    ensure!(
+        bytes.starts_with(&[255, 216, 255])
+            || bytes.starts_with(b"\x89PNG")
+            || bytes.get(8..12) == Some(b"WEBP")
+            || bytes.get(4..12) == Some(b"ftypavif")
+    );
+    if put(&file, &bytes).is_ok() {
+        prune(&root());
+    }
+    Ok(bytes)
+}
+fn response(query: &str) -> Option<tauri::http::Response<Vec<u8>>> {
+    if query.len() > 3072 {
+        return None;
+    }
+    let parsed = reqwest::Url::parse(&format!("https://covers.localhost/?{query}")).ok()?;
+    let (_, url) = parsed.query_pairs().find(|(k, _)| k == "src")?;
+    if !valid_image(&url) {
+        return None;
+    }
+    {
+        let mut active = ACTIVE.lock().unwrap();
+        if active.len() >= 6 || !active.insert(url.to_string()) {
+            return None;
+        }
+    }
+    let result = picture(&url);
+    ACTIVE.lock().unwrap().remove(url.as_ref());
+    let bytes = result.ok()?;
+    let mime = if bytes.starts_with(&[255, 216, 255]) {
+        "image/jpeg"
+    } else if bytes.starts_with(b"\x89PNG") {
+        "image/png"
+    } else if bytes.get(8..12) == Some(b"WEBP") {
+        "image/webp"
+    } else if bytes.get(4..12) == Some(b"ftypavif") {
+        "image/avif"
+    } else {
+        return None;
+    };
+    tauri::http::Response::builder()
+        .header("Content-Type", mime)
+        .header("Cache-Control", "private, max-age=3600")
+        .header("X-Content-Type-Options", "nosniff")
+        .body(bytes)
+        .ok()
+}
+pub fn cover(query: &str) -> tauri::http::Response<Vec<u8>> {
+    response(query).unwrap_or_else(|| {
+        tauri::http::Response::builder()
+            .status(404)
+            .body(Vec::new())
+            .unwrap()
+    })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn limits() {
+        assert!(bounded(&b"abc"[..], 2).is_err());
+        assert!(bounded(&b"abc"[..], 3).is_ok())
+    }
+    #[test]
+    fn links() {
+        assert!(valid_link("article12", "https://gta5rp.com/news/test-1"));
+        assert!(!valid_link("server1", "https://gta5rp.com/news/test"));
+        assert!(!valid_image(
+            "https://storage.gta5rp.com/images/news/../../admin"
+        ));
+        assert!(!valid_image("https://example.com/images/news/test"));
+    }
+}

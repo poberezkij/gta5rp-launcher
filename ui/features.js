@@ -8,9 +8,10 @@ function cover(article){
  img.alt=''
  img.referrerPolicy='no-referrer'
  img.onerror=()=>img.remove()
- if(/^https:\/\/storage\.gta5rp\.com\/images\/news\//.test(article.image))img.src=article.image
+ loadPicture(img,article.image)
  return img
 }
+function feedKey(){return JSON.stringify([(project?.length?project:news).slice(0,4),!!cacheNews,localStorage.covers])}
 function homepage(){
  const items=project?.length?project:news
  const hero=node('div','','headline')
@@ -19,23 +20,27 @@ function homepage(){
   hero.append(node('h2',offline?'Не удалось получить новости':'Загружаем новости…'),button('Обновить',()=>post('refresh')))
   return
  }
+ hero.dataset.feed=feedKey()
  const pick=items[slide%Math.min(4,items.length)]
  const dots=node('div','','dots')
  items.slice(0,4).forEach((a,i)=>{
-  const dot=button('',()=>{slide=i;render()},a===pick?'current':'')
+  const dot=button('',()=>switchSlide(i),a===pick?'current':'')
   dot.setAttribute('aria-label',clean(a.title))
-  dots.append(dot)
+  dot.setAttribute('aria-pressed',String(a===pick));dots.append(dot)
  })
- hero.append(cover({...pick,image:pick.large||pick.image}),node('b','Новости, '+stamp(pick.date)),node('h1',clean(pick.title)),button('Читать новость',()=>post(pick.id),'read'),dots)
+ hero.append(cover({...pick,image:pick.large||pick.image}),node('b',(cacheNews?'Сохранено · ':'Новости, ')+stamp(pick.date)),node('h1',clean(pick.title)),button('Читать новость',()=>post(pick.id),'read'),dots)
  content.append(heading('Свежее','Все новости  ›',()=>navigate('news')))
  const fresh=node('div','','fresh')
+ fillFresh(fresh,items,pick)
+ content.append(fresh)
+}
+function fillFresh(fresh,items,pick){
  for(const a of items.filter(x=>x!==pick).slice(0,3)){
   const card=button('',()=>post(a.id))
   const text=node('div',clean(a.title))
   text.append(node('small',stamp(a.date)))
   card.append(cover(a),text);fresh.append(card)
  }
- content.append(fresh)
 }
 function segments(values,active,select){
  const group=node('div','','segments')
@@ -112,6 +117,7 @@ function showUpdates(){
  const top=node('div','','line top')
  const title=node('div')
  title.append(node('h2','Обновления'),node('small',gameTab?(patches===null?'Загружаем Dev Blog…':patches.length?'Dev Blog GTA5RP · '+patches.at(-1).date.slice(0,4)+'–'+patches[0].date.slice(0,4):'Dev Blog недоступен · новости проекта'):'Релизы лаунчера с GitHub'))
+ if(gameTab&&cacheBlog)title.lastChild.textContent+=' · копия от '+stamp(cacheBlog)
  if(gameTab){
   const tools=node('div','','blogTools')
   const refresh=button('',()=>post('devRefresh'))
@@ -122,6 +128,7 @@ function showUpdates(){
  top.append(segments({game:'Игра',launcher:'Лаунчер'},tab,id=>{tab=id;render();content.scrollTop=0}))
  content.append(top)
  const data=gameTab?(patches?.length?archiveSlice(patches):gameArticles()):historyData
+ if(!gameTab&&releaseFailed&&data?.length)content.append(node('p','GitHub недоступен. Показана сохранённая история.'))
  if(!data?.length){
   content.append(node('p',data?'Не удалось загрузить список':'Загружаем историю…'))
   if(data)content.append(button('Повторить',()=>post(gameTab?'devRefresh':'history')))
@@ -151,7 +158,7 @@ function showUpdates(){
    const text=node('div','','patch')
    text.id='excerpt'+key
    box.append(text)
-   if(key in excerpts)fillGame(text,key)
+   if(box.open&&key in excerpts)fillGame(text,key)
    else text.textContent='Загружаем изменения…'
 
   }else if(count){
@@ -170,7 +177,11 @@ function showUpdates(){
   }else box.append(node('p',intro.split('. ').slice(1).join('. ')||'Описание доступно на GitHub.'))
   box.ontoggle=()=>{
    expanded.set(key,box.open)
-   if(box.open&&gameTab&&!(key in excerpts)&&box.isConnected)post('excerpt:'+key)
+   if(box.open&&gameTab&&box.isConnected){
+    const text=$('excerpt'+key)
+    if(!(key in excerpts))post('excerpt:'+key)
+    else if(!text.childElementCount)fillGame(text,key)
+   }
   }
   wrapper.append(date,box);content.append(wrapper)
  })
@@ -196,6 +207,7 @@ function showSettings(){
     if(symbol)control.prepend(icon(symbol))
    }
    if(desc&&/^[a-z]:/i.test(desc))text.classList.add('path')
+   if(control?.matches('input[type=checkbox]')){control.setAttribute('role','switch');control.setAttribute('aria-label',key)}
    row.append(text);if(control)row.append(control)
    block.append(row)
   }
@@ -230,6 +242,7 @@ function showSettings(){
  launcher('Проверять обновления','При запуске и каждые 30 секунд. Установка по кнопке.',togglePref('check',true))
  launcher('Версия '+version,updateNote(),button(available?'Обновить':'Проверить',()=>available?$('updateNow').click():checkUpdates(true)))
  gameRows('Пинг сервера','Время ответа по ICMP, если хост отвечает. В игре задержка может отличаться.',togglePref('ping'))
+ launcher('Журнал диагностики','Последние 40 ошибок на этом компьютере',button('Открыть',showJournal))
  const look=group('Оформление','paintbrush')
  look('Тема','Цвет фона и панелей',options('scheme',{auto:'Как в системе',dark:'Тёмная',light:'Светлая'},'dark'))
  look('Прозрачность','Размытие под всплывающими окнами',togglePref('glass',true))

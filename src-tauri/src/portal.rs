@@ -33,13 +33,15 @@ pub struct Endpoint {
 pub fn valid_host(s: &str) -> bool {
     s.strip_suffix(".gta5rp.com").is_some_and(|p| {
         !p.is_empty()
+            && !p.starts_with('-')
+            && !p.ends_with('-')
             && p.len() <= 63
             && p.bytes()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
     })
 }
 fn page(url: &str) -> Result<Value> {
-    let html = client().get(url).send()?.error_for_status()?.text()?;
+    let html = cache::text(url)?;
     let json = html
         .split_once("<script id=\"__NEXT_DATA__\"")
         .and_then(|(_, s)| s.split_once('>'))
@@ -94,7 +96,9 @@ pub fn fetch(state: &State, project: bool) -> Result<Value> {
             let (Some(alias), Some(id)) = (n["alias"].as_str(), n["id"].as_u64()) else {
                 continue;
             };
-            if alias.is_empty()
+            if !n["title"].is_string()
+                || !n["published_at"].is_string()
+                || alias.is_empty()
                 || !alias
                     .bytes()
                     .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
@@ -112,6 +116,7 @@ pub fn fetch(state: &State, project: bool) -> Result<Value> {
     }
     let news: Vec<_> = articles.values().collect();
     if project {
+        ensure!(!news.is_empty(), "Новости недоступны");
         return Ok(json!({"project":news}));
     }
     ensure!(!list.is_empty(), "Нет серверов");
@@ -146,9 +151,9 @@ pub fn excerpt(state: &State, id: &str) -> Result<Value> {
 }
 
 fn patch(id: &str, date: &str, body: &str) -> Option<Value> {
-    let stamp = chrono::DateTime::parse_from_rfc3339(date)
+    let stamp = time::OffsetDateTime::parse(date, &time::format_description::well_known::Rfc3339)
         .ok()?
-        .with_timezone(&chrono::FixedOffset::east_opt(10800)?);
+        .to_offset(time::UtcOffset::from_hms(3, 0, 0).ok()?);
     let mut title = None;
     let mut lines = Vec::new();
     let mut heading = None;
@@ -196,7 +201,7 @@ fn patch(id: &str, date: &str, body: &str) -> Option<Value> {
         count += 1;
     }
     Some(
-        json!({"id":format!("p-{id}"),"date":stamp.format("%Y-%m-%d").to_string(),"title":title?,"lines":lines,"count":count}),
+        json!({"id":format!("p-{id}"),"date":stamp.date().to_string(),"title":title?,"lines":lines,"count":count}),
     )
 }
 
@@ -257,7 +262,7 @@ pub fn archive(html: &str) -> Result<Vec<Value>> {
 }
 
 pub fn blog(state: &State) -> Result<Value> {
-    let html = client().get(BLOG).send()?.error_for_status()?.text()?;
+    let html = cache::text(BLOG)?;
     let patches = archive(&html)?;
     let mut links = state.links.lock().unwrap();
     for p in &patches {

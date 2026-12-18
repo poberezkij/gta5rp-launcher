@@ -17,6 +17,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager, WebviewUrl, WebviewWindow as Window, WebviewWindowBuilder,
 };
+mod cache;
 mod game;
 mod migration;
 mod portal;
@@ -34,6 +35,8 @@ struct State {
     watch: AtomicBool,
     installing: AtomicBool,
     started: AtomicBool,
+    hidden: AtomicBool,
+    refreshing: [AtomicBool; 3],
 }
 fn preview() -> bool {
     std::env::args().any(|a| a == "--preview")
@@ -60,27 +63,54 @@ fn send(w: &Window, msg: Value) {
 }
 fn refresh(w: &Window, cmd: &str) {
     let state = w.state::<State>();
-    let value = match cmd {
-        "projects" => portal::fetch(&state, true).unwrap_or_else(|_| json!({"project":[]})),
-        "devRefresh" => portal::blog(&state).unwrap_or_else(|_| json!({"patches":[]})),
-        _ => portal::fetch(&state, false).unwrap_or_else(|_| {
-            state.servers.lock().unwrap().clear();
-            json!({"offline":true})
-        }),
+    let (index, key) = match cmd {
+        "projects" => (1, "project"),
+        "devRefresh" => (2, "patches"),
+        _ => (0, ""),
     };
-    send(w, value);
+    let busy = &state.refreshing[index];
+    if busy.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let result = if index == 2 {
+        portal::blog(&state)
+    } else {
+        portal::fetch(&state, index == 1)
+    };
+    match result {
+        Ok(value) => {
+            if index != 0 {
+                cache::save(key, &value, &state)
+            }
+            send(w, value);
+        }
+        Err(_) => {
+            if index == 0 {
+                state.servers.lock().unwrap().clear();
+                send(w, json!({"offline":true}));
+            } else {
+                let mut data = cache::load(key, &state).unwrap_or_else(|| json!({(key):[]}));
+                data["unavailable"] = json!(key);
+                send(w, data);
+            }
+        }
+    }
+    busy.store(false, Ordering::Release);
 }
 fn start(w: &Window) -> Result<()> {
     let state = w.state::<State>();
-    send(w, game::initial());
-    send(w, json!({"games":game::scan()}));
-    send(w, game::desktop()?);
+    let games = game::scan();
+    send(w, game::initial(&games));
+    send(w, json!({"games":games}));
+    let desktop = game::desktop()?;
     if !state.started.swap(true, Ordering::AcqRel) {
         let window = w.clone();
         thread::spawn(move || updates::monitor(window));
         let window = w.clone();
         thread::spawn(move || loop {
-            thread::sleep(Duration::from_millis(2500));
+            let s = window.state::<State>();
+            let quiet = s.hidden.load(Ordering::Acquire) && s.pending.lock().unwrap().is_none();
+            thread::sleep(Duration::from_millis(if quiet { 7500 } else { 2500 }));
             if let Ok(status) = game::game_status(&window.state::<State>()) {
                 send(&window, status)
             }
@@ -89,10 +119,10 @@ fn start(w: &Window) -> Result<()> {
             hide(w)?
         } else if !preview() {
             w.show()?;
-            w.set_focus()?
+            let _ = w.set_focus();
         }
-        updates::signal();
     }
+    send(w, desktop);
     for cmd in ["refresh", "projects", "devRefresh"] {
         let window = w.clone();
         thread::spawn(move || refresh(&window, cmd));
@@ -106,11 +136,15 @@ fn hide(w: &Window) -> Result<()> {
             .context("Трей недоступен")?
             .set_visible(true)?;
         w.hide()?;
+        w.state::<State>().hidden.store(true, Ordering::Release);
+        send(w, json!({"inTray":true}));
     }
     Ok(())
 }
 fn restore(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
+        w.state::<State>().hidden.store(false, Ordering::Release);
+        send(&w, json!({"inTray":false}));
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
@@ -158,6 +192,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
     let state = w.state::<State>();
     match cmd {
         "ready" => start(w)?,
+        "rendered" if state.started.load(Ordering::Acquire) => updates::signal(),
         "scan" => send(w, json!({"games":game::scan()})),
         "system" => send(w, game::system()),
         "watchReleases" | "stopReleases" => {
@@ -229,7 +264,12 @@ async fn dispatch(window: Window, message: String) -> Result<(), String> {
 }
 #[tauri::command]
 fn capture(window: Window, name: String) {
-    if !preview() || !matches!(name.as_str(), "home" | "settings" | "updates") {
+    if !preview()
+        || !matches!(
+            name.as_str(),
+            "home" | "settings" | "updates" | "light" | "notifications" | "journal"
+        )
+    {
         return;
     }
     let _ = window.with_webview(move |platform| unsafe {
@@ -263,10 +303,39 @@ fn report(window: Window, data: Value) {
         window.app_handle().exit(0);
     }
 }
+// Separate versions may overlap only during the update handshake.
+fn instance() -> Result<Option<usize>> {
+    use windows_sys::Win32::{Foundation::*, System::Threading::*};
+    if preview() && !std::env::args().any(|a| a == "--test-instance") {
+        return Ok(None);
+    }
+    let name = game::wide(format!(r"Local\Orbit-GTA5RP-{}-{}", VERSION, preview()));
+    unsafe {
+        let h = CreateEventW(std::ptr::null(), 0, 0, name.as_ptr());
+        let err = GetLastError();
+        ensure!(!h.is_null(), "Не удалось создать событие запуска");
+        if err == ERROR_ALREADY_EXISTS {
+            SetEvent(h);
+            CloseHandle(h);
+            return Ok(Some(0));
+        }
+        Ok(Some(h as usize))
+    }
+}
 fn run() {
+    let instance = instance().unwrap_or(None);
+    if instance == Some(0) {
+        return;
+    }
+
     let mut context = tauri::generate_context!();
     context.assets = Box::new(theme::Theme(context.assets));
     tauri::Builder::default()
+        .register_asynchronous_uri_scheme_protocol("covers", |_, request, responder| {
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(cache::cover(request.uri().query().unwrap_or_default()));
+            });
+        })
         .manage(State::default())
         .invoke_handler(tauri::generate_handler![
             dispatch,
@@ -274,7 +343,7 @@ fn run() {
             capture,
             migration::legacy
         ])
-        .setup(|app| {
+        .setup(move |app| {
             fs::create_dir_all(folder())?;
             let show = MenuItem::with_id(app, "restore", "Открыть лаунчер", true, None::<&str>)?;
             let exit = MenuItem::with_id(app, "exit", "Выход", true, None::<&str>)?;
@@ -338,6 +407,18 @@ fn run() {
                         }
                 })
                 .build()?;
+            if let Some(event) = instance {
+                let handle = app.handle().clone();
+                thread::spawn(move || unsafe {
+                    use windows_sys::Win32::{Foundation::*, System::Threading::*};
+                    let event = game::Handle(event as HANDLE);
+                    while WaitForSingleObject(event.0, INFINITE) == WAIT_OBJECT_0 {
+                        if !preview() {
+                            restore(&handle)
+                        }
+                    }
+                });
+            }
             let app = app.handle().clone();
             w.on_window_event(move |event| {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
