@@ -33,6 +33,8 @@ pub(crate) fn capture(window: Window, name: String) {
                 | "winter"
                 | "updates"
                 | "servers"
+                | "daily"
+                | "calendar"
                 | "computer"
                 | "enhanced"
                 | "light"

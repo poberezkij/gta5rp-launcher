@@ -182,10 +182,13 @@ function runPreview() {
       page.style.width = ''
       historyButtons[0].click()
       const bars = document.querySelectorAll('.populationBars > span')
-      if (!document.querySelector('dialog[open] .populationMetrics') ||
-          (historyButtons[0].dataset.graph && (bars.length !== 24 ||
-            document.querySelectorAll('.populationBars [tabindex="0"]').length !== 1)))
+      const axis = [...document.querySelectorAll('.populationAxis span')].map(t => t.textContent)
+      const measured = document.querySelectorAll('.populationBars [tabindex]')
+      if (!document.querySelector('dialog[open] .populationMetrics') || bars.length !== 24 ||
+          axis[0] !== '00:00' || axis.at(-1) !== '23:59:59' ||
+          (measured.length && document.querySelectorAll('.populationBars [tabindex="0"]').length !== 1))
         throw Error('Server history')
+      await capturePreview('daily')
       document.querySelector('dialog').close()
     }
     const slots = content.querySelector('.availableSlots')
@@ -304,7 +307,20 @@ function runPreview() {
     content.querySelector('.personalEdit').click()
     if (!document.querySelector('.personalForm')) throw Error('Profile editor missing')
     document.querySelector('.personalForm button').click()
-    for (const [i, n] of [7, 14, 30].entries()) {
+    const today = new Date()
+    const length = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+    const calendarSize = () => content.querySelectorAll('.heat > :is(button,span)').length
+    if (calendarSize() !== length || !content.querySelector('.heat [aria-current=date]'))
+      throw Error('Wrong activity month')
+    content.querySelector('.heat').scrollIntoView({ block: 'center', behavior: 'instant' })
+    await capturePreview('calendar')
+    const [previousMonth, nextMonth] = content.querySelectorAll('.monthBar button')
+    previousMonth.click()
+    if (calendarSize() !== new Date(today.getFullYear(), today.getMonth(), 0).getDate())
+      throw Error('Wrong previous month')
+    nextMonth.click()
+    if (!nextMonth.disabled || calendarSize() !== length) throw Error('Calendar navigation')
+    for (const [i, n] of [7, 14, length].entries()) {
       content.querySelectorAll('.chartControls button')[i].click()
       if (content.querySelectorAll('.dayColumn').length !== n) throw Error('Wrong activity period')
     }

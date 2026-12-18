@@ -85,7 +85,7 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   aside strong{margin-inline:2px}
   main{grid-template-columns:minmax(0,1fr) 196px}
   .social button i:last-child{display:none}
-  .fresh{grid-template-columns:1fr}.fresh button:nth-child(2){display:none}
+  .fresh{grid-auto-columns:100%}
 }
 @media(max-height:610px){
   body{grid-template-rows:42px minmax(0,1fr) 64px}

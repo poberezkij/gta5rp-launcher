@@ -1,5 +1,6 @@
 import { afterLaunch } from './domain/preferences.js'
 import { recordUpdate } from './domain/updateHistory.js'
+import { refreshHistory } from './screens/serverHistory.js'
 import { collect, displayLatency } from './screens/servers.js'
 import { state } from './core/state.js'
 import { receiveArticle, stopPlayback } from './screens/news.js'
@@ -299,6 +300,7 @@ function receive(d) {
       state.news = d.news
       refreshPing()
     }
+    refreshHistory()
   }
   render(!!(d.list || d.offline) && ['settings', 'updates'].includes(state.page))
 }

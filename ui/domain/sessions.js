@@ -78,14 +78,24 @@ export function recentSessions(history, now) {
   return merged.sort((a, b) => b.end - a.end)
 }
 
+function daysFrom(history, now, start, count) {
+  return Array.from({ length: count }, (_, i) => {
+    const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+    const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+    return { day, ms: day > now ? 0 : timeSince(history, +day, Math.min(+now, +next)) }
+  })
+}
+
 export function activityDays(history, now, count) {
   const untilSunday = count === 7 || count === 14 ? (7 - now.getDay()) % 7 : 0
-  return Array.from({ length: count }, (_, i) => {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + untilSunday - count + 1 + i)
-    const next = new Date(day)
-    next.setDate(next.getDate() + 1)
-    return { day, ms: timeSince(history, +day, Math.min(+now, +next)) }
-  })
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + untilSunday - count + 1)
+  return daysFrom(history, now, start, count)
+}
+
+export function calendarMonth(history, now, month = now) {
+  const start = new Date(month.getFullYear(), month.getMonth(), 1)
+  const length = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate()
+  return daysFrom(history, now, start, length)
 }
 
 export function totals(history, now) {

@@ -15,6 +15,7 @@ import {
   saveSession,
   recentSessions,
   activityDays,
+  calendarMonth,
   totals,
   sessionsOn, weeklyProgress, serverStats,
 } from '../domain/sessions.js'
@@ -39,7 +40,8 @@ function timeValue(key, value) {
   return label
 }
 
-let period = 7
+let period = '7'
+let viewedMonth
 let visibleSessions = 5
 function online(server) {
   if (state.offline || !server) return 'Нет данных'
@@ -119,18 +121,18 @@ function activity(history, now) {
   const chart = node('div', '', 'activityChart')
   const controls = node('div', '', 'chartControls')
   const summary = node('b')
-  const options = segments({ 7: 'Неделя', 14: '2 недели', 30: '30 дней' }, String(period), (value) => {
-    period = Number(value)
+  const options = segments({ 7: 'Неделя', 14: '2 недели', month: 'Месяц' }, period, (value) => {
+    period = value
     draw()
   })
   controls.append(summary, options)
   function draw() {
-    const days = activityDays(history, now, period)
+    const days = period === 'month' ? calendarMonth(history, now) : activityDays(history, now, Number(period))
     const peak = Math.max(60000, ...days.map((d) => d.ms))
     const total = days.reduce((sum, d) => sum + d.ms, 0)
     summary.textContent = total ? 'За период · ' + duration(total) : 'За этот период игр нет'
     for (const [i, option] of [...options.children].entries()) {
-      const active = [7, 14, 30][i] === period
+      const active = ['7', '14', 'month'][i] === period
       option.classList.toggle('chosen', active)
       option.setAttribute('aria-pressed', String(active))
     }
@@ -148,9 +150,9 @@ function activity(history, now) {
       bar.style.height = ms ? 'max(4px,' + (100 * ms) / peak + '%)' : '0'
       plot.append(bar)
       const tick =
-        period === 7
+        period === '7'
           ? day.toLocaleDateString('ru', { weekday: 'short' })
-          : period === 14 || i % 5 === 0 || i === period - 1
+          : period === '14' || (i % 5 === 0 && i < days.length - 3) || i === days.length - 1
             ? String(day.getDate())
             : ''
       col.append(plot, node('small', tick))
@@ -261,25 +263,56 @@ function calendar(history, now) {
     tile.append(node('small', ['Всего', 'В среднем за игру', 'Рекорд'][i]), timeValue('total' + i, value))
     stats.append(tile)
   })
+  const first = new Date(now.getFullYear(), now.getMonth(), 1)
+  const monthBar = node('div', '', 'monthBar')
+  const title = node('b')
+  title.setAttribute('aria-live', 'polite')
+  const previous = button('', () => move(-1))
+  const next = button('', () => move(1))
+  previous.append(icon('chevron-left'))
+  next.append(icon('chevron-right'))
+  previous.setAttribute('aria-label', 'Предыдущий месяц')
+  next.setAttribute('aria-label', 'Следующий месяц')
+  const summary = node('small')
+  monthBar.append(previous, title, next, summary)
   const grid = node('div', '', 'heat')
   grid.dataset.day = now.toDateString()
-  const count = 25 * 7 + ((now.getDay() + 6) % 7) + 1
-  for (const { day, ms } of activityDays(history, now, count)) {
-    const cell = ms ? button('', () => showDay(history, day, ms)) : node('span')
-    cell.dataset.tip =
-      day.toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' }) +
-      ' · ' +
-      duration(ms)
-    cell.setAttribute('aria-label', cell.dataset.tip)
-    if (!ms) cell.setAttribute('role', 'img')
-    if (ms)
-      cell.style.setProperty(
-        '--strength',
-        [30, 52, 74, 100][Number(ms >= 1800000) + Number(ms >= 3600000) + Number(ms >= 10800000)] + '%',
-      )
-    grid.append(cell)
+  function move(delta) {
+    const month = viewedMonth || first
+    const target = new Date(month.getFullYear(), month.getMonth() + delta, 1)
+    if (target > first) return
+    viewedMonth = +target === +first ? null : target
+    draw()
+    if (next.disabled && delta === 1) previous.focus({ preventScroll: true })
   }
-  panel.append(stats, node('small', '26 недель · выберите цветной день, чтобы посмотреть сессии'), grid)
+  function draw() {
+    const month = viewedMonth && viewedMonth < first ? viewedMonth : first
+    const days = calendarMonth(history, now, month)
+    const name = month.toLocaleDateString('ru', { month: 'long' })
+    title.textContent = name[0].toUpperCase() + name.slice(1) + ' ' + month.getFullYear()
+    summary.textContent = 'За месяц · ' + duration(days.reduce((sum, d) => sum + d.ms, 0))
+    next.disabled = month === first
+    grid.replaceChildren()
+    for (const label of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']) grid.append(node('small', label))
+    for (const { day, ms } of days) {
+      const cell = ms ? button('', () => showDay(history, day, ms)) : node('span')
+      const date = day.toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })
+      if (day.getDate() === 1) cell.style.gridColumnStart = (day.getDay() + 6) % 7 + 1
+      if (day.toDateString() === grid.dataset.day) cell.setAttribute('aria-current', 'date')
+      cell.classList.toggle('future', day > now)
+      cell.dataset.tip = day > now ? date : date + ' · ' + duration(ms)
+      cell.setAttribute('aria-label', cell.dataset.tip)
+      cell.append(node('b', day.getDate()))
+      if (ms) {
+        const level = Number(ms >= 1800000) + Number(ms >= 3600000) + Number(ms >= 10800000)
+        cell.style.setProperty('--strength', [12, 19, 27, 38][level] + '%')
+        cell.append(node('small', duration(ms)))
+      }
+      grid.append(cell)
+    }
+  }
+  draw()
+  panel.append(stats, monthBar, grid)
   return panel
 }
 let editionFilter = 'all'

@@ -14,7 +14,7 @@ body:not(.still) :is(dialog[open],output:not([hidden]),details[open]>:not(summar
 .winter aside{position:relative;background-image:radial-gradient(ellipse 120% 150px at 20% 0%,#78bfff26,transparent)}
 .snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 aside>.snow{height:92px;mask-image:linear-gradient(180deg,#000,transparent)}
-.headline>.snow{z-index:-1;mask-image:linear-gradient(165deg,#000 22%,#0007 60%,transparent 84%)}
+.headline>.snow{z-index:1;pointer-events:none;mask-image:linear-gradient(165deg,#000 22%,#0007 60%,transparent 84%)}
 .winterSample{position:relative;height:78px;border-radius:var(--radius);overflow:hidden;background:radial-gradient(ellipse at 70% 115%,#497799,transparent 68%),linear-gradient(110deg,#0f1929,#19324e);margin-bottom:14px}
 .winterSample:after{content:'';position:absolute;inset:0;background:linear-gradient(140deg,#172739,#0b1524);clip-path:polygon(0 60%,12% 90%,23% 69%,30% 84%,40% 55%,56% 89%,68% 66%,74% 77%,85% 43%,100% 86%,100% 100%,0 100%)}
 .winterSample .snow{z-index:1}
@@ -98,12 +98,8 @@ details[open] .previewPatch{display:none}
 @keyframes bootAway{to{opacity:0}}
 body.asleep::after,.asleep *{animation-play-state:paused!important}
 body:not(.still) .headline img{animation:none}
-.headline img.incoming{opacity:0}
-.headline img.outgoing{z-index:-1;pointer-events:none}
-.headline:after{z-index:0;pointer-events:none}
-.headline>:not(img,.snow){position:relative;z-index:1}
-.headline>.dots{position:absolute}
-.headline .incoming{visibility:hidden}
+.headline>.bannerTrack{background:inherit}
+.headline>.dots{z-index:2}
 .light #noticeTray .line button{color:#555c68}
 body.light .quick.selected b,body.light aside button.active{color:color-mix(in srgb,var(--accent) 45%,#13171c)}
 body.light .pref input[type=checkbox]:checked{box-shadow:inset 0 0 0 1px #0002}

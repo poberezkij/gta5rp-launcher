@@ -5,7 +5,7 @@
   min-width:0;
   font-variant-numeric:tabular-nums;
 }
-.serverHead,.serverSearch,.serverActions,.serverName,.populationAxis {
+.serverHead,.serverSearch,.serverActions,.serverName {
   display:flex;
   align-items:center;
 }
@@ -112,7 +112,11 @@
 .populationBars>span {display:flex;align-items:end;flex:1;background:var(--tile);border-radius:3px}
 .populationBars>span>span {background:var(--accent);border-radius:3px;width:100%}
 .populationBars>span:is(:hover,:focus-visible) {background:var(--soft)}
-.populationAxis {justify-content:space-between;margin-top:8px;font-size:11px}
+.populationBars>span.future {opacity:.4}
+.populationBars>span.currentHour {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 56%,transparent)}
+.populationAxis {display:grid;grid-template-columns:1fr repeat(3,2fr) 1fr;margin-top:8px;font-size:11px;text-align:center}
+.populationAxis span:first-child {text-align:left}
+.populationAxis span:last-child {text-align:right}
 .populationPanel small {display:block;margin-top:14px;font-size:12px;line-height:1.5}
 
 @container (max-width:920px) {

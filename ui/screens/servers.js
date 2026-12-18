@@ -221,7 +221,7 @@ function serverRow(item, selected, rows, draw, history) {
     row.append(grip(item, row, rows))
   if (watch) row.append(watchButton(item, draw))
   const actions = node('div', '', 'serverActions')
-  actions.append(historyButton(item, history.samples, history.now, live), starFor(item))
+  actions.append(historyButton(item), starFor(item))
   row.append(actions)
   return row
 }
@@ -245,7 +245,7 @@ function serverColumns(hasChanges) {
   if (hasChanges) labels.push('За 15 мин')
   if (wantsPing()) labels.push('Пинг')
   for (const label of labels) head.append(node('span', label))
-  head.append(node('span', '24 ч'))
+  head.append(node('span', 'День'))
   return head
 }
 

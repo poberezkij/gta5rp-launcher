@@ -2,7 +2,7 @@ import { button, content, heading, node, icon } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { clean, stamp } from '../core/format.js'
-import { swipeStep } from '../domain/feed.js'
+import { bindBanner, bindFreshStrip } from './carousel.js'
 import { navigate } from '../core/navigation.js'
 
 function cover(article) {
@@ -16,38 +16,23 @@ function cover(article) {
 }
 function feedKey() {
   return JSON.stringify([
-    (state.projectNews?.length ? state.projectNews : state.news).slice(0, 4),
+    articles(),
     !!state.cacheNews,
     localStorage.covers,
   ])
 }
-function bindSlides(hero, count) {
-  if (count < 2) return
-  hero.tabIndex = 0
-  hero.setAttribute('role', 'region')
-  hero.setAttribute('aria-label', 'Новости проекта. Листайте стрелками влево и вправо')
-  const move = (step) => {
-    const index = Number(hero.dataset.requested ?? state.slide)
-    switchSlide((index + step + count) % count)
+function bannerPage(pick) {
+  const page = node('div', '', 'bannerPage')
+  const image = cover({ ...pick, image: pick.large || pick.image })
+  // The thumbnail is normally cached by the strip, so a drag never waits for the full cover.
+  if (pick.image && pick.large && pick.large !== pick.image && !image.complete) {
+    const preview = cover(pick)
+    page.append(preview)
+    image.addEventListener('load', () => preview.remove(), { once: true })
   }
-  hero.onkeydown = (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return
-    e.preventDefault()
-    move(e.key === 'ArrowLeft' ? -1 : 1)
-  }
-  let drag
-  hero.onpointerdown = (e) => {
-    if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return
-    drag = e
-    hero.setPointerCapture(e.pointerId)
-  }
-  hero.onlostpointercapture = hero.onpointercancel = () => { drag = null }
-  hero.onpointerup = (e) => {
-    if (drag?.pointerId !== e.pointerId) return
-    const direction = swipeStep(e.clientX - drag.clientX, e.clientY - drag.clientY)
-    drag = null
-    if (direction) move(direction)
-  }
+  page.append(image, node('b', (state.cacheNews ? 'Сохранено · ' : 'Новости, ') + stamp(pick.date)),
+    node('h1', clean(pick.title)), button('Читать новость', () => openArticle(pick), 'read'))
+  return page
 }
 function homepage() {
   const items = state.projectNews?.length ? state.projectNews : state.news
@@ -65,8 +50,21 @@ function homepage() {
   hero.dataset.feed = feedKey()
   const count = Math.min(4, items.length)
   state.slide %= count
-  bindSlides(hero, count)
   const pick = items[state.slide]
+  const fresh = node('div', '', 'fresh')
+  bindBanner(hero, count, state.slide, i => bannerPage(items[i]), i => {
+    const previous = state.slide
+    state.slide = i
+    for (const [k, el] of [...dots.children].entries()) {
+      el.classList.toggle('current', i === k)
+      el.setAttribute('aria-pressed', String(i === k))
+    }
+    if (dots.contains(document.activeElement)) dots.children[i].focus({ preventScroll: true })
+    const left = fresh.scrollLeft
+    fresh.children[previous].hidden = false
+    fresh.children[i].hidden = true
+    fresh.scrollLeft = left
+  })
   const dots = node('div', '', 'dots')
   dots.classList.toggle('timed', items.length > 1 && localStorage.rotate !== 'false')
   items.slice(0, 4).forEach((a, i) => {
@@ -75,26 +73,23 @@ function homepage() {
     dot.setAttribute('aria-pressed', String(a === pick))
     dots.append(dot)
   })
-  hero.append(
-    cover({ ...pick, image: pick.large || pick.image }),
-    node('b', (state.cacheNews ? 'Сохранено · ' : 'Новости, ') + stamp(pick.date)),
-    node('h1', clean(pick.title)),
-    button('Читать новость', () => openArticle(pick), 'read'),
-    dots,
-  )
+  hero.append(dots)
+  if (items.length < 2) return
   content.append(heading('Свежее', 'Все новости  ›', () => navigate('news')))
-  const fresh = node('div', '', 'fresh')
-  fillFresh(fresh, items, pick)
-  content.append(fresh)
-}
-function fillFresh(fresh, items, pick) {
-  for (const a of items.filter((x) => x !== pick).slice(0, 3)) {
+  fresh.setAttribute('role', 'region')
+  fresh.setAttribute('aria-label', 'Свежие новости')
+  for (const a of items) {
     const card = button('', () => openArticle(a))
+    card.hidden = a === pick
     const text = node('div', clean(a.title))
     text.append(node('small', stamp(a.date)))
-    card.append(cover(a), text)
+    const thumbnail = cover(a)
+    thumbnail.loading = 'lazy'
+    card.append(thumbnail, text)
     fresh.append(card)
   }
+  bindFreshStrip(fresh)
+  content.append(fresh)
 }
 function loadPicture(img, url) {
   if (localStorage.covers === 'false' || !/^https:\/\/storage\.gta5rp\.com\/images\/news\//.test(url))
@@ -105,71 +100,9 @@ function loadPicture(img, url) {
   }
   img.src = 'http://covers.localhost/?src=' + encodeURIComponent(url)
 }
-function switchSlide(i) {
-  const hero = content.querySelector('.headline')
-  if (!hero || hero.dataset.requested === String(i)) return
-  if (state.slide === i) {
-    hero.querySelector('.incoming')?.remove()
-    delete hero.dataset.requested
-    return
-  }
-  const items = state.projectNews?.length ? state.projectNews : state.news,
-    pick = items[i]
-  if (!pick) return
+function switchSlide(i, step) {
   if (state.inTray || (state.runningEdition && document.hidden)) return
-  hero.dataset.requested = i
-  const next = cover({ ...pick, image: pick.large || pick.image })
-  hero.querySelector('.incoming')?.remove()
-  hero.querySelector('.outgoing')?.remove()
-  next.className = 'incoming'
-  hero.prepend(next)
-  let fallback
-  const finish = () => {
-    clearTimeout(fallback)
-    if (!next.isConnected || !next.classList.contains('incoming')) return
-    const old = hero.querySelector('img:not(.incoming)')
-    delete hero.dataset.requested
-    state.slide = i
-    next.className = ''
-    hero.querySelector('h1').textContent = clean(pick.title)
-    hero.querySelector('b').textContent =
-      (state.cacheNews ? 'Сохранено · ' : 'Новости, ') + stamp(pick.date)
-    hero.querySelector('.read').onclick = () => openArticle(pick)
-    hero.querySelectorAll('.dots button').forEach((el, k) => {
-      el.classList.toggle('current', i === k)
-      el.setAttribute('aria-pressed', String(i === k))
-    })
-    if (hero.querySelector('.dots')?.contains(document.activeElement))
-      hero.querySelector('.current').focus({ preventScroll: true })
-    const fresh = content.querySelector('.fresh')
-    fresh.replaceChildren()
-    fillFresh(fresh, items, pick)
-    if (document.body.classList.contains('still')) {
-      old?.remove()
-      return
-    }
-    if (old) {
-      old.className = 'outgoing'
-      old.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 480,
-        easing: 'ease-in-out',
-        fill: 'forwards',
-      }).onfinish = () => old.remove()
-    }
-    hero.querySelector('h1').animate(
-      [
-        { opacity: 0, translate: '0 6px' },
-        { opacity: 1, translate: '0 0' },
-      ],
-      240,
-    )
-  }
-  if (localStorage.covers === 'false' || (!pick.image && !pick.large)) finish()
-  else {
-    next.addEventListener('load', finish, { once: true })
-    next.addEventListener('error', finish, { once: true, capture: true })
-    fallback = setTimeout(finish, 2300)
-  }
+  content.querySelector('.headline')?.goToSlide?.(i, step)
 }
 let selected
 const videos = new Map()

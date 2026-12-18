@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { totals, recentSessions, activityDays, timeSince } from '../ui/domain/sessions.js'
+import { calendarMonth, totals, recentSessions, activityDays, timeSince } from '../ui/domain/sessions.js'
 const row = (start, end, edition = 'Legacy') => ({ start, end, edition })
 test('overlapping observations are merged by edition without changing storage', () => {
   const history = [
@@ -40,6 +40,28 @@ test('week and fortnight end on Sunday even across a year boundary', () => {
     }
     assert.equal(+activityDays([], date, 30).at(-1).day, +date)
   }
+})
+
+test('calendar covers all local dates in short, leap and long months without future time', () => {
+  for (const [year, month, count] of [[2024, 1, 29], [2026, 1, 28], [2026, 8, 30], [2026, 11, 31]]) {
+    const now = new Date(year, month, 5, 12)
+    const start = +new Date(year, month, 1)
+    const days = calendarMonth([row(start - 1000, start + 2000), row(+now - 1000, +now + 600000000)], now)
+    assert.equal(days.length, count)
+    assert.equal(+days[0].day, start)
+    assert.equal(days.at(-1).day.getDate(), count)
+    assert.equal(days[0].ms, 2000)
+    assert.equal(days[4].ms, 1000)
+    assert.ok(days.slice(5).every(d => d.ms === 0))
+  }
+})
+
+test('calendar splits a session across December and January', () => {
+  const now = new Date(2027, 0, 1, 1)
+  const start = +new Date(2027, 0, 1)
+  const history = [row(start - 4000, start + 5000)]
+  assert.equal(calendarMonth(history, now, new Date(2026, 11, 1)).at(-1).ms, 4000)
+  assert.equal(calendarMonth(history, now)[0].ms, 5000)
 })
 
 test('saved history retains launch server and counts overlapping samples once', () => {

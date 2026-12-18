@@ -84,8 +84,23 @@
 .serverRank+.serverRank{margin-top:5px}
 .serverRank .gameFact{border:0}
 .serverRank .serverBadge{width:24px;height:24px}
-.playerProfile .heat button{padding:0;min-width:0;width:100%}
-.playerProfile .heat button:is(:hover,:focus-visible){outline:2px solid var(--text);outline-offset:1px;background:var(--accent)}
+.monthBar{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding-top:14px;flex-wrap:wrap}
+.monthBar button{width:30px;height:30px;padding:0;border-radius:var(--control-radius);background:var(--tile)}
+.monthBar svg{width:16px;height:16px}
+.monthBar button:disabled{opacity:.35;cursor:default}
+.monthBar b{min-width:115px;text-align:center;font-size:14px}
+.monthBar small{margin-left:auto;font-variant-numeric:tabular-nums}
+.heat{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:12px;text-align:center}
+.heat>small{font-size:11px;padding:3px 0 5px}
+.heat>:is(span,button){min-width:0;display:grid;place-content:center;gap:2px;height:44px;padding:0;
+  background:color-mix(in srgb,var(--accent) var(--strength,0%),var(--tile));color:var(--hint);border-radius:min(7px,var(--radius))}
+.heat b{font-size:12px;font-weight:600}
+.heat button{color:var(--text)}
+.heat button small{color:inherit;font-size:10px;font-weight:500;white-space:nowrap}
+.heat .future{opacity:.43}
+.heat [aria-current=date]{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--text)}
+.playerProfile .heat button:is(:hover,:focus-visible){outline:2px solid var(--accent);outline-offset:-2px;color:var(--text)}
+@media(max-width:1110px){.heat{gap:3px}.heat button small{font-size:9px}}
 .playerProfile .sessionsMore{width:100%;justify-content:center;min-height:36px;margin-top:10px;color:var(--accentText);background:var(--tile);border-radius:min(8px,var(--radius))}
 .personalForm,.personalForm label,.serviceRow>div{display:grid;gap:6px}
 .personalForm{gap:16px}

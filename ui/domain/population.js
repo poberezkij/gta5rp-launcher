@@ -1,19 +1,36 @@
 const hour = 3600000
+const midnight = now => new Date(now).setHours(0, 0, 0, 0)
+export const dayAxis = ['00:00', '06:00', '12:00', '18:00', '23:59:59']
+
+export function hourRange(index) {
+  const hh = String(index).padStart(2, '0')
+  return hh + ':00 – ' + hh + ':59:59'
+}
+
 export function sample(history, servers, now) {
   const bucket = Math.floor(now / 120000)
+  // Keep the 15-minute comparison across midnight, and the full day when clocks go back.
+  const oldest = Math.min(now - 24 * hour + 1, midnight(now))
   const previous = history.filter(
-    (row) => row?.time > now - 24 * hour && Math.floor(row.time / 120000) < bucket,
+    (row) => row?.time >= oldest && Math.floor(row.time / 120000) < bucket,
   )
   const counts = Object.fromEntries(servers.filter((s) => s.online).map((s) => [s.id, s.players]))
-  return [...previous, { time: now, counts }].slice(-720)
+  return [...previous, { time: now, counts }].slice(-750)
 }
+
+function* today(history, id, now) {
+  const start = midnight(now)
+  for (const row of history) {
+    if (!Number.isFinite(row?.time) || row.time < start || row.time > now) continue
+    const players = row.counts?.[id]
+    if (Number.isFinite(players)) yield { time: row.time, players }
+  }
+}
+
 export function hourly(history, id, now) {
   const hours = Array.from({ length: 24 }, () => [])
-  for (const row of history) {
-    const index = 23 - Math.floor((now - row?.time) / hour)
-    const players = row?.counts?.[id]
-    if (hours[index] && Number.isFinite(players)) hours[index].push(players)
-  }
+  for (const { time, players } of today(history, id, now))
+    hours[new Date(time).getHours()].push(players)
   return hours.map((values) =>
     values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null,
   )
@@ -46,10 +63,7 @@ export function pingAge(timestamp, now) {
   return seconds < 60 ? seconds + ' с назад' : Math.floor(seconds / 60) + ' мин назад'
 }
 export function populationStats(samples, id, now) {
-  const values = samples
-    .filter((row) => row?.time > now - 24 * hour && row.time <= now)
-    .map((row) => row.counts?.[id])
-    .filter(Number.isFinite)
+  const values = Array.from(today(samples, id, now), row => row.players)
   if (!values.length) return null
   return {
     average: Math.round(values.reduce((sum, n) => sum + n, 0) / values.length),
@@ -60,8 +74,8 @@ export function populationStats(samples, id, now) {
 
 export function populationSummary(samples, id, now) {
   const stats = populationStats(samples, id, now)
-  if (!stats) return 'Нет данных за 24 часа'
-  return 'За 24 ч · средний онлайн ' + stats.average + ' · пик ' + stats.peak + ' · замеров ' + stats.count
+  if (!stats) return 'Сегодня ещё нет данных'
+  return 'Сегодня · средний онлайн ' + stats.average + ' · пик ' + stats.peak + ' · замеров ' + stats.count
 }
 
 export function occupancy(item) {

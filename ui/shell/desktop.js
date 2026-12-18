@@ -1,5 +1,5 @@
 import { probe } from '../screens/servers.js'
-import { pingAge } from '../domain/population.js'
+import { dayAxis, pingAge } from '../domain/population.js'
 import { $, content, dialog, node } from '../core/dom.js'
 import { saveSession } from '../domain/sessions.js'
 import { configureExtras } from '../screens/appearance.js'
@@ -51,7 +51,7 @@ function initTips() {
           graph.append(bar)
         }
         const axis = node('div', '', 'tipAxis')
-        axis.append(node('span','24 ч назад'), node('span','Сейчас'))
+        axis.append(node('span', dayAxis[0]), node('span', dayAxis.at(-1)))
         tip.append(graph, axis)
       }
       tip.hidden = false
@@ -97,7 +97,7 @@ function initDesktop() {
   content.addEventListener('animationend', (event) => {
     if (event.animationName !== 'bannerTime' || !event.target.matches('.dots .current')) return
     const n = event.target.parentElement.childElementCount
-    if (n > 1) switchSlide((state.slide + 1) % n)
+    if (n > 1) switchSlide((state.slide + 1) % n, 1)
   })
   document.addEventListener('visibilitychange', () =>
     document.body.classList.toggle('backgrounded', document.hidden),
