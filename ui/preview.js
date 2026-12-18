@@ -49,6 +49,35 @@ function runPreview() {
       (el) => el.naturalWidth && el.src.startsWith('http://covers.localhost/'),
     ).length
     const heroY = () => content.querySelector('.headline h1').offsetTop
+
+    const thumbs = [...content.querySelectorAll('.fresh img')].filter((el) => el.clientWidth)
+    for (const img of thumbs) {
+      if (
+        Math.abs((img.clientWidth * 9) / 16 - img.clientHeight) > 1 ||
+        getComputedStyle(img).objectFit !== 'contain'
+      )
+        throw Error('Thumbnail cropped')
+    }
+    const socialIcons = document.querySelectorAll('.social button > i:first-child svg path').length
+    if (socialIcons !== 2) throw Error('Missing brand SVG')
+    const widths = []
+    for (const scale of [90, 100, 110, 120]) {
+      await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + scale })
+      await new Promise((resolve) => setTimeout(resolve, 140))
+      widths.push(innerWidth)
+      for (const id of ['play', 'select', 'notices']) {
+        const rect = $(id).getBoundingClientRect()
+        if (
+          !rect.width ||
+          rect.left < -1 ||
+          rect.right > innerWidth + 1 ||
+          rect.bottom > innerHeight + 1
+        )
+          throw Error('Control out of bounds: ' + id + ' at ' + scale)
+      }
+    }
+    await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + (localStorage.scale || 100) })
+    await new Promise((resolve) => setTimeout(resolve, 250))
     const beforeSnow = heroY()
     document.body.classList.add('winter')
     syncSnow()
@@ -115,6 +144,9 @@ function runPreview() {
       version: state.version,
       pc,
       story,
+      widths,
+      socialIcons,
+      thumbnails: thumbs.length,
       badge: [width, height],
       icons,
       pictures,

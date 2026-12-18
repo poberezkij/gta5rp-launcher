@@ -54,7 +54,7 @@ function serverBadge(item) {
   if (typeof mark === 'string') {
     badge.innerHTML =
       '<svg viewBox="0 0 32 32" fill="#ffb410" xmlns="http://www.w3.org/2000/svg">' + mark + '</svg>'
-    if (['mirror', 'chiliad', 'blaine'].includes(item.name.toLowerCase())) return badge
+    return badge
   }
   if (/^https:\/\/gta5rp\.com\/sidico\/\d+\.png(?:\?v=\d+)?$/.test(item.icon)) {
     const img = node('img')

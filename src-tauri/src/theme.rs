@@ -58,7 +58,6 @@ fn read() -> Result<Files> {
         .context("Не найдена тема")?;
     for name in [
         "logo.svg",
-        "sprite.svg",
         "fonts/Gotham-Medium.woff2",
         "fonts/Gotham-Bold.woff2",
         "fonts/Gotham-Black.woff2",

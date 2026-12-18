@@ -12,7 +12,7 @@ use windows_sys::Win32::{
     System::{Diagnostics::ToolHelp::*, Threading::*},
 };
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
-pub fn processes() -> Result<(&'static str, bool)> {
+pub fn processes() -> Result<(&'static str, bool, u32)> {
     unsafe {
         let raw = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         ensure!(
@@ -26,6 +26,7 @@ pub fn processes() -> Result<(&'static str, bool)> {
         ensure!(more != 0, "Не удалось прочитать список процессов");
         let mut game = "";
         let mut running = false;
+        let mut pid = 0;
         while more != 0 {
             let n = info
                 .szExeFile
@@ -40,9 +41,11 @@ pub fn processes() -> Result<(&'static str, bool)> {
                         .all(|(&c, b)| u8::try_from(c).is_ok_and(|v| v.eq_ignore_ascii_case(b)))
             };
             if is(b"GTA5_Enhanced.exe") {
-                game = "Enhanced"
+                game = "Enhanced";
+                pid = info.th32ProcessID;
             } else if game.is_empty() && is(b"GTA5.exe") {
-                game = "Legacy"
+                game = "Legacy";
+                pid = info.th32ProcessID;
             } else if is(b"ragemp_v.exe") {
                 running = true
             }
@@ -52,20 +55,23 @@ pub fn processes() -> Result<(&'static str, bool)> {
             GetLastError() == ERROR_NO_MORE_FILES,
             "Неполный список процессов"
         );
-        Ok((game, running))
+        Ok((game, running, pid))
     }
 }
 pub fn game_status(state: &State) -> Result<Value> {
     let mut pending = state.pending.lock().unwrap();
-    let game = processes()?.0;
-    let timeout = game.is_empty()
-        && pending
-            .as_ref()
-            .is_some_and(|(_, time)| time.elapsed().as_secs() >= 90);
+    let (game, rage, pid) = processes()?;
+    let elapsed = pending
+        .as_ref()
+        .map(|(_, time)| time.elapsed().as_secs())
+        .unwrap_or_default();
+    let timeout = game.is_empty() && elapsed >= 90;
     if timeout || !game.is_empty() {
         *pending = None
     }
-    Ok(json!({"game":game,"pending":pending.as_ref().map(|(name,_)|name),"timedOut":timeout}))
+    Ok(
+        json!({"game":game,"pid":pid,"rageRunning":rage,"elapsed":elapsed,"pending":pending.as_ref().map(|(name,_)|name),"timedOut":timeout}),
+    )
 }
 
 pub(super) fn spawn(exe: &Path) -> Result<()> {
@@ -162,15 +168,15 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
         "Идёт запуск RAGE MP"
     );
     let result = (|| {
-        let (playing, running) = processes()?;
+        let (playing, running, _) = processes()?;
         ensure!(
             playing.is_empty() && !running && pending.is_none(),
-            "GTA V или RAGE MP уже запущены"
+            "GTA V или RAGE MP уже запущены. Проверьте окно клиента и завершите предыдущий запуск."
         );
         let game = scan()
             .into_iter()
             .find(|g| g.edition == choice)
-            .context("Проверьте выбранную версию GTA V")?;
+            .context("Файлы выбранной версии GTA V не найдены. Проверьте папку в настройках.")?;
         let server = state
             .servers
             .lock()
@@ -181,9 +187,12 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
         let exe = rage().context("Укажите ragemp_v.exe в настройках")?;
         let values = settings(&server, &game, &exe)?;
         let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(RAGE)?;
-        transaction(&key, &values, || spawn(&exe))?;
+        transaction(&key, &values, || {
+            spawn(&exe)
+                .context("Не удалось запустить RAGE MP. Проверьте доступ к файлу ragemp_v.exe.")
+        })?;
         *pending = Some((server.name.clone(), Instant::now()));
-        Ok(json!({"game":"","pending":server.name}))
+        Ok(json!({"game":"","pending":server.name,"rageRunning":true,"elapsed":0}))
     })();
     unsafe {
         ReleaseMutex(gate.0);

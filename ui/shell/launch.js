@@ -1,7 +1,8 @@
+import { launchView } from '../domain/launch.js'
 import { current, direct, selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
-import { $, icon, node, segments, toast } from '../core/dom.js'
+import { $, icon, node, segments, toast, popup, button, dialog } from '../core/dom.js'
 import { render, settings } from '../core/navigation.js'
 
 function refreshPing() {
@@ -26,7 +27,7 @@ function selectEdition(value) {
 function launchStatus() {
   const ready = current()?.online && !state.offline,
     choice = selectedGame()
-  const missing = direct() ? !choice || !state.rage : !state.official
+  const view = launchView(state, direct(), choice, ready)
   const dock = $('editions'),
     play = $('play')
   dock.replaceChildren()
@@ -43,43 +44,38 @@ function launchStatus() {
       dock.append(picker)
     } else dock.append(node('b', choice.edition))
   }
-  play.disabled = !!state.runningEdition || !!state.pendingServer || (direct() && !missing && !ready)
-  play.classList.toggle('running', !!state.runningEdition)
-  play.textContent = state.runningEdition
-    ? 'В игре'
-    : state.pendingServer
-      ? 'Запуск…'
-      : direct() && !choice
-        ? 'Указать папку'
-        : missing
-          ? 'Настроить'
-          : state.retry
-            ? 'Повторить'
-            : 'Играть'
-  if (!play.disabled && !missing) play.prepend(icon('play'))
-  const label = state.runningEdition
-    ? 'GTA V ' + state.runningEdition + ' запущена'
-    : state.pendingServer
-      ? 'Запуск · ' + state.pendingServer
-      : missing
-        ? 'Настроить игру'
-        : direct()
-          ? 'Прямой вход'
-          : 'Официальный клиент'
-  const hint = state.runningEdition
-    ? 'Выбор для следующего входа'
-    : state.pendingServer
-      ? 'Ожидаем GTA V'
-      : direct()
-        ? !choice
-          ? 'GTA V не найдена'
-          : !state.rage
-            ? 'Укажите ragemp_v.exe'
-            : !ready
-              ? 'Сервер недоступен'
-              : 'RAGE MP'
-        : 'GTA5RP'
-  $('mode').replaceChildren(node('b', label), node('small', hint + (direct() ? pingText() : '')))
+  play.disabled = !!view.disabled
+  play.classList.toggle('running', view.phase === 'running')
+  play.dataset.phase = view.phase
+  play.textContent = view.action
+  const glyph = {
+    ready: 'play',
+    setup: 'folder',
+    running: 'square',
+    refresh: 'refresh-cw',
+    pending: 'refresh-cw',
+  }[view.phase]
+  if (glyph) play.prepend(icon(glyph))
+  $('mode').replaceChildren(
+    node('b', view.label),
+    node('small', view.hint + (view.phase === 'ready' && direct() ? pingText() : '')),
+  )
+  $('mode').dataset.tip = view.label + ' · ' + view.hint
+}
+function confirmExit() {
+  const pid = state.gamePid
+  popup('Закрыть GTA V ' + state.runningEdition + '?', [
+    node('p', 'Сохраните прогресс перед выходом. Если игра запросит подтверждение, ответьте в её окне.'),
+    button('Отмена', () => dialog.close()),
+    button(
+      'Закрыть игру',
+      () => {
+        dialog.close()
+        if (state.gamePid === pid && pid) post('closeGame:' + pid)
+      },
+      'exitGame',
+    ),
+  ])
 }
 
 export { launchStatus, refreshPing, selectEdition }
@@ -87,7 +83,12 @@ export { launchStatus, refreshPing, selectEdition }
 export function bindLaunch() {
   $('mode').onclick = $('settings').onclick = settings
   $('play').onclick = () => {
-    if (state.runningEdition || state.pendingServer) return
+    if (state.runningEdition && state.gamePid) return confirmExit()
+    if (state.runningEdition || state.pendingServer || state.launchChecking) return
+    if ($('play').dataset.phase === 'refresh') {
+      post('refresh')
+      return toast('Обновляем список серверов…')
+    }
     if (direct()) {
       if (!selectedGame()) return post('pickGame')
       if (!state.rage) {
@@ -95,6 +96,8 @@ export function bindLaunch() {
         return toast('Укажите ragemp_v.exe в настройках игры')
       }
       if (!current()?.online || state.offline) return toast('Нет актуального адреса доступного сервера')
+      state.launchChecking = true
+      state.launchElapsed = 0
       state.pendingServer = current().name
       launchStatus()
       post(current().id + ':' + selectedGame().edition)

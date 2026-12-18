@@ -31,6 +31,10 @@ function paint(theme) {
     [values.bg, values.surface, values.side].some((c) => lowContrast(c, theme.text)),
   )
   body.classList.toggle('light', lightBackground(theme.bg))
+  body.style.setProperty(
+    '--accentText',
+    lowContrast(values.accent, values.side) ? values.text : values.accent,
+  )
   for (const [k, v] of Object.entries(values)) if (hex.test(v)) body.style.setProperty('--' + k, v)
   body.style.setProperty('--radius', theme.radius + 'px')
   body.style.setProperty(

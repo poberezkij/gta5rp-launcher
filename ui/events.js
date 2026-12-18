@@ -52,6 +52,8 @@ function receive(d) {
   }
   if (d.version) state.version = d.version
   if ('games' in d) {
+    if ('rage' in d) state.rage = d.rage
+    if ('official' in d) state.official = d.official
     state.games = d.games
     state.hardware.games = state.games
     if (state.page === 'settings') render()
@@ -130,7 +132,17 @@ function receive(d) {
   }
 
   if ('game' in d) {
+    if (state.launchChecking && !d.game && !d.pending && !d.timedOut) return
     const changed = state.runningEdition !== d.game || state.pendingServer !== (d.pending || '')
+    const stageChanged =
+      state.launchChecking ||
+      state.rageRunning !== !!d.rageRunning ||
+      state.gamePid !== (d.pid || 0) ||
+      state.launchElapsed !== (d.elapsed || 0)
+    state.launchChecking = false
+    state.rageRunning = !!d.rageRunning
+    state.gamePid = d.pid || 0
+    state.launchElapsed = d.elapsed || 0
     state.pendingServer = d.pending || ''
     recordSession(d.game)
     if (d.pending) {
@@ -140,18 +152,25 @@ function receive(d) {
     if (d.game) state.retry = false
     if (d.timedOut) {
       state.retry = true
-      failure('GTA V пока не обнаружена. Проверьте окно RAGE MP.')
+      failure(
+        d.rageRunning
+          ? 'За 90 секунд GTA V не запустилась. Проверьте окно RAGE MP и вход в игровой магазин.'
+          : 'GTA V не запустилась за 90 секунд. Проверьте пути к игре и RAGE MP, затем повторите запуск.',
+      )
     }
     state.runningEdition = d.game
     if (!('official' in d)) {
       if (changed && state.runningEdition && localStorage.minimize === 'true')
         post(localStorage.tray === 'true' ? 'tray' : 'min')
-      if (changed) state.page === 'profile' ? render() : launchStatus()
+      if (changed && state.page === 'profile') render()
+      else if (changed || stageChanged) launchStatus()
       return
     }
   }
   if (d.error) {
-    if (state.pendingServer) {
+    if (d.command?.startsWith('server')) {
+      state.launchChecking = false
+      post('scan')
       state.pendingServer = ''
       state.retry = true
     }

@@ -1,7 +1,7 @@
 import { readyIcons } from './shell/notifications.js'
 import { connect, post } from './core/bridge.js'
 import { $, brand, dialog } from './core/dom.js'
-import { loadIcons, bindCommunity } from './shell/community.js'
+import { bindCommunity } from './shell/community.js'
 import { bindNavigation, pages, toggle } from './core/navigation.js'
 import { storedArray } from './core/storage.js'
 import { state } from './core/state.js'
@@ -49,7 +49,6 @@ export async function start() {
       $('fallback').hidden = true
     })
     .catch(() => {})
-  loadIcons().catch(() => {})
 
   if (window.orbitPreview) (await import('./preview.js')).runPreview()
 }

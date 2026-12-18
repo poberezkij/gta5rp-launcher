@@ -1,10 +1,16 @@
 import { glyphs } from '../icons.js'
+import { brands } from '../brands.js'
 
 function icon(name) {
   const el = document.createElement('i')
   el.setAttribute('aria-hidden', 'true')
+  el.dataset.glyph = name
+  if (Object.hasOwn(brands, name)) {
+    el.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="' + brands[name] + '"/></svg>'
+    return el
+  }
   el.innerHTML =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' +
     glyphs[name] +
     '</svg>'
   return el
@@ -26,13 +32,15 @@ function node(tag, text = '', cls = '') {
   return e
 }
 function button(label, fn, cls) {
-  const b = node('button', label, cls)
+  const arrow = typeof label === 'string' && label.match(/\s+([↗›])$/)
+  const b = node('button', arrow ? label.slice(0, arrow.index) : label, cls)
+  if (arrow) b.append(icon(arrow[1] === '↗' ? 'arrow-up-right' : 'chevron-right'))
   b.onclick = fn
   return b
 }
 function toast(text) {
   clearTimeout(timer)
-  out.textContent = text
+  out.replaceChildren(icon('info'), node('span', text))
   out.hidden = false
   timer = setTimeout(() => (out.hidden = true), 4500)
 }

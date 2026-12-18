@@ -15,6 +15,10 @@ export const state = {
   official: false,
   rage: false,
   pendingServer: '',
+  launchChecking: false,
+  launchElapsed: 0,
+  rageRunning: false,
+  gamePid: 0,
   runningEdition: '',
   retry: false,
 

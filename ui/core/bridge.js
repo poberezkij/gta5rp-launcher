@@ -1,7 +1,9 @@
 const tauri = window.__TAURI__
 let receive
 function post(message) {
-  return tauri.core.invoke('dispatch', { message }).catch((error) => receive({ error: String(error) }))
+  return tauri.core
+    .invoke('dispatch', { message })
+    .catch((error) => receive({ error: String(error), command: message }))
 }
 async function connect(handler) {
   receive = handler

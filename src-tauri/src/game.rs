@@ -1,5 +1,7 @@
 //! Client selection, startup settings and desktop actions.
+mod close;
 mod hardware;
+pub use close::request as request_close;
 mod launch;
 mod library;
 use crate::{executable, folder, platform::reg, preview, send, theme, Window, VERSION};

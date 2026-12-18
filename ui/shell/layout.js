@@ -103,8 +103,9 @@ function render() {
     latest.replaceChildren(
       node('small', (item.lines ? 'Dev Blog · ' : 'Новости · ') + stamp(item.date)),
       node('b', clean(item.title), 'lastPatch'),
-      node('small', item.count ? item.count + ' изм.   ›' : 'История обновлений  ›'),
+      node('small', item.count ? item.count + ' изм.' : 'История обновлений'),
     )
+    latest.lastChild.append(icon('arrow-up-right'))
     latest.onclick = () => {
       state.archiveYear = ''
       state.archivePage = 0

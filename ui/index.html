@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="styles/hardware.css">
 <link rel="stylesheet" href="styles/theme.css">
 <link rel="stylesheet" href="styles/news.css">
+<link rel="stylesheet" href="styles/polish.css">
 
 <div id="intro"><div class="curtain"></div><div id="introLogo"></div><div class="boot"><progress id="bootProgress" max="4" value="0" aria-label="Загрузка"></progress><span id="bootLabel">Подготовка лаунчера</span></div></div>
 <aside>
@@ -44,11 +45,11 @@
     <div class="line"><h2>Серверы</h2><button id="refresh" aria-label="Обновить список"><i data-icon="refresh"></i></button></div>
     <div id="short"></div>
   </section>
-  <button id="latest"></button><div class="social"><button data-go="discord">Discord ↗</button><button data-go="telegram">Telegram ↗</button></div>
+  <button id="latest"></button><div class="social"><button data-go="discord">Discord</button><button data-go="telegram">Telegram</button></div>
 </main>
 <footer>
   <button id="select"><small>Сервер</small><b id="name">—</b><i data-icon="chevron-up"></i></button>
-  <button id="mode"></button>
+  <button id="mode" aria-live="polite"></button>
   <div id="editions"></div>
   <button id="play">ИГРАТЬ</button>
 </footer>

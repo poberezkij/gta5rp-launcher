@@ -1,0 +1,76 @@
+/* Shared icon grid, including the small external-link affordances. */
+body:is(.light,:not(.light)) aside nav button.active,body aside button.active i,body .subnav button.chosen i{color:var(--accentText)}
+i[data-glyph]{display:inline-flex;align-items:center;justify-content:center;flex:none;vertical-align:middle}
+i[data-glyph] svg{display:block;shape-rendering:geometricPrecision}
+aside nav i[data-glyph] svg,.subnav button i[data-glyph] svg{width:18px;height:18px}
+.social button{gap:7px;min-width:0;font-size:12px;font-weight:600}
+.social i:first-child svg,.communityLink i:first-child svg{width:19px;height:19px}
+.social [data-glyph=discord],.communityLink [data-glyph=discord]{color:#8793ff}
+.light [data-glyph=discord]{color:#525ccd}
+.social [data-glyph=telegram],.communityLink [data-glyph=telegram]{color:#38aff2}
+.light [data-glyph=telegram]{color:#007bbd}
+.communityLink [data-glyph=youtube]{color:#fa5151}
+.communityLink [data-glyph=vk]{color:#479aff}
+i:is([data-glyph=arrow-up-right],[data-glyph=chevron-right]) svg{width:15px;height:15px;stroke-width:2}
+.social i:last-child{margin-left:-3px;color:var(--hint)}
+.social button:hover{border-color:var(--hint)}
+#latest small:last-child,.newsMovie span,.line button{display:inline-flex;align-items:center;gap:5px}
+.newsMovie span{gap:9px}
+.newsMovie [data-glyph=play] svg{fill:currentColor}
+body:not(.plain) .fresh img,.newsList button img{display:block;align-self:center;max-width:38%;border-radius:min(6px,var(--radius))}
+.fresh button{gap:12px;padding:8px 10px}
+.fresh button>div{min-width:0;line-height:1.35}
+.fresh button:hover,.newsList button:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+body #play.running{background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:14px}
+body #play.running:enabled:hover,#body .exitGame{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
+body #play.running:before{display:none}
+#play.running svg{width:14px;height:14px;fill:currentColor}
+#play[data-phase=pending]{background:var(--soft);color:var(--text);font-size:14px}
+body:not(.still) #play[data-phase=pending] svg{animation:launchSpin 1.15s linear infinite}
+@keyframes launchSpin{to{transform:rotate(360deg)}}
+body .curtain{background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--accent) 9%,var(--bg)),var(--bg) 62%)}
+body .boot{color:var(--hint);line-height:1.5;gap:14px}
+body .boot progress{width:clamp(170px,19vw,260px);height:3px}
+#intro[data-active] .boot{animation-delay:.75s}
+body .hintBubble{font-size:12px;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 6px 24px #0003;border-radius:min(8px,var(--radius))}
+body:not(.still) .hintBubble:not([hidden]){animation:tipIn .14s ease-out}
+@keyframes tipIn{from{opacity:0;transform:translateY(3px)}}
+output:not([hidden]){display:flex;align-items:center;gap:10px;max-width:min(580px,85vw);text-align:left;line-height:1.45}
+output i{color:var(--accent)}
+#noticeTray .notice{border-radius:min(var(--radius),9px)}
+#noticeTray .notice i svg{width:18px;height:18px}
+body .subnav button,body .pref>button{gap:9px}
+body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
+@media(max-width:1120px){
+  .social{gap:6px}.social button{gap:5px;padding:0 3px}
+  .fresh button{gap:8px;padding:7px}
+  .newsList button{padding:7px;gap:8px}
+  .newsList button img{width:62px}
+}
+@media(max-width:960px){
+  #mode{display:flex;min-width:0}
+  footer{padding-inline:9px;gap:5px}
+  #select{width:116px}
+  #play{width:128px;padding:0 6px;font-size:14px;gap:6px}
+  #mode b,#mode small{font-size:11px}
+  #editions .segments button{min-width:0;padding:0 6px;font-size:11px}
+  .prefs{grid-template-columns:125px minmax(0,1fr)}
+  .themeActions{gap:5px}
+}
+@media(max-width:850px){
+  body{grid-template-columns:142px minmax(0,1fr)}
+  aside strong{margin-inline:2px}
+  main{grid-template-columns:minmax(0,1fr) 196px}
+  .social button i:last-child{display:none}
+  .fresh{grid-template-columns:1fr}.fresh button:nth-child(2){display:none}
+}
+@media(max-height:610px){
+  body{grid-template-rows:42px minmax(0,1fr) 64px}
+  main{padding-block:5px 8px;row-gap:6px}
+  aside strong{margin-block:8px 14px}
+  .headline{min-height:180px;padding:18px}
+  .headline h1{font-size:23px;margin-block:6px 12px}
+  .fresh button{min-height:55px}
+  .headline+.line{margin:4px 0}
+  #play{height:44px}
+}

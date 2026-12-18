@@ -73,8 +73,8 @@ async function opening(replay = false) {
         410,
         80,
       )
-      run(star, [{ maskPosition: '76% 0%' }, { maskPosition: '0% 0%' }], 460, 300, glide)
-      run(letters, [{ maskPosition: '90% 0%' }, { maskPosition: '0% 0%' }], 420, 460, glide)
+      run(star, [{ maskPosition: '76% 0%' }, { maskPosition: '0% 0%' }], 390, 160, glide)
+      run(letters, [{ maskPosition: '90% 0%' }, { maskPosition: '0% 0%' }], 430, 330, glide)
       run(
         letters,
         [
@@ -82,7 +82,7 @@ async function opening(replay = false) {
           { opacity: 1, transform: 'none' },
         ],
         320,
-        490,
+        350,
       )
     } else {
       scene.append(full.naturalWidth ? full : node('div', 'GTA5RP'))
@@ -104,11 +104,11 @@ async function opening(replay = false) {
           { offset: 0.77, transform: center, easing: glide },
           { offset: 1, transform: dock },
         ],
-        1520,
+        1320,
         0,
         'linear',
       )
-      run(curtain, [{ opacity: 1 }, { opacity: 0 }], 340, 1180, 'ease-in-out')
+      run(curtain, [{ opacity: 1 }, { opacity: 0 }], 320, 1000, 'ease-in-out')
       await animations.at(-1).finished
     } else {
       await run(veil, [{ opacity: 1 }, { opacity: 0 }], 160, 420).finished

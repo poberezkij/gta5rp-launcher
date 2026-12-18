@@ -25,13 +25,38 @@ pub fn official() -> PathBuf {
         .filter(|p| valid(p, "GTA5RPLauncher.exe"))
         .unwrap_or_else(|| PathBuf::from(r"C:\Program Files (x86)\GTA5RP\GTA5RPLauncher.exe"))
 }
+fn protocol_path(s: &str) -> Option<PathBuf> {
+    let s = s.trim();
+    let path = if let Some(inner) = s.strip_prefix('"') {
+        inner.split_once('"')?.0
+    } else {
+        let end = s.to_ascii_lowercase().find(".exe")? + 4;
+        &s[..end]
+    };
+    let path = PathBuf::from(path);
+    local(&path).then_some(path)
+}
+fn steam_directory(manifest: &str) -> Option<&str> {
+    let dir = manifest
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("\"installdir\""))?
+        .trim()
+        .strip_prefix('"')?
+        .strip_suffix('"')?;
+    (!dir.is_empty() && !dir.contains(['\\', '/', ':', '"']) && dir != ".." && dir != ".")
+        .then_some(dir)
+}
 pub(super) fn rage() -> Option<PathBuf> {
-    let protocol = reg(HKEY_CLASSES_ROOT, r"rage\shell\open\command", "")
-        .and_then(|s| s.split('"').nth(1).map(PathBuf::from));
+    let protocol =
+        reg(HKEY_CLASSES_ROOT, r"rage\shell\open\command", "").and_then(|s| protocol_path(&s));
     [
         config("rage-client.txt"),
         reg(HKEY_CURRENT_USER, RAGE, "rage_path").map(|s| PathBuf::from(s).join("ragemp_v.exe")),
         protocol,
+        reg(HKEY_CURRENT_USER, RAGE, "rage_path").map(PathBuf::from),
+        std::env::var_os("ProgramFiles").map(|d| PathBuf::from(d).join(r"RAGEMP\ragemp_v.exe")),
+        std::env::var_os("LOCALAPPDATA")
+            .map(|d| PathBuf::from(d).join(r"Programs\RAGEMP\ragemp_v.exe")),
         Some(r"C:\RAGEMP\ragemp_v.exe".into()),
     ]
     .into_iter()
@@ -118,6 +143,19 @@ pub fn scan() -> Vec<Game> {
         libs.sort();
         libs.dedup();
         for l in libs {
+            if !local(&l) {
+                continue;
+            }
+            for app in [271590, 3240220] {
+                let file = l.join(format!(r"steamapps\appmanifest_{app}.acf"));
+                if file.metadata().is_ok_and(|m| m.len() <= 1_048_576) {
+                    if let Ok(data) = fs::read_to_string(file) {
+                        if let Some(dir) = steam_directory(&data) {
+                            add(l.join(r"steamapps\common").join(dir), "steam");
+                        }
+                    }
+                }
+            }
             for n in names {
                 add(l.join(r"steamapps\common").join(n), "steam")
             }
@@ -130,10 +168,10 @@ pub fn scan() -> Vec<Game> {
         if file.path().extension().is_some_and(|x| x == "item")
             && file.metadata().is_ok_and(|m| m.len() <= 4_194_304)
         {
-            if let Some(item) = fs::read(file.path())
-                .ok()
-                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-            {
+            if let Some(item) = fs::read(file.path()).ok().and_then(|b| {
+                serde_json::from_slice::<Value>(b.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&b))
+                    .ok()
+            }) {
                 if let Some(dir) = item["InstallLocation"].as_str() {
                     add(dir.into(), "egs")
                 }
@@ -170,4 +208,30 @@ pub fn scan() -> Vec<Game> {
     games.retain(|g| seen.insert(g.edition));
     games.sort_by_key(|g| std::cmp::Reverse(g.edition));
     games
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn protocol_handles_spaces_and_args() {
+        for value in [
+            r#""D:\My Games\ragemp_v.exe" "%1""#,
+            r"D:\My Games\ragemp_v.exe %1",
+        ] {
+            assert_eq!(
+                protocol_path(value),
+                Some(PathBuf::from(r"D:\My Games\ragemp_v.exe"))
+            );
+        }
+        assert!(protocol_path(r"\\host\ragemp_v.exe").is_none());
+    }
+    #[test]
+    fn steam_manifest_accepts_only_directory_names() {
+        assert_eq!(
+            steam_directory(r#" "installdir"    "My GTA V""#),
+            Some("My GTA V")
+        );
+        assert!(steam_directory(r#""installdir" "..\Other""#).is_none());
+    }
 }

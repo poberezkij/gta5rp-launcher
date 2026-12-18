@@ -44,7 +44,7 @@ main.wide>:not(#content){display:none}
 .headline+.line{margin:13px 0 6px}
 .fresh{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .fresh button{padding:7px;background:var(--panel);border:1px solid var(--border);text-align:left;justify-content:start;font-size:12px;font-weight:650;gap:10px;min-height:73px}
-.fresh img{width:clamp(45px,4vw,66px);height:56px;object-fit:cover;border-radius:4px}
+.fresh img{width:clamp(68px,6.6vw,96px);height:auto;aspect-ratio:16/9;object-fit:contain;flex:none;border-radius:4px}
 .fresh small{font-size:10px;margin-top:5px}
 footer button{border-radius:0}
 #select{width:clamp(185px,20vw,245px)}

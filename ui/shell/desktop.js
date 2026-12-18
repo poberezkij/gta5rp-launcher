@@ -11,10 +11,10 @@ function animatePage() {
   if (document.body.classList.contains('still')) return
   content.animate(
     [
-      { opacity: 0.4, transform: 'translateY(5px)' },
+      { opacity: 0.25, transform: 'translateY(7px)' },
       { opacity: 1, transform: 'none' },
     ],
-    { duration: 210, easing: 'ease-out' },
+    { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' },
   )
 }
 function initTips() {
@@ -45,10 +45,13 @@ function initTips() {
           Math.min(innerWidth - tip.offsetWidth - 8, rect.left + (rect.width - tip.offsetWidth) / 2),
         ) + 'px'
       tip.style.top =
-        (rect.bottom + tip.offsetHeight + 12 < innerHeight
-          ? rect.bottom + 7
-          : rect.top - tip.offsetHeight - 7) + 'px'
-    }, 420)
+        Math.max(
+          8,
+          rect.bottom + tip.offsetHeight + 12 < innerHeight
+            ? rect.bottom + 7
+            : rect.top - tip.offsetHeight - 7,
+        ) + 'px'
+    }, 340)
   }
   const selector = 'button[aria-label],[data-tip],.path small'
   document.addEventListener('pointerover', (e) => show(e.target.closest(selector)))

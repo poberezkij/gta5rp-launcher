@@ -1,4 +1,4 @@
-import { button, content, heading, node } from '../core/dom.js'
+import { button, content, heading, node, icon } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { clean, stamp } from '../core/format.js'
@@ -180,7 +180,9 @@ function fillReader(article) {
       },
       'newsMovie',
     )
-    play.append(poster, node('span', '▶   Смотреть видео'))
+    const caption = node('span', 'Смотреть видео')
+    caption.prepend(icon('play'))
+    play.append(poster, caption)
     pane.append(play)
   } else if (localStorage.covers !== 'false') pane.append(poster)
   if (!lines) {

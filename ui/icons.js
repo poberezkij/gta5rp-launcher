@@ -1,5 +1,6 @@
 // lucide-static 1.73.0, see LUCIDE-LICENSE.txt
 const glyphs = {
+  'chevron-right': '<path d="m9 6 6 6-6 6"/>',
   'arrow-down-to-line': '<path d="M12 17V3" /> <path d="m6 11 6 6 6-6" /> <path d="M19 21H5" />',
   'arrow-up-right': '<path d="M7 7h10v10" /> <path d="M7 17 17 7" />',
   award:

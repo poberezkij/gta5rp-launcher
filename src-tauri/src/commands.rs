@@ -44,7 +44,21 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
     match cmd {
         "ready" => start(w)?,
         "rendered" if state.started.load(Ordering::Acquire) => updates::signal(),
-        "scan" => send(w, json!({"games":game::scan()})),
+        "scan" => {
+            let games = game::scan();
+            let info = game::initial(&games);
+            send(
+                w,
+                json!({"games":games,"rage":info["rage"],"official":info["official"]}),
+            );
+        }
+        s if s.starts_with("closeGame:") => {
+            game::request_close(&s[10..])?;
+            send(
+                w,
+                json!({"started":"Запрос отправлен. Подтвердите выход в окне GTA V."}),
+            );
+        }
         "system" => send(w, game::system()),
         "watchReleases" | "stopReleases" => {
             state.watch.store(cmd == "watchReleases", Ordering::Release)
@@ -85,7 +99,23 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             portal::excerpt(&state, &s[8..])
                 .unwrap_or_else(|_| json!({"articleId":&s[8..],"lines":[]})),
         ),
-        s if s.starts_with("server") => send(w, game::connect(&state, s)?),
+        s if s.starts_with("server") => {
+            let (id, edition) = s.split_once(':').context("Выберите версию GTA V")?;
+            ensure!(
+                matches!(edition, "Legacy" | "Enhanced"),
+                "Неизвестная версия GTA V"
+            );
+            let stale = state
+                .servers
+                .lock()
+                .unwrap()
+                .get(id)
+                .is_none_or(|s| s.timestamp.elapsed().as_secs() >= 120);
+            if stale {
+                send(w,portal::fetch(&state,false).context("Не удалось обновить адрес сервера. Проверьте соединение и повторите попытку.")?);
+            }
+            send(w, game::connect(&state, s)?);
+        }
         _ => {
             let url = portal::link(cmd)
                 .map(str::to_string)
