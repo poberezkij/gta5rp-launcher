@@ -1,15 +1,11 @@
-#intro{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 49%,#1e1814 0%,#101013 47%,#08080a 85%);z-index:99;display:grid;place-items:center;overflow:hidden}
-#introLogo{width:min(36vw,480px);aspect-ratio:125/41;position:relative}
-#introLogo>*{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;font:italic 1000 7vw 'Arial Black';color:var(--accent)}
-.guide{position:absolute;inset:0;mask-image:radial-gradient(ellipse at center,black,transparent 71%);background:repeating-linear-gradient(102deg,#ffffff06 0 1px,transparent 1px 68px),repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 68px);animation:gridIn 1.7s ease both}
-.guide:before,.guide:after{content:'';position:absolute;top:50%;left:0;width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.28;animation:draw .7s ease-out both}
-.guide:after{rotate:102deg;animation-delay:.1s}
-.startup{position:absolute;bottom:13%;width:135px;height:2px;overflow:hidden;background:#ffffff0d;animation:gridIn 2s both}
-.startup:after{content:'';display:block;width:60%;height:100%;background:var(--accent);animation:glow 1.2s ease-in-out infinite}
-@keyframes gridIn{0%,100%{opacity:0}30%,73%{opacity:1}}
-@keyframes glow{from{transform:translateX(-105%)}to{transform:translateX(170%)}}
-@keyframes draw{from{scale:0 1}to{scale:1}}
-body.still #intro *{animation:none}
+#intro{position:fixed;inset:0;z-index:99;display:grid;place-items:center;overflow:hidden}
+.curtain{position:absolute;inset:0;background:radial-gradient(ellipse at center,#1d1816,#101012 54%)}
+.light .curtain{background:radial-gradient(ellipse at center,#fff9f3,#f2f3f6 60%)}
+#introLogo{width:min(32vw,420px,95vh);aspect-ratio:125/41;position:relative}
+#introLogo>*{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;font:800 min(7vw,92px) Inter;color:var(--accent);letter-spacing:-.055em}
+#introLogo .sweep{mask-image:linear-gradient(90deg,black 50%,transparent 57%);mask-size:200% 100%;mask-position:0 0;mask-repeat:no-repeat}
+#introLogo .star{transform-origin:16.75% 51%}
+#intro[data-active]+aside strong{visibility:hidden}
 #notices{position:relative;border-right:1px solid var(--border);width:56px;margin-left:6px;border-radius:0}
 #badge:not(:empty){position:absolute;top:8px;right:9px;font-size:10px;font-weight:bold;color:#111;background:var(--accent);border-radius:3px;padding:1px 3px}
 #refresh{border:0;margin:0;padding:5px}

@@ -9,6 +9,9 @@ partial class Launcher
     const string Repo="poberezkij/gta5rp-launcher", Asset="GTA5RP-Launcher.exe";
     const string PublicKey="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUSQ/eaRXSPj2FAGkD0fksNW59DcMIrt2oJLuIRwbaDUwh83LatMATcOs72XjwuYfDk5LHGjgnzALg/URvfdA9Q==";
     static readonly Version Installed=Version.Parse(typeof(Launcher).Assembly.GetName().Version!.ToString(3));
+    static readonly string BuildLabel=typeof(Launcher).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute),false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0]??Installed.ToString();
     record Package(Version Version,string Url,long Size,string Digest);
     Package? next;
     bool checking, installing;
@@ -50,9 +53,9 @@ partial class Launcher
                 tag=r.GetProperty("tag_name").GetString(),date=r.GetProperty("published_at").GetString(),
                 body=(r.GetProperty("body").GetString()??"").Split("<!--")[0].Split("SHA-256")[0].Trim()
             }).ToArray();
-            if (!history.Any(h=>h.tag=="v"+Installed)) {
+            if (!history.Any(h=>h.tag=="v"+BuildLabel)) {
                 using var notes=new StreamReader(typeof(Launcher).Assembly.GetManifestResourceStream("release-notes.md")!);
-                history=history.Prepend(new {tag=(string?)("v"+Installed),date=(string?)File.GetLastWriteTimeUtc(Environment.ProcessPath!).ToString("O"),body=notes.ReadToEnd()}).ToArray();
+                history=history.Prepend(new {tag=(string?)("v"+BuildLabel),date=(string?)File.GetLastWriteTimeUtc(Environment.ProcessPath!).ToString("O"),body=notes.ReadToEnd()}).ToArray();
             }
             next=stable.Select(VerifyRelease).Where(p=>p!=null).OrderByDescending(p=>p!.Version).FirstOrDefault();
             bool unsigned=next==null && history.Any(r=>Version.TryParse(r.tag?.TrimStart('v'),out var v)&&v>Installed);

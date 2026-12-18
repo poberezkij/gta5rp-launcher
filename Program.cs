@@ -99,7 +99,7 @@ partial class Launcher : Form
         return processes.Length > 0;
     }
     static string ActiveGame() => Running("GTA5_Enhanced") ? "Enhanced" : Running("GTA5") ? "Legacy" : "";
-    void State() => Send(new { official=File.Exists(official), rage=RageExe()!=null, edition=Edition(), game=ActiveGame(), version=Installed.ToString() });
+    void State() => Send(new { official=File.Exists(official), rage=RageExe()!=null, edition=Edition(), game=ActiveGame(), version=BuildLabel });
 
     static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute=true });
 
@@ -123,8 +123,6 @@ partial class Launcher : Form
             case "autoOff": Startup(false); break;
             case "profit": Profit(false); break;
             case "pickProfit": Profit(true); break;
-            case "mini": Compact(true); break;
-            case "full": Compact(false); break;
             case "tray": HideInTray(); break;
             case "install": await Install(); break;
             case "pickGame": ChooseGameDirectory(); break;
@@ -228,22 +226,44 @@ partial class Launcher : Form
                     if(screen=="gameHistory"){
                         var stats=await view.CoreWebView2.ExecuteScriptAsync("""
                             (()=>{
-                                const entries=document.querySelectorAll('.entry');
-                                const valid=patches?.length>0 && entries.length===patches.length &&
-                                    patches.every(p=>document.getElementById('excerpt'+p.id)?.querySelectorAll('.topic p').length===p.count);
-                                return {entries:entries.length,valid};
+                                if(!patches?.length)return {valid:false};
+                                const entries=patches.length;
+                                const validPage=()=>[...document.querySelectorAll('.entry .patch')].every(el=>
+                                    el.querySelectorAll('.topic p').length===patches.find(p=>el.id==='excerpt'+p.id)?.count);
+                                let seen=0;
+                                let first=true;
+                                for(let page=0;page<Math.ceil(entries/pageSize);page++){
+                                    archivePage=page;render();
+                                    seen+=document.querySelectorAll('.entry').length;
+                                    first=first&&validPage();
+                                }
+                                archivePage=0;render();
+                                document.querySelector('.archiveBar button:last-child').click();
+                                const oldest=patches.at(-1);
+                                const last=validPage() && !!document.getElementById('excerpt'+oldest.id);
+                                const select=document.querySelector('.archiveBar select');
+                                select.value=oldest.date.slice(0,4);select.onchange();
+                                const year=archivePage===0 && archiveYear===oldest.date.slice(0,4);
+                                archiveYear='';archivePage=0;render();
+                                return {entries,seen,first,last,year,oldest:oldest.date,valid:first&&last&&year&&seen===entries};
                             })()
                             """);
                         File.WriteAllText("blog-test.json",stats);
+                        await Task.Delay(350);
                     }
                     using var shot=File.Create(screen+".png");
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,shot);
                 }
                 await view.CoreWebView2.ExecuteScriptAsync("opening(true)");
-                await Task.Delay(1380);
-                using(var intro=File.Create("intro.png"))
+                await Task.Delay(250);
+                foreach(int ms in new[]{500,850,1050,1380,1850}) {
+                    await view.CoreWebView2.ExecuteScriptAsync($"document.getElementById('intro').getAnimations({{subtree:true}}).forEach(a=>{{a.pause();a.currentTime={ms}}})");
+                    await Task.Delay(140);
+                    using var intro=File.Create(ms==1380?"intro.png":$"intro-{ms}.png");
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,intro);
-                await Task.Delay(1050);
+                }
+                await view.CoreWebView2.ExecuteScriptAsync("document.getElementById('intro').getAnimations({subtree:true}).forEach(a=>a.play())");
+                await Task.Delay(450);
                 await view.CoreWebView2.ExecuteScriptAsync("navigate('settings')");
                 await Task.Delay(500);
                 await view.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('.subnav button')[4].click()");
@@ -259,7 +279,7 @@ partial class Launcher : Form
                     })()
                     """);
                 File.WriteAllText("search-test.txt",searchTest);
-                await view.CoreWebView2.ExecuteScriptAsync("navigate('home');document.body.classList.add('light');$('hideTray').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}))");
+                await view.CoreWebView2.ExecuteScriptAsync("navigate('home');document.body.classList.add('light');$('notices').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}))");
                 await Task.Delay(600);
                 using(var light=File.Create("light.png"))
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,light);
@@ -272,7 +292,7 @@ partial class Launcher : Form
                         available='1.2.3';updateBar();
                         const shown=!btn.hidden && btn.textContent.includes('1.2.3');
                         available=old;updateBar();
-                        $('hideTray').dispatchEvent(new PointerEvent('pointerout',{bubbles:true}));
+                        $('notices').dispatchEvent(new PointerEvent('pointerout',{bubbles:true}));
                         document.body.classList.remove('light');
                         $('community').click();
                         return {tooltip,hidden,shown,icons:document.querySelectorAll('.communityLink i:first-child svg').length};
@@ -283,10 +303,6 @@ partial class Launcher : Form
                 using(var community=File.Create("community.png"))
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,community);
                 await view.CoreWebView2.ExecuteScriptAsync("dialog.close()");
-                Compact(true);
-                await Task.Delay(600);
-                using(var small=File.Create("compact.png"))
-                    await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,small);
                 Close(); break;
             default:
                 if(links.TryGetValue(cmd,out var url)) Open(url);

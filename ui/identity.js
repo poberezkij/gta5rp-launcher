@@ -70,52 +70,94 @@ function noticeCount(){
   tray.append(row)
  }
 }
-function opening(replay=false){
+async function opening(replay=false){
  const veil=$('intro'), scene=$('introLogo'), brand=$('brand')
+ if(veil.dataset.active)return
  if(!replay&&localStorage.intro==='false'){veil.hidden=true;return}
- if(!veil||veil.dataset.active)return
- veil.dataset.active='1'
- veil.hidden=false
  const reduced=document.body.classList.contains('still')
+ const light=document.body.classList.contains('light')
+ const curtain=veil.querySelector('.curtain')
+ const animations=[]
  let done=false
  function end(){
+  if(done)return
   done=true
   veil.hidden=true
-  veil.removeAttribute('data-active')
-  document.removeEventListener('keydown',skip)
-  veil.getAnimations({subtree:true}).forEach(a=>a.cancel())
+  delete veil.dataset.active
+  document.removeEventListener('keydown',skip,true)
+  veil.onclick=null
+  for(const a of animations)a.cancel()
   scene.replaceChildren()
  }
- function skip(e){if(e.key==='Escape'||e.key==='Enter'||e.key===' ')end()}
- document.addEventListener('keydown',skip)
+ function skip(e){
+  if(['Escape','Enter',' '].includes(e.key)){
+   e.preventDefault()
+   e.stopImmediatePropagation()
+   end()
+  }
+ }
+ veil.dataset.active='1'
+ veil.hidden=false
  veil.onclick=end
- const ease='cubic-bezier(.2,.82,.22,1)'
- const run=(el,frames,duration,delay=0)=>el.animate(frames,{duration,delay,easing:ease,fill:'both'})
- const sleep=ms=>new Promise(r=>setTimeout(r,ms))
- ;(async()=>{
-  await Promise.race([brand.decode().catch(()=>{}),sleep(250)])
+ document.addEventListener('keydown',skip,true)
+ const soft='cubic-bezier(.22,.74,.18,1)'
+ const glide='cubic-bezier(.65,0,.24,1)'
+ function run(el,frames,duration,delay=0,easing=soft){
+  const animation=el.animate(frames,{duration,delay,easing,fill:'both'})
+  animations.push(animation)
+  return animation
+ }
+ function imageLayer(src,cls=''){
+  const img=node('img','',cls)
+  img.alt=''
+  img.src=src+'.svg'
+  return img
+ }
+ try{
+  const suffix=light?'-light':''
+  const star=imageLayer('star','sweep star')
+  const letters=imageLayer('letters'+suffix,'sweep')
+  const full=imageLayer('logo'+suffix)
+  const loaded=await Promise.race([
+   Promise.allSettled([star.decode(),letters.decode(),full.decode(),brand.decode()]),
+   new Promise(resolve=>setTimeout(resolve,450))
+  ])
   if(done)return
-  const hasLogo=brand.naturalWidth>0
-  const cuts=hasLogo?[0,30,47,63,79,100]:[0,100]
-  for(let n=0;n<cuts.length-1;n++){
-   const fragment=hasLogo?node('img'):node('div','GTA5RP')
-   if(hasLogo){fragment.src=brand.src;fragment.alt=''}
-   fragment.style.clipPath='inset(0 '+(100-cuts[n+1])+'% 0 '+cuts[n]+'%)'
-   scene.append(fragment)
-   if(!reduced)run(fragment,[{opacity:0,transform:n?'translateX(56px)':'translate(-55px,-65px) rotate(-12deg)'},{opacity:1,transform:'none'}],430,n?610+n*78:70)
+  const layers=!reduced&&loaded&&star.naturalWidth&&letters.naturalWidth
+  if(layers){
+   scene.append(star,letters)
+   // Keep the star centred during its entrance. Its two arcs lead the wordmark.
+   run(star,[{opacity:0,transform:'scale(.64) rotate(-8deg)'},{opacity:1,transform:'scale(1) rotate(0deg)'}],490,200)
+   run(star,[{maskPosition:'77% 0%'},{maskPosition:'34% 0%'}],500,570,glide)
+   run(star,[{filter:'drop-shadow(0 0 0 #ff942e00)'},{filter:'drop-shadow(0 0 15px #ff942e44)'},{filter:'drop-shadow(0 0 0 #ff942e00)'}],940,210,'ease-in-out')
+   run(letters,[{maskPosition:'90% 0%'},{maskPosition:'0% 0%'}],510,710,glide)
+   run(letters,[{opacity:0,transform:'translateY(5%)'},{opacity:1,transform:'none'}],390,765)
+  }else{
+   scene.append(full.naturalWidth?full:node('div','GTA5RP'))
   }
-  if(!reduced){
-   run(scene,[{transform:'perspective(900px) translateX(95%) rotateY(-27deg) scale(2.7)'},{transform:'none'}],760,370)
-   run(scene,[{filter:'brightness(1)'},{filter:'brightness(1.7) drop-shadow(0 0 22px #ff9a473d)'},{filter:'brightness(1)'}],460,1100)
+  const dest=(brand.hidden?$('fallback'):brand).getBoundingClientRect()
+  const src=scene.getBoundingClientRect()
+  if(!reduced&&dest.width&&src.width){
+   const dx=dest.left+dest.width/2-src.left-src.width/2
+   const dy=dest.top+dest.height/2-src.top-src.height/2
+   const dock='translate('+dx+'px,'+dy+'px) scale('+dest.width/src.width+')'
+   const center='translate(0%,0%) scale(1)'
+   if(!layers)run(scene,[{opacity:0},{opacity:1}],400,120)
+   run(scene,[
+    {offset:0,transform:layers?'translate(33.25%,0%) scale(1)':center,easing:glide},
+    {offset:.29,transform:layers?'translate(33.25%,0%) scale(1)':center,easing:glide},
+    {offset:.56,transform:center},
+    {offset:.77,transform:center,easing:glide},
+    {offset:1,transform:dock}
+   ],2100,0,'linear')
+   run(curtain,[{opacity:1},{opacity:0}],440,1660,'ease-in-out')
+   await animations.at(-1).finished
+  }else{
+   await run(veil,[{opacity:1},{opacity:0}],160,420).finished
   }
-  await sleep(reduced?550:1780)
-  if(done)return
-  const dest=(hasLogo?brand:$('fallback')).getBoundingClientRect(),src=scene.getBoundingClientRect()
-  if(!reduced&&dest.width)run(scene,[{transform:'none'},{transform:'translate('+(dest.left+dest.width/2-src.left-src.width/2)+'px,'+(dest.top+dest.height/2-src.top-src.height/2)+'px) scale('+dest.width/src.width+')'}],540)
-  run(veil,[{opacity:1},{opacity:0}],reduced?150:320,reduced?0:245)
-  await sleep(reduced?160:575)
-  if(!done)end()
- })().catch(end)
+ }catch(error){
+  if(!done)console.warn('Intro unavailable',error)
+ }finally{end()}
 }
 function themePanel(){
  const panel=node('div','','themes')

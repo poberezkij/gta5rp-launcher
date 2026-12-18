@@ -30,7 +30,7 @@ $('community').onclick=()=>popup('Сообщество',[
  row.append(socialIcons.get(key)?.cloneNode(true)||icon(fallback[key]),node('span',label),icon('external-link'))
  return row
 }))
-function settings(){if(mini)post('full');navigate('settings')}
+function settings(){navigate('settings')}
 let games=[]
 function selectedGame(){
  return games.find(g=>g.edition===localStorage.edition)||games.find(g=>g.active)||games[0]
@@ -73,7 +73,7 @@ function navigate(value){
  render()
  content.scrollTop=0
  animatePage()
- if(!mini&&!document.body.classList.contains('still')){
+ if(!document.body.classList.contains('still')){
   const delta=previous.top-$(page).getBoundingClientRect().top
   const marker=document.createElement('span')
   marker.className='movingMark'
@@ -202,7 +202,6 @@ function launchStatus(){
  const label=game?'GTA V '+game+' запущена':pending?'Запуск · '+pending:missing?'Настроить игру':direct()?'Прямой вход':'Официальный клиент'
  const hint=game?'Выбор для следующего входа':pending?'Ожидаем GTA V':direct()?(!choice?'GTA V не найдена':!rage?'Укажите ragemp_v.exe':!ready?'Сервер недоступен':'RAGE MP'):'GTA5RP'
  $('mode').replaceChildren(node('b',label),node('small',hint+(direct()?pingText():'')))
- if(mini)miniView()
 }
 function render(){
  const restoreFocus=document.activeElement.matches('.subnav input')
@@ -231,7 +230,7 @@ function render(){
  latest.hidden=!item
  if(item){
   latest.replaceChildren(node('small',(item.lines?'Dev Blog · ':'Новости · ')+stamp(item.date)),node('b',clean(item.title),'lastPatch'),node('small',item.count?item.count+' изм.   ›':'История обновлений  ›'))
-  latest.onclick=()=>{tab='game';navigate('updates')}
+  latest.onclick=()=>{archiveYear='';archivePage=0;tab='game';if(item.lines)expanded.set(item.id,true);navigate('updates')}
  }
  content.replaceChildren()
  if(page==='settings'){
@@ -251,7 +250,6 @@ function render(){
  showNews()
 }
 chrome.webview.addEventListener('message',({data:d})=>{
- if('compact' in d)return setMini(d.compact)
  if(d.desktop){desktop=d.desktop;if(page==='settings')render();return}
  if(d.ping){timings[d.ping]=d.ms;launchStatus();return}
  if('patches' in d){

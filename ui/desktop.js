@@ -1,4 +1,4 @@
-let desktop={},mini=false,retry=false,query='',lastTick=0,liveSession=null
+let desktop={},retry=false,query='',lastTick=0,liveSession=null
 const timings={},sessionKey='playHistory'
 const settingKeys=['motion','minimize','check','intro','covers','tint','accent','season','scheme','glass','scale','alerts','rotate','tray','ping','launchMode','edition']
 function storedArray(key){
@@ -82,44 +82,13 @@ function pingText(){
  const value=timings[current()?.id]
  return localStorage.ping!=='true'||offline?'':value==null?' · ICMP —':' · '+value+' мс'
 }
-function miniView(){
- const area=$('miniView'),s=current()
- area.replaceChildren()
- const controls=node('div','','miniTop')
- controls.append(node('b','GTA5RP'),node('small',game?'В игре · '+game:pending?'Запуск…':'Быстрый вход'))
- for(const [title,glyph,action] of [['Полное окно','panel-top','full'],['Свернуть','minus','min'],['Закрыть','x','close']]){
-  const el=button('',()=>post(action));el.append(icon(glyph));el.setAttribute('aria-label',title);controls.append(el)
- }
- const picker=node('select')
- picker.setAttribute('aria-label','Сервер')
- for(const item of [...list].sort((a,b)=>Number(fav.has(b.id))-Number(fav.has(a.id)))){
-  const opt=node('option',item.name);opt.value=item.id;opt.selected=item.id===s?.id;picker.append(opt)
- }
- picker.disabled=!!pending
- picker.onchange=()=>choose(list.find(i=>i.id===picker.value))
- const info=node('div','','miniInfo')
- info.append(picker,node('small',s&&s.online&&!offline?num(s.players)+' / '+num(s.max)+pingText():'Нет данных'))
- area.append(controls,info)
- if(s)area.append(track(s))
- if(!offline)area.append(node('small',game?'Сервер для следующего запуска':pending?'Ожидаем запуск GTA V':direct()?'Прямой вход через RAGE MP':'Выбор сервера в официальном клиенте'))
- if(offline)area.append(button('Обновить список',()=>post('refresh')))
-}
-function setMini(value){
- mini=value
- document.body.classList.toggle('mini',value)
- $('noticeTray').hidden=true
- $('notices').setAttribute('aria-expanded','false')
- post('scale:'+(value?'100':localStorage.scale||'100'))
- if(value)miniView()
- else render()
-}
 function configureExtras(){
  const body=document.body
  body.classList.toggle('light',localStorage.scheme==='light'||(localStorage.scheme==='auto'&&matchMedia('(prefers-color-scheme:light)').matches))
  body.classList.toggle('solid',localStorage.glass==='false')
  const season=localStorage.season||'off'
  body.classList.toggle('winter',season==='on'||season==='auto'&&[11,0,1].includes(new Date().getMonth()))
- post('scale:'+(mini?'100':localStorage.scale||'100'))
+ post('scale:'+(localStorage.scale||'100'))
 }
 function resetPreferences(){
  if(pending)return toast('Дождитесь запуска игры')
@@ -195,15 +164,12 @@ function initTips(){
 }
 function initDesktop(){
  window.addEventListener('pagehide',saveSession)
- $('compact').onclick=()=>post('mini')
- $('hideTray').onclick=()=>post('tray')
  matchMedia('(prefers-color-scheme:light)').addEventListener('change',configureExtras)
  initTips()
  $('status').dataset.tip='Общий онлайн GTA5RP'
  $('mode').dataset.tip='Настройки запуска. ICMP показывает время ответа хоста, если оно доступно.'
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mini&&!dialog.open)post('full')})
  setInterval(()=>{
-  if(document.hidden||mini||page!=='home'||dialog.open||localStorage.rotate==='false'||document.body.classList.contains('still'))return
+  if(document.hidden||page!=='home'||dialog.open||localStorage.rotate==='false'||document.body.classList.contains('still'))return
   const hero=content.querySelector('.headline')
   if(!hero||hero.matches(':hover,:focus-within'))return
   const n=hero.querySelectorAll('.dots button').length

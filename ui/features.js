@@ -77,11 +77,35 @@ function changes(body){
  }
  return {intro:intro.join(' '),groups}
 }
+let archiveYear='',archivePage=0
+const pageSize=20
+function archiveSlice(items){
+ const years=[...new Set(items.map(item=>item.date.slice(0,4)))]
+ if(!years.includes(archiveYear))archiveYear=''
+ const filtered=items.filter(item=>item.date.startsWith(archiveYear))
+ const last=Math.ceil(filtered.length/pageSize)-1
+ archivePage=Math.min(archivePage,last)
+ const start=archivePage*pageSize
+ const controls=node('div','','archiveBar')
+ const year=node('select')
+ year.setAttribute('aria-label','Год публикации')
+ for(const value of ['',...years])year.add(new Option(value||'Все годы',value,false,value===archiveYear))
+ function go(page){archivePage=page;render();content.scrollTop=0}
+ year.onchange=()=>{archiveYear=year.value;go(0)}
+ controls.append(year,node('small',(start+1)+'–'+Math.min(start+pageSize,filtered.length)+' из '+filtered.length))
+ for(const [label,page] of [['В начало',0],['Назад',archivePage-1],['Далее',archivePage+1],['В конец',last]]){
+  const btn=button(label,()=>go(page))
+  btn.disabled=page<0||page>last||page===archivePage
+  controls.append(btn)
+ }
+ content.append(controls)
+ return filtered.slice(start,start+pageSize)
+}
 function showUpdates(){
  const gameTab=tab==='game'
  const top=node('div','','line top')
  const title=node('div')
- title.append(node('h2','Обновления'),node('small',gameTab?(patches===null?'Загружаем Dev Blog…':patches.length?'Dev Blog GTA5RP · последние записи':'Dev Blog недоступен · новости проекта'):'Релизы лаунчера с GitHub'))
+ title.append(node('h2','Обновления'),node('small',gameTab?(patches===null?'Загружаем Dev Blog…':patches.length?'Dev Blog GTA5RP · '+patches.at(-1).date.slice(0,4)+'–'+patches[0].date.slice(0,4):'Dev Blog недоступен · новости проекта'):'Релизы лаунчера с GitHub'))
  if(gameTab){
   const tools=node('div','','blogTools')
   const refresh=button('',()=>post('devRefresh'))
@@ -91,7 +115,7 @@ function showUpdates(){
  }else top.append(title)
  top.append(segments({game:'Игра',launcher:'Лаунчер'},tab,id=>{tab=id;render();content.scrollTop=0}))
  content.append(top)
- const data=gameTab?gameArticles():historyData
+ const data=gameTab?(patches?.length?archiveSlice(patches):gameArticles()):historyData
  if(!data?.length){
   content.append(node('p',data?'Не удалось загрузить список':'Загружаем историю…'))
   if(data)content.append(button('Повторить',()=>post(gameTab?'devRefresh':'history')))
@@ -194,7 +218,6 @@ function showSettings(){
  const launcher=group('Лаунчер','rocket')
  launcher('Автозапуск с Windows','Открывать в трее при входе в систему',customSwitch(!!desktop.startup,on=>post(on?'autoOn':'autoOff')))
  launcher('Скрывать в трей','При автоматическом сворачивании после запуска игры',togglePref('tray'))
- launcher('Компактный режим','Вернуться в полное окно можно клавишей Esc',button('Открыть',()=>post('mini')))
  launcher('GTA5RP Profit',desktop.profit||'Выберите GTA5RP Profit.exe',button('Изменить',()=>post('pickProfit')))
  if(desktop.profit)launcher('Открыть Profit','Запустить выбранное приложение',button('Открыть',()=>post('profit')))
  launcher('Сворачивать после запуска','При обнаружении запущенной GTA V',togglePref('minimize'))
@@ -257,13 +280,13 @@ function topicIcon(title){
  return 'sparkles'
 }
 function fillGame(root,key){
- const lines=excerpts[key].map(clean).filter(Boolean)
+ const lines=key.startsWith('p-')?excerpts[key]:excerpts[key].map(clean).filter(Boolean)
  const topics=[]
  const intro=[]
  let active=null
  const bullet=/^[•●▪–—-]\s*/
  for(const [i,line] of lines.entries()){
-  if(!bullet.test(line)&&line.length<100&&bullet.test(lines[i+1]||'')){
+  if((key.startsWith('p-')&&!line.startsWith('- '))||(!bullet.test(line)&&line.length<100&&bullet.test(lines[i+1]||''))){
    active={title:line,items:[]}
    topics.push(active)
   }else if(active&&bullet.test(line))active.items.push(line.replace(bullet,''))

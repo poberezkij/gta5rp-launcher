@@ -6,8 +6,6 @@ partial class Launcher
 {
     readonly NotifyIcon trayIcon = new();
     readonly System.Windows.Forms.Timer gameMonitor = new() { Interval=2500 };
-    bool compact, wasMaximized;
-    Rectangle fullBounds;
     const string StartupKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
     const string StartupName="GTA5RP-Community-Launcher";
     string StartupCommand => $"\"{Environment.ProcessPath}\" --tray";
@@ -25,7 +23,7 @@ partial class Launcher
 
     void DesktopState() {
         using var reg=Registry.CurrentUser.OpenSubKey(StartupKey);
-        Send(new {desktop=new {startup=reg?.GetValue(StartupName) as string==StartupCommand,profit=ProfitPath(),compact}});
+        Send(new {desktop=new {startup=reg?.GetValue(StartupName) as string==StartupCommand,profit=ProfitPath()}});
     }
     void Startup(bool enable) {
         if(Preview)return;
@@ -71,22 +69,6 @@ partial class Launcher
         if(Preview||installing)return;
         trayIcon.Visible=true;
         Hide();
-    }
-    void Compact(bool value) {
-        if(compact==value)return;
-        if(value) {
-            wasMaximized=WindowState==FormWindowState.Maximized;
-            var area=Screen.FromControl(this).WorkingArea;
-            WindowState=FormWindowState.Normal;
-            fullBounds=Bounds;
-            int w=Math.Min(area.Width,540*DeviceDpi/96),h=Math.Min(area.Height,370*DeviceDpi/96);
-            Bounds=new Rectangle(area.Left+(area.Width-w)/2,area.Top+(area.Height-h)/2,w,h);
-        } else {
-            Bounds=fullBounds;
-            if(wasMaximized)WindowState=FormWindowState.Maximized;
-        }
-        compact=value;
-        Send(new {compact});
     }
 
     readonly Dictionary<string,long> measured=new();

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text;
+using System.Xml.Linq;
 
 internal static class ClientTheme
 {
@@ -49,9 +51,28 @@ internal static class ClientTheme
         }
         if (assets.TryGetValue("logo.svg", out var logo))
         {
-            var svg = System.Text.Encoding.UTF8.GetString(logo);
-            assets["logo-light.svg"] = System.Text.Encoding.UTF8.GetBytes(
+            var svg = Encoding.UTF8.GetString(logo);
+            assets["logo-light.svg"] = Encoding.UTF8.GetBytes(
                 svg.Replace("#ECEDF0", "#20232B", StringComparison.OrdinalIgnoreCase));
+            // Keep the original SVG geometry, gradients and masks intact in each layer.
+            try
+            {
+                var root = XElement.Parse(svg);
+                var paths = root.Descendants(root.Name.Namespace + "path").ToArray();
+                var letters = paths.Where(p => (string?)p.Attribute("fill") == "#ECEDF0").ToArray();
+                var star = paths.Where(p => ((string?)p.Attribute("fill"))?.StartsWith("url(#") == true).ToArray();
+                if (letters.Length > 0 && star.Length == 1)
+                {
+                    star[0].SetAttributeValue("opacity", "0");
+                    var text = root.ToString(SaveOptions.DisableFormatting);
+                    assets["letters.svg"] = Encoding.UTF8.GetBytes(text);
+                    assets["letters-light.svg"] = Encoding.UTF8.GetBytes(text.Replace("#ECEDF0", "#20232B"));
+                    star[0].SetAttributeValue("opacity", "1");
+                    foreach (var letter in letters) letter.Remove();
+                    assets["star.svg"] = Encoding.UTF8.GetBytes(root.ToString(SaveOptions.DisableFormatting));
+                }
+            }
+            catch (System.Xml.XmlException) { /* Fall back to the full logo. */ }
         }
         return assets;
     }
