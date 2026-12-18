@@ -1,0 +1,44 @@
+name: Сообщить об ошибке
+description: Лаунчер не запускается, не обновляется или работает неправильно
+title: "[Ошибка] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Обращение будет публичным.** Не прикладывайте полные журналы, пароли, ключи или данные аккаунта. На снимках скройте имя пользователя и пути к файлам.
+        Об уязвимостях сообщайте лично на dmitrievich.gtarp@gmail.com.
+  - type: input
+    id: version
+    attributes:
+      label: Версия лаунчера
+      description: Посмотрите в «Настройки → О лаунчере». Если окно не открывается, укажите имя скачанного файла или ссылку на выпуск.
+      placeholder: "0.8.35"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Версия Windows
+      options:
+        - Windows 11
+        - Windows 10
+        - Другая
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить ошибку?
+      description: Если проблема с запуском игры, укажите Legacy или Enhanced и способ запуска.
+      placeholder: |
+        1. Открываю раздел «Серверы».
+        2. Выбираю сервер и нажимаю «Играть».
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Что произошло и чего вы ожидали?
+      description: Если появилось сообщение об ошибке, перепишите его без личных данных.
+    validations:
+      required: true

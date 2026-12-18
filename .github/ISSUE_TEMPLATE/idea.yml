@@ -1,0 +1,21 @@
+name: Предложить улучшение
+description: Новая возможность или идея для интерфейса лаунчера
+title: "[Идея] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Посмотрите открытые предложения](https://github.com/poberezkij/gta5rp-launcher/issues?q=is%3Aissue+is%3Aopen). Если идея уже есть, добавьте свой пример к обсуждению.
+  - type: textarea
+    id: need
+    attributes:
+      label: Что вы хотите сделать в лаунчере?
+      description: Опишите ситуацию и что сейчас вызывает неудобство.
+      placeholder: Часто играю на двух серверах и хочу быстрее переключаться между ними.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Как это могло бы работать?
+      description: Можно приложить пример или набросок. Перед публикацией скройте личные данные.

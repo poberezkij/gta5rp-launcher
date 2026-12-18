@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 254 60" width="254" height="60" role="img" aria-labelledby="title">
+  <title id="title">Скачать лаунчер для Windows 10 и 11, x64</title>
+  <rect width="254" height="60" rx="12" fill="#ff8a36"/>
+  <g stroke="#16171b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M32 18v15m-6-6 6 6 6-6m-17 7v4a3 3 0 0 0 3 3h16a3 3 0 0 0 3-3v-4"/>
+  </g>
+  <path d="M61 14v32" stroke="#1c1410" stroke-opacity=".22"/>
+  <g font-family="Segoe UI,Arial,sans-serif" fill="#121316">
+    <text x="79" y="27" font-size="18" font-weight="700">Скачать лаунчер</text>
+    <text x="79" y="45" font-size="13" font-weight="500">Windows 10 и 11 · x64</text>
+  </g>
+</svg>
