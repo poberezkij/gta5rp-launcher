@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { swipeStep, recordFailure } from '../ui/domain/feed.js'
+import { bannerSlot, swipeStep, recordFailure } from '../ui/domain/feed.js'
+
+test('Carousel always has both neighbours, including across the loop boundary', () => {
+  for (const count of [2, 3, 4]) {
+    const size = count === 2 ? 4 : count
+    for (let center = -5; center <= 5; center++) {
+      const slots = Array.from({ length: size }, (_, i) => bannerSlot(i, center, size))
+      for (const offset of [-1, 0, 1]) {
+        const index = slots.indexOf(offset)
+        assert.ok(index >= 0)
+        assert.equal(index % count, (center + offset + count * 4) % count)
+      }
+    }
+  }
+})
 
 test('Banner swipe respects intent and ignores scrolling and taps', () => {
   assert.equal(swipeStep(0, 0), 0)

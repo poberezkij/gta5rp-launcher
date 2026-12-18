@@ -245,7 +245,7 @@ function serverColumns(hasChanges) {
   if (hasChanges) labels.push('За 15 мин')
   if (wantsPing()) labels.push('Пинг')
   for (const label of labels) head.append(node('span', label))
-  head.append(node('span', 'День'))
+  head.append(node('span', 'График'))
   return head
 }
 

@@ -60,7 +60,7 @@
 }
 .serverColumns span:first-child,.serverName {padding-left:var(--inset);text-align:left}
 .serverColumns span:nth-child(2) {text-align:left}
-.serverColumns span:last-child {width:34px;justify-self:start}
+.serverColumns span:last-child {width:34px;justify-self:start;display:flex;justify-content:center}
 .serverTable .row {
   position:relative;border-top:1px solid var(--line);
   min-height:clamp(51px,7vh,76px);font-size:14px;
@@ -103,21 +103,34 @@
 }
 .serverTable .dragFavorite {position:absolute;left:5px;height:36px;top:50%;margin-top:-18px}
 .serverTable .serverEmpty {background:none;padding:26px}
-.populationPanel {color:var(--hint);font-size:12px;font-variant-numeric:tabular-nums}
-.populationMetrics {display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.populationMetrics>div {background:var(--tile);border-radius:var(--control-radius);padding:14px}
-.populationMetrics strong {display:block;color:var(--text);font-size:20px;margin-top:5px}
-.populationCaption {margin:20px 0 12px;color:var(--text)}
-.populationBars {display:flex;gap:3px;height:130px}
-.populationBars>span {display:flex;align-items:end;flex:1;background:var(--tile);border-radius:3px}
-.populationBars>span>span {background:var(--accent);border-radius:3px;width:100%}
-.populationBars>span:is(:hover,:focus-visible) {background:var(--soft)}
-.populationBars>span.future {opacity:.4}
-.populationBars>span.currentHour {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 56%,transparent)}
-.populationAxis {display:grid;grid-template-columns:1fr repeat(3,2fr) 1fr;margin-top:8px;font-size:11px;text-align:center}
-.populationAxis span:first-child {text-align:left}
-.populationAxis span:last-child {text-align:right}
-.populationPanel small {display:block;margin-top:14px;font-size:12px;line-height:1.5}
+body dialog:has(.populationPanel) {width:min(810px,91vw);padding:24px}
+.populationPanel {min-width:0;color:var(--hint);font-size:12px;font-variant-numeric:tabular-nums}
+.populationControls,.populationCaption,.populationFoot {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.populationControls {flex-wrap:wrap;margin-bottom:16px}
+#body .populationControls button {font-size:12px;min-height:30px;padding:6px 13px;border-radius:var(--control-radius);color:var(--hint);background:none;gap:8px}
+#body .populationControls button:hover {color:var(--text);background:var(--hover-fill)}
+#body .populationControls button.chosen {color:var(--text);background:var(--hover-fill);font-weight:650}
+#body .populationControls .savePlot {min-height:36px;border:1px solid var(--line);color:var(--text)}
+#body .savePlot svg {width:15px;height:15px}
+.populationMetrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.populationMetrics>div {background:var(--tile);border:1px solid var(--line);border-radius:var(--radius);padding:13px 16px}
+.populationMetrics strong {display:block;color:var(--text);font-size:23px;margin-top:5px;letter-spacing:-.6px}
+.populationMetrics>div:first-child strong {color:var(--accentText)}
+.populationCaption {margin:20px 0 6px;min-height:18px}
+.populationCaption b {color:var(--text);font-weight:650}
+.populationCaption b:before {content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:1px}
+.plotBox {position:relative}
+.populationPlot {width:100%;height:clamp(168px,30vh,270px);display:block;touch-action:pan-y;cursor:crosshair}
+.emptyPlot {position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.populationFoot {margin-top:19px;border-top:1px solid var(--line);padding-top:13px;font-size:11px}
+@media(max-height:680px),(max-width:740px) {
+  body dialog:has(.populationPanel) {padding:16px;max-height:94vh}
+  .populationControls,.populationMetrics {gap:6px}
+  .populationMetrics>div {padding:8px 10px}
+  .populationMetrics strong {font-size:19px}
+  .populationCaption,.populationFoot {margin-top:10px}
+  #body .populationControls button {padding:5px 8px}
+}
 
 @container (max-width:920px) {
   .serverTable {--actions:68px}

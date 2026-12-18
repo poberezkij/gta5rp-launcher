@@ -1,126 +1,135 @@
-import { node } from '../core/dom.js'
-import { swipeStep } from '../domain/feed.js'
+import { button, icon, node } from '../core/dom.js'
+import { bannerSlot, swipeStep } from '../domain/feed.js'
 
 const minimal = () => document.body.classList.contains('still')
 
-// Both pages move on one track, including the text and the link to the article.
 export function bindBanner(hero, count, initial, makePage, onChange) {
   const track = node('div', '', 'bannerTrack')
-  let index = initial
-  let page = makePage(index)
-  track.append(page)
   hero.append(track)
-  if (count < 2) return
+  if (count < 2) {
+    track.append(makePage(initial))
+    return
+  }
   hero.tabIndex = 0
   hero.setAttribute('role', 'region')
   hero.setAttribute('aria-label', 'Новости проекта. Листайте стрелками влево и вправо')
-  const wrap = i => (i + count) % count
-  let neighbor, drag, queued
-  let offset = 0
-  let frame = 0
 
-  function place(i, side) {
-    if (neighbor?.index === i && neighbor.side === side) return
-    neighbor?.page.remove()
-    const adjacent = makePage(i)
-    adjacent.inert = true
-    adjacent.style.left = side * 100 + '%'
-    track.append(adjacent)
-    neighbor = { index: i, side, page: adjacent }
+  // Two stories need two copies each to show both edges of a continuous loop.
+  const size = count === 2 ? 4 : count
+  const wrap = (i, n = count) => ((i % n) + n) % n
+  const pages = Array.from({ length: size }, (_, i) => makePage(i % count))
+  let active = pages[initial]
+  let position = initial
+  let goal = initial
+  let frame = 0
+  let drag
+  let moved = false
+
+  // One track step includes the gap. Recycle a card only when it is outside the viewport.
+  function place(x) {
+    position = x
+    const center = Math.round(x)
+    const fraction = x - center
+    track.style.transform = 'translate3d(' + -100 * fraction + '%,0,0)'
+    pages.forEach((page, i) => {
+      const slot = bannerSlot(i, center, size)
+      const left = slot * 100 + '%'
+      if (page.style.left !== left) page.style.left = left
+      page.style.setProperty('--depth', Math.min(1, Math.abs(slot - fraction)))
+    })
   }
-  function position(x) {
-    offset = x
-    track.style.transform = x ? 'translate3d(' + -100 * x + '%,0,0)' : ''
-  }
-  function finish(end) {
+  for (const page of pages) page.inert = page !== active
+  track.append(...pages)
+  place(initial)
+
+  function finish() {
     frame = 0
-    if (end) {
-      const reading = page.contains(document.activeElement)
-      page.remove()
-      page = neighbor.page
-      index = neighbor.index
-      page.style.left = ''
-      page.inert = false
-      if (reading) page.querySelector('.read').focus({ preventScroll: true })
-      onChange(index)
-    } else neighbor?.page.remove()
-    neighbor = null
-    position(0)
+    goal = wrap(goal, size)
+    place(goal)
+    hero.classList.remove('sliding')
     delete hero.dataset.requested
-    if (queued) {
-      const { target, step } = queued
-      queued = null
-      go(target, step)
-    }
+    if (active === pages[goal]) return
+    const reading = active.contains(document.activeElement)
+    active.inert = true
+    active = pages[goal]
+    active.inert = false
+    if (reading) active.querySelector('.read').focus({ preventScroll: true })
+    onChange(wrap(goal))
   }
-  function settle(end) {
+  function settle(target) {
     cancelAnimationFrame(frame)
-    const from = offset
-    if (minimal() || from === end) return finish(end)
-    const duration = 160 + Math.abs(end - from) * 280
+    goal = target
+    const from = position
+    if (minimal() || from === goal) return finish()
+    hero.classList.add('sliding')
+    hero.dataset.requested = wrap(goal)
+    const duration = 180 + Math.min(1.6, Math.abs(goal - from)) * 260
     const start = performance.now()
     function tick(now) {
       if (!hero.isConnected) return
       const t = Math.max(0, (now - start) / duration)
-      if (t >= 1) return finish(end)
-      position(from + (end - from) * (1 - (1 - t) ** 3))
+      if (t >= 1) return finish()
+      place(from + (goal - from) * (1 - (1 - t) ** 3))
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
   }
-  function go(target, step) {
-    if (drag || target < 0 || target >= count) return
-    if (!neighbor && target === index) return
-    hero.dataset.requested = target
-    if (neighbor && target !== index && neighbor.index !== target) {
-      queued = { target, step }
-      return
-    }
-    queued = null
-    if (target === index) return settle(0)
-    const side = step || (target > index ? 1 : -1)
-    if (!neighbor) place(target, side)
-    settle(neighbor.side)
+  hero.goToSlide = (target, step) => {
+    if (drag || target < 0 || target >= count || target === wrap(goal)) return
+    const center = Math.round(position)
+    let delta = bannerSlot(target, center, count)
+    if (Math.abs(delta) === count / 2 && (step || target - wrap(center)) > 0) delta = -delta
+    settle(center + delta)
   }
-  hero.goToSlide = go
+  function advance(step) {
+    if (!drag) settle(goal + step)
+  }
+  for (const step of [-1, 1]) {
+    const edge = button('', () => advance(step), 'bannerEdge')
+    edge.setAttribute('aria-label', step < 0 ? 'Предыдущая новость' : 'Следующая новость')
+    edge.append(icon(step < 0 ? 'chevron-left' : 'chevron-right'))
+    edge.dataset.side = step < 0 ? 'left' : 'right'
+    hero.append(edge)
+  }
   hero.onkeydown = e => {
     if (e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return
     e.preventDefault()
-    const step = e.key === 'ArrowLeft' ? -1 : 1
-    go(wrap(Number(hero.dataset.requested ?? index) + step), step)
+    advance(e.key === 'ArrowLeft' ? -1 : 1)
   }
   hero.onpointerdown = e => {
-    if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, width: hero.getBoundingClientRect().width }
-    hero.setPointerCapture(e.pointerId)
+    if (!e.isPrimary || e.button !== 0 || e.target.closest('.dots')) return
+    moved = false
+    const handle = e.target.closest('button') || hero
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, width: track.getBoundingClientRect().width }
+    handle.setPointerCapture(e.pointerId)
   }
   hero.onpointermove = e => {
-    if (drag?.id !== e.pointerId || minimal()) return
+    if (drag?.id !== e.pointerId) return
     const dx = e.clientX - drag.x
-    if (drag.from == null) {
+    if (!moved) {
       if (Math.abs(dx) < 4 || Math.abs(dx) <= Math.abs(e.clientY - drag.y)) return
       cancelAnimationFrame(frame)
-      queued = null
-      drag.from = offset
+      moved = true
+      drag.from = position
+      hero.classList.add('sliding')
     }
-    const progress = Math.max(-1, Math.min(1, drag.from - dx / drag.width))
-    if (progress) {
-      const side = Math.sign(progress)
-      place(wrap(index + side), side)
-    }
-    position(progress)
+    if (!minimal()) place(drag.from - Math.max(-1, Math.min(1, dx / drag.width)))
   }
   function release(e) {
     if (drag?.id !== e.pointerId) return
     const step = e.type === 'pointerup' ? swipeStep(e.clientX - drag.x, e.clientY - drag.y) : 0
-    const moved = drag.from != null
+    const start = drag.from
     drag = null
-    if (step) {
-      if (neighbor && neighbor.side !== step && moved) return settle(0)
-      go(wrap(index + step), step)
-    } else if (moved) settle(0)
+    if (moved) settle(Math.round(start) + step)
   }
   hero.onpointerup = hero.onpointercancel = hero.onlostpointercapture = release
+  hero.addEventListener('click', e => {
+    if (moved && e.detail && !e.target.closest('.dots')) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    moved = false
+  }, true)
 }
 
 export function bindFreshStrip(strip) {

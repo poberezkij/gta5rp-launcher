@@ -21,6 +21,7 @@ mod cache;
 mod commands;
 mod game;
 mod legal;
+mod masterlist;
 mod migration;
 mod platform;
 mod portal;
@@ -305,6 +306,7 @@ fn run() {
         .manage(State{recovery,upgraded,accepted:AtomicBool::new(accepted),..State::default()})
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
+            masterlist::population,
             legal::agreement,
             screenshots::report,
             screenshots::capture,

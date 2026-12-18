@@ -1,4 +1,5 @@
 const tauri = window.__TAURI__
+export const loadPopulation = (server, range) => tauri.core.invoke('population', { server, range })
 let receive
 function post(message) {
   return tauri.core

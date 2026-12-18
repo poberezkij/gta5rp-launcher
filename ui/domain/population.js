@@ -1,10 +1,10 @@
 const hour = 3600000
 const midnight = now => new Date(now).setHours(0, 0, 0, 0)
-export const dayAxis = ['00:00', '06:00', '12:00', '18:00', '23:59:59']
+const hourLabel = index => String(index % 24).padStart(2, '0') + ':00'
+export const dayAxis = [0, 6, 12, 18, 24].map(hourLabel)
 
 export function hourRange(index) {
-  const hh = String(index).padStart(2, '0')
-  return hh + ':00 – ' + hh + ':59:59'
+  return hourLabel(index) + ' – ' + hourLabel(index + 1)
 }
 
 export function sample(history, servers, now) {

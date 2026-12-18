@@ -56,9 +56,10 @@ test('server history covers local midnight through the last second of today', ()
   assert.equal(hours[23], 30)
   assert.deepEqual(populationStats(samples, 'a', next - 1), { average: 20, peak: 40, count: 4 })
   assert.deepEqual(populationStats(samples, 'a', next), { average: 600, peak: 600, count: 1 })
-  assert.deepEqual(dayAxis, ['00:00', '06:00', '12:00', '18:00', '23:59:59'])
-  assert.equal(hourRange(16), '16:00 – 16:59:59')
-  assert.equal(hourRange(23), '23:00 – 23:59:59')
+  assert.deepEqual(dayAxis, ['00:00', '06:00', '12:00', '18:00', '00:00'])
+  assert.equal(hourRange(0), '00:00 – 01:00')
+  assert.equal(hourRange(16), '16:00 – 17:00')
+  assert.equal(hourRange(23), '23:00 – 00:00')
 })
 
 test('15-minute comparison still works across a local day boundary', () => {

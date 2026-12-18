@@ -258,7 +258,7 @@ function interfaceSettings(pane) {
   ui('Заставка', 'Показывать логотип при запуске', togglePref('intro', true), 'play')
   const news = rows(card(pane))
   news('Счётчик уведомлений', 'Показывать число непрочитанных событий', togglePref('alerts', true), 'bell')
-  news('Обложки новостей', 'Показывать изображения с сайта GTA5RP', togglePref('covers', true), 'newspaper')
+  news('Обложки новостей', 'Показывать изображения GTA5RP и превью роликов YouTube', togglePref('covers', true), 'newspaper')
   news('Смена новостей', 'Менять баннер на главной каждые 11 секунд', togglePref('rotate', true), 'clock')
 }
 

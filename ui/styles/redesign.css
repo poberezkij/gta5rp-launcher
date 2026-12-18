@@ -25,8 +25,6 @@ header button{height:32px;border-radius:8px;width:36px}
 main{padding-top:8px;gap:14px 18px}
 /* Clip the composited image, snow and scrim once to prevent bright antialiasing seams. */
 .headline{border-radius:0;clip-path:inset(0 round var(--radius,10px));padding:30px}
-.headline img{transition:scale .55s}
-.headline:hover img{scale:1.025}
 .bannerPage:after{background:linear-gradient(0deg,#07070afc,transparent 74%),linear-gradient(90deg,#09090ba0,transparent 76%)}
 .read{border-radius:10px;background:#ffffff21;border-color:#ffffff30}
 .dots button:before{border-radius:5px;width:16px;transition:width .2s}

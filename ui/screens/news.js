@@ -138,13 +138,35 @@ function receiveArticle(id, video, cached) {
     if (item) fillReader(item)
   }
 }
+function videoPoster(video, article) {
+  const image = node('img')
+  image.alt = ''
+  image.referrerPolicy = 'no-referrer'
+  const sizes = ['maxresdefault', 'sddefault', 'hqdefault']
+  function next() {
+    const size = sizes.shift()
+    if (size) image.src = 'https://i.ytimg.com/vi/' + video + '/' + size + '.jpg'
+    else {
+      image.onload = image.onerror = null
+      loadPicture(image, article.image || article.large)
+    }
+  }
+  image.onerror = next
+  image.onload = () => {
+    // Missing thumbnails can be served as a small placeholder.
+    if (image.naturalWidth <= 120) next()
+    else image.classList.add('loaded')
+  }
+  next()
+  return image
+}
 function fillReader(article) {
   const pane = content.querySelector('.newsStory')
   if (!pane) return
   const { id } = article
   const lines = state.excerpts[id]
   const video = videos.get(id)
-  // Keep the header and decoded cover mounted when the excerpt arrives.
+  const showCover = localStorage.covers !== 'false'
   let column = pane.firstElementChild
   if (column?.dataset.id !== id) {
     column = node('div', '', 'newsColumn')
@@ -153,13 +175,16 @@ function fillReader(article) {
       heading(stamp(article.date), 'На сайте ↗', () => post(id)),
       node('h1', clean(article.title)),
     )
-    if (localStorage.covers !== 'false' && (article.large || article.image))
-      column.append(cover({ ...article, image: article.large || article.image }))
+    if (showCover && !lines && !video) column.append(node('div', '', 'waiting'))
     column.append(node('div', '', 'newsText'))
     pane.replaceChildren(column)
     pane.scrollTop = 0
   }
   const text = column.querySelector('.newsText')
+  if (lines || video) column.querySelector(':scope > .waiting')?.remove()
+  if (showCover && lines && !video && (article.large || article.image) &&
+      !column.querySelector('img, .newsMovie, iframe'))
+    text.before(cover({ ...article, image: article.large || article.image }))
   if (video && !column.querySelector('.newsMovie, iframe')) {
     const play = button(
       '',
@@ -178,10 +203,12 @@ function fillReader(article) {
       },
       'newsMovie',
     )
-    const caption = node('span', 'Смотреть видео')
-    caption.prepend(icon('play'))
-    const poster = column.querySelector(':scope > img')
-    if (poster) play.append(poster)
+    play.setAttribute('aria-label', 'Смотреть видео на YouTube · ' + clean(article.title))
+    const caption = node('span')
+    caption.append(icon('youtube'))
+    column.querySelector(':scope > img')?.remove()
+    if (showCover) play.append(videoPoster(video, article))
+    else caption.append('Смотреть видео')
     play.append(caption)
     text.before(play)
   }

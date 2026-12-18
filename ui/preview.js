@@ -133,7 +133,7 @@ function runPreview() {
       window.__TAURI__.core.invoke('report', {
         data: { error: 'preview timeout', steps: [...startupSteps] },
       }),
-    35000,
+    45000,
   )
   const timer = setInterval(async () => {
     if (startupSteps.size < 4 || !state.releases || !$('intro').hidden) return
@@ -181,13 +181,21 @@ function runPreview() {
       }
       page.style.width = ''
       historyButtons[0].click()
-      const bars = document.querySelectorAll('.populationBars > span')
-      const axis = [...document.querySelectorAll('.populationAxis span')].map(t => t.textContent)
-      const measured = document.querySelectorAll('.populationBars [tabindex]')
-      if (!document.querySelector('dialog[open] .populationMetrics') || bars.length !== 24 ||
-          axis[0] !== '00:00' || axis.at(-1) !== '23:59:59' ||
-          (measured.length && document.querySelectorAll('.populationBars [tabindex="0"]').length !== 1))
+      const plot = document.querySelector('dialog[open] canvas.populationPlot')
+      if (!plot?.width || !plot.height || !document.querySelector('.populationMetrics') ||
+          document.querySelectorAll('.populationControls .segments button').length !== 4)
         throw Error('Server history')
+      const periods = document.querySelectorAll('.populationControls .segments button')
+      periods[1].click()
+      if (!periods[1].matches('.chosen[aria-pressed=true]') || periods[0].matches('.chosen'))
+        throw Error('Incorrect chart period')
+      periods[0].click()
+      const rect = plot.getBoundingClientRect()
+      plot.dispatchEvent(new PointerEvent('pointermove', { clientX: rect.right - 19 }))
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      if (!document.querySelector('.populationCaption').textContent.startsWith('23:00 – 00:00'))
+        throw Error('Last hour of the day')
+      plot.dispatchEvent(new PointerEvent('pointerleave'))
       await capturePreview('daily')
       document.querySelector('dialog').close()
     }
@@ -363,6 +371,16 @@ function runPreview() {
     await new Promise((resolve) => setTimeout(resolve, 700))
     let serverSwitches = 0
     const hero = content.querySelector('.headline')
+    if (hero.hasAttribute('tabindex')) {
+      const bounds = hero.getBoundingClientRect()
+      const visible = [...hero.querySelectorAll('.bannerPage')]
+        .map(page => page.getBoundingClientRect())
+        .filter(box => box.right > bounds.left && box.left < bounds.right)
+        .sort((a, b) => a.left - b.left)
+      if (visible.length !== 3 || visible[1].left - visible[0].right < 5 ||
+          visible[2].left - visible[1].right < 5 || hero.querySelectorAll('.bannerPage:not([inert])').length !== 1)
+        throw Error('Carousel edges or spacing')
+    }
     const quick = [...$('short').children]
     const start = quick.find((el) => el.classList.contains('selected'))
     function checkServerSwitches() {
@@ -392,7 +410,7 @@ function runPreview() {
     const pictures = [...content.querySelectorAll('img')].filter(
       (el) => el.naturalWidth && el.src.startsWith('http://covers.localhost/'),
     ).length
-    const heroY = () => content.querySelector('.headline h1').offsetTop
+    const heroY = () => content.querySelector('.bannerPage:not([inert]) h1').offsetTop
 
     const thumbs = [...content.querySelectorAll('.fresh img')].filter((el) => el.clientWidth)
     for (const img of thumbs) {
@@ -519,6 +537,11 @@ function runPreview() {
       lines: content.querySelectorAll('.newsStory p').length,
       video: !!content.querySelector('.newsMovie'),
     }
+    const poster = content.querySelector('.newsMovie img')
+    if (poster) await Promise.race([
+      poster.decode().catch(() => {}),
+      new Promise(resolve => setTimeout(resolve, 2200)),
+    ])
     await capture('news')
     if (story.video) {
       content.querySelector('.newsMovie').click()

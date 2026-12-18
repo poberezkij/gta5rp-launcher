@@ -98,7 +98,6 @@ details[open] .previewPatch{display:none}
 @keyframes bootAway{to{opacity:0}}
 body.asleep::after,.asleep *{animation-play-state:paused!important}
 body:not(.still) .headline img{animation:none}
-.headline>.bannerTrack{background:inherit}
 .headline>.dots{z-index:2}
 .light #noticeTray .line button{color:#555c68}
 body.light .quick.selected b,body.light aside button.active{color:color-mix(in srgb,var(--accent) 45%,#13171c)}

@@ -54,7 +54,18 @@ body:not(.still,.asleep) #play[data-phase="pending"] i{animation:launchSpin 1.4s
 .headline[tabindex]{touch-action:pan-y;cursor:grab}
 .headline[tabindex]:active{cursor:grabbing}
 .headline[tabindex] img{-webkit-user-drag:none;pointer-events:none}
-.headline[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+body #content .headline[tabindex]:focus-visible{outline:none}
+.headline:focus-visible:not(.sliding) .bannerPage:not([inert]):before{box-shadow:inset 0 0 0 2px var(--accent);border-radius:var(--radius);background:none;opacity:1}
+.headline.sliding .bannerTrack{will-change:transform}
+.headline.sliding :is(.bannerEdge,.read){cursor:grabbing}
+.headline :is(.bannerEdge,.dots){transition:opacity .16s ease}
+.headline.sliding :is(.bannerEdge,.dots){opacity:0;transition-duration:.08s}
+@media(max-height:610px),(max-width:900px){
+  .headline .dots{bottom:22px;right:calc(var(--peek,0px) + var(--gap,0px) + 18px);gap:4px}
+  .headline .dots button:before{width:11px}
+  .headline .dots .current:before{width:22px}
+  .bannerPage{padding:18px}
+}
 #serverTime{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--hint);white-space:nowrap}
 #serverTime.lost{color:var(--warn)}
 .summary .line{gap:7px}
