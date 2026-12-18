@@ -43,6 +43,38 @@ function paint(theme) {
     'color-mix(in srgb,var(--accent) ' + theme.glow * 0.12 + '%,transparent)',
   )
 }
+// Keep persistence synchronous. Only the visual update waits for the old frame.
+export let themeTransition = null
+function displayTheme(animate = false) {
+  themeTransition?.skipTransition()
+  themeTransition = null
+  const root = document.documentElement
+  root.classList.remove('themeSweep')
+  const update = () => {
+    paint(current())
+    document.querySelector('.themeEditor')?.refreshTheme()
+  }
+  if (
+    !animate ||
+    document.hidden ||
+    document.body.classList.contains('still') ||
+    !document.startViewTransition ||
+    !CSS.supports('mask-image', 'linear-gradient(to right, transparent, black)')
+  )
+    return update()
+
+  root.classList.add('themeSweep')
+  const transition = document.startViewTransition(() => {
+    if (themeTransition === transition) update()
+  })
+  themeTransition = transition
+  transition.ready.catch(() => {}) // Interrupted transitions still run their update callback.
+  transition.finished.finally(() => {
+    if (themeTransition !== transition) return
+    themeTransition = null
+    root.classList.remove('themeSweep')
+  })
+}
 const colors = [
   ['accent', 'Акцент', 'Кнопки и активные пункты меню'],
   ['bg', 'Фон', 'Основной цвет окна'],
@@ -74,7 +106,8 @@ function themePanel() {
     theme = current()
     refresh()
   }
-  function apply(next, mode = scheme(), remember = true) {
+  function apply(next, mode = scheme(), remember = true, animate = false) {
+    if (mode === scheme() && encode(next) === encode(theme)) return
     if (remember) {
       history.push([scheme(), slot(mode), localStorage[slot(mode)]])
       if (history.length > 30) history.shift()
@@ -82,10 +115,9 @@ function themePanel() {
     theme = next
     localStorage.scheme = mode
     localStorage[slot(mode)] = encode(theme)
-    paint(theme)
-    refresh()
+    displayTheme(animate)
   }
-  const install = (t) => apply(t, lightBackground(t.bg) ? 'light' : 'dark')
+  const install = (t) => apply(t, lightBackground(t.bg) ? 'light' : 'dark', true, true)
   const top = node('div', '', 'themeTop')
   const themeName = node('b')
   sync.push(
@@ -101,10 +133,11 @@ function themePanel() {
     ['light', 'Светлая'],
   ]) {
     const b = button(label, () => {
+      if (key === scheme()) return
+      const previous = theme
       localStorage.scheme = key
       theme = current()
-      paint(theme)
-      refresh()
+      displayTheme(encode(previous) !== encode(theme))
     })
     sync.push(() => b.classList.toggle('chosen', scheme() === key))
     modes.append(b)
@@ -240,8 +273,7 @@ function themePanel() {
     else localStorage[key] = saved
     localStorage.scheme = mode
     theme = current()
-    paint(theme)
-    refresh()
+    displayTheme(true)
   })
   sync.push(() => (undo.disabled = !history.length))
   actions.append(
@@ -249,7 +281,7 @@ function themePanel() {
     code,
     load,
     undo,
-    button('По умолчанию', () => apply(base(slot(scheme()) === 'themeLight'))),
+    button('По умолчанию', () => apply(base(slot(scheme()) === 'themeLight'), scheme(), true, true)),
   )
   const sharing = node('details', '', 'fineTune themeSharing')
   sharing.append(disclosure('Обмен темами', 'send'), actions)
@@ -276,10 +308,9 @@ function appearance() {
   )
   document.body.classList.toggle('plain', localStorage.covers === 'false')
 }
-function configureExtras() {
+function configureExtras(event) {
   const body = document.body
-  paint(current())
-  document.querySelector('.themeEditor')?.refreshTheme()
+  displayTheme(event?.type === 'change' && scheme() === 'auto')
   body.classList.toggle('solid', localStorage.glass === 'false')
   const season = localStorage.season || 'off'
   body.classList.toggle(

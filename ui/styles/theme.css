@@ -88,3 +88,18 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;b
 input[type=range]:disabled{opacity:.4}
 
 .themeEditor .themes button:hover{border-color:var(--accent)}
+
+/* Keep both frames stationary and reveal the new palette from the right. */
+html.themeSweep body *,html.themeSweep body *::before,html.themeSweep body *::after{transition:none!important}
+html.themeSweep::view-transition-group(root){animation:none}
+html.themeSweep::view-transition-old(root),html.themeSweep::view-transition-new(root){
+  animation:none;
+  mix-blend-mode:normal;
+}
+html.themeSweep::view-transition-new(root){
+  mask-image:linear-gradient(to right,transparent 46%,#000 54%);
+  mask-size:240% 100%;
+  mask-repeat:no-repeat;
+  animation:revealPalette 480ms cubic-bezier(.36,.08,.24,1) both;
+}
+@keyframes revealPalette{from{mask-position:0% 0}to{mask-position:100% 0}}

@@ -1,6 +1,7 @@
 import { glyphs } from './icons.js'
 import { brands } from './brands.js'
 import { syncSnow } from './shell/winter.js'
+import { themeTransition } from './screens/appearance.js'
 import { checkUpdates, showRelease } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
 import { state } from './core/state.js'
@@ -236,7 +237,27 @@ function runPreview() {
     if (!width || Math.abs(width - height) > 0.1) throw Error('Notification badge is not square')
     content.querySelector('.themeEditor').scrollIntoView({ block: 'start', behavior: 'instant' })
     await capture('appearance')
+    const still = document.body.classList.contains('still')
+    document.body.classList.remove('still')
+    content.querySelector('.themes button:first-child').click()
+    await themeTransition?.finished
+    content.querySelector('.themes button:last-child').click()
+    await themeTransition?.ready
+    const sweep = document.getAnimations().find((a) => a.animationName === 'revealPalette')
+    if (sweep) {
+      sweep.pause()
+      sweep.currentTime = 175
+      await capture('themeSweep')
+    }
+    content.querySelector('.themes button:nth-child(3)').click()
     content.querySelector('.themes button:nth-child(2)').click()
+    await themeTransition?.finished
+    if (document.body.style.getPropertyValue('--accent') !== '#ffbe32') throw Error('Theme race')
+    document.body.classList.add('still')
+    content.querySelector('.themes button:first-child').click()
+    if (themeTransition) throw Error('Unexpected theme animation')
+    content.querySelector('.themes button:nth-child(2)').click()
+    document.body.classList.toggle('still', still)
     if (document.body.style.getPropertyValue('--radius') !== '10px') throw Error('OLED radius')
     await capture('oled')
     content.querySelector('.colorButton').click()
@@ -247,6 +268,7 @@ function runPreview() {
     document.querySelector('.colorActions button:last-child').click()
     if (document.body.style.getPropertyValue('--accent') !== '#0fbe32') throw Error('Color not applied')
     for (let i = 0; i < 2; i++) content.querySelector('.undoTheme').click()
+    await themeTransition?.finished
     const advanced = content.querySelector('.fineTune')
     advanced.open = true
     content.querySelector('.themeSharing').open = true
@@ -273,9 +295,11 @@ function runPreview() {
     const code = editor.querySelector('.themeActions input')
     code.value = 'GTA5RP-1:#569aff,#0b1121,#f6f6f8,#58d4a2,#ffba63,#fa8787,,,,,100,100,3'
     buttons[1].click()
+    await themeTransition?.finished
     if (document.body.style.getPropertyValue('--radius') !== '3px') throw Error('Theme import failed')
     editor.querySelector('.undoTheme').click()
     editor.querySelector('.themes button:last-child').click()
+    await themeTransition?.finished
     const enhanced = diagnostics('Enhanced')
     content.querySelector('.diagnostics').replaceWith(enhanced)
     await inspect('enhanced')
@@ -286,6 +310,7 @@ function runPreview() {
     await capture('profileLight')
     navigate('settings')
     content.querySelector('.undoTheme').click()
+    await themeTransition?.finished
     showJournal()
     await capture('journal')
     const result = {
@@ -294,6 +319,7 @@ function runPreview() {
       story,
       widths,
       glyphCount: iconsToTest.length,
+      themeSweep: !!sweep,
       socialIcons,
       thumbnails: thumbs.length,
       badge: [width, height],

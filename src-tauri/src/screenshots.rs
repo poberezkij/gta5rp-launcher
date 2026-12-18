@@ -16,6 +16,7 @@ pub(crate) fn capture(window: Window, name: String) {
                 | "releaseLight"
                 | "color"
                 | "oled"
+                | "themeSweep"
                 | "profile"
                 | "profileLight"
                 | "sharing"
