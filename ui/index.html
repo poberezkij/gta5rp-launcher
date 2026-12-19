@@ -23,58 +23,6 @@
 <link rel="stylesheet" href="../src/styles/components.css">
 </head>
 <body>
-<div id="intro"><div class="curtain"></div><div id="introLogo"></div><div class="boot"><span id="bootLabel">Подготовка лаунчера</span></div></div>
-<aside>
-  <strong><img id="brand" src="logo.svg" alt="GTA5RP" hidden><span id="fallback">GTA5<span>RP</span></span></strong>
-  <nav>
-    <button id="home"><i data-icon="home"></i>Главная</button>
-    <button id="servers"><i data-icon="server"></i>Серверы</button>
-    <button id="news"><i data-icon="news"></i>Новости</button>
-    <button id="updates"><i data-icon="changes"></i>Обновления</button>
-    <button id="profile"><i data-icon="person"></i>Профиль</button>
-  </nav>
-  <div class="links">
-    <button data-go="forum"><i data-icon="messages-square"></i>Форум</button>
-    <button data-go="donate"><i data-icon="wallet"></i>Пополнение</button>
-    <button data-go="music"><i data-icon="boom-box"></i>Бумбокс</button>
-    <button data-go="support"><i data-icon="headset"></i>Поддержка</button>
-  </div>
-  <button id="community"><i data-icon="chat"></i>Сообщество</button>
-  <button id="settings"><i data-icon="gear"></i>Настройки</button>
-</aside>
-<header>
-  <span class="caption">GTA5RP Launcher <small>Неофициальный</small></span>
-  <span id="status">Получаем данные…</span>
-  <button id="updateNow" hidden></button>
-  <button id="cancelDownload" aria-label="Отменить загрузку" title="Отменить загрузку" hidden><i data-icon="x"></i></button>
-  <button id="notices" aria-label="Уведомления"><i data-icon="bell"></i><b id="badge"></b></button>
-  <button data-go="min" aria-label="Свернуть">─</button>
-  <button data-go="max" aria-label="Размер окна">□</button>
-  <button data-go="close" aria-label="Закрыть">✕</button>
-</header>
-<main>
-  <section id="content"></section>
-  <section class="summary">
-    <div class="line"><h2>Серверы</h2><small id="serverTime"></small><button id="refresh" aria-label="Обновить список"><i data-icon="refresh"></i></button></div>
-    <div id="short"></div>
-  </section>
-  <button id="latest"></button><div class="social"><button data-go="discord">Discord</button><button data-go="telegram">Telegram</button></div>
-</main>
-<footer>
-  <section id="launchPanel" hidden aria-label="Этапы запуска">
-    <div><strong>Запуск игры</strong><span id="launchTarget"></span></div>
-    <ul id="launchSteps" aria-live="polite" aria-relevant="additions text"></ul>
-    <button id="revealLaunch" hidden title="Вернуть свёрнутые окна и больше не сворачивать их в этом запуске">Показать окна</button>
-  </section>
-  <button id="select"><small>Сервер</small><b id="name">—</b><i data-icon="chevron-up"></i></button>
-  <button id="mode" aria-live="polite"></button>
-  <div id="editions"></div>
-  <div id="waitActions" hidden>
-    <button id="focusRage" title="Перейти в открытое окно RAGE MP">RAGE MP ↗</button>
-    <button id="stopWait" title="Остановить ожидание. RAGE MP и игра останутся открытыми.">Не ждать</button>
-  </div>
-  <button id="play">ИГРАТЬ</button>
-</footer>
 <script type="module" src="../src/app/main.ts"></script>
 </body>
 </html>

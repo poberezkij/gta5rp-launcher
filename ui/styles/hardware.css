@@ -9,8 +9,8 @@
 #select b{font-size:16px}
 @media(max-width:1200px){#select b{font-size:14px}#select:has(.serverBadge){padding-left:38px}#select .serverBadge{left:6px;width:24px;height:24px}}
 .block:has(.diagnostics){container-type:inline-size}
-.diagnostics{display:flex;flex-direction:column;gap:0;--tile:color-mix(in srgb,var(--hint) 7%,transparent);--good:#58d4a2;--warn:#ffba63;--bad:#fa8787;--level:var(--hint);padding:17px 0 14px}
-.light .diagnostics{--good:#11744e;--warn:#90520c;--bad:#ba3434}
+.diagnostics{--meter-memory:#a693ff;display:flex;flex-direction:column;gap:0;--tile:color-mix(in srgb,var(--hint) 7%,transparent);--good:#58d4a2;--warn:#ffba63;--bad:#fa8787;--level:var(--hint);padding:17px 0 14px}
+.light .diagnostics{--meter-memory:#6244c9;--good:#11744e;--warn:#90520c;--bad:#ba3434}
 .diagnostics [data-level="0"],.diagnostics[data-level="0"]{--level:var(--bad)}
 .diagnostics [data-level="1"],.diagnostics[data-level="1"]{--level:var(--warn)}
 .diagnostics [data-level="2"],.diagnostics[data-level="2"]{--level:var(--good)}

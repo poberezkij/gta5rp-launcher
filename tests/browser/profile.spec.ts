@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type { Snapshot, Values } from '../../src/bridge/ipc'
 
-for (const width of [1100, 1600]) test('profile migration and navigation at ' + width, async ({ page }) => {
+async function openLauncher(page: Page, width: number) {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.setViewportSize({ width, height: 760 })
@@ -29,6 +29,11 @@ for (const width of [1100, 1600]) test('profile migration and navigation at ' + 
           sessionStorage.snapshot = JSON.stringify({ schema: 1, revision, values: input.values })
           return revision
         }
+        if (name === 'dispatch' && input.message?.startsWith('excerpt:')) {
+          const [, id, token] = input.message.split(':')
+          if (id && token) sessionStorage.setItem(id, token)
+        }
+        if (name === 'dispatch' && input.message === 'wiki') sessionStorage.openedWiki = '1'
         if (name === 'dispatch' && input.message === 'history' && sessionStorage.retry) {
           send({ payload: { history: [{ tag: 'v0.8.92', body: 'Описание выпуска', date: '2026-12-19' }] } })
         }
@@ -43,6 +48,11 @@ for (const width of [1100, 1600]) test('profile migration and navigation at ' + 
     }
   })
   await page.goto('/')
+  return errors
+}
+
+for (const width of [1100, 1600]) test('profile migration and navigation at ' + width, async ({ page }) => {
+  const errors = await openLauncher(page, width)
   const profile = page.locator('#profile')
   await profile.click()
   const favorites = page.locator('.favoriteEntry b')
@@ -129,5 +139,102 @@ for (const width of [1100, 1600]) test('profile migration and navigation at ' + 
   await launcher.press('Home')
   await expect(game).toBeFocused()
   await expect(game).toHaveAttribute('aria-selected', 'true')
+  expect(errors).toEqual([])
+})
+
+test('community, notices and toast across shell navigation and resize', async ({ page }) => {
+  const errors = await openLauncher(page, 850)
+  const community = page.getByRole('button', { name: 'Сообщество' })
+  const menu = page.getByRole('menu', { name: 'Сообщество' })
+  const items = menu.getByRole('menuitem')
+  const bell = page.getByRole('button', { name: 'Уведомления' })
+  const notices = page.getByRole('region', { name: 'Уведомления' })
+  const updated = page.locator('#updates')
+
+  await page.locator('#profile').click()
+  await community.press('ArrowUp')
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  await expect(items.last()).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(items.first()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(community).toBeFocused()
+  await expect(page.locator('#profile')).toHaveAttribute('aria-current', 'page')
+  await community.click()
+  await items.filter({ hasText: 'Вики' }).click()
+  await expect(menu).toBeHidden()
+  expect(await page.evaluate(() => sessionStorage.openedWiki)).toBe('1')
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: { version: '0.8.93' } }))
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: { diagnosticSaved: true } }))
+  })
+  const toast = page.locator('output.uiToast')
+  await expect(toast).toHaveText('Сводка сохранена')
+  await expect(toast).toBeInViewport({ ratio: 1 })
+  await community.click()
+  await bell.click()
+  await expect(menu).toBeHidden()
+  await expect(notices).toBeInViewport({ ratio: 1 })
+  await notices.getByRole('button', { name: /Непрочитанные/ }).click()
+  await notices.getByRole('button', { name: /Установлена версия 0\.8\.93/ }).click()
+  await expect(notices).toBeHidden()
+  await expect(updated).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('tabpanel', { name: 'Лаунчер' })).toBeVisible()
+  await bell.click()
+  await expect(notices).toContainText('Вы всё прочитали')
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await expect(notices).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
+  await expect(bell).toBeFocused()
+  await expect(updated).toHaveAttribute('aria-current', 'page')
+
+  for (const width of [1600, 850]) {
+    await page.setViewportSize({ width, height: 720 })
+    for (const id of ['home', 'servers', 'news', 'updates', 'profile', 'settings']) {
+      const button = page.locator('#' + id)
+      await button.click()
+      await expect(button).toHaveAttribute('aria-current', 'page')
+      const overflow = await page.locator('header,main,#content,footer').evaluateAll(elements =>
+        elements.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.id || el.tagName))
+      expect(overflow, id + ' at ' + width).toEqual([])
+    }
+  }
+  expect(errors).toEqual([])
+})
+
+test('article retry rejects late replies, preserves cached text and stops playback', async ({ page }) => {
+  const errors = await openLauncher(page, 1320)
+  await page.locator('#news').click()
+  const send = async (detail: Record<string, unknown>) => {
+    await page.evaluate(data => window.dispatchEvent(new CustomEvent('test-reply', { detail: data })), detail)
+  }
+  await send({ project: [
+    { id: 'article1', title: 'Видеоновость', date: '2026-12-19' },
+    { id: 'article2', title: 'Вторая статья', date: '2026-12-18' },
+  ] })
+  const articleId = 'article1'
+  const token = () => page.evaluate(() => sessionStorage.getItem('article1'))
+  const story = page.locator('.newsStory')
+  await expect(story).toContainText('Загружаем публикацию')
+  const first = await token()
+  expect(first).toBeTruthy()
+  await send({ articleId, articleRequest: first, lines: [] })
+  await story.getByRole('button', { name: 'Повторить' }).click()
+  const second = await token()
+  expect(second).not.toBe(first)
+  await send({ articleId, articleRequest: first, lines: ['Устаревший текст'] })
+  await expect(story).toContainText('Загружаем публикацию')
+  await send({ articleId, articleRequest: second, lines: ['Сохранённый текст'], savedStory: true })
+  await story.getByRole('button', { name: 'Обновить' }).click()
+  await expect(story).toContainText('Сохранённый текст')
+  await send({ articleId, articleRequest: await token(), lines: ['Новая версия'], video: 'test_123456' })
+  await expect(story).toContainText('Новая версия')
+  await expect(story).not.toContainText('Сохранённый текст')
+  await story.locator('.newsMovie').click()
+  await expect(story.locator('iframe')).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/test_123456/)
+  await page.locator('.newsList [data-id="article2"]').click()
+  await expect(story.locator('iframe')).toHaveCount(0)
+  await expect(story).toContainText('Вторая статья')
   expect(errors).toEqual([])
 })

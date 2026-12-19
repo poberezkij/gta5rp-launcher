@@ -1,11 +1,11 @@
 import { appStorage as localStorage } from './core/storage.js'
 import { welcome } from './screens/legal.js'
 import { bindSettingsShortcut } from './screens/settingsView.js'
-import { readyIcons } from './shell/notifications.js'
+import { noticeCount } from './shell/notifications.js'
+import { runtime } from './core/runtime.js'
 import { connect, post } from './core/bridge.js'
-import { $, brand, dialog, button, node, popup, toast } from './core/dom.js'
-import { bindCommunity } from './shell/community.js'
-import { bindNavigation, pages, toggle } from './core/navigation.js'
+import { $, brand, dialog, popup, toast } from './core/dom.js'
+import { bindNavigation, toggle } from './core/navigation.js'
 import { connectSettings, onStorageFailure, savePreference, storedArray } from './core/storage.js'
 import { state } from './core/state.js'
 import { bindLaunch } from './shell/launch.js'
@@ -27,15 +27,9 @@ function recoveryNotice(repaired) {
     if (!$('intro').hidden || dialog.open || state.inTray) return setTimeout(notify, 500)
     if (!window.safeMode) return toast('Повреждённые настройки восстановлены · ' + repaired.length)
     if (!state.version) return setTimeout(notify, 500)
-    popup('Безопасный запуск', [
-      node(
-        'p',
-        'Временно включена стандартная тема без анимаций. Настройки и избранное сохранены.',
-      ),
-      node('p', 'Если проблема повторяется, проверьте резервную копию. При её отсутствии поищем выпуск в сети.'),
-      button('Продолжить', () => dialog.close(), 'installRelease'),
-      button('Восстановить предыдущую версию', findPrevious),
-    ])
+    popup('Безопасный запуск', [runtime.prompts.recovery({
+      close: () => dialog.close(), restore: findPrevious,
+    })])
   }
   setTimeout(notify, 500)
 }
@@ -54,34 +48,22 @@ export async function start() {
   await connectSettings(message => toast(message))
   await initializeSlots()
   state.favorites = new Set(storedArray('favorites'))
-  readyIcons()
-  document
-    .querySelectorAll('[data-go]')
-    .forEach(
-      (b) =>
-        (b.onclick = () =>
-          post(b.dataset.go === 'close' && localStorage.onClose === 'tray' ? 'tray' : b.dataset.go)),
-    )
-  bindCommunity()
+  runtime.bindShell({
+    post: command => post(command === 'close' && localStorage.onClose === 'tray' ? 'tray' : command),
+    navigate: id => { if (state.page !== id) navigate(id) },
+    select: () => toggle(!state.choosing),
+    refresh: () => post('refresh'),
+    noticeCount,
+    escape: () => toggle(false),
+    altF4: event => {
+      if (localStorage.onClose === 'tray') {
+        event.preventDefault()
+        post('tray')
+      }
+    },
+  })
   bindSettingsShortcut()
   bindLaunch()
-  for (const id of pages) $(id).onclick = () => {
-    if (state.page !== id) navigate(id)
-  }
-  $('select').onclick = () => toggle(!state.choosing)
-  $('refresh').onclick = () => {
-    post('refresh')
-    $('status').textContent = 'Обновляем…'
-  }
-  document.onkeydown = (e) => {
-    if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) toggle(false)
-  }
-  window.addEventListener('keydown', (e) => {
-    if (e.altKey && e.key === 'F4' && localStorage.onClose === 'tray') {
-      e.preventDefault()
-      post('tray')
-    }
-  })
   initDesktop()
   if (!preview) bindPortalRecovery()
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {

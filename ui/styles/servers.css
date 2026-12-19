@@ -104,6 +104,8 @@
 .serverTable .dragFavorite {position:absolute;left:5px;height:36px;top:50%;margin-top:-18px}
 .serverTable .serverEmpty {background:none;padding:26px}
 body dialog:has(.populationPanel) {width:min(810px,91vw);padding:24px}
+.populationPanel {--compare-second:#53d8da;--compare-third:#c198ff}
+body.light .populationPanel {--compare-second:#006d78;--compare-third:#8044c8}
 .populationPanel {min-width:0;color:var(--hint);font-size:12px;font-variant-numeric:tabular-nums}
 .populationControls,.populationCaption,.populationFoot {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .populationControls {flex-wrap:wrap;margin-bottom:16px}

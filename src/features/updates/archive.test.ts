@@ -1,0 +1,21 @@
+import { expect, it } from 'vitest'
+import { gameTitle, groupPatch, releaseChanges, splitNumbers } from './archive'
+
+it('separates the game summary from its topics and keeps numeric highlights intact', () => {
+  const update = groupPatch('article42', ['Описание', 'Бонусы', '• Скидка 50%', 'Транспорт', '- Цена $1 250'])
+  expect(update.intro).toBe('Описание')
+  expect(update.count).toBe(2)
+  expect(update.columns[0][0]?.icon).toBe('coins')
+  expect(update.columns[1][0]?.items).toEqual(['Цена $1 250'])
+  expect(splitNumbers('Цена $1 250 до 18:30')).toEqual(['Цена ', '$1 250', ' до ', '18:30', ''])
+})
+
+it('handles single-title Dev Blog updates, empty excerpts, and new versions', () => {
+  const lines = ['Новые задания', '- Один', '- Два']
+  const update = groupPatch('p-7', lines)
+  expect(gameTitle({ id: 'p-7', title: 'Выпуск', lines, date: '2026-01-01' })).toBe('Новые задания')
+  expect(update.blog).toBe(true)
+  expect(update.topics[0]?.items).toEqual(['Один', 'Два'])
+  expect(groupPatch('article42', []).rest).toContain('GTA5RP')
+  expect(releaseChanges('Версия. Примечания\n## Исправлено\n- Ошибка').count).toBe(1)
+})

@@ -1,7 +1,8 @@
 import { glyphs } from '../icons.js'
 import { brands } from '../brands.js'
 import { state } from '../core/state.js'
-import { $, brand, content, icon } from '../core/dom.js'
+import { runtime } from '../core/runtime.js'
+import { $, brand, content } from '../core/dom.js'
 import { navigate, pages, render } from '../core/navigation.js'
 import { pause, capture } from './common.js'
 
@@ -21,7 +22,7 @@ export async function checkAssets() {
 }
 
 export async function checkNavigation() {
-  const iconsToTest = [...Object.keys(glyphs), ...Object.keys(brands)].map(icon)
+  const iconsToTest = [...Object.keys(glyphs), ...Object.keys(brands)].map(runtime.icon)
   const tray = document.createElement('div')
   tray.style.cssText = 'visibility:hidden;position:fixed;inset:0;pointer-events:none'
   tray.append(...iconsToTest)

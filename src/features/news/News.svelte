@@ -1,0 +1,150 @@
+<script lang="ts">
+  import { flushSync, onMount, untrack } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
+  import { Icon, Input } from '../../components/ui'
+  import { newsMatches } from '../../../ui/domain/feed.js'
+  import { clean, stamp } from '../../../ui/core/format.js'
+  import { hasCover } from './media'
+  import type { Article, ReaderModel, Story } from './model'
+  import Artwork from './Artwork.svelte'
+  import Thumbnail from './Thumbnail.svelte'
+
+  let { model }: { model: ReaderModel } = $props()
+  let article = $state.raw(untrack(() => model.items.find(row => row.id === model.selected) ?? model.items[0]))
+  let story = $state.raw<Story>()
+  const read = new SvelteSet(untrack(() => model.read))
+  let query = $state('')
+  let playing = $state(false)
+  let list = $state<HTMLDivElement>()
+  let pane = $state<HTMLElement>()
+  const hits = $derived(model.items.map(item => newsMatches(item.title, query)))
+
+  function display(next: Story) {
+    story = next
+    if (article && (next.lines?.length || next.video) && !read.has(article.id)) {
+      read.add(article.id)
+      model.markRead(article.id)
+    }
+  }
+
+  onMount(() => {
+    if (!article) return
+    display(model.select(article.id))
+    list?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
+  })
+
+  export function refresh(id: string, value: Story) {
+    if (article?.id === id) display(value)
+  }
+  export function stop() { playing = false }
+
+  function select(item: Article) {
+    if (item.id === article?.id) return
+    flushSync(() => {
+      article = item
+      playing = false
+      display(model.select(item.id))
+    })
+    if (pane) pane.scrollTop = 0
+  }
+
+  function retry() {
+    if (article) display(model.retry(article.id))
+  }
+
+  function zoom() {
+    const image = pane?.querySelector<HTMLImageElement>('img.loaded')
+    if (article && image) model.zoom(image, clean(article.title))
+  }
+
+  function search(field: HTMLLabelElement) {
+    const input = field.querySelector('input')!
+    const filter = () => {
+      flushSync(() => { query = input.value })
+      if (list) list.scrollTop = 0
+    }
+    input.addEventListener('input', filter)
+    return () => input.removeEventListener('input', filter)
+  }
+</script>
+
+<div class="line">
+  <h2>{model.title}</h2>
+  <button onclick={() => model.open('news')}>Все новости<Icon name="arrow-up-right" /></button>
+</div>
+{#if article}
+  <div class="newsReader" data-feed={model.feed} data-issue={model.issue} data-selected={article.id}>
+    <div class="newsIndex">
+      <label class="newsSearch" {@attach search}>
+        <Icon name="search" />
+        <Input type="search" label="Поиск по заголовку" placeholder="Поиск по заголовку"
+          onkeydown={e => { if (e.key === 'Enter') list?.querySelector<HTMLButtonElement>('button:not([hidden])')?.click() }} />
+      </label>
+      <div class="newsList" bind:this={list}>
+        {#each model.items as item, i}
+          <button data-id={item.id} aria-pressed={article.id === item.id} hidden={!hits[i]}
+            onclick={() => select(item)}>
+            <Thumbnail article={item} />
+            <div><b>{clean(item.title)}</b><small>{stamp(item.date)}</small></div>
+            {#if read.has(item.id)}<span class="readMark" role="img" aria-label="Прочитано"><Icon name="check" /></span>{/if}
+          </button>
+        {/each}
+      </div>
+      <span class="emptyNews" hidden={hits.includes(true)} role="status">Ничего не найдено</span>
+    </div>
+    <article class="newsStory" bind:this={pane}>
+      {#key article.id}
+        <div class="newsColumn" data-id={article.id}>
+          <div class="line">
+            <h2>{stamp(article.date)}</h2>
+            <button class="zoomCover" aria-label="Открыть обложку во весь экран" onclick={zoom}>Увеличить</button>
+            <button onclick={() => article && model.open(article.id)}>На сайте<Icon name="arrow-up-right" /></button>
+          </div>
+          <h1>{clean(article.title)}</h1>
+          {#if story?.video}
+            {#if playing}
+              <iframe title={clean(article.title)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                sandbox="allow-scripts allow-same-origin allow-presentation"
+                referrerpolicy="strict-origin-when-cross-origin"
+                src={'https://www.youtube-nocookie.com/embed/' + story.video + (model.preview ? '?autoplay=0' : '?autoplay=1&playsinline=1')}></iframe>
+            {:else}
+              <button class="newsMovie" aria-label={'Смотреть видео на YouTube · ' + clean(article.title)}
+                onclick={() => { playing = true }}>
+                <div class="movieCover"><Artwork {article} video={story.video} movie /></div>
+                <span><Icon name="youtube" /><b>Смотреть видео</b></span>
+              </button>
+            {/if}
+          {:else if !story?.lines}
+            <div class="waiting"></div>
+          {:else if hasCover(article)}
+            <button class="articleCover" aria-label="Открыть изображение" onclick={zoom}>
+              <Artwork {article} />
+            </button>
+          {/if}
+          <div class="newsText">
+            {#if story?.cached}
+              <div class="storyStatus">
+                <Icon name="info" /><span>Сохранённая копия · сайт недоступен</span>
+                <button disabled={story.loading} onclick={retry}>
+                  <Icon name="refresh-cw" />{story.loading ? 'Обновляем…' : 'Обновить'}
+                </button>
+              </div>
+            {/if}
+            {#if !story?.lines}
+              <p role="status" class="waiting">Загружаем публикацию…</p>
+            {:else if story.lines.length === 0 && !story.video}
+              <p>Описание недоступно.</p>
+              <button onclick={retry}>Повторить</button>
+            {:else}
+              {#each story.lines as line}<p>{line}</p>{/each}
+            {/if}
+          </div>
+        </div>
+      {/key}
+    </article>
+  </div>
+{:else}
+  <p role="status" class={{waiting: !model.unavailable}}>
+    {model.unavailable ? 'Не удалось загрузить новости' : 'Загрузка…'}
+  </p>
+{/if}

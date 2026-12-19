@@ -106,7 +106,9 @@ export async function checkDiagnostics() {
   if (document.querySelectorAll('.serviceRow[data-ok=true]').length !== 2) throw Error('Service status')
   document.querySelector('dialog').close()
   showJournal()
+  const log = !!document.querySelector('.logText')
+  if (!log) throw Error('Journal was not rendered')
   await capture('journal')
   document.querySelector('dialog').close()
-  return { pc, icons }
+  return { pc, icons, log }
 }

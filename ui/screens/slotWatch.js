@@ -1,4 +1,5 @@
-import { button, dialog, icon, node, popup, toast } from '../core/dom.js'
+import { dialog, popup, toast } from '../core/dom.js'
+import { runtime } from '../core/runtime.js'
 import { num } from '../core/format.js'
 import { savePreference, storedArray } from '../core/storage.js'
 import { post } from '../core/bridge.js'
@@ -55,57 +56,28 @@ export function checkSlots(list) {
   return delivery
 }
 
-export const watching = id => targets.has(id)
+export const threshold = id => targets.get(id)
 
-export function watchButton(item, refresh, load) {
-  const active = targets.get(item.id)
-  const remaining = load?.remaining
-  const title = active ? 'Порог уведомления · ' + num(active) : 'Настроить уведомление о местах'
-  const label = remaining == null ? '—' : remaining ? num(remaining) : 'Мест нет'
-  const bell = button(label, () => {
-    const panel = node('div', '', 'slotEditor')
-    const info = node('p', 'Сообщить один раз, когда будет свободно не меньше указанного числа мест. Лаунчер можно свернуть в трей.')
-    const line = node('label', 'Свободных мест')
-    const field = node('input')
-    field.type = 'number'
-    field.min = '1'
-    field.max = String(item.max || 100000)
-    field.step = '1'
-    field.required = true
-    field.value = String(active || Math.min(Number(field.max), (remaining || 0) + 1))
-    line.append(field)
-    const actions = node('div', '', 'slotActions')
-    const message = node('small')
-    message.setAttribute('role', 'status')
-    function finish() {
+export function configureSlots(item, remaining) {
+  const editor = runtime.serversUi.slotEditor({
+    active: threshold(item.id),
+    max: item.max || 100000,
+    remaining,
+    save(count) {
+      if (count != null) {
+        const current = state.servers.find(s => s.id === item.id)
+        const limit = current?.max || item.max || 100000
+        if (!Number.isSafeInteger(count) || count < 1 || count > limit)
+          return 'Укажите целое число от 1 до ' + limit
+        if (!state.offline && current && reached(current, count))
+          return 'Уже свободно мест ' + num(current.max - current.players) + '. Укажите больше.'
+        targets.set(item.id, count)
+      } else targets.delete(item.id)
       syncWatch()
       dialog.close()
-      refresh()
-    }
-    const save = button('Уведомить', () => {
-      const current = state.servers.find(s => s.id === item.id)
-      if (!field.validity.valid || field.valueAsNumber > (current?.max || Number(field.max))) {
-        message.textContent = 'Укажите целое число от 1 до ' + (current?.max || field.max)
-        return
-      }
-      if (!state.offline && current && reached(current, field.valueAsNumber)) {
-        message.textContent = 'Уже свободно мест ' + num(current.max - current.players) + '. Укажите больше.'
-        return
-      }
-      targets.set(item.id, field.valueAsNumber)
-      finish()
-    }, 'slotSave')
-    if (active) actions.append(button('Снять уведомление', () => { targets.delete(item.id); finish() }))
-    actions.append(save)
-    field.onkeydown = e => { if (e.key === 'Enter') save.click() }
-    panel.append(info, line, message, actions)
-    popup(item.name + ' · Свободные места', [panel])
-    field.select()
-  }, 'watchServer')
-  bell.prepend(icon('bell'))
-  bell.classList.toggle('hasRoom', !!remaining)
-  bell.setAttribute('aria-pressed', String(!!active))
-  bell.setAttribute('aria-label', (remaining ? 'Свободно мест ' : '') + label + ' · ' + title)
-  bell.title = title
-  return bell
+      runtime.serversUi.threshold(item.id, count)
+    },
+  })
+  popup(item.name + ' · Свободные места', [editor])
+  editor.querySelector('input')?.select()
 }

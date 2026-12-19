@@ -1,0 +1,101 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { Icon } from '../../components/ui'
+  import { clean, stamp } from '../../../ui/core/format.js'
+  import Snow from '../../app/Snow.svelte'
+  import { loadCover } from '../news/media'
+  import Thumbnail from '../news/Thumbnail.svelte'
+  import Artwork from '../news/Artwork.svelte'
+  import type { HomeModel } from './index'
+  import { bindBanner, bindFreshStrip } from './gestures'
+
+  let { model }: { model: HomeModel } = $props()
+  const items = $derived(model.items.slice(0,4))
+  const pages = $derived(items.length === 2 ? [...items, ...items] : items)
+  let hero = $state<HTMLDivElement>()
+  let dots = $state<HTMLDivElement>()
+  let strip = $state<HTMLDivElement>()
+  let sliding: ReturnType<typeof bindBanner> | undefined
+  let selected = $state<number>()
+  const current = $derived(selected ?? model.initial)
+  let ready = $state.raw(new Map<string, string | undefined>())
+  export function covers(next: Map<string, string | undefined>) { ready = next }
+  export function slide(index: number, step?: number) { sliding?.goToSlide(index, step) }
+
+  function rotate(event: AnimationEvent) {
+    if (event.animationName !== 'bannerTime' || !hero?.isConnected || document.hidden ||
+        document.body.classList.contains('asleep') || hero.classList.contains('sliding') ||
+        event.target !== dots?.children[current]) return
+    slide((current + 1) % items.length, 1)
+  }
+
+  onMount(() => {
+    if (items.length < 2 || !hero || !dots || !strip) return
+    sliding = bindBanner(hero, items.length, model.initial, index => {
+      selected = index
+      model.changed(index)
+      if (dots?.contains(document.activeElement))
+        dots.querySelectorAll('button')[index]?.focus({ preventScroll:true })
+    })
+    bindFreshStrip(strip)
+    strip.scrollLeft = model.left
+    return () => sliding?.destroy()
+  })
+</script>
+
+{#if !items.length}
+  <div class={['headline', model.error ? 'offlineHero' : 'waiting']}>
+    <h2>{model.error || 'Загружаем новости…'}</h2><button onclick={model.retry}>Обновить</button>
+    <Snow />
+  </div>
+{:else}
+  <!-- Scrollable region handles left/right keys via bindBanner. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div bind:this={hero} class="headline" data-feed={model.feed} role="region"
+    aria-label="Новости проекта. Листайте стрелками влево и вправо" tabindex={items.length > 1 ? 0 : undefined}>
+    <Snow />
+    <div class="bannerTrack">
+      {#each pages as pick, position}
+        <div class="bannerPage">
+          <div class="bannerArt" data-article={pick.id}>
+            {#if position === model.initial && pick.image}
+              <!-- Reuse the fresh-strip thumbnail while the article or video poster is pending. -->
+              <img alt="" data-preview decoding="async" referrerpolicy="no-referrer"
+                {@attach image => loadCover(image, pick, true)} />
+            {/if}
+            {#if ready.has(pick.id)}<Artwork article={pick} video={ready.get(pick.id)} />{/if}
+          </div>
+          <b>{model.saved ? 'Сохранено · ' : 'Новости, '}{stamp(pick.date)}</b>
+          <h1>{clean(pick.title)}</h1>
+          <button class="read" onclick={() => model.open(pick)}>Читать новость</button>
+        </div>
+      {/each}
+    </div>
+    {#if items.length > 1}
+      {#each [-1,1] as step}
+        <button class="bannerEdge" data-side={step < 0 ? 'left' : 'right'}
+          aria-label={step < 0 ? 'Предыдущая новость' : 'Следующая новость'}
+          onclick={() => sliding?.advance(step)}>
+          <Icon name={step < 0 ? 'chevron-left' : 'chevron-right'} />
+        </button>
+      {/each}
+    {/if}
+    <div class={['dots',{timed: items.length > 1}]} bind:this={dots} onanimationend={rotate}>
+      {#each items as item, i}
+        <button aria-pressed={i === current} aria-label={clean(item.title)} class={{current:i === current}}
+          onclick={() => slide(i)}></button>
+      {/each}
+    </div>
+  </div>
+  {#if items.length > 1}
+    <div class="line"><h2>Свежее</h2><button onclick={model.all}>Все новости<Icon name="chevron-right" /></button></div>
+    <div class="fresh" role="region" aria-label="Свежие новости" bind:this={strip}>
+      {#each model.items as item}
+        <button onclick={() => model.open(item)}>
+          <Thumbnail article={item} />
+          <div>{clean(item.title)}<small>{stamp(item.date)}</small></div>
+        </button>
+      {/each}
+    </div>
+  {/if}
+{/if}

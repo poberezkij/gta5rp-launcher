@@ -50,7 +50,6 @@ export async function runSuite(readyMs) {
     cacheNews: state.cacheNews,
     cacheBlog: state.cacheBlog,
     slide: state.slide,
-    log: !!document.querySelector('.logText'),
     logo: brand.naturalWidth,
     servers: state.servers.length,
     news: state.projectNews.length,

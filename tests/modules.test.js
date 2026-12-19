@@ -33,6 +33,16 @@ test('UI modules are local, reachable and acyclic', () => {
     visited.add(file)
   }
   visit(resolve(ui, 'main.js'))
+  // Migrated screens also import shared JS data modules directly.
+  const source = resolve(ui, '../src')
+  for (const name of readdirSync(source, { recursive: true })) {
+    if (!/\.(ts|svelte)$/.test(name) || name.includes('.test.')) continue
+    const file = resolve(source, name)
+    for (const [, specifier] of read(file).matchAll(/\bfrom\s+['"](\.[^'"]+\.js)['"]/g)) {
+      const next = resolve(dirname(file), specifier)
+      if (!relative(ui, next).startsWith('..')) visit(next)
+    }
+  }
   for (const name of readdirSync(ui, { recursive: true })) {
     if (name.endsWith('.js')) assert.ok(visited.has(resolve(ui, name)), name)
   }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { drawBadge } from '../../../ui/core/badge.js'
+  import { drawBadge } from './badge'
   let { name, icon }: { name: string; icon?: string } = $props()
 </script>
 

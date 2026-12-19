@@ -52,6 +52,27 @@ const { choose } = await import('../ui/screens/servers.js')
 const { noticeCount } = await import('../ui/shell/notifications.js')
 const { bindLaunch, launchStatus, selectEdition } = await import('../ui/shell/launch.js')
 bindNavigation({ render() { launchStatus(); noticeCount() } })
+// Observe the same presentation model and dispatch the same actions as the Svelte bar.
+const { bindRuntime } = await import('../ui/core/runtime.js')
+let editionDialog, launchPrompt
+bindRuntime({
+  ipc: window.__TAURI__.core, notify() {}, notices() {},
+  launchUi: {
+    bind(handlers) { get('play').onclick = handlers.play },
+    update(view) {
+      const el = get('play')
+      el.disabled = view.disabled
+      el.textContent = view.action
+      el.dataset.phase = view.phase
+    },
+    missingEdition(model) { editionDialog = model; return element('div') },
+  },
+  updatesUi: { bar() {} },
+  bootProgress() {},
+  prompts: { failure() { return element('div') } },
+  homeUi: { covers() {} },
+  legalUi: { open(model) { launchPrompt = model } },
+})
 bindLaunch()
 const list = [
   {id: 'server1', name: 'Mirror', online: true, players: 1, max: 10},
@@ -60,7 +81,10 @@ const list = [
 const games = [{edition: 'Legacy'}, {edition: 'Enhanced'}]
 const requests = () => commands.filter(c => c.startsWith('server'))
 const play = () => get('play').onclick()
-const option = label => get('body').children.find(b => b.textContent === label).onclick()
+function option(label) {
+  const { cancel, locate, once, alternate } = editionDialog
+  return { 'Отмена': cancel, 'Указать папку': locate, ['Играть один раз в ' + alternate]: once }[label]()
+}
 function ready() {
   Object.assign(state, { servers: list, games, scanned:true, rage: true, rageRepair: false,
     pendingServer: '', launchChecking: false, offline: false })
@@ -110,17 +134,17 @@ test('an unsaved launch acknowledgement still needs a click and is asked again',
   full = true
   launchStatus()
   play()
-  const panel = document.body.lastChild
-  assert.ok(panel.open)
+  const panel = launchPrompt
+  assert.equal(panel.kind, 'direct')
   assert.deepEqual(requests(), [])
-  panel.lastChild.lastChild.onclick()
+  panel.proceed()
   assert.deepEqual(requests(), ['server1:Legacy'])
   assert.equal(disk.has('directNoticeV1'), false)
   Object.assign(state, {pendingServer:'', launchChecking:false})
   launchStatus()
   play()
-  assert.notEqual(document.body.lastChild, panel)
-  document.body.lastChild.lastChild.firstChild.onclick()
+  assert.notEqual(launchPrompt, panel)
+  assert.equal(launchPrompt.kind, 'direct')
   assert.equal(requests().length, 1)
 })
 
@@ -169,15 +193,13 @@ test('an invalid updater offers another folder or a separately confirmed install
   assert.equal(get('play').textContent, 'Восстановить')
   assert.equal(launchChecks(state, games[0])[1].ok, false)
   play()
-  let buttons = document.body.lastChild.lastChild.children
-  assert.equal(buttons[1].textContent, 'Выбрать другую папку')
-  buttons[1].onclick()
+  assert.equal(launchPrompt.install.repair, true)
+  launchPrompt.pick()
   assert.ok(commands.includes('pickRage'))
   assert.deepEqual(requests(), [])
   play()
-  buttons = document.body.lastChild.lastChild.children
-  assert.equal(buttons[2].textContent, 'Восстановить и играть')
-  buttons[2].onclick()
+  assert.equal(launchPrompt.install.repair, true)
+  launchPrompt.proceed()
   assert.deepEqual(requests(), ['server1:Legacy:setup'])
   assert.equal(remedy('Локальный updater.exe не прошёл проверку').at(-1), 'pickRage')
   assert.equal(remedy('Изменился установщик RAGE MP')[0], 'RAGE-03')
@@ -304,16 +326,17 @@ test('cancellation and repair clear progress, speed, ETA and the previous downlo
   ready()
   const timer = globalThis.setTimeout
   t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
-  const {startMaintenance} = await import('../ui/screens/releases.js')
+  const {startMaintenance, cancelDownload, canCancelDownload} = await import('../ui/screens/releases.js')
   receive({progress:42, downloadId:'a', bytes:42, total:100, speed:3, eta:19, source:'mirror'})
-  get('cancelDownload').onclick()
+  assert.equal(canCancelDownload(), true)
+  cancelDownload()
   assert.equal(state.cancelling, true)
   receive({downloadCancelled:true})
   assert.equal(state.updateProgress, null)
   assert.equal(state.downloadId, '')
   assert.equal(state.cancelling, false)
   assert.equal(state.updatePhase, '')
-  assert.equal(get('cancelDownload').hidden, true)
+  assert.equal(canCancelDownload(), false)
   startMaintenance('repair')
   assert.equal(state.updatePhase, 'repair')
   assert.equal(state.updateSpeed + state.downloadSize + state.updateBytes + state.updateEta, 0)

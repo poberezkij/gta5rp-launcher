@@ -26,7 +26,7 @@ export async function checkHome() {
   navigate('home')
   if (!content.querySelector('.bannerArt') || !content.querySelector('.fresh .newsThumb'))
     throw Error('Old preferences suppressed covers')
-  for (let n = 0; n < 30 && content.querySelector('.bannerArt:empty'); n++)
+  for (let n = 0; n < 30 && content.querySelector('.bannerArt:not(:has(img:not([data-preview])))'); n++)
     await pause(100)
   const strip = content.querySelector('.fresh')
   const stripOffset = strip && Math.min(37, strip.scrollWidth - strip.clientWidth)
@@ -63,7 +63,7 @@ export async function checkHome() {
   const dots = hero.querySelectorAll('.dots button')
   if (dots.length !== Math.min(stories.length, 4)) throw Error('Missing news slides')
   for (const [index, page] of [...hero.querySelectorAll('.bannerPage')].entries()) {
-    const image = page.querySelector('img')
+    const image = page.querySelector('img:not([data-preview])')
     if (!image) continue
     const art = image.parentElement
     const source = new URL(image.src).searchParams.get('src') || image.src

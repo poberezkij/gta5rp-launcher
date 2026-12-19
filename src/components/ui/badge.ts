@@ -1,4 +1,4 @@
-const serverMarks = {
+const serverMarks: Record<string, string> = {
   mirror:
     '<path d="M12 3Q16 -1 20 3L22 5Q28 6 26 12Q30 16 26 20Q28 26 22 27L20 29Q16 33 12 29L10 27Q4 26 6 20Q2 16 6 12Q4 6 10 5Z"/><ellipse cx="16" cy="16" rx="8" ry="12" fill="#ad6424"/><ellipse cx="16" cy="16" rx="7" ry="11" fill="#83d7fa"/><path d="M10 14L18 6Q21 7 22 10L10 22ZM13 24L22 15V18L15 26Z" fill="#dcf7ff"/>',
   chiliad:
@@ -15,7 +15,7 @@ const serverMarks = {
   murrieta:
     '<path d="M16 12C6 5 0 15 6 24Q10 31 16 29Q22 31 26 24C32 15 26 5 16 12ZM16 9Q18 1 28 2Q26 10 16 9ZM14 9Q5 9 4 2Q13 2 14 9Z"/>',
 }
-export function drawBadge(badge, item) {
+export function drawBadge(badge: HTMLElement, item: { name: string; icon?: string }) {
   badge.className = 'serverBadge'
   badge.textContent = item.name.slice(0, 1)
   badge.setAttribute('aria-hidden', 'true')
@@ -25,7 +25,7 @@ export function drawBadge(badge, item) {
       '<svg viewBox="0 0 32 32" fill="#ffb410" xmlns="http://www.w3.org/2000/svg">' + mark + '</svg>'
     return
   }
-  if (/^https:\/\/gta5rp\.com\/sidico\/\d+\.png(?:\?v=\d+)?$/.test(item.icon)) {
+  if (item.icon && /^https:\/\/gta5rp\.com\/sidico\/\d+\.png(?:\?v=\d+)?$/.test(item.icon)) {
     const img = document.createElement('img')
     img.alt = ''
     img.referrerPolicy = 'no-referrer'
@@ -33,10 +33,4 @@ export function drawBadge(badge, item) {
     img.src = item.icon
     return () => { img.onload = null }
   }
-}
-
-export function serverBadge(item) {
-  const badge = document.createElement('span')
-  drawBadge(badge, item)
-  return badge
 }

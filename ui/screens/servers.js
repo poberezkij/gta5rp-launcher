@@ -1,41 +1,18 @@
 import { runtime } from '../core/runtime.js'
-import { serverBadge } from '../core/badge.js'
 import { appStorage as localStorage } from '../core/storage.js'
 import { measure } from '../core/probes.js'
-import { checkSlots, watchButton, watching } from './slotWatch.js'
+import { checkSlots, configureSlots, threshold } from './slotWatch.js'
 import { pingSummary } from '../domain/serverInsights.js'
-import { lastSuccess, historyButton } from './serverHistory.js'
-import { grip } from './reorder.js'
+import { lastSuccess, showHistory } from './serverHistory.js'
 import { savePreference, storedArray } from '../core/storage.js'
 import { post } from '../core/bridge.js'
-import { sample, free, byFavorite, occupancy, recentChange } from '../domain/population.js'
+import { sample, reorder } from '../domain/population.js'
 import { state } from '../core/state.js'
-import { num } from '../core/format.js'
-import { $, button, content, icon, node, toast, segments } from '../core/dom.js'
+import { $, content, toast } from '../core/dom.js'
 import { refreshPing } from '../shell/launch.js'
 import { navigate, render, toggle } from '../core/navigation.js'
 import { current } from '../core/select.js'
 
-function counter(el, value, suffix = ' онлайн') {
-  const from = Number(el.dataset.count)
-  el.dataset.count = value
-  if (
-    !Number.isFinite(from) ||
-    from === value ||
-    document.body.classList.contains('still') ||
-    state.inTray || state.runningEdition ||
-    document.hidden
-  )
-    return
-  const begin = performance.now()
-  function frame(time) {
-    if (el.dataset.count !== String(value) || state.offline) return
-    const t = Math.min(1, Math.max(0, (time - begin) / 320))
-    el.textContent = num(Math.round(value + (from - value) * (1 - t) ** 3)) + suffix
-    if (t < 1) requestAnimationFrame(frame)
-  }
-  requestAnimationFrame(frame)
-}
 function choose(item) {
   if (state.pendingServer) return toast('Идёт запуск ' + state.pendingServer)
   state.retry = false
@@ -44,21 +21,20 @@ function choose(item) {
   if (state.page === 'home') render(true)
   else navigate('home')
 }
-function starFor(item) {
-  const active = state.favorites.has(item.id)
-  const star = button(
-    '',
-    () => {
-      if (!state.favorites.delete(item.id)) state.favorites.add(item.id)
-      savePreference('favorites', JSON.stringify([...state.favorites]))
-      render()
-    },
-    active ? 'star marked' : 'star',
-  )
-  star.append(icon('star'))
-  star.setAttribute('aria-pressed', String(active))
-  star.setAttribute('aria-label', active ? 'Убрать из избранного' : 'В избранное')
-  return star
+function favorite(id) {
+  if (!state.favorites.delete(id)) state.favorites.add(id)
+  savePreference('favorites', JSON.stringify([...state.favorites]))
+  render()
+}
+function move(id, target) {
+  const next = reorder(state.favorites, id, target)
+  if (next === state.favorites) return
+  savePreference('favorites', JSON.stringify([...next]))
+  state.favorites = next
+  render()
+  const row = [...content.querySelectorAll('.row[data-favorite]')].find(el => el.dataset.favorite === id)
+  row?.querySelector('.dragFavorite')?.focus({ preventScroll: true })
+  row?.scrollIntoView({ block: 'nearest' })
 }
 let order = 'favorites'
 let lastProbe = 0
@@ -67,16 +43,12 @@ function pingFor(item) {
   if (state.offline || !item?.online || !state.measuredAt[item.id] || Date.now() - state.measuredAt[item.id] >= 90000) return null
   return state.timings[item.id] ?? null
 }
-function setLatency(badge, item) {
-  const value = pingFor(item)
-  badge.title = pingSummary(item.id)
-  badge.textContent = value == null ? '—' : value + ' мс'
-  badge.style.color = value == null ? 'var(--hint)' : value < 70 ? 'var(--good)' : value < 140 ? 'var(--warn)' : 'var(--bad)'
+function latency(item) {
+  return { value: pingFor(item), summary: pingSummary(item.id) }
 }
 export function displayLatency(id) {
   const item = state.servers.find(s => s.id === id)
-  for (const badge of content.querySelectorAll('[data-latency]'))
-    if (badge.dataset.latency === id) setLatency(badge, item)
+  if (item && wantsPing()) runtime?.serversUi.latency(id, latency(item))
 }
 export function collect(list) {
   try {
@@ -92,175 +64,38 @@ export function probe() {
     if (state.page === 'servers' && order === 'ping') render()
   })
 }
-function occupancyCell(item, live, load) {
-  const cell = node('span', '', 'serverCount')
-  if (!live) {
-    cell.textContent = state.offline ? num(item.players) + ' / ' + num(item.max) + ' · копия' : 'Недоступен'
-    return cell
-  }
-  const count = node('span')
-  count.append(node('strong', num(item.players)))
-  if (load) {
-    count.append(node('span', ' / ' + num(item.max)))
-    const percent = node('span', item.players > item.max ? '>100%' : load.percent + '%')
-    const meter = node('span', '', 'capacityBar')
-    const fill = node('span')
-    fill.style.width = load.percent + '%'
-    fill.style.background = 'var(--' + load.level + ')'
-    meter.append(fill)
-    cell.append(count, percent, meter)
-  } else cell.append(count)
-  return cell
-}
-
-function trendCell(delta) {
-  let label = '—'
-  if (delta === 0) label = 'Без изменений'
-  if (delta) label = (delta > 0 ? '+' : '−') + num(Math.abs(delta))
-  const trend = node('span', label, 'trend')
-  trend.title = delta == null ? 'Нет данных для сравнения' : 'Изменение онлайна за 15 минут'
-  if (delta) trend.style.color = delta > 0 ? 'var(--good)' : 'var(--warn)'
-  return trend
-}
-
-function serverRow(item, selected, rows, draw, history) {
-  const live = !state.offline && item.online
-  const load = live ? occupancy(item) : null
-  const row = node('div', '', selected ? 'row selected' : 'row')
-  const pick = button('', () => choose(item), 'pickServer')
-  pick.setAttribute('aria-pressed', String(selected))
-  const name = node('span', '', 'serverName')
-  name.append(serverBadge(item), node('strong', item.name))
-  const watch = watching(item.id) || !!load
-  const places = node('span', watch ? '' : '—', 'serverPlaces')
-  pick.append(name, occupancyCell(item, live, load), places)
-  if (history.changes.size) pick.append(trendCell(history.changes.get(item.id)))
-  if (wantsPing()) {
-    const latency = node('span', '', 'latency')
-    latency.dataset.latency = item.id
-    setLatency(latency, item)
-    pick.append(latency)
-  }
-  row.append(pick)
-  if (order === 'favorites' && state.favorites.has(item.id) && state.favorites.size > 1)
-    row.append(grip(item, row, rows))
-  if (watch) row.append(watchButton(item, draw, load))
-  const actions = node('div', '', 'serverActions')
-  actions.append(historyButton(item), starFor(item))
-  row.append(actions)
-  return row
-}
-
-function serverHeader() {
-  const head = node('div', '', 'serverHead')
-  const refresh = button('', () => $('refresh').click())
-  refresh.append(icon('refresh-cw'))
-  refresh.setAttribute('aria-label', 'Обновить список серверов')
-  const back = button('Назад', () => toggle(false))
-  back.append(node('kbd', 'Esc'))
-  const status = node('span', lastSuccess())
-  head.append(node('h1', 'Выбор сервера'), status, refresh, back)
-  return head
-}
-
-function serverColumns(hasChanges) {
-  const head = node('div', '', 'serverColumns')
-  const labels = ['Сервер', 'Онлайн', 'Свободно']
-  if (hasChanges) labels.push('За 15 мин')
-  if (wantsPing()) labels.push('Пинг')
-  for (const label of labels) head.append(node('span', label))
-  head.append(node('span', 'График'))
-  return head
-}
-
 function showServers() {
-  const page = node('section', '', 'serverPage')
-  const table = node('div', '', 'serverTable')
-  table.classList.toggle('withPing', wantsPing())
-  const history = { samples: storedArray('population'), now: Date.now(), changes: new Map() }
-  for (const item of state.servers) {
-    if (state.offline || !item.online) continue
-    const delta = recentChange(history.samples, item.id, item.players, history.now)
-    if (delta != null) history.changes.set(item.id, delta)
-  }
-  const hasChanges = history.changes.size > 0
-  table.classList.toggle('withTrend', hasChanges)
-  const columns = serverColumns(hasChanges)
-  const search = node('label', '', 'serverSearch')
-  const tools = node('div', '', 'tools')
-  const rows = node('div')
-  search.append(icon('search'))
-  const input = runtime.controls.search(search, 'Поиск сервера', state.serverFilter)
-  input.oninput = () => {
-    state.serverFilter = input.value
-    draw()
-  }
-  const favorites = button(
-    'Избранное',
-    () => {
-      state.favoritesOnly = !state.favoritesOnly
-      favorites.classList.toggle('active', state.favoritesOnly)
-      favorites.setAttribute('aria-pressed', String(state.favoritesOnly))
-      draw()
-    },
-    state.favoritesOnly ? 'active' : '',
-  )
-  favorites.prepend(icon('star'))
-  favorites.id = 'favorites'
-  favorites.setAttribute('aria-pressed', String(state.favoritesOnly))
-  const slots = button('Есть места', () => {
-    state.slotsOnly = !state.slotsOnly
-    slots.setAttribute('aria-pressed', String(state.slotsOnly))
-    draw()
-  }, 'availableSlots')
-  slots.prepend(icon('circle-check'))
-  slots.setAttribute('aria-pressed', String(state.slotsOnly))
-  const sort = segments({ favorites: 'По умолчанию', online: 'По онлайну', ping: 'По пингу' }, order, (key) => {
-    if (key === order) return
-    order = key
-    render()
-  })
-  sort.firstChild.title = 'Избранные сверху'
   probe()
-  sort.setAttribute('aria-label', 'Сортировка серверов')
-  tools.append(search, sort, slots, favorites)
-  table.append(columns, rows)
-  page.append(serverHeader(), tools, table)
-  content.append(page)
-  function draw() {
-    rows.replaceChildren()
-    const selected = current()?.id
-    const favoriteOrder = byFavorite(state.favorites)
-    for (const item of [...state.servers].sort((a, b) =>
-      order === 'online'
-        ? b.players - a.players
-        : order === 'ping'
-          ? (pingFor(a) ?? Infinity) - (pingFor(b) ?? Infinity)
-          : favoriteOrder(a, b),
-    )) {
-      if (
-        (state.slotsOnly && (state.offline || !free(item))) ||
-        (state.favoritesOnly && !state.favorites.has(item.id)) ||
-        !item.name.toLowerCase().includes(state.serverFilter.trim().toLowerCase())
-      )
-        continue
-      rows.append(serverRow(item, item.id === selected, rows, draw, history))
-    }
-    columns.hidden = !rows.childElementCount
-    if (!rows.childElementCount) {
-      const unavailable = !state.servers.length || (state.offline && state.slotsOnly)
-      const empty = node('div', '', 'serverEmpty')
-      empty.append(node('span', unavailable ? 'Нет свежих данных о серверах' : 'Нет подходящих серверов'))
-      empty.append(unavailable ? button('Повторить', () => post('refresh')) : button('Сбросить фильтры', () => {
-        state.serverFilter = ''
-        state.slotsOnly = state.favoritesOnly = false
-        render()
-        content.querySelector('.tools input').focus()
-      }))
-      rows.append(empty)
-    }
-  }
-  draw()
+  runtime.serversUi.show(content, {
+    servers: state.servers,
+    selected: current()?.id,
+    favorites: state.favorites,
+    order,
+    ping: wantsPing(),
+    checked: lastSuccess(),
+    offline: state.offline,
+    history: storedArray('population'),
+    query: state.serverFilter,
+    slotsOnly: state.slotsOnly,
+    favoritesOnly: state.favoritesOnly,
+    latency, threshold,
+  }, {
+    choose, favorite, move, showHistory, configureSlots,
+    refresh: () => $('refresh').click(),
+    retry: () => post('refresh'),
+    back: () => toggle(false),
+    sort: key => {
+      if (key === order) return
+      order = key
+      render()
+      content.querySelector('.tools .segments .chosen')?.focus({ preventScroll: true })
+    },
+    filter(query, slots, favorites) {
+      state.serverFilter = query
+      state.slotsOnly = slots
+      state.favoritesOnly = favorites
+    },
+  })
 }
 
-export { choose, counter, serverBadge, showServers }
+export { choose, showServers }

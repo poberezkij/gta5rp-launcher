@@ -13,11 +13,12 @@ body :is(.pref>button,.tools>button,.uiButton[data-variant=secondary],.uiSelect,
 body .segments{gap:2px;padding:3px;background:var(--tile);border:1px solid var(--line);border-radius:var(--radius)}
 body .segments button{border-radius:max(0px,calc(var(--control-radius) - 2px));padding:0 10px;justify-content:center;height:29px;font-variant-numeric:tabular-nums;white-space:nowrap}
 body .segments button:not(.chosen):enabled:hover{background:var(--hover-fill);color:var(--text)}
-body #body>button{padding:10px 13px;border:1px solid var(--line);background:var(--tile);color:var(--text);border-radius:var(--control-radius)}
-body #body>button:enabled:hover{background:var(--hover-fill)}
-body #body>button.installRelease{background:var(--accent);color:var(--ink)}
+body :is(#body,#body>.dialogActions)>button{padding:10px 13px;border:1px solid var(--line);background:var(--tile);color:var(--text);border-radius:var(--control-radius)}
+body :is(#body,#body>.dialogActions)>button:enabled:hover{background:var(--hover-fill)}
+body :is(#body,#body>.dialogActions)>button.installRelease{background:var(--accent);color:var(--ink)}
 body dialog:not(.legal){border-color:var(--line);border-radius:var(--radius)}
-#body>p{margin:5px 0 12px;line-height:1.55;overflow-wrap:anywhere}
+#body>.dialogActions{display:contents}
+:is(#body,#body>.dialogActions)>p{margin:5px 0 12px;line-height:1.55;overflow-wrap:anywhere}
 body #body{gap:8px}
 body #dismiss{width:32px;height:32px;justify-content:center;border-radius:var(--control-radius)}
 body #dismiss:hover{background:var(--tile)}

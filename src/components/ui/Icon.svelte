@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { drawGlyph } from '../../../ui/core/glyph.js'
+  import { drawGlyph } from './glyph'
   let { name }: { name: string } = $props()
 </script>
 

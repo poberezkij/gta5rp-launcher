@@ -4,11 +4,12 @@ import { measure } from '../core/probes.js'
 import { confirmDirect } from '../screens/legal.js'
 import { checkPaths } from '../screens/maintenance.js'
 import { launchView } from '../domain/launch.js'
-import { showLaunchProgress } from './launchProgress.js'
+import { runtime } from '../core/runtime.js'
+import { launchSteps } from '../domain/launchSteps.js'
 import { current, preferredEdition, selectedGame, rememberEdition } from '../core/select.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
-import { $, icon, node, segments, toast, popup, button, dialog } from '../core/dom.js'
+import { toast, popup, dialog } from '../core/dom.js'
 import { render, settings, navigate } from '../core/navigation.js'
 
 function refreshPing() {
@@ -30,6 +31,7 @@ function selectEdition(value) {
   render()
   if (state.runningEdition) toast(value + ' выбрана для следующего запуска')
 }
+let phase = 'scanning'
 function launchStatus() {
   const ready = current()?.online && !state.offline,
     choice = selectedGame()
@@ -37,69 +39,30 @@ function launchStatus() {
   const view = !state.scanned && !state.runningEdition && !state.gameStarting
     ? { phase: 'scanning', action: 'Проверка…', label: 'Проверяем установку', hint: 'Ищем GTA V и RAGE MP', disabled: true }
     : launchView(state, choice, ready, missing, preferredEdition())
-  const dock = $('editions'),
-    play = $('play')
-  const waiting = view.phase === 'pending' && !!state.waitId
-  showLaunchProgress(state)
-  $('waitActions').hidden = !waiting
-  $('focusRage').hidden = !state.rageRunning
-  const setup = view.phase === 'setup' && state.scanned
-  dock.hidden = (!choice && !setup) || !!state.pendingServer || state.gameStarting
-  const key = dock.hidden ? '' : setup ? 'setup' : [choice.edition, state.games.length].join(':')
-  if (dock.dataset.key !== key) {
-    dock.replaceChildren()
-    dock.dataset.key = key
+  const reconnect = !state.runningEdition && state.rage && view.phase === 'ready' && state.reconnect === current()?.name
+  const status = {
+    ...view,
+    label: reconnect ? 'Игра завершена' : view.label,
+    action: reconnect ? 'Снова играть' : view.action,
+    disabled: !!view.disabled || blocksLaunch(state),
   }
-  if (!dock.hidden && !dock.childElementCount) {
-    if (setup) {
-      const help = button('Найти игру', checkPaths, 'setupScan')
-      help.title = 'Повторить поиск GTA V и проверить RAGE MP и магазин'
-      dock.append(help)
-    } else if (state.games.length > 1) {
-      const picker = segments({ Legacy: 'Legacy', Enhanced: 'Enhanced' }, choice.edition, selectEdition)
-      picker.setAttribute('role', 'group')
-      picker.setAttribute('aria-label', 'Версия GTA V для следующего запуска')
-      for (const b of picker.children) {
-        b.disabled = !!state.pendingServer
-        b.setAttribute('aria-pressed', String(b.classList.contains('chosen')))
-      }
-      dock.append(picker)
-    } else dock.append(node('b', choice.edition))
-  }
-  play.disabled = !!view.disabled || blocksLaunch(state)
-  play.classList.toggle('running', view.phase === 'running')
-  play.dataset.phase = view.phase
-  play.dataset.step = state.launchChecking ? 'check' : state.rageRunning ? 'game' : 'client'
-  if (view.phase === 'pending' && play.dataset.stage === view.label + view.hint && play.lastChild?.nodeType === Node.TEXT_NODE) {
-    play.lastChild.data = view.action
-    return
-  }
-  play.dataset.stage = view.label + view.hint
-  play.textContent = view.action
-  const glyph = {
-    scanning: 'refresh-cw',
-    ready: 'play',
-    setup: 'folder',
-    edition: 'gamepad-2',
-    refresh: 'refresh-cw',
-    pending: 'refresh-cw',
-  }[view.phase]
-  if (glyph) play.prepend(icon(glyph))
-  $('mode').replaceChildren(node('b', view.label), node('small', view.hint))
-  if (view.phase === 'ready' && pingText()) {
-    const ms = state.timings[current()?.id]
-    const ping = node('span', pingText())
-    if (ms != null)
-      ping.style.color =
-        ms < 70 ? 'var(--good, #42bc8d)' : ms < 140 ? 'var(--warn, #eda945)' : 'var(--bad, #ed6767)'
-    ping.title = 'ICMP · время ответа узла сервера'
-    $('mode').lastChild.append(ping)
-  }
-  if (!state.runningEdition && state.rage && view.phase === 'ready' && state.reconnect === current()?.name) {
-    $('mode').firstChild.textContent = 'Игра завершена'
-    play.lastChild.textContent = 'Снова играть'
-  }
-  $('mode').title = view.label + ' · ' + view.hint
+  const server = state.pendingServer && !state.runningEdition ? state.pendingServer : ''
+  phase = view.phase
+  runtime.launchUi.update({
+    ...status,
+    edition: choice?.edition,
+    multiple: state.games.length > 1,
+    setup: view.phase === 'setup' && state.scanned,
+    choosing: !state.pendingServer && !state.gameStarting,
+    step: state.launchChecking ? 'check' : state.rageRunning ? 'game' : 'client',
+    waiting: view.phase === 'pending' && !!state.waitId,
+    reveal: !!state.waitId && !state.launchProgress?.released,
+    rageRunning: state.rageRunning,
+    ping: view.phase === 'ready' ? pingText() : '',
+    latency: state.timings[current()?.id],
+    server,
+    steps: server ? launchSteps(state) : [],
+  })
 }
 
 export { launchStatus, refreshPing, selectEdition }
@@ -128,38 +91,27 @@ function startLaunch(target, edition, onceFor = null) {
 function missingEdition(target) {
   const preferred = preferredEdition()
   const alternate = state.games[0].edition
-  popup('GTA V ' + preferred + ' не найдена', [
-    node('p', 'Проверьте подключение диска или укажите папку игры. Для сервера ' +
-      target.name + ' останется выбрана ' + preferred + '.'),
-    button('Указать папку', () => {
+  popup('GTA V ' + preferred + ' не найдена', [runtime.launchUi.missingEdition({
+    preferred, alternate, server: target.name,
+    locate() {
       dialog.close()
       post('pickGame:' + preferred)
-    }),
-    button('Играть один раз в ' + alternate, () => {
+    },
+    once() {
       dialog.close()
       startLaunch(target, alternate, preferred)
-    }, 'installRelease'),
-    button('Отмена', () => dialog.close()),
-  ])
+    },
+    cancel: () => dialog.close(),
+  })])
 }
 
 export function bindLaunch() {
-  $('mode').onclick = settings
-  const reveal = () => state.waitId && post('revealLaunch:' + state.waitId)
-  $('revealLaunch').onclick = reveal
-  $('focusRage').onclick = async () => { await reveal(); post('focusRage') }
-  $('stopWait').onclick = async () => {
-    if (!state.waitId) return
-    $('stopWait').disabled = true
-    try { await post('stopWait:' + state.waitId) }
-    finally { $('stopWait').disabled = false }
-  }
-  $('play').onclick = () => {
+  const play = () => {
     if (!state.scanned || blocksLaunch(state)) return
     if (state.runningEdition || state.gameStarting || state.pendingServer || state.launchChecking || (state.rageInstalling && !state.rageRunning)) return
-    if ($('play').dataset.phase === 'waiting') return post('focusRage')
-    if ($('play').dataset.phase === 'choose') return navigate('servers')
-    if ($('play').dataset.phase === 'refresh') {
+    if (phase === 'waiting') return post('focusRage')
+    if (phase === 'choose') return navigate('servers')
+    if (phase === 'refresh') {
       post('refresh')
       return toast('Обновляем список серверов…')
     }
@@ -169,4 +121,10 @@ export function bindLaunch() {
     if (!choice) return missingEdition(current())
     startLaunch(current(), choice.edition)
   }
+  const reveal = () => state.waitId && post('revealLaunch:' + state.waitId)
+  runtime.launchUi.bind({
+    play, settings, selectEdition, checkPaths, reveal,
+    focusRage: async () => { await reveal(); await post('focusRage') },
+    stopWait: async () => { if (state.waitId) await post('stopWait:' + state.waitId) },
+  })
 }

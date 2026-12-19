@@ -6,7 +6,8 @@ import { post } from '../core/bridge.js'
 import { state } from '../core/state.js'
 import { preference, savePreference } from '../core/storage.js'
 import { render } from '../core/navigation.js'
-import { $, button, dialog, icon, node, popup, toast } from '../core/dom.js'
+import { runtime } from '../core/runtime.js'
+import { $, dialog, popup, toast } from '../core/dom.js'
 
 function syncReleaseMonitor() {
   const enabled = localStorage.check !== 'false'
@@ -58,121 +59,64 @@ export function checkDeferred() {
   } else if (deferredReady(state)) beginUpdate(state.afterGame, true)
 }
 
-function updateBar() {
-  const cancel = $('cancelDownload')
-  cancel.hidden = !state.downloadId || state.updateProgress === null || state.updateProgress >= 100
-  cancel.disabled = state.cancelling
-  cancel.onclick = () => {
-    if (!state.downloadId || state.cancelling) return
-    state.cancelling = true
-    post('cancelDownload:' + state.downloadId)
-    updateBar()
-  }
-  const btn = $('updateNow')
-  btn.classList.toggle('downloading', state.updateProgress !== null)
-  btn.style.setProperty('--progress', (state.updateProgress || 0) + '%')
-  btn.setAttribute('aria-live', 'polite')
-  btn.hidden = !state.availableVersion && state.updateProgress === null
-  btn.disabled = state.updateProgress !== null
-  btn.classList.toggle('available', !!state.availableVersion)
-  btn.textContent = state.availableVersion ? 'Обновить до ' + state.availableVersion : ''
-  btn.removeAttribute('title')
-  btn.removeAttribute('aria-label')
-  if (state.updateProgress !== null) {
-    const { text, detail } = transferLabel(state)
-    btn.textContent = text
-    if (detail) {
-      btn.append(node('span', detail, 'transferDetail'))
-      btn.title = [state.downloadSource, detail].filter(Boolean).join(' · ')
-      btn.setAttribute('aria-label', text + ' · ' + detail)
-    }
-  }
-  if (state.afterGame) {
-    btn.textContent = 'После игры · ' + state.afterGame
-    btn.title = 'Изменить время установки'
-  }
-  if (btn.hidden) return
-  btn.prepend(icon('download'))
-  const offered = state.availableVersion
-  btn.onclick = () => showRelease(offered)
+export function canCancelDownload() {
+  return !!state.downloadId && state.updateProgress !== null && state.updateProgress < 100
 }
+
+export function cancelDownload() {
+  if (!canCancelDownload() || state.cancelling) return
+  state.cancelling = true
+  post('cancelDownload:' + state.downloadId)
+  updateBar()
+}
+
+function updateBar() {
+  const offered = state.availableVersion
+  const transfer = state.updateProgress === null ? null : transferLabel(state)
+  runtime?.updatesUi.bar({
+    available: offered,
+    afterGame: state.afterGame,
+    progress: state.updateProgress,
+    progressText: transfer?.text,
+    detail: transfer?.detail,
+    source: state.downloadSource,
+    cancelling: state.cancelling,
+    canCancel: canCancelDownload(),
+    cancel: cancelDownload,
+    open: () => showRelease(offered),
+  })
+}
+
 export function showRelease(offered) {
-  const release = state.releases?.find((r) => r.tag === 'v' + offered)
-  const panel = node('div', '', 'releasePrompt')
-  const version = node('div', '', 'versionPath')
-  version.append(node('span', state.version), icon('arrow-right'), node('strong', offered))
-  const verified = node('span', 'Подпись проверена', 'verifiedRelease')
-  verified.prepend(icon('shield-check'))
-  version.append(verified)
-  panel.append(version)
-  const { groups, intro } = changes(release?.body || '')
-  const highlights = Object.values(groups)
-    .map((group) => group[0])
-    .filter(Boolean)
-    .slice(0, 3)
-  if (highlights.length) {
-    const list = node('ul')
-    for (const text of highlights) list.append(node('li', text))
-    panel.append(list)
-  } else if (intro) panel.append(node('p', intro))
-  if (Object.values(groups).flat().length > highlights.length) {
-    const details = node('details', '', 'allChanges')
-    details.append(node('summary', 'Все изменения'))
-    for (const [heading, lines] of Object.entries(groups)) {
-      if (!lines.length) continue
-      const list = node('ul')
-      for (const line of lines) list.append(node('li', line))
-      details.append(node('b', heading), list)
-    }
-    details.ontoggle = () => { panel.querySelector(':scope > ul').hidden = details.open }
-    panel.append(details)
-  }
-  const launching = launchInProgress(state)
-  const note = state.afterGame === offered
-    ? 'Установим после выхода из GTA V и RAGE MP. Оставьте лаунчер открытым.'
-    : launching
-    ? 'Можно скачать обновление сейчас. Установим после выхода из игры, чтобы не прервать запуск.'
-    : state.runningEdition
-    ? 'Лаунчер перезапустится. Игра останется открытой.'
-    : 'После установки лаунчер перезапустится.'
-  const footer = node('div', '', 'releaseActions')
-  const install = button(
-    launching ? 'Скачать' : state.afterGame === offered ? 'Обновить сейчас' : 'Обновить',
-    () => {
-      dialog.close()
-      beginUpdate(offered)
-    },
-    'installRelease',
-  )
-  install.prepend(icon('download'))
-  if (state.updateSize > 0)
-    install.append(
-      node(
-        'span',
-        (state.updateSize / 1048576).toLocaleString('ru', { maximumFractionDigits: 1 }) + ' МБ',
-      ),
-    )
-  if (state.afterGame === offered) {
-    footer.append(button('Отменить отложенное', () => {
+  const release = state.releases?.find(row => row.tag === 'v' + offered)
+  const panel = runtime.updatesUi.prompt({
+    ...changes(release?.body || ''),
+    installed: state.version,
+    offered,
+    size: state.updateSize,
+    isDeferred: state.afterGame === offered,
+    held: state.heldVersion === offered,
+    canDefer: canDefer(state, offered),
+    launching: launchInProgress(state),
+    running: !!state.runningEdition,
+    close: () => dialog.close(),
+    cancel: () => {
       cancelDeferred()
       dialog.close()
       toast('Отложенная установка отменена')
-    }))
-  } else {
-    footer.append(button('Позже', () => dialog.close()))
-    if (canDefer(state, offered)) {
-      const after = button('После игры', () => {
-        dialog.close()
-        if (!canDefer(state, offered)) return toast('Статус изменился. Откройте обновление ещё раз.')
-        state.afterGame = offered
-        updateBar()
-        toast('Установим после выхода из GTA V и RAGE MP. Оставьте лаунчер открытым.')
-      }, 'afterGame')
-      footer.append(after)
-    }
-  }
-  if (!(launching && state.heldVersion === offered)) footer.append(install)
-  panel.append(node('small', note), footer)
+    },
+    defer: () => {
+      dialog.close()
+      if (!canDefer(state, offered)) return toast('Статус изменился. Откройте обновление ещё раз.')
+      state.afterGame = offered
+      updateBar()
+      toast('Установим после выхода из GTA V и RAGE MP. Оставьте лаунчер открытым.')
+    },
+    install: () => {
+      dialog.close()
+      beginUpdate(offered)
+    },
+  })
   popup('Обновление лаунчера', [panel])
   $('title').tabIndex = -1
   $('title').focus({ preventScroll: true })
@@ -202,13 +146,9 @@ export function whatsNew(notes) {
       setTimeout(show, 600)
       return
     }
-    const { intro, groups } = changes(notes)
-    const panel = node('div', '', 'releasePrompt')
-    const list = node('ul')
-    for (const line of Object.values(groups).flat()) list.append(node('li', line))
-    const actions = node('div', '', 'releaseActions')
-    actions.append(button('Понятно', () => dialog.close(), 'installRelease'))
-    panel.append(node('p', intro), list, actions)
+    const panel = runtime.updatesUi.prompt({
+      ...changes(notes), installed: state.version, close: () => dialog.close(),
+    })
     popup('Что нового в ' + state.version, [panel])
     savePreference('seenNotes', state.version)
   }

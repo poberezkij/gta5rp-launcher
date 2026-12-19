@@ -1,7 +1,9 @@
 import { prepareStorage } from './core/storage.js'
+import { bindDom } from './core/dom.js'
 import { bindRuntime, invoke } from './core/runtime.js'
 
 export function boot(services) {
+  bindDom()
   prepareStorage(window)
   bindRuntime(services)
   if (window.orbitPreview) {

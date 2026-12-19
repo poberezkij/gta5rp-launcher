@@ -1,6 +1,10 @@
+/** @param {string} body
+ * @returns {{ intro: string, groups: Record<string, string[]> }}
+ */
 export function changes(body) {
-  const groups = {},
-    intro = []
+  /** @type {Record<string, string[]>} */
+  const groups = {}
+  const intro = []
   let key = ''
   for (const line of body.split('\n')) {
     const heading = line.match(/^## (Добавлено|Изменено|Исправлено)/)
