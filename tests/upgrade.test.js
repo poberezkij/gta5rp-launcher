@@ -91,6 +91,10 @@ test('News and Hub outages do not block an available game client', () => {
 
 test('Windows icon resources include square RGBA images for the tray and desktop', () => {
   const icon = readFileSync(new URL('../launcher.ico',import.meta.url))
+  const source = readFileSync(new URL('../src-tauri/icons/star.png',import.meta.url))
+  assert.equal(source.readUInt32BE(16),1024)
+  assert.equal(source.readUInt32BE(20),1024)
+  assert.equal(source[25],6)
   const sizes = []
   for (let i=0; i<icon.readUInt16LE(4); i++) {
     const pos = 6 + 16*i
@@ -103,5 +107,5 @@ test('Windows icon resources include square RGBA images for the tray and desktop
     assert.equal(icon[offset+25],6)
     sizes.push(width)
   }
-  for (const size of [16,24,32,48,64,128,256]) assert.ok(sizes.includes(size))
+  for (const size of [16,20,24,32,40,48,64,128,256]) assert.ok(sizes.includes(size))
 })
