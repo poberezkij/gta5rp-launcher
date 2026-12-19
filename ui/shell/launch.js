@@ -95,7 +95,7 @@ function launchStatus() {
 function confirmExit() {
   const pid = state.gamePid
   popup('Закрыть GTA V ' + state.runningEdition + '?', [
-    node('p', 'Сохраните прогресс перед выходом. Если игра запросит подтверждение, ответьте в её окне.'),
+    node('p', 'Сохраните прогресс. Лаунчер переключится на GTA V и запросит выход. Если игра не отреагирует, нажмите Alt + F4 в её окне.'),
     button('Отмена', () => dialog.close()),
     button(
       'Закрыть игру',
@@ -103,6 +103,7 @@ function confirmExit() {
         dialog.close()
         if (state.gamePid === pid && pid) {
           state.requestedExit = true
+          launchStatus()
           post('closeGame:' + pid)
         }
       },

@@ -88,11 +88,17 @@ function render(chromeOnly = false) {
   time.title = lastSuccess()
   const total = hasData ? state.servers.reduce((sum, item) => sum + item.players, 0) : 0
   const oldCount = $('status').textContent
-  $('status').textContent = state.offline
-    ? portalMessage(state.serverIssue)
-    : hasData
-      ? num(total) + ' онлайн'
-      : 'Получаем данные…'
+  if (state.offline) {
+    const issue = portalMessage(state.serverIssue)
+    const saved = state.servers.length > 0
+    $('status').title = saved ? issue + ' · ' + lastSuccess() : issue
+    $('status').textContent = state.serverIssue === 'network'
+      ? (saved ? 'Сохранённый список' : 'Список недоступен')
+      : issue
+  } else {
+    $('status').title = ''
+    $('status').textContent = hasData ? num(total) + ' онлайн' : 'Получаем данные…'
+  }
   if (oldCount !== $('status').textContent && !document.body.classList.contains('still'))
     $('status').animate([{ opacity: 0.3 }, { opacity: 1 }], 220)
   for (const id of pages) {

@@ -109,12 +109,18 @@ pub fn request(id: &str) -> Result<bool> {
     ensure!(!preview(), "Предпросмотр");
     let pid = id.parse::<u32>()?;
     let (_process, hwnd) = verified_window(pid)?;
-    if unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) } != 0 {
+    // Let the game display its own exit prompt in the foreground. RAGE can
+    // ignore a bare WM_CLOSE when the game is in the background.
+    focus(hwnd);
+    ensure!(
+        owner(hwnd) == pid,
+        "Окно игры изменилось. Повторите попытку."
+    );
+    if unsafe { PostMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE as usize, 0) } != 0 {
         return Ok(true);
     }
     if unsafe { GetLastError() } == ERROR_ACCESS_DENIED && owner(hwnd) == pid {
         // Windows can block messages to an elevated game. Offer the game menu.
-        focus(hwnd);
         return Ok(false);
     }
     anyhow::bail!("Окно GTA V недоступно. Выйдите через меню игры.")

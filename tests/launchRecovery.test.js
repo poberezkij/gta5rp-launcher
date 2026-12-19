@@ -294,6 +294,23 @@ test('a combined startup snapshot and repeated game polls never hide the launche
   assert.equal(state.requestedExit, false)
 })
 
+test('a close request leaves GTA active until exit and never follows a new process', () => {
+  ready()
+  Object.assign(state, {runningEdition:'Legacy', gamePid:70, requestedExit:false})
+  launchStatus()
+  play()
+  option('Закрыть игру')
+  assert.deepEqual(commands, ['closeGame:70'])
+  receive({game:'Legacy', pid:70})
+  assert.match(get('mode').lastChild.textContent, /Alt \+ F4/)
+  assert.equal(get('play').dataset.phase, 'running')
+  receive({game:'Legacy', pid:71})
+  assert.equal(state.requestedExit, false)
+  assert.doesNotMatch(get('mode').lastChild.textContent, /Alt \+ F4/)
+  assert.deepEqual(commands, ['closeGame:70'])
+  receive({game:''})
+})
+
 test('a blocked close keeps the game active and offers manual exit', t => {
   ready()
   const timer = globalThis.setTimeout
@@ -350,8 +367,9 @@ test('cancellation and repair clear progress, speed, ETA and the previous downlo
   assert.deepEqual(commands, ['cancelDownload:a','repair'])
 })
 
-test('an unavailable news or blog response keeps the last usable content', () => {
+test('an unavailable news or blog response keeps content and retries only the missing feed', t => {
   ready()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   state.page = 'servers'
   const posts = [{id:'article72', title:'Example'}]
   const patches = [{id:'change72', lines:['Fix']}]
@@ -364,6 +382,35 @@ test('an unavailable news or blog response keeps the last usable content', () =>
   assert.deepEqual(state.excerpts.change72, ['Fix'])
   assert.equal(state.newsIssue, 'network')
   assert.equal(state.blogIssue, 'network')
+  receive({project:posts})
+  t.mock.timers.tick(3000)
+  assert.deepEqual(commands, ['devRefresh'])
+  receive({patches})
+  assert.equal(state.blogIssue, '')
+  assert.equal(state.newsIssue, '')
+})
+
+test('a completed download waits through Mirror startup, game and exit before replacing the launcher', t => {
+  ready()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const version = '0.8.76'
+  Object.assign(state, {page:'home', availableVersion:version, updateProgress:56, updatePhase:'download',
+    runningEdition:'', rageInstalling:false, rageRunning:false, gameStarting:false, afterGame:'', heldVersion:''})
+  play()
+  receive({installDeferred:version, packageReady:true})
+  t.mock.timers.tick(3000)
+  const launch = { game:'', pending:'Mirror', waitId:'mirror76', rageRunning:true }
+  receive(launch)
+  receive({...launch, gameStarting:true})
+  receive({game:'Legacy', pid:111})
+  receive({game:'', rageRunning:true})
+  const installs = () => commands.filter(c => c.startsWith('install'))
+  assert.deepEqual(installs(), [])
+  assert.equal(state.heldVersion, version)
+  receive({game:'', rageRunning:false})
+  receive({game:'', rageRunning:false})
+  assert.deepEqual(installs(), ['installAfter:' + version])
+  receive({downloadCancelled:true})
 })
 
 test('a failed install restores Play for native errors and rejected commands', t => {

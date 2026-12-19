@@ -1,7 +1,7 @@
 import { receiveUpdate } from './events/updates.js'
 import { receiveGame } from './events/game.js'
 import { receiveNews } from './events/news.js'
-import { portalMessage, serverStatus } from './domain/portalStatus.js'
+import { portalMessage, portalRetries, serverStatus } from './domain/portalStatus.js'
 import { pathResults } from './screens/maintenance.js'
 import { recordPing } from './domain/serverInsights.js'
 import { refreshHistory } from './screens/serverHistory.js'
@@ -16,6 +16,8 @@ import { journal, observeService, rememberVersion } from './screens/diagnostics.
 import { launchStatus, refreshPing } from './shell/launch.js'
 import { failure } from './shell/notifications.js'
 import { whatsNew } from './screens/releases.js'
+
+const retryPortal = portalRetries(post)
 
 function receive(d) {
   observeService(d)
@@ -55,6 +57,7 @@ function receive(d) {
     return
   }
   startupProgress(d)
+  if (!window.orbitPreview) retryPortal(d)
   if (receiveNews(d)) return
   if (d.desktop) {
     state.desktop = d.desktop
@@ -142,6 +145,7 @@ function receive(d) {
   }
   if (d.manualExit) {
     state.requestedExit = false
+    launchStatus()
     return toast('Windows не разрешила закрыть игру из лаунчера. Выйдите через меню паузы GTA V.')
   }
   if (d.started) return toast(d.started)

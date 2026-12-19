@@ -21,8 +21,11 @@ fn deferred_install_waits_for_a_second_game_and_reuses_only_verified_bytes() -> 
     let take = || state.held_update.lock().unwrap().take().unwrap();
     assert!(!commit_when_ready(
         &state,
-        true,
-        || Ok(true),
+        Install::Update { allowed_game: 0 },
+        |allowed| {
+            assert_eq!(allowed, 0);
+            Ok(true)
+        },
         staged(),
         |_| panic!("game busy")
     )?);
@@ -31,16 +34,16 @@ fn deferred_install_waits_for_a_second_game_and_reuses_only_verified_bytes() -> 
     let gate = state.launch_gate.lock().unwrap();
     assert!(!commit_when_ready(
         &state,
-        true,
-        || Ok(false),
+        Install::Update { allowed_game: 123 },
+        |_| panic!("snapshot while the launch gate is locked"),
         held,
         |_| panic!("launch in progress")
     )?);
     drop(gate);
     assert!(commit_when_ready(
         &state,
-        true,
-        || Ok(false),
+        Install::Update { allowed_game: 0 },
+        |_| Ok(false),
         take(),
         |file| {
             assert_eq!(fs::read(file)?, b"verified");
@@ -51,8 +54,11 @@ fn deferred_install_waits_for_a_second_game_and_reuses_only_verified_bytes() -> 
     fs::write(&path, b"modified")?;
     assert!(!commit_when_ready(
         &state,
-        true,
-        || Ok(true),
+        Install::Update { allowed_game: 123 },
+        |allowed| {
+            assert_eq!(allowed, 123);
+            Ok(true)
+        },
         staged(),
         |_| panic!()
     )?);
@@ -65,8 +71,8 @@ fn deferred_install_waits_for_a_second_game_and_reuses_only_verified_bytes() -> 
     fs::write(&path, b"verified")?;
     assert!(commit_when_ready(
         &state,
-        false,
-        || panic!("explicit install"),
+        Install::Now,
+        |_| panic!("repair"),
         staged(),
         |_| Ok(())
     )?);

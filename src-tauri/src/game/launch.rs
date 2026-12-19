@@ -27,6 +27,17 @@ pub(super) struct Processes {
 }
 
 impl Processes {
+    // An explicit update may restart over the same already-open game. Never
+    // lose a launch that began while the package was being downloaded.
+    pub(super) fn blocks_update(&self, allowed_game: u32) -> bool {
+        self.starting
+            || if self.game == 0 {
+                self.rage != 0
+            } else {
+                self.game != allowed_game
+            }
+    }
+
     fn ready(&self, pending: bool) -> Result<()> {
         ensure!(
             !pending,
@@ -366,6 +377,22 @@ fn exclusive_launch<T>(run: impl FnOnce() -> Result<T>) -> Result<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restart_preserves_launch_and_respects_explicit_updates_during_play() {
+        let mut p = Processes::default();
+        assert!(!p.blocks_update(0));
+        p.rage = 12;
+        assert!(p.blocks_update(0));
+        p.rage = 0;
+        p.starting = true;
+        assert!(p.blocks_update(0));
+        p.starting = false;
+        p.game = 34;
+        assert!(p.blocks_update(0));
+        assert!(p.blocks_update(19));
+        assert!(!p.blocks_update(34));
+    }
+
     #[test]
     fn refuses_competing_clients_and_pending_launch() {
         let mut p = Processes::default();

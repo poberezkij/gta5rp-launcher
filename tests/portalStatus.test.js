@@ -1,12 +1,51 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { portalMessage, serverStatus } from '../ui/domain/portalStatus.js'
+import { portalMessage, portalRetries, serverStatus } from '../ui/domain/portalStatus.js'
 import { launchView } from '../ui/domain/launch.js'
 
 test('network, HTTP and page format errors have different labels', () => {
   const labels = ['network','site','format'].map(portalMessage)
   assert.equal(new Set(labels).size, 3)
   assert.match(labels[2], /Формат/)
+})
+
+test('network retries are bounded and cancelled independently when fresh data arrives', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const requests = []
+  const receive = portalRetries(cmd => requests.push(cmd))
+  const offline = { offline: true, portalIssue: 'network' }
+  receive(offline)
+  receive({ project: [], unavailable: 'project', portalIssue: 'network' })
+  receive({ patches: [], unavailable: 'patches', portalIssue: 'network' })
+  receive({ patches: [{id: 'patch1'}] })
+  t.mock.timers.tick(2999)
+  assert.deepEqual(requests, [])
+  t.mock.timers.tick(1)
+  assert.deepEqual(requests, ['refresh', 'projects'])
+  receive({ project: [{id: 'news1'}] })
+  for (const delay of [12000, 30000]) {
+    receive(offline)
+    t.mock.timers.tick(delay - 1)
+    assert.equal(requests.length, 2)
+    t.mock.timers.tick(1)
+    assert.equal(requests.pop(), 'refresh')
+  }
+  receive(offline)
+  t.mock.timers.tick(120000)
+  assert.equal(requests.length, 2)
+  receive({ list: [{id: 'server1'}] })
+  receive(offline)
+  t.mock.timers.tick(3000)
+  assert.equal(requests.length, 3)
+})
+
+test('HTTP and format failures do not cause repeated portal requests', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const receive = portalRetries(() => assert.fail('Unexpected retry'))
+  receive({ offline: true, portalIssue: 'network' })
+  receive({ offline: true, portalIssue: 'site' })
+  receive({ project: [], unavailable: 'project', portalIssue: 'format' })
+  t.mock.timers.tick(120000)
 })
 
 test('saved servers survive a cold offline start but cannot offer a launch or slots', () => {

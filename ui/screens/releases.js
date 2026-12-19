@@ -1,5 +1,5 @@
 import { startTransfer } from '../domain/transfer.js'
-import { canDefer, deferredReady, recordUpdate, transferLabel } from '../domain/updateHistory.js'
+import { canDefer, deferredReady, launchInProgress, recordUpdate, transferLabel } from '../domain/updateHistory.js'
 import { changes } from '../domain/changelog.js'
 import { post } from '../core/bridge.js'
 import { state } from '../core/state.js'
@@ -126,14 +126,17 @@ export function showRelease(offered) {
     details.ontoggle = () => { panel.querySelector(':scope > ul').hidden = details.open }
     panel.append(details)
   }
+  const launching = launchInProgress(state)
   const note = state.afterGame === offered
     ? 'Установим после выхода из GTA V и RAGE MP. Оставьте лаунчер открытым.'
+    : launching
+    ? 'Можно скачать обновление сейчас. Установим после выхода из игры, чтобы не прервать запуск.'
     : state.runningEdition
     ? 'Лаунчер перезапустится. Игра останется открытой.'
     : 'После установки лаунчер перезапустится.'
   const footer = node('div', '', 'releaseActions')
   const install = button(
-    state.afterGame === offered ? 'Обновить сейчас' : 'Обновить',
+    launching ? 'Скачать' : state.afterGame === offered ? 'Обновить сейчас' : 'Обновить',
     () => {
       dialog.close()
       beginUpdate(offered)
@@ -162,12 +165,12 @@ export function showRelease(offered) {
         if (!canDefer(state, offered)) return toast('Статус изменился. Откройте обновление ещё раз.')
         state.afterGame = offered
         updateBar()
-        toast('Установим после выхода из GTA V. Оставьте лаунчер открытым.')
+        toast('Установим после выхода из GTA V и RAGE MP. Оставьте лаунчер открытым.')
       }, 'afterGame')
       footer.append(after)
     }
   }
-  footer.append(install)
+  if (!(launching && state.heldVersion === offered)) footer.append(install)
   panel.append(node('small', note), footer)
   popup('Обновление лаунчера', [panel])
   $('title').tabIndex = -1

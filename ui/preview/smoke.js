@@ -13,6 +13,9 @@ export async function smoke(receive) {
     receive({offline:true, portalIssue:'format', snapshot:{time:Date.now()-60000, rows:[server]}})
     if (!$('status').textContent.includes('Формат') || !$('play').textContent.includes('Обновить'))
       throw Error('Stale address offered for play')
+    receive({offline:true, portalIssue:'network'})
+    if ($('status').textContent !== 'Сохранённый список' || !$('play').textContent.includes('Обновить'))
+      throw Error('Network failure was not shown as a saved list')
     for (const page of pages) {
       navigate(page)
       const start = performance.now()
@@ -26,7 +29,7 @@ export async function smoke(receive) {
     }
     navigate('home')
     receive({list:[server],news:[]})
-    if (state.offline || state.savedAt || !$('play').textContent.includes('Играть'))
+    if (state.offline || state.savedAt || $('status').title || !$('play').textContent.includes('Играть'))
       throw Error('Refresh did not restore play')
     const launch = {edition:'Legacy', platform:'steam', already:['steam'], seen:['rage','rockstar','eac']}
     receive({game:'', pending:'Mirror', waitId:'ui-test', elapsed:11, launch, gameStarting:true})

@@ -30,14 +30,18 @@ export function recordUpdate(storage, version, result) {
   try { storage.setItem('updateAttempts', JSON.stringify(rows.slice(0, 20))) } catch {}
 }
 
+export function launchInProgress(s) {
+  return !s.runningEdition && !!(s.gameStarting || s.pendingServer || s.launchChecking || s.rageInstalling || s.rageRunning)
+}
+
 export function canDefer(s, version) {
-  return !!s.runningEdition && !!version && version === s.availableVersion &&
+  return (!!s.runningEdition || launchInProgress(s)) && !!version && version === s.availableVersion &&
     s.updateProgress === null && versionPattern.test(version)
 }
 
 export function deferredReady(s) {
   return !!s.afterGame && s.availableVersion === s.afterGame &&
-    !s.runningEdition && !s.gameStarting && !s.pendingServer && !s.launchChecking && !s.rageInstalling && !s.rageRunning && s.updateProgress === null
+    !s.runningEdition && !launchInProgress(s) && s.updateProgress === null
 }
 
 export function transferLabel(s) {

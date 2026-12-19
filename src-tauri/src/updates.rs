@@ -235,36 +235,34 @@ pub fn install(w: &Window, expected: &str, deferred: bool) -> Result<()> {
             checked.hash == pkg.hash && checked.size == pkg.size,
             "Выпуск изменился. Проверьте обновления."
         );
-        if crate::game::busy(&s)? {
+        if crate::game::busy(&s, 0)? {
             send(w, json!({"installDeferred":expected}));
             return Ok(());
         }
     }
-    apply(
-        w,
-        &s,
-        &pkg,
-        if deferred {
-            Install::Deferred
-        } else {
-            Install::Now
-        },
-    )
+    let allowed_game = if deferred {
+        0
+    } else {
+        crate::game::running_pid()?
+    };
+    apply(w, &s, &pkg, Install::Update { allowed_game })
 }
 
 // The launcher may start another game while the download is running. Serialize
 // only the final decision and swap with launch commands, never the download.
 fn commit_when_ready(
     state: &State,
-    deferred: bool,
-    busy: impl FnOnce() -> Result<bool>,
+    mode: Install,
+    busy: impl FnOnce(u32) -> Result<bool>,
     package: HeldPackage,
     activate: impl FnOnce(&Path) -> Result<()>,
 ) -> Result<bool> {
     let gate = state.launch_gate.try_lock();
-    if deferred && (gate.is_err() || busy()?) {
-        *state.held_update.lock().unwrap() = Some(package);
-        return Ok(false);
+    if let Install::Update { allowed_game } = mode {
+        if gate.is_err() || busy(allowed_game)? {
+            *state.held_update.lock().unwrap() = Some(package);
+            return Ok(false);
+        }
     }
     let _gate = gate.map_err(|_| anyhow::anyhow!("Дождитесь завершения запуска игры."))?;
     activate(&package.path)?;
@@ -273,7 +271,7 @@ fn commit_when_ready(
 
 enum Install {
     Now,
-    Deferred,
+    Update { allowed_game: u32 },
     Offline,
 }
 
@@ -286,8 +284,8 @@ fn apply(w: &Window, s: &State, pkg: &Package, mode: Install) -> Result<()> {
         space::check(&target, 0, pkg.size)?;
         commit_when_ready(
             s,
-            matches!(mode, Install::Deferred),
-            || crate::game::busy(s),
+            mode,
+            |allowed| crate::game::busy(s, allowed),
             package,
             |file| activate(w, pkg, &target, file),
         )

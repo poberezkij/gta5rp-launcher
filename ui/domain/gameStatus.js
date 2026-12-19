@@ -15,7 +15,10 @@ export function applyGameStatus(s, d) {
   const ended = !d.game && !!s.runningEdition
   if (d.cancelled) s.cancelledWait = d.cancelled
   if (d.cancelled || d.timedOut) s.retry = true
-  if (d.game) s.retry = false
+  if (d.game) {
+    s.retry = false
+    if (s.gamePid !== d.pid) s.requestedExit = false
+  }
   if (started && s.pendingServer) s.lastLaunchTarget = s.pendingServer
   if (ended) {
     s.reconnect = s.requestedExit ? null : s.lastLaunchTarget

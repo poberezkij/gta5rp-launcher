@@ -111,7 +111,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             if game::request_close(&s[10..])? {
                 send(
                     w,
-                    json!({"started":"Запрос отправлен. Подтвердите выход в окне GTA V."}),
+                    json!({"started":"Запрос отправлен. Если окно выхода не появилось, нажмите Alt + F4 в GTA V."}),
                 );
             } else {
                 send(w, json!({"manualExit":true}));
