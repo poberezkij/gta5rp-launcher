@@ -158,8 +158,7 @@ pub(super) struct Background {
     minimized: Vec<(usize, u32)>,
     launcher: usize,
     behind: Option<(usize, u32)>,
-    store_seen: bool,
-    wrapper_since: Option<std::time::Instant>,
+    store_since: [Option<std::time::Instant>; 2],
     layer: Option<FrontLayer>,
 }
 impl Background {
@@ -264,29 +263,13 @@ impl Background {
             let name = title(hwnd);
             let passive =
                 unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32 & WS_EX_NOACTIVATE != 0;
-            // The short bootstrap window belongs to Launcher.exe, even if its
-            // Social Club child has started. Leave the wrapper itself untouched.
-            if pid == store[0] && kind == "WindowWrapper" && name == "Rockstar Games Launcher" {
-                let since = self
-                    .wrapper_since
-                    .get_or_insert_with(std::time::Instant::now);
-                if since.elapsed().as_secs() < 3 && !covered {
+            // The bootstrap and the Social Club surface are separate windows.
+            // Neither is minimized. Drop our layer on timeout, a focus change,
+            // a modal dialog, manual reveal, or the start of anti-cheat.
+            if let Some((index, limit)) = store_cover(store, pid, &kind, &name) {
+                let since = self.store_since[index].get_or_insert_with(std::time::Instant::now);
+                if since.elapsed().as_secs() < limit && !covered {
                     covered = self.keep_visible(hwnd, pid);
-                }
-                return;
-            }
-            // Social Club reuses the same surface for startup and sign-in.
-            // Raise only our own launcher once, without taking focus, pinning
-            // it, or minimizing an interactive store window.
-            if pid == store[1]
-                && !passive
-                && kind == "Rockstar Games Launcher"
-                && !self.store_seen
-                && store_surface(&kind, &name)
-            {
-                self.store_seen = true;
-                if self.can_cover(hwnd, pid) && position(self.launcher as HWND, HWND_TOP) {
-                    self.behind = Some(key);
                 }
                 return;
             }
@@ -336,6 +319,17 @@ fn minimize(hwnd: HWND, splash: bool, step: u8) {
             }
             _ => {}
         }
+    }
+}
+
+fn store_cover(store: [u32; 2], pid: u32, kind: &str, title: &str) -> Option<(usize, u64)> {
+    if pid == 0 || title != "Rockstar Games Launcher" {
+        return None;
+    }
+    match kind {
+        "WindowWrapper" if pid == store[0] => Some((0, 3)),
+        "Rockstar Games Launcher" if pid == store[1] => Some((1, 12)),
+        _ => None,
     }
 }
 
@@ -478,6 +472,18 @@ mod tests {
         assert!(!is_game_surface("", 1920, 1080));
         assert!(!is_game_surface("#32770", 1280, 720));
         assert!(!is_game_surface("Chrome_WidgetWin_1", 1280, 720));
+    }
+    #[test]
+    fn store_cover_limits_are_separate_and_tied_to_the_right_process() {
+        let title = "Rockstar Games Launcher";
+        let store = [7, 8];
+        assert_eq!(store_cover(store, 7, "WindowWrapper", title), Some((0, 3)));
+        assert_eq!(store_cover(store, 8, title, title), Some((1, 12)));
+        assert_eq!(store_cover(store, 7, title, title), None);
+        assert_eq!(store_cover(store, 8, "WindowWrapper", title), None);
+        assert_eq!(store_cover(store, 8, "#32770", title), None);
+        assert_eq!(store_cover(store, 8, title, "Sign in"), None);
+        assert_eq!(store_cover([0; 2], 0, title, title), None);
     }
     #[test]
     fn dialogs_logins_and_unknown_windows_stay_visible() {
