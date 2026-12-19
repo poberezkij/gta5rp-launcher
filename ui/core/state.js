@@ -28,11 +28,9 @@ export const state = {
   rageRunning: false,
   rageInstalling: false,
   rageSetupStage: '',
-  gamePid: 0,
   runningEdition: '',
   retry: false,
   lastLaunchTarget: null,
-  requestedExit: false,
   reconnect: null,
 
   // Servers and feeds

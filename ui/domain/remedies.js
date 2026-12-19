@@ -36,14 +36,6 @@ export function remedy(message, source = '') {
       'Проверить пути',
       'settings',
     ]
-  if (source === 'close' || /окн[оу] GTA V|Путь запущенной игры/.test(message))
-    return [
-      'GTA-03',
-      'Игра продолжает работать',
-      'Выйдите из игры через меню паузы. Запущенные приложения останутся открытыми.',
-      'Понятно',
-      'close',
-    ]
   if (/уже запущен|Идёт запуск (RAGE|клиента)/i.test(message))
     return [
       'RAGE-02',

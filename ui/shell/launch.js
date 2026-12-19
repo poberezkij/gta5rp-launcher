@@ -71,7 +71,6 @@ function launchStatus() {
     ready: 'play',
     setup: 'folder',
     edition: 'gamepad-2',
-    running: 'square',
     refresh: 'refresh-cw',
     pending: 'refresh-cw',
   }[view.phase]
@@ -91,25 +90,6 @@ function launchStatus() {
     play.lastChild.textContent = 'Снова играть'
   }
   $('mode').title = view.label + ' · ' + view.hint
-}
-function confirmExit() {
-  const pid = state.gamePid
-  popup('Закрыть GTA V ' + state.runningEdition + '?', [
-    node('p', 'Сохраните прогресс. Лаунчер переключится на GTA V и запросит выход. Если игра не отреагирует, нажмите Alt + F4 в её окне.'),
-    button('Отмена', () => dialog.close()),
-    button(
-      'Закрыть игру',
-      () => {
-        dialog.close()
-        if (state.gamePid === pid && pid) {
-          state.requestedExit = true
-          launchStatus()
-          post('closeGame:' + pid)
-        }
-      },
-      'exitGame',
-    ),
-  ])
 }
 
 export { launchStatus, refreshPing, selectEdition }
@@ -166,7 +146,6 @@ export function bindLaunch() {
   }
   $('play').onclick = () => {
     if (blocksLaunch(state)) return
-    if (state.runningEdition && state.gamePid) return confirmExit()
     if (state.runningEdition || state.gameStarting || state.pendingServer || state.launchChecking || (state.rageInstalling && !state.rageRunning)) return
     if ($('play').dataset.phase === 'waiting') return post('focusRage')
     if ($('play').dataset.phase === 'choose') return navigate('servers')

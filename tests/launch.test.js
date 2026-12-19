@@ -35,8 +35,8 @@ test('Launching never reports a server connection based on process state alone',
   s.launchElapsed = 50
   assert.match(view(s).hint, /загрузка файлов/)
   assert.equal(view(s).disabled, true)
-  const running = view({ ...s, runningEdition: 'Legacy', gamePid: 123 })
-  assert.equal(running.label, 'GTA V Legacy запущена')
+  const running = view({ ...s, runningEdition: 'Legacy' })
+  assert.equal(running.label, 'GTA V Legacy')
   assert.doesNotMatch(running.label + running.hint, /Mirror|\d+:\d+/)
 })
 test('Installation requires the game and an online server, and never enables a second launch', () => {
@@ -54,9 +54,12 @@ test('Installation requires the game and an online server, and never enables a s
   assert.equal(view({ ...clean, rageRunning: true }).phase, 'waiting')
   assert.equal(view({ pendingServer: 'Mirror', rageRunning: true, launchElapsed: 1900 }).phase, 'pending')
 })
-test('Exit needs a PID, and the play action returns after both processes exit', () => {
-  assert.equal(view({ runningEdition: 'Legacy' }).disabled, true)
-  assert.equal(view({ runningEdition: 'Enhanced', gamePid: 123 }).action, 'Закрыть игру')
+test('Both editions disable Play during a session and recover after exit', () => {
+  for (const runningEdition of ['Legacy', 'Enhanced']) {
+    const active = view({ runningEdition, rageRunning: true, retry: true }, null, false)
+    assert.equal(active.action, 'Игра запущена')
+    assert.equal(active.disabled, true)
+  }
   assert.equal(view({ rageRunning: true }).phase, 'waiting')
   assert.equal(view({ retry: true }).action, 'Повторить')
   assert.equal(view({}).action, 'Играть')

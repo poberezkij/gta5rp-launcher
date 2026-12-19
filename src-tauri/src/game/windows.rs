@@ -1,10 +1,15 @@
 //! Observe top-level windows only. No hooks or access to the game or anti-cheat internals.
 use crate::platform::Handle;
+use anyhow::{ensure, Context, Result};
 use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::PathBuf};
 use windows_sys::Win32::{Foundation::*, System::Threading::*, UI::WindowsAndMessaging::*};
 
 pub(super) fn image(pid: u32) -> Option<PathBuf> {
     let process = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) });
+    process_image(&process)
+}
+
+fn process_image(process: &Handle) -> Option<PathBuf> {
     if process.0.is_null() {
         return None;
     }
@@ -14,7 +19,39 @@ pub(super) fn image(pid: u32) -> Option<PathBuf> {
         .then(|| PathBuf::from(OsString::from_wide(&buf[..size as usize])))
 }
 
-pub(super) fn owner(hwnd: HWND) -> u32 {
+// The user can still return to the verified multiplayer client while it is
+// downloading resources. No window commands are sent to GTA V.
+pub fn focus_rage() -> Result<()> {
+    ensure!(!crate::preview(), "Предпросмотр");
+    let pid = super::launch::processes()?.rage;
+    ensure!(pid != 0, "RAGE MP уже закрыт");
+    let client = super::library::rage();
+    let expected = client.path().context("Укажите ragemp_v.exe в настройках")?;
+    let process = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) });
+    let actual = process_image(&process).context("Не удалось проверить процесс RAGE MP")?;
+    ensure!(
+        actual.canonicalize()? == expected.canonicalize()?,
+        "Открыта другая копия RAGE MP"
+    );
+    let mut sent = false;
+    each(|hwnd| {
+        if !sent && owner(hwnd) == pid {
+            unsafe {
+                if IsIconic(hwnd) != 0 {
+                    ShowWindowAsync(hwnd, SW_RESTORE);
+                }
+                sent = SetForegroundWindow(hwnd) != 0;
+            }
+        }
+    });
+    ensure!(
+        sent,
+        "Окно RAGE MP недоступно. Проверьте клиент через Alt+Tab."
+    );
+    Ok(())
+}
+
+fn owner(hwnd: HWND) -> u32 {
     let mut pid = 0;
     unsafe {
         GetWindowThreadProcessId(hwnd, &mut pid);
@@ -31,7 +68,7 @@ fn title(hwnd: HWND) -> String {
     let n = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), 96) };
     String::from_utf16_lossy(&buf[..n as usize])
 }
-pub(super) fn each(mut f: impl FnMut(HWND)) {
+fn each(mut f: impl FnMut(HWND)) {
     unsafe extern "system" fn visit(hwnd: HWND, param: LPARAM) -> i32 {
         if IsWindowVisible(hwnd) != 0 && GetWindow(hwnd, GW_OWNER).is_null() {
             let handler = &mut *(param as *mut &mut dyn FnMut(HWND));
@@ -117,10 +154,12 @@ impl Drop for FrontLayer {
 #[derive(Default)]
 pub(super) struct Background {
     released: bool,
-    attempted: Vec<(usize, u32)>,
+    attempted: std::collections::HashMap<(usize, u32), u8>,
     minimized: Vec<(usize, u32)>,
     launcher: usize,
     behind: Option<(usize, u32)>,
+    store_seen: bool,
+    wrapper_since: Option<std::time::Instant>,
     layer: Option<FrontLayer>,
 }
 impl Background {
@@ -135,7 +174,7 @@ impl Background {
         self.layer = None;
     }
 
-    fn keep_visible(&mut self, client: HWND, pid: u32) -> bool {
+    fn can_cover(&self, client: HWND, pid: u32) -> bool {
         let launcher = self.launcher as HWND;
         if self.launcher == 0 || owner(launcher) != std::process::id() || owner(client) != pid {
             return false;
@@ -152,8 +191,15 @@ impl Background {
                 return false;
             }
         }
+        true
+    }
+
+    fn keep_visible(&mut self, client: HWND, pid: u32) -> bool {
+        if !self.can_cover(client, pid) {
+            return false;
+        }
         if self.layer.is_none() {
-            self.layer = FrontLayer::acquire(launcher);
+            self.layer = FrontLayer::acquire(self.launcher as HWND);
         }
         if self.layer.is_some() {
             self.behind = Some((client as usize, pid));
@@ -173,11 +219,15 @@ impl Background {
         }
     }
 
-    pub fn release(&mut self) {
+    pub fn stop_folding(&mut self) {
         self.released = true;
         self.stop_covering();
+    }
+
+    pub fn release(&mut self) {
+        self.stop_folding();
         // A user can request restoration between posting and the next poll.
-        for key in self.attempted.drain(..) {
+        for (key, _) in self.attempted.drain() {
             if !self.minimized.contains(&key) {
                 self.minimized.push(key);
             }
@@ -192,15 +242,15 @@ impl Background {
         }
     }
 
-    pub fn update(&mut self, updater: u32, rage: u32, rockstar: u32) {
-        if self.released || (updater == 0 && rage == 0 && rockstar == 0) {
+    pub fn update(&mut self, updater: u32, rage: u32, store: [u32; 2]) {
+        if self.released || (updater == 0 && rage == 0 && store == [0; 2]) {
             self.stop_covering();
             return;
         }
         let mut covered = false;
         each(|hwnd| {
             let pid = owner(hwnd);
-            if pid == 0 || ![updater, rage, rockstar].contains(&pid) {
+            if pid == 0 || ![updater, rage].contains(&pid) && !store.contains(&pid) {
                 return;
             }
             let key = (hwnd as usize, pid);
@@ -214,28 +264,53 @@ impl Background {
             let name = title(hwnd);
             let passive =
                 unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32 & WS_EX_NOACTIVATE != 0;
-            if !can_fold(&kind, &name, pid == rockstar, passive) {
+            // The short bootstrap window belongs to Launcher.exe, even if its
+            // Social Club child has started. Leave the wrapper itself untouched.
+            if pid == store[0] && kind == "WindowWrapper" && name == "Rockstar Games Launcher" {
+                let since = self
+                    .wrapper_since
+                    .get_or_insert_with(std::time::Instant::now);
+                if since.elapsed().as_secs() < 3 && !covered {
+                    covered = self.keep_visible(hwnd, pid);
+                }
+                return;
+            }
+            // Social Club reuses the same surface for startup and sign-in.
+            // Raise only our own launcher once, without taking focus, pinning
+            // it, or minimizing an interactive store window.
+            if pid == store[1]
+                && !passive
+                && kind == "Rockstar Games Launcher"
+                && !self.store_seen
+                && store_surface(&kind, &name)
+            {
+                self.store_seen = true;
+                if self.can_cover(hwnd, pid) && position(self.launcher as HWND, HWND_TOP) {
+                    self.behind = Some(key);
+                }
+                return;
+            }
+            if !can_fold(&kind, &name, store.contains(&pid), passive) {
                 return;
             }
             if unsafe { IsIconic(hwnd) } != 0 {
-                self.minimized.push(key);
+                // Never restore windows the user had already minimized.
+                if self.attempted.contains_key(&key) {
+                    self.minimized.push(key);
+                }
                 return;
             }
-            // An accepted asynchronous request may be ignored. Verify the
-            // actual window on the following poll instead of trusting the result.
-            if !self.attempted.contains(&key) {
-                self.attempted.push(key);
-                if owner(hwnd) != pid {
-                    return;
-                }
-                if unsafe { ShowWindowAsync(hwnd, SW_SHOWMINNOACTIVE) } != 0 {
-                    if unsafe { IsIconic(hwnd) } != 0 {
-                        self.minimized.push(key);
-                    }
-                    return;
-                }
+            if owner(hwnd) != pid {
+                return;
             }
-            if pid == rage && kind == "CefBrowserWindow" && !covered {
+            let splash = pid == rage && kind == "CefBrowserWindow";
+            let count = self.attempted.entry(key).or_default();
+            let step = *count;
+            *count = count.saturating_add(1);
+            // CEF can discard the initial show request while creating the
+            // splash. Recheck the window and its owner on every poll.
+            minimize(hwnd, splash, step);
+            if splash && !covered {
                 covered = self.keep_visible(hwnd, pid);
             }
         });
@@ -244,13 +319,37 @@ impl Background {
         }
     }
 }
+fn minimize(hwnd: HWND, splash: bool, step: u8) {
+    unsafe {
+        match (splash, step) {
+            (true, 0) => {
+                ShowWindowAsync(hwnd, SW_MINIMIZE);
+            }
+            (true, 1) => {
+                PostMessageW(hwnd, WM_SYSCOMMAND, SC_MINIMIZE as usize, 0);
+            }
+            (true, 2) => {
+                ShowWindowAsync(hwnd, SW_FORCEMINIMIZE);
+            }
+            (false, 0) => {
+                ShowWindowAsync(hwnd, SW_SHOWMINNOACTIVE);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn store_surface(kind: &str, title: &str) -> bool {
+    !kind.is_empty() && kind != "#32770" && title == "Rockstar Games Launcher"
+}
+
 fn can_fold(kind: &str, title: &str, rockstar: bool, passive: bool) -> bool {
     if kind == "#32770" {
         return false;
     }
     if rockstar {
         // A sign-in page can share the title of the main Rockstar window.
-        return passive && title == "Rockstar Games Launcher";
+        return passive && store_surface(kind, title);
     }
     matches!(
         title.trim(),
@@ -268,6 +367,7 @@ fn can_fold(kind: &str, title: &str, rockstar: bool, passive: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    static WINDOW_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
     #[test]
     fn temporary_layer_is_removed_on_release_and_drop() {
         unsafe {
@@ -303,6 +403,7 @@ mod tests {
     }
     #[test]
     fn minimize_once_and_restore_our_own_test_window() {
+        let _guard = WINDOW_TEST.lock().unwrap();
         unsafe {
             let hwnd = CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
@@ -326,16 +427,47 @@ mod tests {
                     DispatchMessageW(&msg);
                 }
             };
-            background.update(0, std::process::id(), 0);
+            background.update(0, std::process::id(), [0; 2]);
             pump();
             let minimized = IsIconic(hwnd) != 0;
+            background.stop_folding();
+            pump();
+            assert_ne!(IsIconic(hwnd), 0);
             background.reveal();
             pump();
-            background.update(0, std::process::id(), 0);
+            background.update(0, std::process::id(), [0; 2]);
             pump();
             let restored = IsIconic(hwnd) == 0;
             DestroyWindow(hwnd);
             assert!(minimized && restored);
+        }
+    }
+    #[test]
+    fn a_window_already_minimized_by_the_user_stays_minimized() {
+        let _guard = WINDOW_TEST.lock().unwrap();
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                crate::platform::wide("STATIC").as_ptr(),
+                crate::platform::wide("RAGE Multiplayer").as_ptr(),
+                WS_POPUP | WS_VISIBLE | WS_MINIMIZE,
+                -3000,
+                -3000,
+                64,
+                64,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            );
+            assert!(!hwnd.is_null());
+            let mut background = Background::default();
+            background.update(0, std::process::id(), [0; 2]);
+            assert!(background.attempted.is_empty());
+            assert!(background.minimized.is_empty());
+            background.release();
+            assert_ne!(IsIconic(hwnd), 0);
+            DestroyWindow(hwnd);
         }
     }
     #[test]
@@ -349,6 +481,16 @@ mod tests {
     }
     #[test]
     fn dialogs_logins_and_unknown_windows_stay_visible() {
+        assert!(store_surface(
+            "Chrome_WidgetWin_1",
+            "Rockstar Games Launcher"
+        ));
+        assert!(!store_surface("#32770", "Rockstar Games Launcher"));
+        assert!(!store_surface(
+            "Chrome_WidgetWin_1",
+            "Rockstar Games Launcher Error"
+        ));
+        assert!(!store_surface("Chrome_WidgetWin_1", "Sign in"));
         assert!(can_fold(
             "CefBrowserWindow",
             "RAGE Multiplayer",

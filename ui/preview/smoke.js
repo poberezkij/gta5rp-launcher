@@ -41,6 +41,13 @@ export async function smoke(receive) {
       throw Error('Launch steps did not fit the window')
     receive({game:'', cancelled:'ui-test'})
     if (!panel.hidden || $('play').disabled) throw Error('Launch panel not cleared')
+    for (const game of ['Legacy', 'Enhanced']) {
+      receive({game})
+      if (!$('play').disabled || $('play').textContent !== 'Игра запущена' || $('play').dataset.phase !== 'running')
+        throw Error('Expected passive game status for ' + game)
+      receive({game:''})
+      if ($('play').disabled || !$('play').textContent.includes('Играть')) throw Error('Play did not return after exit')
+    }
     for (const local of [true,false]) {
       const lookup = document.createElement('p')
       lookup.id = 'previousLookup'

@@ -75,6 +75,7 @@ fn snapshot(track: bool) -> Result<Processes> {
         let mut pid = 0;
         let mut starting = false;
         let mut signals = Signals::default();
+        let mut social_club = Vec::new();
         while more != 0 {
             let n = info
                 .szExeFile
@@ -101,6 +102,8 @@ fn snapshot(track: bool) -> Result<Processes> {
             } else if is(b"ragemp_v.exe") {
                 running = info.th32ProcessID;
                 signals.rage_parent = info.th32ParentProcessID;
+            } else if track && is(b"SocialClubHelper.exe") {
+                social_club.push((info.th32ProcessID, info.th32ParentProcessID));
             } else if track {
                 signals.record(info.th32ProcessID, is);
             }
@@ -110,6 +113,8 @@ fn snapshot(track: bool) -> Result<Processes> {
             GetLastError() == ERROR_NO_MORE_FILES,
             "Неполный список процессов"
         );
+        // The helper may be enumerated before its launcher.
+        signals.resolve_store_window(&social_club);
         Ok(Processes {
             edition: game,
             rage: running,
@@ -183,7 +188,7 @@ pub fn game_status(state: &State) -> Result<Value> {
     let Processes {
         edition: game,
         rage,
-        game: pid,
+        game: _,
         starting,
         signals,
     } = snapshot(attempt.is_some())?;
@@ -203,8 +208,10 @@ pub fn game_status(state: &State) -> Result<Value> {
             .as_mut()
             .is_some_and(|p| p.expired(Instant::now(), installing || rage != 0 || starting));
     if let Some(p) = pending.as_mut().filter(|_| game.is_empty()) {
-        if timeout || elapsed >= 60 {
+        if timeout {
             p.progress.release();
+        } else if elapsed >= 60 {
+            p.progress.stop_folding();
         }
         p.progress
             .update(signals, rage, installer.unwrap_or_default(), starting);
@@ -213,7 +220,7 @@ pub fn game_status(state: &State) -> Result<Value> {
         *pending = None
     }
     Ok(
-        json!({"game":game,"pid":pid,"gameStarting":starting,"launch":pending.as_ref().map(|p|&p.progress),"rageRunning":rage != 0,"rageInstalling":installing,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.server),"waitId":pending.as_ref().map(|p| &p.id),"timedOut":timeout}),
+        json!({"game":game,"gameStarting":starting,"launch":pending.as_ref().map(|p|&p.progress),"rageRunning":rage != 0,"rageInstalling":installing,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.server),"waitId":pending.as_ref().map(|p| &p.id),"timedOut":timeout}),
     )
 }
 

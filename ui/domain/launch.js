@@ -16,12 +16,10 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
   const guidance = 'Проверьте окно RAGE MP, загрузку и вход в магазин'
   if (s.runningEdition)
     return {
-      label: 'GTA V ' + s.runningEdition + ' запущена',
-      hint: s.requestedExit
-        ? 'Подтвердите выход в GTA V или нажмите Alt + F4 в игре'
-        : 'Выбор сервера действует при следующем запуске',
-      action: s.gamePid ? 'Закрыть игру' : 'Запущена',
-      disabled: !s.gamePid,
+      label: 'GTA V ' + s.runningEdition,
+      hint: 'Выбор сервера действует при следующем запуске',
+      action: 'Игра запущена',
+      disabled: true,
       phase: 'running',
     }
   if (s.gameStarting || (s.pendingServer && s.launchProgress?.seen?.includes('eac'))) {

@@ -9,21 +9,17 @@ export function applyGameStatus(s, d) {
   const stageChanged = s.launchChecking || s.gameStarting !== !!d.gameStarting ||
     JSON.stringify(s.launchProgress) !== JSON.stringify(progress) ||
     s.rageInstalling !== !!d.rageInstalling || s.rageRunning !== !!d.rageRunning ||
-    s.gamePid !== (d.pid || 0) || s.launchElapsed !== (d.elapsed || 0)
+    s.launchElapsed !== (d.elapsed || 0)
   const rescan = (s.rageInstalling && !d.rageInstalling) || (!s.rage && !s.rageRunning && !!d.rageRunning)
   const started = !!d.game && !s.runningEdition
   const ended = !d.game && !!s.runningEdition
   if (d.cancelled) s.cancelledWait = d.cancelled
   if (d.cancelled || d.timedOut) s.retry = true
-  if (d.game) {
-    s.retry = false
-    if (s.gamePid !== d.pid) s.requestedExit = false
-  }
+  if (d.game) s.retry = false
   if (started && s.pendingServer) s.lastLaunchTarget = s.pendingServer
   if (ended) {
-    s.reconnect = s.requestedExit ? null : s.lastLaunchTarget
+    s.reconnect = s.lastLaunchTarget
     s.lastLaunchTarget = null
-    s.requestedExit = false
   }
   if (d.game || d.pending) s.reconnect = null
   s.rageInstalling = !!d.rageInstalling
@@ -32,7 +28,6 @@ export function applyGameStatus(s, d) {
   s.rageSetupStage = ''
   s.launchChecking = false
   s.rageRunning = !!d.rageRunning
-  s.gamePid = d.pid || 0
   s.launchElapsed = d.elapsed || 0
   s.waitId = d.waitId || ''
   s.pendingServer = d.pending || ''

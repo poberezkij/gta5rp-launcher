@@ -1,7 +1,6 @@
 //! Game and RAGE MP selection, startup settings and desktop actions.
-mod close;
 mod hardware;
-pub use close::{focus_rage, request as request_close};
+pub use windows::focus_rage;
 mod launch;
 mod library;
 mod progress;
@@ -51,7 +50,7 @@ pub fn initial(games: &[Game]) -> Value {
         processes().unwrap_or_default()
     };
     let client = rage();
-    json!({"pid":p.game,"gameStarting":p.starting,"rageRunning":p.rage != 0,"rage":client.path().is_some(),
+    json!({"gameStarting":p.starting,"rageRunning":p.rage != 0,"rage":client.path().is_some(),
         "rageRepair":client.needs_repair(),"edition":active,"game":p.edition,"version":VERSION})
 }
 

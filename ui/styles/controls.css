@@ -26,7 +26,6 @@ body .pref input[type=checkbox]:checked:before{background:var(--ink);box-shadow:
 body .pref input[type=checkbox]:focus-visible{outline-offset:3px}
 body #body>button{padding:10px 13px;border:1px solid var(--line);background:var(--tile);color:var(--text);border-radius:var(--control-radius)}
 body #body>button:enabled:hover{background:var(--hover-fill)}
-body #body>button.exitGame{background:color-mix(in srgb,var(--bad) 12%,var(--surface));color:var(--bad)}
 body #body>button.installRelease{background:var(--accent);color:var(--ink)}
 body dialog:not(.legal){border-color:var(--line);border-radius:var(--radius)}
 #body>p{margin:5px 0 12px;line-height:1.55;overflow-wrap:anywhere}

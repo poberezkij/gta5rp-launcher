@@ -43,10 +43,8 @@ i:is([data-glyph=arrow-up-right],[data-glyph=chevron-right]) svg{width:15px;heig
 .fresh button{gap:12px;padding:8px 10px}
 .fresh button>div{min-width:0;line-height:1.35}
 .fresh button:hover,.newsList button:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
-body #play.running{background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:14px}
-body #play.running:enabled:hover,#body .exitGame{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
-body #play.running:before{display:none}
-#play.running svg{width:14px;height:14px;fill:currentColor}
+body #play.running:disabled{font-size:15px;cursor:default;border:1px solid color-mix(in srgb,var(--good) 20%,transparent)}
+body #play.running:disabled:before{display:block}
 #play[data-phase=pending]{background:var(--soft);color:var(--text);font-size:14px}
 body:not(.still) #play[data-phase=pending] svg{animation:launchSpin 1.15s linear infinite}
 @keyframes launchSpin{to{transform:rotate(360deg)}}

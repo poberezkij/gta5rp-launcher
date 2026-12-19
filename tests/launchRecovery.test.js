@@ -271,7 +271,7 @@ test('Play can start a second game mid-download but not during EXE replacement',
 test('a combined startup snapshot and repeated game polls never hide the launcher twice', () => {
   ready()
   Object.assign(state, {page:'home', runningEdition:'', updateProgress:null, updatePhase:'',
-    lastLaunchTarget:null, cancelledWait:'', requestedExit:false, afterGame:''})
+    lastLaunchTarget:null, cancelledWait:'', afterGame:''})
   disk.set('minimize', 'true')
   disk.set('tray', 'true')
   receive({version:'0.8.72', game:'Legacy', pid:7, reporting:true})
@@ -286,43 +286,23 @@ test('a combined startup snapshot and repeated game polls never hide the launche
   assert.deepEqual(commands, ['tray'])
   receive({game:''})
   assert.equal(state.reconnect, 'Mirror')
-  receive({game:'', pending:'Mirror', waitId:'next'})
-  receive({game:'Legacy', pid:22})
-  state.requestedExit = true
-  receive({game:''})
-  assert.equal(state.reconnect, null)
-  assert.equal(state.requestedExit, false)
 })
 
-test('a close request leaves GTA active until exit and never follows a new process', () => {
+test('running status disables Play and never sends an exit or launch command', () => {
   ready()
-  Object.assign(state, {runningEdition:'Legacy', gamePid:70, requestedExit:false})
-  launchStatus()
-  play()
-  option('Закрыть игру')
-  assert.deepEqual(commands, ['closeGame:70'])
-  receive({game:'Legacy', pid:70})
-  assert.match(get('mode').lastChild.textContent, /Alt \+ F4/)
-  assert.equal(get('play').dataset.phase, 'running')
-  receive({game:'Legacy', pid:71})
-  assert.equal(state.requestedExit, false)
-  assert.doesNotMatch(get('mode').lastChild.textContent, /Alt \+ F4/)
-  assert.deepEqual(commands, ['closeGame:70'])
-  receive({game:''})
-})
-
-test('a blocked close keeps the game active and offers manual exit', t => {
-  ready()
-  const timer = globalThis.setTimeout
-  t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
-  Object.assign(state, {runningEdition:'Legacy', gamePid:78, requestedExit:true})
-  receive({manualExit:true})
-  assert.equal(state.requestedExit,false)
-  assert.equal(state.runningEdition,'Legacy')
-  assert.equal(state.gamePid,78)
-  assert.match(get('output').lastChild.textContent,/меню паузы/)
-  assert.deepEqual(commands,[])
-  receive({game:''})
+  Object.assign(state, {runningEdition:'', gameStarting:false, rageRunning:false, lastLaunchTarget:null,
+    reconnect:null, cancelledWait:''})
+  for (const game of ['Legacy','Enhanced']) {
+    receive({game})
+    assert.equal(get('play').disabled, true)
+    assert.equal(get('play').textContent, 'Игра запущена')
+    assert.equal(get('play').dataset.phase, 'running')
+    play()
+    assert.deepEqual(commands, [])
+    receive({game:''})
+    assert.equal(get('play').disabled, false)
+    assert.equal(get('play').textContent, 'Играть')
+  }
 })
 
 test('an idle poll cannot interrupt checks or resume a cancelled wait', () => {

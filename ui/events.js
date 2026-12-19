@@ -123,7 +123,6 @@ function receive(d) {
   if (d.error) {
     if (d.command === 'checkPaths') return pathResults(d.error)
     if (d.command === 'focusRage' || d.command?.startsWith('revealLaunch:')) return toast(d.error)
-    if (d.command?.startsWith('closeGame:')) state.requestedExit = false
     if (d.command?.startsWith('server')) {
       state.launchChecking = false
       state.rageSetupStage = ''
@@ -139,14 +138,9 @@ function receive(d) {
     launchStatus()
     return failure(
       d.error,
-      d.command?.startsWith('server') ? 'launch' : d.command?.startsWith('closeGame:') ? 'close' : '',
+      d.command?.startsWith('server') ? 'launch' : '',
       d.eventId,
     )
-  }
-  if (d.manualExit) {
-    state.requestedExit = false
-    launchStatus()
-    return toast('Windows не разрешила закрыть игру из лаунчера. Выйдите через меню паузы GTA V.')
   }
   if (d.started) return toast(d.started)
   if (d.list || d.offline) {

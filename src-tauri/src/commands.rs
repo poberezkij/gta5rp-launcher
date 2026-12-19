@@ -107,16 +107,6 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             paths["checkedPaths"] = json!(cmd == "checkPaths");
             send(w, paths);
         }
-        s if s.starts_with("closeGame:") => {
-            if game::request_close(&s[10..])? {
-                send(
-                    w,
-                    json!({"started":"Запрос отправлен. Если окно выхода не появилось, нажмите Alt + F4 в GTA V."}),
-                );
-            } else {
-                send(w, json!({"manualExit":true}));
-            }
-        }
         "system" => {
             let mut data = game::system();
             data["cacheBytes"] = json!(crate::cache::manage(false).ok());

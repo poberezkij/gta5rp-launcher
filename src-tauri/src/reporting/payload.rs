@@ -12,7 +12,6 @@ const FILES: &[&str] = &[
     "src-tauri/src/cache/servers.rs",
     "src-tauri/src/commands.rs",
     "src-tauri/src/game.rs",
-    "src-tauri/src/game/close.rs",
     "src-tauri/src/game/hardware.rs",
     "src-tauri/src/game/launch.rs",
     "src-tauri/src/game/progress.rs",
