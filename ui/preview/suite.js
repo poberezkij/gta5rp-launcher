@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { state } from '../core/state.js'
 import { $, brand } from '../core/dom.js'
 import { checkPrompts } from './welcome.js'

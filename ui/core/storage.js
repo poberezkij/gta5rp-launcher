@@ -1,8 +1,29 @@
 // Probe before importing the application. Even the WebView storage getter may throw.
+import { runtime } from './runtime.js'
+
 let volatile = false
+let store
+// The native WebView storage is used until the agreement and legacy import have completed.
+export let appStorage
+
+export async function connectSettings(notify) {
+  store = await runtime.openSettings(runtime.ipc, appStorage, volatile, notify)
+  if (store) {
+    try { appStorage = store.adapter(appStorage) }
+    catch {
+      store = undefined
+      notify('Не удалось подключить локальный профиль. Проверьте доступ к хранилищу.')
+    }
+  }
+}
+
+export function flushSettings() {
+  return store?.flush()
+}
 export function prepareStorage(scope) {
   try {
     scope.localStorage.getItem('skin')
+    appStorage = scope.localStorage
     return true
   } catch {
     const data = Object.create(null)
@@ -18,6 +39,7 @@ export function prepareStorage(scope) {
       set: (_, key, value) => { methods.setItem(key, value); return true },
     })
     Object.defineProperty(scope, 'localStorage', { configurable: true, value: memory })
+    appStorage = memory
     volatile = true
     return false
   }
@@ -31,19 +53,19 @@ export function onStorageFailure(handler) {
   warn = handler
   if (volatile) {
     warn = null
-    handler('Хранилище недоступно. Настройки действуют до закрытия лаунчера.')
+    handler('Хранилище WebView недоступно. История и подтверждения действуют до закрытия лаунчера.')
   }
 }
 
 export function preference(key) {
   if (temporary.has(key)) return temporary.get(key)
-  try { return localStorage.getItem(key) } catch { return null }
+  try { return appStorage.getItem(key) } catch { return null }
 }
 
 export function savePreference(key, value) {
   if (volatile && key === 'directNoticeV1') return false
   try {
-    localStorage.setItem(key, String(value))
+    appStorage.setItem(key, String(value))
     temporary.delete(key)
     return true
   } catch {

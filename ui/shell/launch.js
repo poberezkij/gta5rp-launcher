@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { blocksLaunch } from '../domain/transfer.js'
 import { measure } from '../core/probes.js'
 import { confirmDirect } from '../screens/legal.js'

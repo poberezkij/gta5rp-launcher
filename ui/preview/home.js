@@ -1,3 +1,5 @@
+import { appStorage as localStorage } from '../core/storage.js'
+import { invoke } from '../core/runtime.js'
 import { updateBar } from '../screens/releases.js'
 import { launchStatus } from '../shell/launch.js'
 import { state } from '../core/state.js'
@@ -165,7 +167,7 @@ async function checkScales(hero, checkServerSwitches) {
     throw Error('Missing download details')
   await capturePreview('transfer')
   for (const scale of [90, 100, 110, 120, 125, 150]) {
-    await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + scale })
+    await invoke('dispatch', { message: 'scale:' + scale })
     await pause(140)
     widths.push(innerWidth)
     const selectedDot = hero.querySelector('.current')
@@ -194,7 +196,7 @@ async function checkScales(hero, checkServerSwitches) {
   }
   Object.assign(state, savedTransfer)
   updateBar()
-  await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + (localStorage.scale || 100) })
+  await invoke('dispatch', { message: 'scale:' + (localStorage.scale || 100) })
   await pause(250)
   return widths
 }

@@ -33,6 +33,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Install locked frontend dependencies
+        run: npm ci --ignore-scripts
       - name: Prepare Rust and check MinGW
         id: toolchain
         run: |
@@ -50,6 +52,8 @@ jobs:
           key: windows-gnu-${{ steps.toolchain.outputs.rust }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/Cargo.toml') }}
       - name: Test UI, check Rust, build launcher and run unit tests
         run: ./Check.ps1
+      - name: Check profile and migration in Edge
+        run: npm run test:browser
       - name: Find the preceding release tag
         id: versions
         run: |

@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { button, content, icon, node, toast } from '../core/dom.js'
 import { render } from '../core/navigation.js'
 import { state } from '../core/state.js'

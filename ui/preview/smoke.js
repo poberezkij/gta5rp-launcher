@@ -1,3 +1,5 @@
+import { flushSettings, savePreference } from '../core/storage.js'
+import { runtime } from '../core/runtime.js'
 import { launchStatus } from '../shell/launch.js'
 import { previousResult } from '../screens/maintenance.js'
 import { state } from '../core/state.js'
@@ -9,6 +11,13 @@ import { report, pause } from './common.js'
 export async function smoke(receive) {
   try {
     const screens = {}
+    const before = await runtime.ipc.read()
+    if (!before || before.schema !== 1) throw Error('Missing local settings')
+    savePreference('server', 'server26')
+    await flushSettings()
+    const saved = await runtime.ipc.read()
+    if (saved?.values.server !== 'server26' || 'directNoticeV1' in saved.values)
+      throw Error('Invalid settings roundtrip')
     launchStatus()
     if (!$('play').disabled || $('play').dataset.phase !== 'scanning') throw Error('Play enabled before scan')
     receive({ games: [], rage: false })
@@ -93,7 +102,7 @@ export async function smoke(receive) {
     const start = performance.now()
     await pause(0)
     await report({screens, readyMs:window.agreementReadyMs, eventMs:Math.round(performance.now()-start),
-      offlineRecovery:true, staleServers:true, launchSteps:true})
+      settingsRoundtrip:true, offlineRecovery:true, staleServers:true, launchSteps:true})
   } catch (error) {
     await report({error:String(error)})
   }

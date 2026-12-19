@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from './core/storage.js'
 // Loaded only in the isolated preview profile. Keep the full set of screen
 // checks out of the smoke and soak paths.
 import { state } from './core/state.js'

@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { checkPaths, confirmRepair } from '../screens/maintenance.js'
 import { state } from '../core/state.js'
 import { $, content, dialog } from '../core/dom.js'

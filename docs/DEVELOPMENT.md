@@ -8,17 +8,18 @@
 
 - [Windows](https://github.com/poberezkij/gta5rp-launcher/actions/workflows/windows.yml) собирает EXE, запускает тесты интерфейса и Rust, проверяет форматирование, Clippy и установщик. Тестовые сборки основной ветки доступны семь дней. К установке допускаются только выпуски с проверенной подписью разработчика.
 - [CodeQL](https://github.com/poberezkij/gta5rp-launcher/actions/workflows/codeql.yml) анализирует Rust, JavaScript и сценарии GitHub Actions при изменениях в main, в запросах на слияние и раз в неделю.
-- [Dependabot](../.github/dependabot.yml) проверяет Cargo и GitHub Actions по понедельникам. Предложения обновлений проходят проверку перед слиянием. При смене версий зависимостей нужно актуализировать уведомления в `ui/legal/licenses.txt`.
+- [Dependabot](../.github/dependabot.yml) проверяет npm, Cargo и GitHub Actions по понедельникам. Предложения обновлений проходят проверку перед слиянием. При смене версий зависимостей нужно актуализировать уведомления в `ui/legal/licenses.txt`.
 
 ## Сборка
 
-Windows x64, PowerShell 7, Rust stable с целевой платформой x86_64-pc-windows-gnu и MinGW-w64 (gcc, windres в PATH). Пользовательский интерфейс на HTML, CSS и JavaScript встроен в ядро Tauri 2. Запуск требует WebView2. При первом запуске EXE распаковывает две библиотеки в %LOCALAPPDATA%\GTA5RP Launcher\Runtime в каталог с идентификатором сборки и проверяет их содержимое. Отдельная установка .NET не нужна.
+Windows x64, PowerShell 7, Rust stable с целевой платформой x86_64-pc-windows-gnu и MinGW-w64 (gcc, windres в PATH). Vite собирает интерфейс из Svelte 5, TypeScript, JavaScript и CSS. Tauri 2 встраивает результат в приложение. Запуск требует WebView2. При первом запуске EXE распаковывает две библиотеки в %LOCALAPPDATA%\GTA5RP Launcher\Runtime в каталог с идентификатором сборки и проверяет их содержимое. Отдельная установка .NET не нужна.
 
-Для сборки достаточно `.\Build.ps1`. Для проверки нужны также Node.js 22.13+ и компоненты Rust clippy и rustfmt. Установка npm-пакетов не требуется. Проверочная сборка сохраняется отдельно в `out/check`.
+Понадобятся Node.js 22.13+ с npm (в CI используется Node.js 24), rustfmt и Clippy. В корне выполните `npm ci --ignore-scripts`. Повторяйте установку после изменения `package-lock.json`. Команда `.\Build.ps1` сама собирает `dist/`. Перед прямым вызовом Cargo выполните `npm run build`. Проверочная сборка сохраняется отдельно в `out/check`.
 
 ```powershell
 # Локальные проверки и сборка
 .\Check.ps1
+npm run test:browser
 
 # Дополнительно проверить сетевые сервисы и интерфейс приложения
 .\Check.ps1 -Live -Preview
@@ -39,6 +40,8 @@ Windows CI сохраняет отчёт и `ui-smoke.json` вместе с те
 - `./scripts/Measure-Launcher.ps1 -File out/check/GTA5RP-Launcher.exe` измеряет три старта с чистыми профилями и 50 секунд навигации. Параметр `-SmokeOnly` пропускает навигацию. Момент появления соглашения, длительность сценария, память процессов и размер кучи JavaScript измеряются отдельно.
 - `./scripts/Test-UpdateHandshake.ps1` отдельно проверяет сигнал готовности до принятия условий и показ изменений после принятия. Время ожидания сигнала в тесте составляет 15 секунд, в установленном приложении 45 секунд. Полная проверка экранов запускается через `./Check.ps1 -Live -Preview`.
 
+- `npm run check` проверяет строгий TypeScript и компоненты Svelte. `npm run test:ui` запускает Vitest.
+- `npm run test:browser` использует установленный Edge и собранный `dist/`. В этих тестах ответы Tauri имитируются, а в WebView2 используется настоящий IPC.
 - `node --test "tests/*.test.*"` запускает тесты интерфейса без сборки EXE.
 - `node --test tests/hardware.test.cjs` проверяет таблицу оценки оборудования.
 - Автотест Rust имитирует сбой запуска во временном ключе Windows и проверяет восстановление параметров RAGE MP.

@@ -1,9 +1,10 @@
 {
   "productName": "GTA5RP Launcher",
-  "version": "0.8.89",
+  "version": "0.8.92",
   "identifier": "com.poberezkij.gta5rp-launcher",
   "build": {
-    "frontendDist": "../ui"
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build"
   },
   "app": {
     "withGlobalTauri": true,

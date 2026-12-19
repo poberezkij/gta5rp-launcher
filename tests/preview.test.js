@@ -1,3 +1,4 @@
+import { prepareStorage } from '../ui/core/storage.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -10,7 +11,8 @@ globalThis.window = {
   removeEventListener(name, fn) { if (listeners.get(name) === fn) listeners.delete(name) },
   __TAURI__: {core: {invoke(op, {data}) { assert.equal(op, 'report'); replies.push(data) }}},
 }
-globalThis.localStorage = {}
+globalThis.localStorage = { getItem() { return null } }
+prepareStorage(globalThis)
 const preview = await import('../ui/preview.js')
 
 test('smoke, soak and full checks link independently and only load on demand', async () => {

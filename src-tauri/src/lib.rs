@@ -28,6 +28,7 @@ mod platform;
 mod portal;
 mod retired;
 mod screenshots;
+mod settings;
 mod startup;
 mod updates;
 
@@ -322,6 +323,8 @@ fn run() {
         .manage(State{recovery,upgraded,start_in_tray,accepted:AtomicBool::new(accepted),..State::default()})
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
+            settings::settings_read,
+            settings::settings_save,
             masterlist::population,
             legal::agreement,
             screenshots::report,

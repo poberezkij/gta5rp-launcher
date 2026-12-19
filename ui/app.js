@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from './core/storage.js'
 import { welcome } from './screens/legal.js'
 import { bindSettingsShortcut } from './screens/settingsView.js'
 import { readyIcons } from './shell/notifications.js'
@@ -5,7 +6,7 @@ import { connect, post } from './core/bridge.js'
 import { $, brand, dialog, button, node, popup, toast } from './core/dom.js'
 import { bindCommunity } from './shell/community.js'
 import { bindNavigation, pages, toggle } from './core/navigation.js'
-import { onStorageFailure, savePreference, storedArray } from './core/storage.js'
+import { connectSettings, onStorageFailure, savePreference, storedArray } from './core/storage.js'
 import { state } from './core/state.js'
 import { bindLaunch } from './shell/launch.js'
 import { initDesktop } from './shell/desktop.js'
@@ -50,6 +51,7 @@ export async function start() {
   onStorageFailure(message => queueMicrotask(() => toast(message)))
   const repaired = repairPreferences(localStorage, savePreference)
   migrateServer(localStorage, savePreference)
+  await connectSettings(message => toast(message))
   await initializeSlots()
   state.favorites = new Set(storedArray('favorites'))
   readyIcons()
@@ -73,7 +75,7 @@ export async function start() {
     $('status').textContent = 'Обновляем…'
   }
   document.onkeydown = (e) => {
-    if (e.key === 'Escape' && !dialog.open) toggle(false)
+    if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) toggle(false)
   }
   window.addEventListener('keydown', (e) => {
     if (e.altKey && e.key === 'F4' && localStorage.onClose === 'tray') {

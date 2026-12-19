@@ -15,7 +15,7 @@ import { pages } from '../core/navigation.js'
 import { showUpdates } from '../screens/updates.js'
 import { stopCoverTimer, feedKey, rememberStrip, homepage, showNews, sameReader } from '../screens/news.js'
 import { showSettings } from '../screens/settings.js'
-import { showProfile } from '../screens/profile.js'
+import { hideProfile, showProfile } from '../screens/profile.js'
 
 const positions = new Map()
 function navigate(value) {
@@ -117,6 +117,12 @@ function render(chromeOnly = false) {
   if (state.page === 'news' && sameReader()) return
   content.onscroll = null
   stopCoverTimer()
+  if (state.page === 'profile') {
+    showProfile()
+    content.scrollTop = scroll
+    return
+  }
+  hideProfile()
   content.replaceChildren()
   if (state.page === 'settings') {
     showSettings()
@@ -130,11 +136,6 @@ function render(chromeOnly = false) {
         .find(item => item.querySelector('.prefText b')?.textContent === rowKey)
       row?.querySelectorAll('button,input')[control]?.focus({ preventScroll: true })
     }
-    return
-  }
-  if (state.page === 'profile') {
-    showProfile()
-    content.scrollTop = scroll
     return
   }
   if (state.page === 'updates') {

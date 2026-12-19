@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { button, icon, node } from '../core/dom.js'
 import { post } from '../core/bridge.js'
 import { syncSnow } from '../shell/winter.js'

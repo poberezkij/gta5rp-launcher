@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { appearance } from '../screens/appearance.js'
 import { state } from '../core/state.js'
 import { $, content } from '../core/dom.js'

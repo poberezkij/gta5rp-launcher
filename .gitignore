@@ -20,3 +20,9 @@ rust-*.png
 *.kdbx
 *.p12
 *.secret
+
+node_modules/
+/dist/
+/coverage/
+/test-results/
+/playwright-report/

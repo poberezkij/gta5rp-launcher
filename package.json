@@ -2,6 +2,24 @@
   "name": "gta5rp-launcher",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test \"tests/*.test.*\"" },
-  "engines": { "node": ">=22.13" }
+  "scripts": {
+    "test": "node --test \"tests/*.test.*\"",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "build": "vite build",
+    "test:ui": "vitest run src",
+    "test:browser": "playwright test tests/browser"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "@types/node": "^22.20.8",
+    "svelte": "^5.62.0",
+    "svelte-check": "^4.8.1",
+    "typescript": "5.9",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  }
 }

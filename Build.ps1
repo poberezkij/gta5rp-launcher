@@ -4,6 +4,8 @@ Set-Location $PSScriptRoot
 . ./scripts/Initialize-Rust.ps1
 $version=(Get-Content src-tauri/tauri.conf.json -Raw|ConvertFrom-Json).version
 if(!$PackageOnly){
+    npm.cmd run build
+    if($LASTEXITCODE){throw 'Frontend build failed'}
     cargo build --locked --release --manifest-path src-tauri/Cargo.toml
     if($LASTEXITCODE){throw 'Cargo build failed'}
 }

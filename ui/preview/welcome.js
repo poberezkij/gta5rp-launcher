@@ -1,3 +1,4 @@
+import { invoke } from '../core/runtime.js'
 import { confirmDirect } from '../screens/legal.js'
 import { pause, capturePreview } from './common.js'
 
@@ -15,9 +16,13 @@ export async function checkWelcome(panel) {
   const check = consentCheckbox(panel)
   const go = panel.querySelector('.legalPrimary')
   if (!check.checked || go.disabled || !panel.open) throw Error('Default agreement controls')
-  const invoke = window.__TAURI__.core.invoke
   if (await invoke('agreement', { action: 'status' })) throw Error('Unexpected agreement on preview')
   const refused = await invoke('dispatch', { message: 'watchReleases' }).then(() => false, () => true)
+  for (const command of ['settings_read', 'settings_save']) {
+    const blocked = await invoke(command, command === 'settings_save' ? { expectedRevision: 0, values: {} } : undefined)
+      .then(() => false, () => true)
+    if (!blocked) throw Error('Settings accessible before acceptance')
+  }
   if (!refused) throw Error('Release monitor started before acceptance')
   await capturePreview('welcome')
   check.click()

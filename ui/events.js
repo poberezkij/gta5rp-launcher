@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from './core/storage.js'
 import { receiveUpdate } from './events/updates.js'
 import { receiveGame } from './events/game.js'
 import { receiveNews } from './events/news.js'

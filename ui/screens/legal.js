@@ -1,4 +1,5 @@
 import { button, icon, node } from '../core/dom.js'
+import { invoke as send } from '../core/runtime.js'
 import { post } from '../core/bridge.js'
 import { savePreference } from '../core/storage.js'
 
@@ -8,7 +9,7 @@ const documents = {
   rights: ['Права на материалы', 'award'],
   licenses: ['Лицензии', 'package-check'],
 }
-const invoke = (action) => window.__TAURI__.core.invoke('agreement', { action })
+const invoke = (action) => send('agreement', { action })
 
 function surface(title, type, dismiss) {
   const panel = node('dialog', '', 'legalPanel ' + type)
@@ -52,7 +53,7 @@ export function documentsButton(key, label) {
   return b
 }
 
-function showDocuments(key = 'terms') {
+export function showDocuments(key = 'terms') {
   const close = () => panel.close()
   const panel = surface('Документы', 'legalReader', close)
   heading(panel, 'scroll-text', 'GTA5RP Launcher', 'Документы', close)

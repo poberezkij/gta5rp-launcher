@@ -6,13 +6,17 @@ try {
     . ./scripts/Initialize-Rust.ps1
     node --test "tests/*.test.*"
     if ($LASTEXITCODE) { throw 'UI tests failed' }
+    npm.cmd run check
+    if ($LASTEXITCODE) { throw 'Frontend type check failed' }
+    npm.cmd run test:ui
+    if ($LASTEXITCODE) { throw 'Frontend unit tests failed' }
     $manifest = 'src-tauri/Cargo.toml'
     cargo fmt --manifest-path $manifest --check
     if ($LASTEXITCODE) { throw 'Rust formatting failed' }
-    cargo clippy --manifest-path $manifest --locked --release --all-targets -- -D warnings
-    if ($LASTEXITCODE) { throw 'Clippy failed' }
     $dir = Join-Path $PWD 'out/check'
     ./Build.ps1 -OutputDirectory $dir
+    cargo clippy --manifest-path $manifest --locked --release --all-targets -- -D warnings
+    if ($LASTEXITCODE) { throw 'Clippy failed' }
     $env:PATH = "$env:CARGO_TARGET_DIR\release;$env:PATH"
     $options = @()
     if ($Live) {

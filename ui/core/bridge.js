@@ -1,12 +1,15 @@
-import { temporaryStorage } from './storage.js'
+import { runtime, invoke } from './runtime.js'
+import { temporaryStorage, flushSettings } from './storage.js'
 import { migratedEntries } from '../domain/preferences.js'
 
-const tauri = window.__TAURI__
-export const loadPopulation = (server, range) => tauri.core.invoke('population', { server, range })
+export const loadPopulation = (server, range) => invoke('population', { server, range })
 let receive
-function post(message) {
-  return tauri.core
-    .invoke('dispatch', { message })
+async function post(message) {
+  if (message === 'close' || message === 'tray' || /^(install|installAfter|recover):/.test(message)) {
+    const pending = flushSettings()
+    if (pending) await pending
+  }
+  return invoke('dispatch', { message })
     .catch((error) => receive({ error: String(error), command: message }))
 }
 async function connect(handler) {
@@ -22,9 +25,9 @@ async function connect(handler) {
     } catch {}
     history.replaceState(null, '', location.pathname)
   } else if (!temporaryStorage() && !localStorage.orbitImported && !location.hash) {
-    if (await tauri.core.invoke('legacy').catch(() => false)) return
+    if (await invoke('legacy').catch(() => false)) return
   }
-  await tauri.event.listen('orbit', (event) => receive(event.payload))
+  await runtime.ipc.listen(receive)
   document.addEventListener('mousedown', (e) => {
     if (
       e.button === 0 &&

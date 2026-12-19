@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { measure } from '../core/probes.js'
 import { checkSlots, watchButton, watching } from './slotWatch.js'
 import { pingSummary } from '../domain/serverInsights.js'

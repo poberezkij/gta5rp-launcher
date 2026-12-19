@@ -1,0 +1,315 @@
+//! Device-local preferences only. No path, permission, receipt or session is imported.
+use crate::{folder, platform, preview, State, Window};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashSet};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read, Write};
+use std::path::Path;
+use std::sync::{atomic::Ordering, Mutex};
+use tauri::Manager;
+use windows_sys::Win32::Storage::FileSystem::{
+    MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
+};
+
+const SCHEMA: u32 = 1;
+const MAX_SIZE: usize = 64 * 1024;
+const MAX_SAFE: u64 = 9_007_199_254_740_991;
+const PRIMARY: &str = "settings.json";
+const BACKUP: &str = "settings.previous.json";
+const IO_ERROR: &str = "Не удалось прочитать или сохранить локальные настройки";
+const INVALID: &str = "Некорректные настройки";
+const FUTURE: &str = "Настройки созданы более новой версией лаунчера";
+type Values = BTreeMap<String, String>;
+type Result<T> = std::result::Result<T, &'static str>;
+
+// The lock also serializes read/compare/replace across outstanding IPC calls.
+// Previews use process-local state and never touch the user's files.
+static STORE: Mutex<Option<Snapshot>> = Mutex::new(None);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Snapshot {
+    schema: u32,
+    revision: u64,
+    values: Values,
+    #[serde(skip_deserializing, skip_serializing_if = "is_false")]
+    recovered: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Threshold {
+    id: String,
+    count: u64,
+}
+
+fn server(id: &str) -> bool {
+    id.strip_prefix("server")
+        .is_some_and(|s| (1..=6).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_digit()))
+}
+
+fn allowed(key: &str, value: &str) -> bool {
+    match key {
+        "skin" => matches!(value, "original" | "oled" | "white"),
+        "onClose" => matches!(value, "tray" | "exit"),
+        "afterLaunch" => matches!(value, "open" | "min" | "tray"),
+        "scale" => matches!(value, "90" | "100" | "110" | "120"),
+        "motion" => matches!(value, "true" | "false" | "system"),
+        "season" => matches!(value, "auto" | "off" | "on"),
+        "snowDensity" => matches!(value, "normal" | "heavy" | "soft"),
+        "check" | "intro" | "glass" | "alerts" | "ping" | "developerSettings" => {
+            matches!(value, "true" | "false")
+        }
+        "server" => server(value),
+        "favorites" | "watchSlots" => {
+            serde_json::from_str::<Vec<String>>(value).is_ok_and(|list| {
+                let mut seen = HashSet::new();
+                list.len() <= 64 && list.iter().all(|id| server(id) && seen.insert(id))
+            })
+        }
+        "slotThresholds" => serde_json::from_str::<Vec<Threshold>>(value).is_ok_and(|list| {
+            let mut seen = HashSet::new();
+            list.len() <= 64
+                && list.iter().all(|t| {
+                    server(&t.id) && seen.insert(&t.id) && (1..=MAX_SAFE).contains(&t.count)
+                })
+        }),
+        _ if key == "edition" || key.strip_prefix("gameFor.").is_some_and(server) => {
+            matches!(value, "Legacy" | "Enhanced")
+        }
+        _ => false,
+    }
+}
+
+fn valid(values: &Values) -> bool {
+    values.len() <= 256 && values.iter().all(|(k, v)| v.len() <= 4096 && allowed(k, v))
+}
+
+fn read_file(path: &Path) -> Result<Option<Snapshot>> {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(IO_ERROR),
+    };
+    let mut bytes = Vec::new();
+    file.take(MAX_SIZE as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| IO_ERROR)?;
+    if bytes.len() > MAX_SIZE {
+        return Err(INVALID);
+    }
+    let raw: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
+    if raw["schema"].as_u64().is_some_and(|v| v > SCHEMA as u64) {
+        return Err(FUTURE);
+    }
+    let snapshot: Snapshot = serde_json::from_value(raw).map_err(|_| INVALID)?;
+    if snapshot.schema != SCHEMA
+        || !(1..=MAX_SAFE).contains(&snapshot.revision)
+        || !valid(&snapshot.values)
+    {
+        return Err(INVALID);
+    }
+    Ok(Some(snapshot))
+}
+
+fn load(dir: &Path) -> Result<Option<Snapshot>> {
+    let primary = read_file(&dir.join(PRIMARY));
+    match primary {
+        Ok(None) | Err(INVALID) => match read_file(&dir.join(BACKUP))? {
+            Some(mut copy) => {
+                copy.recovered = true;
+                Ok(Some(copy))
+            }
+            None => primary,
+        },
+        _ => primary,
+    }
+}
+
+fn replace(path: &Path, snapshot: &Snapshot) -> Result<()> {
+    let data = serde_json::to_vec(snapshot).map_err(|_| INVALID)?;
+    if data.len() > MAX_SIZE {
+        return Err(INVALID);
+    }
+    let temp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let mut file = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&temp)
+        .map_err(|_| IO_ERROR)?;
+    let result = file.write_all(&data).and_then(|_| file.sync_all());
+    drop(file);
+    // Both names are null-terminated and in the same directory on the same volume.
+    if result.is_err()
+        || unsafe {
+            MoveFileExW(
+                platform::wide(&temp).as_ptr(),
+                platform::wide(path).as_ptr(),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+            )
+        } == 0
+    {
+        let _ = fs::remove_file(temp);
+        return Err(IO_ERROR);
+    }
+    Ok(())
+}
+
+fn next(previous: Option<&Snapshot>, expected: u64, values: Values) -> Result<Snapshot> {
+    if previous.map_or(0, |item| item.revision) != expected || expected >= MAX_SAFE {
+        return Err("Настройки изменились. Перезапустите лаунчер");
+    }
+    if !valid(&values) {
+        return Err(INVALID);
+    }
+    Ok(Snapshot {
+        schema: SCHEMA,
+        revision: expected + 1,
+        values,
+        recovered: false,
+    })
+}
+
+fn save(dir: &Path, expected: u64, values: Values) -> Result<u64> {
+    let previous = load(dir)?;
+    let snapshot = next(previous.as_ref(), expected, values)?;
+    match previous {
+        Some(ref old) if !old.recovered => replace(&dir.join(BACKUP), old)?,
+        None => replace(&dir.join(BACKUP), &snapshot)?,
+        _ => {} // Preserve the last known good copy during recovery.
+    }
+    replace(&dir.join(PRIMARY), &snapshot)?;
+    Ok(snapshot.revision)
+}
+
+fn authorize(window: &Window) -> Result<()> {
+    if window.label() != "main" || !window.state::<State>().accepted.load(Ordering::Acquire) {
+        return Err("Сначала примите соглашение");
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn settings_read(window: Window) -> Result<Option<Snapshot>> {
+    authorize(&window)?;
+    tauri::async_runtime::spawn_blocking(|| {
+        let memory = STORE.lock().map_err(|_| IO_ERROR)?;
+        if preview() {
+            Ok(memory.clone())
+        } else {
+            load(&folder())
+        }
+    })
+    .await
+    .map_err(|_| IO_ERROR)?
+}
+
+#[tauri::command]
+pub(crate) async fn settings_save(
+    window: Window,
+    expected_revision: u64,
+    values: Values,
+) -> Result<u64> {
+    authorize(&window)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut memory = STORE.lock().map_err(|_| IO_ERROR)?;
+        if preview() {
+            let snapshot = next(memory.as_ref(), expected_revision, values)?;
+            *memory = Some(snapshot);
+            Ok(expected_revision + 1)
+        } else {
+            save(&folder(), expected_revision, values)
+        }
+    })
+    .await
+    .map_err(|_| IO_ERROR)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture(check: impl FnOnce(&Path)) {
+        let dir = std::env::temp_dir().join(format!("launcher-settings-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        check(&dir);
+        fs::remove_dir_all(dir).unwrap();
+    }
+    fn prefs(skin: &str) -> Values {
+        Values::from([
+            ("skin".into(), skin.into()),
+            ("gameFor.server26".into(), "Legacy".into()),
+        ])
+    }
+
+    #[test]
+    fn migrate_commit_and_recover() {
+        fixture(|dir| {
+            assert!(load(dir).unwrap().is_none());
+            assert_eq!(save(dir, 0, prefs("oled")), Ok(1));
+            assert_eq!(save(dir, 1, prefs("white")), Ok(2));
+            assert!(save(dir, 1, prefs("original")).is_err());
+            assert_eq!(load(dir).unwrap().unwrap().values, prefs("white"));
+            fs::write(dir.join(PRIMARY), b"{").unwrap();
+            let restored = load(dir).unwrap().unwrap();
+            assert!(restored.recovered);
+            assert_eq!(restored.values, prefs("oled"));
+            assert_eq!(save(dir, 1, prefs("original")), Ok(2));
+            assert_eq!(
+                read_file(&dir.join(BACKUP)).unwrap().unwrap().values,
+                prefs("oled")
+            );
+            assert!(!load(dir).unwrap().unwrap().recovered);
+        });
+    }
+
+    #[test]
+    fn refuse_unknown_schema_and_bad_inputs() {
+        fixture(|dir| {
+            save(dir, 0, prefs("oled")).unwrap();
+            fs::write(dir.join(PRIMARY), br#"{"schema":2,"newKey":true}"#).unwrap();
+            assert_eq!(save(dir, 1, prefs("white")), Err(FUTURE));
+            assert_eq!(load(dir).unwrap_err(), FUTURE);
+            fs::write(dir.join(PRIMARY), vec![0; MAX_SIZE + 1]).unwrap();
+            fs::write(dir.join(BACKUP), b"bad").unwrap();
+            assert_eq!(save(dir, 0, Values::new()), Err(INVALID));
+        });
+        for (k, v) in [
+            ("directNoticeV1", "updater"),
+            ("token", "value"),
+            ("scale", "140"),
+            ("favorites", r#"["server1","server1"]"#),
+            ("server", "server"),
+            ("gameFor.server0x", "Legacy"),
+            ("watchSlots", r#"["server1234567"]"#),
+            ("slotThresholds", r#"[{"id":"server1","count":0}]"#),
+        ] {
+            assert!(!allowed(k, v));
+        }
+        assert!(allowed(
+            "slotThresholds",
+            r#"[{"id":"server26","count":1}]"#
+        ));
+    }
+
+    #[test]
+    fn locked_destination_preserves_primary() {
+        use std::os::windows::fs::OpenOptionsExt;
+        fixture(|dir| {
+            save(dir, 0, prefs("white")).unwrap();
+            let lock = OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(dir.join(PRIMARY))
+                .unwrap();
+            assert!(save(dir, 1, prefs("oled")).is_err());
+            drop(lock);
+            assert_eq!(load(dir).unwrap().unwrap().values, prefs("white"));
+            assert_eq!(fs::read_dir(dir).unwrap().count(), 2);
+        });
+    }
+}

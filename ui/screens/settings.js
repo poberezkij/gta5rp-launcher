@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { checkPaths, confirmRepair } from './maintenance.js'
 import { documentsButton } from './legal.js'
 import { card, settingsView, hideDeveloperSettings } from './settingsView.js'

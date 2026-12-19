@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { state } from '../ui/core/state.js'
 import { bindNavigation } from '../ui/core/navigation.js'
 import { current, selectedGame } from '../ui/core/select.js'
-import { onStorageFailure, storedArray } from '../ui/core/storage.js'
+import { prepareStorage, onStorageFailure, storedArray } from '../ui/core/storage.js'
 import { launchChecks } from '../ui/domain/launch.js'
 import { remedy } from '../ui/domain/remedies.js'
 
@@ -46,6 +46,7 @@ globalThis.localStorage = new Proxy({
   get: (target, key) => key in target ? target[key] : target.getItem(key),
   set(target, key, value) { target.setItem(key, value); return true },
 })
+prepareStorage(globalThis)
 const { receive } = await import('../ui/events.js')
 const { choose } = await import('../ui/screens/servers.js')
 const { noticeCount } = await import('../ui/shell/notifications.js')

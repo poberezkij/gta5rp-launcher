@@ -34,15 +34,15 @@ try {
     }
     # Compare source sizes before bundling. Normalize CRLF so git checkout
     # options on a Windows runner cannot appear as a size regression.
-    foreach($f in Get-ChildItem ui -Recurse -File) {
+    foreach($f in Get-ChildItem ui,src -Recurse -File) {
         $path=[IO.Path]::GetRelativePath($root,$f.FullName).Replace('\','/')
         $n=$f.Length
-        if($f.Extension -in '.js','.css','.txt','.svg','.html','.json'){
+        if($f.Extension -in '.js','.ts','.svelte','.css','.txt','.svg','.html','.json'){
             $n=[Text.Encoding]::UTF8.GetByteCount([IO.File]::ReadAllText($f.FullName).Replace([string][char]13,''))
         }
         $sizes[$path]=$n
     }
-    $top=$sizes.Keys | Where-Object { $_ -like 'ui/*' } | Sort-Object -Property @{Expression={$sizes[$_]};Descending=$true},@{Expression={$_}} | Select-Object -First 5
+    $top=$sizes.Keys | Where-Object { $_ -match '^(ui|src)/' } | Sort-Object -Property @{Expression={$sizes[$_]};Descending=$true},@{Expression={$_}} | Select-Object -First 5
     $lines=@("## GTA5RP Launcher $version",'')
     if($prior){$lines+="Сравнение с $PreviousTag. Размеры в байтах. Для ресурсов указаны размеры до упаковки."}
     else{$lines+="Сравнение пропущено. Нет сохранённых замеров для $PreviousTag."}

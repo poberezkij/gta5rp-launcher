@@ -1,5 +1,6 @@
 fn main() {
     println!("cargo:rerun-if-changed=../launcher.ico");
+    println!("cargo:rerun-if-changed=../dist");
     tauri_build::build();
     // Tauri already embeds a manifest. Apply the portable build's rule to test binaries too.
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {

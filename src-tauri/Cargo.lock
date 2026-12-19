@@ -1517,7 +1517,7 @@ dependencies = [
 
 [[package]]
 name = "gta5rp-launcher"
-version = "0.8.89"
+version = "0.8.92"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

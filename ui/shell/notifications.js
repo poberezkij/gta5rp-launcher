@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { $, button, dialog, heading, icon, node, popup, toast } from '../core/dom.js'
 import { preference, savePreference, storedArray } from '../core/storage.js'
 import { state } from '../core/state.js'

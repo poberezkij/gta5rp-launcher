@@ -1,3 +1,4 @@
+import { runtime } from '../core/runtime.js'
 import { state } from '../core/state.js'
 import { $, content } from '../core/dom.js'
 import { navigate } from '../core/navigation.js'
@@ -8,7 +9,7 @@ export async function soak(readyMs) {
     samples = []
   window.addEventListener('unhandledrejection', e => report({ error: String(e.reason) }))
   window.addEventListener('error', e => report({ error: e.message || 'Unhandled error' }))
-  const stop = await window.__TAURI__.event.listen('preview-tick', () => {
+  const stop = await runtime.ipc.onPreviewTick(() => {
     const elapsed = Math.floor((performance.now() - start) / 1000)
     const page = ['home', 'profile', 'servers', 'updates'][samples.length % 4]
     navigate(page)

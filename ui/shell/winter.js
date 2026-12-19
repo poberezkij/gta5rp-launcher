@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 // Paint each depth once. The compositor scrolls two identical halves, so the loop
 // is seamless and idle snowfall needs no JS frame callbacks or layout queries.
 const layers = new Map()

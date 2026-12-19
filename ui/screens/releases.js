@@ -1,3 +1,4 @@
+import { appStorage as localStorage } from '../core/storage.js'
 import { startTransfer } from '../domain/transfer.js'
 import { canDefer, deferredReady, launchInProgress, recordUpdate, transferLabel } from '../domain/updateHistory.js'
 import { changes } from '../domain/changelog.js'
