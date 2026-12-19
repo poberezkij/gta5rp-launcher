@@ -14,7 +14,9 @@ if (!$warning.Contains('https://gta5rp.com/download') -or !$warning.Contains('Se
     throw 'Missing release warning in README'
 }
 # Legacy clients stop rendering at the first HTML comment. GitHub renders the notice below it.
-$body = "$notes`n`n<!-- github-notice -->`n`n$warning"
+$digest = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+$checksum = 'SHA-256 для `' + $exe.Name + '`' + [char]10 + [char]10 + '`' + $digest + '`'
+$body = "$notes`n`n<!-- github-notice -->`n`n$warning`n`n$checksum"
 if ($Preview) { return $body }
 $signature = & "$root/Sign-Release.ps1" -File $exe.FullName
 if ($signature -notmatch '^<!-- launcher-signature:[A-Za-z0-9+/=]+ -->$') { throw 'Missing release signature' }

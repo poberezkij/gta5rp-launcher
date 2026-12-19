@@ -1,5 +1,5 @@
 import { button, dialog, node, popup } from '../core/dom.js'
-import { articlePictures, isWideCover } from '../domain/feed.js'
+import { articlePictures, isWideCover, pictureSources } from '../domain/feed.js'
 
 const wide = img => isWideCover(img.naturalWidth, img.naturalHeight)
 const cache = url => 'http://covers.localhost/?src=' + encodeURIComponent(url)
@@ -23,8 +23,7 @@ export function hasCover(article) {
 
 function loadPicture(img, article, small = false) {
   const local = Object.hasOwn(bundled, article.id) && bundled[article.id]
-  const sources = articlePictures(article, small).flatMap(url => [cache(url), url])
-  if (local) sources.unshift(local)
+  const sources = pictureSources(article, small, local, cache)
   function next() {
     const src = sources.shift()
     if (!src) {

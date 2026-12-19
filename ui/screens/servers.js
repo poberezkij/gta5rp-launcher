@@ -20,7 +20,7 @@ function counter(el, value, suffix = ' онлайн') {
     !Number.isFinite(from) ||
     from === value ||
     document.body.classList.contains('still') ||
-    state.inTray ||
+    state.inTray || state.runningEdition ||
     document.hidden
   )
     return

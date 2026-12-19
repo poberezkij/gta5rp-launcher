@@ -13,7 +13,7 @@ body:not(.still) .entry details[open]>:not(summary){animation:none}
 body:not(.still) .dots.timed .current:before{background:#ffffff52}
 .still .dots.timed .current:after{visibility:hidden}
 .dots.timed .current:after{content:'';position:absolute;inset:10px 0;background:white;transform-origin:left;border-radius:4px;animation:bannerTime 11s linear forwards}
-body:is(.backgrounded,.asleep,.playing,:has(dialog[open])) .dots.timed .current:after,
+body:is(.backgrounded,.unfocused,.asleep,.playing,:has(dialog[open])) .dots.timed .current:after,
 .headline:is(.sliding,:hover,:active,:focus-visible,:has(:focus-visible)) .dots.timed .current:after{animation-play-state:paused}
 @keyframes bannerTime{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .waiting{background:linear-gradient(105deg,var(--surface) 35%,color-mix(in srgb,var(--text) 7%,var(--surface)),var(--surface) 65%) 100% 0/260% 100%;border-radius:var(--radius)}

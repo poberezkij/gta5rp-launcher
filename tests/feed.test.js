@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bannerSlot, swipeStep, recordFailure, newsMatches, recentNewsIds, bannerOrder, articlePictures, isWideCover } from '../ui/domain/feed.js'
+import { bannerSlot, swipeStep, recordFailure, newsMatches, recentNewsIds, bannerOrder, articlePictures, isWideCover, pictureSources } from '../ui/domain/feed.js'
 
 test('Only detailed landscape covers fill the article column', () => {
   for (const [w, h] of [[3840, 2160], [2730, 1536], [1280, 720], [720, 400]])
@@ -18,6 +18,18 @@ test('Cover fallbacks keep the source allowlist and avoid duplicate requests', (
   assert.deepEqual(articlePictures({ image, large: image }), [image])
   assert.deepEqual(articlePictures({ image, large: 'https://other.invalid/poster' }), [image])
   assert.deepEqual(articlePictures({ image: null }), [])
+})
+
+test('The news list avoids decoding 4K artwork, while full stories keep it offline', () => {
+  const image = 'https://storage.gta5rp.com/images/news/preview.jpg'
+  const large = 'https://storage.gta5rp.com/images/news/banner.jpg'
+  const local = 'media/example.png'
+  const cache = url => 'cached:' + url
+  const story = { image, large }
+  assert.deepEqual(pictureSources(story, true, local, cache), [cache(image), image, local, cache(large), large])
+  assert.deepEqual(pictureSources(story, false, local, cache), [local, cache(large), large, cache(image), image])
+  assert.deepEqual(pictureSources({ large }, true, local, cache), [local, cache(large), large])
+  assert.deepEqual(pictureSources({ image }, true, null, cache), [cache(image), image])
 })
 
 test('Carousel always has both neighbours, including across the loop boundary', () => {

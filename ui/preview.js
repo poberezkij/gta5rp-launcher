@@ -15,12 +15,12 @@ import { diagnostics, showJournal, showServices, observeService } from './screen
 
 function snowPixels(selector) {
   const layers = document.querySelectorAll(selector)
-  const canvas = layers[0]
-  if (layers.length !== 1 || !canvas.clientWidth || !canvas.clientHeight ||
+  const canvas = layers[0]?.querySelector('canvas')
+  if (layers.length !== 1 || layers[0].children.length !== 2 || !canvas?.clientWidth || !canvas.clientHeight ||
       getComputedStyle(canvas).pointerEvents !== 'none') throw Error('Snow layer: ' + selector)
   const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
   if (!pixels.some((v,i) => i % 4 === 3 && v > 100)) throw Error('Empty snow: ' + selector)
-  return pixels
+  return getComputedStyle(canvas).transform
 }
 
 async function checkRotation(hero, count) {
@@ -632,7 +632,15 @@ function runPreview() {
     await capture('winter')
     snowPixels('aside>.snow')
     const secondSnow = snowPixels('.headline .snow')
-    if (!firstSnow.some((v,i) => v !== secondSnow[i])) throw Error('Frozen snowfall')
+    if (firstSnow === secondSnow) throw Error('Frozen snowfall')
+    for (const flag of ['playing', 'asleep', 'backgrounded']) {
+      document.body.classList.add(flag)
+      await Promise.resolve()
+      if (document.querySelector('.snow')) throw Error('Snow still allocated: ' + flag)
+      document.body.classList.remove(flag)
+      await Promise.resolve()
+      snowPixels('.headline .snow')
+    }
     if (heroY() !== beforeSnow) throw Error('Snow moved the headline')
     const heroStyle = getComputedStyle(content.querySelector('.headline'))
     if (heroStyle.clipPath === 'none' || heroStyle.boxShadow !== 'none')

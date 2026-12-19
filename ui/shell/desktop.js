@@ -71,24 +71,31 @@ function initTips() {
     window.addEventListener(event, hide, true)
 }
 function initDesktop() {
-  document.addEventListener('visibilitychange', () => {
+  function focusState() {
     document.body.classList.toggle('backgrounded', document.hidden)
-  })
+    document.body.classList.toggle('unfocused', !window.orbitPreview && !document.hasFocus())
+  }
+  document.addEventListener('visibilitychange', focusState)
+  window.addEventListener('blur', focusState)
+  window.addEventListener('focus', focusState)
+  focusState()
   let lastPoll = Date.now()
   setInterval(() => {
     const now = Date.now()
+    const visible = !state.inTray && !document.hidden
+    const refreshVisible = visible && (!state.runningEdition || state.page === 'servers')
     if (now - lastPoll >= 119000 && now - state.lastRefresh >= 110000 &&
-        (!state.inTray || storedArray('watchSlots').length)) {
+        (refreshVisible || storedArray('watchSlots').length)) {
       lastPoll = now
       post('refresh')
     }
-    if (state.inTray || document.hidden || state.runningEdition && state.page !== 'servers') return
+    if (!refreshVisible) return
     if (state.page === 'servers') probe()
     else refreshPing()
   }, 30000)
   let lastScan = Date.now()
   window.addEventListener('focus', () => {
-    if (!state.pendingServer && Date.now() - lastScan > 15000) {
+    if (!state.pendingServer && !state.runningEdition && Date.now() - lastScan > 15000) {
       lastScan = Date.now()
       post('scan')
     }

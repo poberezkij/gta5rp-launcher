@@ -1,70 +1,35 @@
-// Snow lives only inside decorative regions. Redraw at most 30 times per second.
-let frame = 0
-let layers = []
-let sizes
+// Paint each depth once. The compositor scrolls two identical halves, so the loop
+// is seamless and idle snowfall needs no JS frame callbacks or layout queries.
+const layers = new Map()
+let observer
 const random = (a, b) => a + Math.random() * (b - a)
-function layer(host) {
-  const canvas = document.createElement('canvas')
-  canvas.className = 'snow'
-  canvas.setAttribute('aria-hidden', 'true')
-  host.append(canvas)
-  sizes.observe(canvas)
+
+function paint(canvas, width, height, count, color, near) {
+  // Bound both textures together to ~8 MiB even on high-DPI monitors.
+  const scale = Math.min(devicePixelRatio, 1.25, Math.sqrt(500000 / (width * height)))
+  canvas.width = Math.max(1, Math.round(width * scale))
+  canvas.height = Math.max(1, Math.round(height * scale)) * 2
   const ctx = canvas.getContext('2d')
-  let particles = []
-  let previous = 0
-  function draw(now) {
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight
-    if (
-      !w ||
-      !h ||
-      canvas.getBoundingClientRect().top > innerHeight ||
-      canvas.getBoundingClientRect().bottom < 0
-    )
-      return
-    const scale = Math.min(devicePixelRatio, 1.5)
-    if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
-      canvas.width = Math.round(w * scale)
-      canvas.height = Math.round(h * scale)
-      ctx.scale(scale, scale)
-      particles = []
-    }
-    const density = { soft: 0.55, normal: 1, heavy: 1.75 }[localStorage.snowDensity] || 1
-    const count = Math.min(420, Math.ceil((18 + (w * h) / 3600) * density))
-    while (particles.length < count) {
-      const z = Math.random() ** 2
-      particles.push({
-        x: random(0, w),
-        y: random(0, h),
-        phase: random(0, 6.28),
-        z,
-        speed: random(11, 21) + z * 34,
-        r: 0.8 + z * 2.05,
-        crystal: Math.random() < 0.1,
-      })
-    }
-    const dt = Math.min((now - previous) / 1000, 0.07)
-    previous = now
-    ctx.clearRect(0, 0, w, h)
-    ctx.fillStyle = ctx.strokeStyle =
-      document.body.classList.contains('light') && host.tagName === 'ASIDE' ? '#4b83ad' : '#f1faff'
-    for (let i = 0; i < count; i++) {
-      const p = particles[i]
-      p.y += p.speed * dt
-      p.x += dt * (7 + 11 * Math.sin(now / 2100 + p.phase) + 6 * Math.sin(now / 4100))
-      if (p.y > h + 8) {
-        p.y = -8
-        p.x = random(0, w)
-      }
-      if (p.x > w + 8) p.x = -8
-      if (p.x < -8) p.x = w + 8
-      ctx.globalAlpha = 0.39 + 0.49 * p.z + 0.10 * Math.sin(p.phase + now / 1400)
+  if (!ctx) return
+  ctx.scale(canvas.width / width, canvas.height / (2 * height))
+  ctx.fillStyle = ctx.strokeStyle = color
+  const speed = near ? 39 : 19
+  canvas.style.animationDuration = height / speed + 's'
+  for (let i = 0; i < count; i++) {
+    const x = Math.random() * width
+    const y = Math.random() * height
+    const size = near ? random(1.6, 2.8) : random(0.75, 1.6)
+    const crystal = near && Math.random() < 0.26
+    const angle = Math.random() * Math.PI
+    ctx.globalAlpha = near ? random(0.66, 0.92) : random(0.4, 0.72)
+    for (const top of [y - height, y, y + height, y + 2 * height]) {
+      if (top < -8 || top > 2 * height + 8) continue
       ctx.beginPath()
-      if (p.crystal) {
+      if (crystal) {
         ctx.save()
-        ctx.translate(p.x, p.y)
-        ctx.rotate(p.phase + now / 3600)
-        ctx.scale(0.65 + p.z * 0.65, 0.65 + p.z * 0.65)
+        ctx.translate(x, top)
+        ctx.rotate(angle)
+        ctx.scale(size / 2.2, size / 2.2)
         for (let arm = 0; arm < 6; arm++) {
           ctx.moveTo(0, 0)
           ctx.lineTo(0, 5)
@@ -76,44 +41,55 @@ function layer(host) {
         ctx.stroke()
         ctx.restore()
       } else {
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+        ctx.arc(x, top, size, 0, Math.PI * 2)
         ctx.fill()
       }
     }
   }
-  return { canvas, draw }
 }
+
+function resize(layer) {
+  const width = layer.clientWidth + 32, height = layer.clientHeight
+  if (width <= 32 || !height) return
+  const density = { soft: 0.55, normal: 1, heavy: 1.75 }[localStorage.snowDensity] || 1
+  const color = document.body.classList.contains('light') && layer.parentElement.tagName === 'ASIDE'
+    ? '#4b83ad' : '#f1faff'
+  const key = [width, height, density, color, devicePixelRatio].join('/')
+  if (layer.dataset.paint === key) return
+  layer.dataset.paint = key
+  const count = Math.min(420, Math.ceil((18 + width * height / 3600) * density))
+  const near = Math.ceil(count * 0.31)
+  paint(layer.firstChild, width, height, count - near, color, false)
+  paint(layer.lastChild, width, height, near, color, true)
+}
+
 export function syncSnow() {
-  if (!sizes) {
-    // A settings pane can become visible after the single reduced-motion frame.
-    sizes = new ResizeObserver(syncSnow)
-    document.addEventListener('visibilitychange', syncSnow)
-    new MutationObserver(syncSnow).observe(document.body, {
-      attributes: true,
-      attributeFilter: ['class'],
+  if (!observer) {
+    observer = new ResizeObserver(entries => {
+      for (const { target } of entries) if (target.isConnected) resize(target)
     })
+    new MutationObserver(syncSnow).observe(document.body, { attributes: true, attributeFilter: ['class'] })
     new MutationObserver(syncSnow).observe(document.getElementById('content'), { childList: true })
   }
-  cancelAnimationFrame(frame)
-  const active = document.body.classList.contains('winter')
+  const active = document.body.matches('.winter:not(.asleep,.backgrounded,.playing)') && !document.hidden
   const hosts = active ? [...document.querySelectorAll('aside,.headline,.winterSample')] : []
-  for (const { canvas } of layers) {
-    if (hosts.includes(canvas.parentElement)) continue
-    sizes.unobserve(canvas)
-    canvas.remove()
+  for (const [host, layer] of layers) {
+    if (hosts.includes(host)) continue
+    observer.unobserve(layer)
+    for (const canvas of layer.children) canvas.width = canvas.height = 0
+    layer.remove()
+    layers.delete(host)
   }
-  layers = hosts.map((host) => layers.find((l) => l.canvas.parentElement === host) || layer(host))
-  if (!active || document.hidden || document.body.classList.contains('asleep')) return
-  const pause =
-    document.body.classList.contains('playing') ||
-    document.body.classList.contains('still')
-  let last = -Infinity
-  function tick(now) {
-    if (now - last >= 32) {
-      for (const l of layers) l.draw(now)
-      last = now
+  for (const host of hosts) {
+    if (!layers.has(host)) {
+      const layer = document.createElement('div')
+      layer.className = 'snow'
+      layer.setAttribute('aria-hidden', 'true')
+      layer.append(document.createElement('canvas'), document.createElement('canvas'))
+      host.append(layer)
+      layers.set(host, layer)
+      observer.observe(layer)
     }
-    if (!pause) frame = requestAnimationFrame(tick)
+    resize(layers.get(host))
   }
-  tick(performance.now())
 }

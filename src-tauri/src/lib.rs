@@ -151,6 +151,8 @@ fn start(w: &Window) -> Result<()> {
         let window = w.clone();
         thread::spawn(move || {
             let mut previous: Option<Value> = None;
+            let mut probe = startup::Responsiveness::default();
+            let monitor_ui = !preview();
             let _ = window.state::<State>().poller.set(thread::current());
             loop {
                 let s = window.state::<State>();
@@ -172,6 +174,14 @@ fn start(w: &Window) -> Result<()> {
                 } else {
                     2500
                 }));
+                if monitor_ui {
+                    let active = s.rendered.load(Ordering::Acquire)
+                        && !s.hidden.load(Ordering::Acquire)
+                        && !s.installing.load(Ordering::Acquire)
+                        && !playing
+                        && !pending;
+                    probe.check(&window, active);
+                }
                 if let Ok(mut status) = game::game_status(&s) {
                     let idle = !s.slots.load(Ordering::Acquire)
                         && s.hidden.load(Ordering::Acquire)
@@ -215,20 +225,59 @@ fn suspend(w: &Window, pause: bool) {
         Microsoft::Web::WebView2::Win32::ICoreWebView2_3, TrySuspendCompletedHandler,
     };
     use windows_core::Interface;
-    let _ = w.with_webview(move |web| unsafe {
-        if let Ok(view) = web
-            .controller()
+    let window = w.clone();
+    let queued = w.with_webview(move |web| unsafe {
+        let state = window.state::<State>();
+        // A restore can overtake both this dispatch and the async TrySuspend.
+        if state.suspended.load(Ordering::Acquire) != pause
+            || (pause && !state.hidden.load(Ordering::Acquire))
+        {
+            return;
+        }
+        // Hiding the native parent does not toggle the WebView2 controller.
+        let controller = web.controller();
+        if !pause {
+            let _ = controller.SetIsVisible(true);
+        }
+        let Ok(view) = controller
             .CoreWebView2()
             .and_then(|v| v.cast::<ICoreWebView2_3>())
-        {
-            if pause {
-                let handler = TrySuspendCompletedHandler::create(Box::new(|hr, _| hr));
-                let _ = view.TrySuspend(&handler);
-            } else {
-                let _ = view.Resume();
+        else {
+            state.suspended.store(false, Ordering::Release);
+            return;
+        };
+        if !pause {
+            let _ = view.Resume();
+            return;
+        }
+        if controller.SetIsVisible(false).is_err() {
+            state.suspended.store(false, Ordering::Release);
+            return;
+        }
+        let callback_window = window.clone();
+        let callback_view = view.clone();
+        let callback_controller = controller.clone();
+        let handler = TrySuspendCompletedHandler::create(Box::new(move |hr, paused| {
+            let state = callback_window.state::<State>();
+            if hr.is_err() || !paused {
+                let _ = callback_controller.SetIsVisible(true);
+                state.suspended.store(false, Ordering::Release);
+            } else if !state.hidden.load(Ordering::Acquire)
+                || !state.suspended.load(Ordering::Acquire)
+            {
+                let _ = callback_controller.SetIsVisible(true);
+                let _ = callback_view.Resume();
             }
+            Ok(())
+        }));
+        if view.TrySuspend(&handler).is_err() {
+            let _ = controller.SetIsVisible(true);
+            state.suspended.store(false, Ordering::Release);
         }
     });
+    if queued.is_err() {
+        w.state::<State>().suspended.store(false, Ordering::Release);
+    }
 }
 fn hide(w: &Window) -> Result<()> {
     if !w.state::<State>().installing.load(Ordering::Acquire) {

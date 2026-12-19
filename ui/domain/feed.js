@@ -30,6 +30,19 @@ export function articlePictures({ image, large }, small = false) {
     url.startsWith('https://storage.gta5rp.com/images/news/'))
 }
 
+// Use a real thumbnail before falling back to an embedded full-resolution file.
+export function pictureSources(article, small, bundled, cache) {
+  const sources = []
+  const urls = articlePictures(article, small)
+  if (small && urls[0] && urls[0] === article.image) {
+    const thumb = urls.shift()
+    sources.push(cache(thumb), thumb)
+  }
+  if (bundled) sources.push(bundled)
+  for (const url of urls) sources.push(cache(url), url)
+  return sources
+}
+
 export function newsMatches(title, query) {
   const fold = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е')
   const text = fold(title)
