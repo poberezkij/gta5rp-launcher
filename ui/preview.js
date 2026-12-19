@@ -3,8 +3,6 @@ import { askReporting, confirmDirect } from './screens/legal.js'
 import { glyphs } from './icons.js'
 import { brands } from './brands.js'
 import { presets } from './domain/themes.js'
-import { bundled as artwork, headingFont } from './domain/artwork.js'
-import { cover, zoomCover } from './screens/newsMedia.js'
 import { appearance, themeTransition } from './screens/appearance.js'
 import { checkUpdates, showRelease, updateBar } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
@@ -198,6 +196,7 @@ function runPreview() {
       await image.decode()
       if (image.naturalWidth !== brand.naturalWidth) throw Error('Brand asset size ' + file)
     }
+    const headingFont = getComputedStyle($('play')).fontFamily.split(',')[0].trim()
     for (const weight of [500, 700, 900]) {
       const faces = await document.fonts.load(weight + ' 20px ' + headingFont, 'GTA5RP')
       if (!faces.length) throw Error('Missing bundled font ' + weight)
@@ -502,10 +501,7 @@ function runPreview() {
       const art = image.parentElement
       const source = new URL(image.src).searchParams.get('src') || image.src
       const story = stories[index % dots.length]
-      const bundled = Object.hasOwn(artwork, story.id)
-      if (bundled && (!image.src.endsWith('/' + artwork[story.id]) || (image.complete && image.naturalWidth < 2000)))
-        throw Error('Missing high resolution Vice City artwork')
-      if ((!bundled && !source.startsWith('https://i.ytimg.com/vi/') && source !== story.large && source !== story.image) ||
+      if ((!source.startsWith('https://i.ytimg.com/vi/') && source !== story.large && source !== story.image) ||
           image.offsetHeight > art.parentElement.clientHeight + 1 ||
           Math.abs(image.clientWidth * 9 / 16 - image.clientHeight) > 1 ||
           art.offsetTop !== 0 || getComputedStyle(art).filter !== 'none' || art.querySelector('canvas'))
@@ -656,7 +652,11 @@ function runPreview() {
     await new Promise(resolve => setTimeout(resolve, 60))
     openSettingsPane('appearance')
     await new Promise(resolve => setTimeout(resolve, 150))
+    const wasPlaying = document.body.classList.contains('playing')
+    document.body.classList.add('playing')
+    await Promise.resolve()
     snowPixels('.winterSample .snow')
+    snowPixels('aside>.snow')
     const glass = activeSettingsPane().querySelector('[aria-label="Прозрачность"]')
     if (!glass.checked) glass.click()
     const translucent = getComputedStyle($('noticeTray')).backgroundColor
@@ -675,7 +675,12 @@ function runPreview() {
     snowPixels('aside>.snow')
     const secondSnow = snowPixels('.headline .snow')
     if (firstSnow === secondSnow) throw Error('Frozen snowfall')
-    for (const flag of ['playing', 'asleep', 'backgrounded']) {
+    const canvas = () => document.querySelector('.headline .snow canvas')
+    if (getComputedStyle(canvas()).animationPlayState !== 'running') throw Error('Snow paused with GTA open')
+    document.body.classList.add('unfocused')
+    if (getComputedStyle(canvas()).animationPlayState !== 'paused') throw Error('Snow active behind game')
+    document.body.classList.remove('unfocused')
+    for (const flag of ['asleep', 'backgrounded']) {
       document.body.classList.add(flag)
       await Promise.resolve()
       if (document.querySelector('.snow')) throw Error('Snow still allocated: ' + flag)
@@ -683,6 +688,7 @@ function runPreview() {
       await Promise.resolve()
       snowPixels('.headline .snow')
     }
+    document.body.classList.toggle('playing', wasPlaying)
     if (heroY() !== beforeSnow) throw Error('Snow moved the headline')
     const heroStyle = getComputedStyle(content.querySelector('.headline'))
     if (heroStyle.clipPath === 'none' || heroStyle.boxShadow !== 'none')
@@ -800,14 +806,6 @@ function runPreview() {
       const title = content.querySelector('.newsStory h1')
       const left = title.getBoundingClientRect().left
       await capture('article')
-      if (artwork.article138 && next.dataset.id === 'article138') {
-        const original = content.querySelector('.articleCover img')
-        if (original) {
-          await original.decode()
-          if (original.naturalWidth !== 2730 || original.naturalHeight !== 1536)
-            throw Error('Wrong resolution in Vice City story')
-        }
-      }
       if (!title.isConnected || title.getBoundingClientRect().left !== left)
         throw Error('Article header moved while loading')
     }
@@ -819,9 +817,14 @@ function runPreview() {
       for (let n = 0; n < 32 && !content.querySelector('.articleCover img.loaded'); n++)
         await new Promise(resolve => setTimeout(resolve, 80))
       const img = content.querySelector('.articleCover img.loaded')
-      if (artwork.article135 && id === 'article135') {
-        if (img?.naturalWidth !== 3840 || img.naturalHeight !== 2160 ||
-            getComputedStyle(img).objectFit !== 'contain') throw Error('Missing organization banner')
+      if (img && !/^(?:http:\/\/covers\.localhost\/|https:\/\/(?:storage\.gta5rp\.com|i\.ytimg\.com)\/)/.test(img.src))
+        throw Error('Unexpected packaged cover')
+      if (img && id === 'article135' && img.naturalWidth >= 720) {
+        content.querySelector('.zoomCover').click()
+        const full = dialog.querySelector('.fullCover')
+        await full.decode()
+        if (full.src !== img.src || full.naturalWidth !== img.naturalWidth) throw Error('Viewer image changed')
+        dialog.close()
         await capturePreview('organizations')
       } else if (img && img.naturalWidth < 720) {
         const box = img.parentElement
@@ -832,23 +835,6 @@ function runPreview() {
             Math.abs(box.clientHeight - img.clientHeight) > 1) throw Error('Empty space around small cover')
         await capturePreview('archiveCover')
       }
-    }
-    for (const [id, width, height] of [['article135', 3840, 2160], ['article138', 2730, 1536]]) {
-      if (!artwork[id]) continue
-      // No network URLs in this fixture. Exercise the same viewer as the article.
-      const column = document.createElement('div')
-      column.className = 'line'
-      const title = document.createElement('h1')
-      title.textContent = id
-      const picture = cover({id})
-      column.append(title, document.createElement('h2'), picture)
-      await picture.decode()
-      zoomCover(column).click()
-      const full = dialog.querySelector('.fullCover')
-      await full.decode()
-      if (full.naturalWidth !== width || full.naturalHeight !== height || !full.src.endsWith('/' + artwork[id]))
-        throw Error('Wrong offline image in viewer ' + id)
-      full.click()
     }
     navigate('settings')
     await new Promise((resolve) => setTimeout(resolve, 750))

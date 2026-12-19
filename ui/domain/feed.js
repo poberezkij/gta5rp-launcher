@@ -26,21 +26,16 @@ export function isWideCover(width, height) {
 
 export function articlePictures({ image, large }, small = false) {
   const urls = small ? [image, large] : [large, image]
-  return [...new Set(urls)].filter(url => typeof url === 'string' &&
-    url.startsWith('https://storage.gta5rp.com/images/news/'))
+  return [...new Set(urls)].filter(url => {
+    if (typeof url !== 'string' || url.length >= 1024 || !url.startsWith('https://storage.gta5rp.com/images/news/')) return false
+    try { return new URL(url).pathname.startsWith('/images/news/') } catch { return false }
+  })
 }
 
-// Use a real thumbnail before falling back to an embedded full-resolution file.
-export function pictureSources(article, small, bundled, cache) {
-  const sources = []
-  const urls = articlePictures(article, small)
-  if (small && urls[0] && urls[0] === article.image) {
-    const thumb = urls.shift()
-    sources.push(cache(thumb), thumb)
-  }
-  if (bundled) sources.push(bundled)
-  for (const url of urls) sources.push(cache(url), url)
-  return sources
+// The native cache can supply a wide edition or a previously viewed cover.
+// If it fails, WebView2 can still request the original directly.
+export function pictureSources(article, small, cache) {
+  return articlePictures(article, small).flatMap(url => [cache(url), url])
 }
 
 export function newsMatches(title, query) {

@@ -11,8 +11,7 @@ try {
         'src-tauri/install.ps1','src-tauri/installer.xaml','src-tauri/transfer.html','src-tauri/portable.rs','src-tauri/runtime_file.rs')) {
         Copy-Item -LiteralPath (Join-Path $root $path) -Destination $path -Recurse
     }
-    Get-ChildItem (Join-Path $root ui) -Exclude fonts,media,*.svg | Copy-Item -Destination ui -Recurse
-    Set-Content ui/domain/artwork.js "export const headingFont = 'Inter'`nexport const bundled = {}"
+    Get-ChildItem (Join-Path $root ui) -Exclude fonts,*.svg | Copy-Item -Destination ui -Recurse
     (Get-Content ui/styles/base.css) | Where-Object { $_ -notmatch 'font-family:Gotham' } | Set-Content ui/styles/base.css
     (Get-Content ui/styles/desktop.css -Raw).Replace('Gotham,Inter','Inter') | Set-Content ui/styles/desktop.css
     (Get-Content ui/legal/rights.txt) -replace '^Логотип GTA5RP,.*$', 'Сборка с собственным знаком 5 HUB и шрифтом Inter. Источники новостей и данных серверов — сайты GTA5RP и GTA5RP Wiki. Обложки поступают с сайтов по сети.' | Set-Content ui/legal/rights.txt

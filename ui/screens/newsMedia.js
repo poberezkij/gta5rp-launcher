@@ -1,6 +1,5 @@
 import { button, dialog, node, popup } from '../core/dom.js'
 import { articlePictures, isWideCover, pictureSources } from '../domain/feed.js'
-import { bundled } from '../domain/artwork.js'
 
 const wide = img => isWideCover(img.naturalWidth, img.naturalHeight)
 const cache = url => 'http://covers.localhost/?src=' + encodeURIComponent(url)
@@ -14,19 +13,17 @@ function picture() {
 }
 
 export function hasCover(article) {
-  return Object.hasOwn(bundled, article.id) || articlePictures(article).length > 0
+  return articlePictures(article).length > 0
 }
 
 function loadPicture(img, article, small = false) {
-  const local = Object.hasOwn(bundled, article.id) && bundled[article.id]
-  const sources = pictureSources(article, small, local, cache)
+  const sources = pictureSources(article, small, cache)
   function next() {
     const src = sources.shift()
     if (!src) {
       img.classList.add('failed')
       return
     }
-    img.classList.toggle('bundledCover', src === local)
     img.src = src
   }
   img.onload = () => {
@@ -78,10 +75,6 @@ async function poster(video) {
 }
 
 async function loadPoster(slot, article, video) {
-  if (Object.hasOwn(bundled, article.id)) {
-    if (!slot.querySelector('img')) slot.append(cover(article))
-    return
-  }
   const posterImage = await poster(video)
   if (!slot.isConnected) return
   // Never expand a list thumbnail to fill the desktop banner.

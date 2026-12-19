@@ -71,7 +71,9 @@ export function syncSnow() {
     new MutationObserver(syncSnow).observe(document.body, { attributes: true, attributeFilter: ['class'] })
     new MutationObserver(syncSnow).observe(document.getElementById('content'), { childList: true })
   }
-  const active = document.body.matches('.winter:not(.asleep,.backgrounded,.playing)') && !document.hidden
+  // GTA can stay open while the player uses the launcher. Only hidden windows
+  // release their textures. CSS pauses the animation when focus moves away.
+  const active = document.body.matches('.winter:not(.asleep,.backgrounded)') && !document.hidden
   const hosts = active ? [...document.querySelectorAll('aside,.headline,.winterSample')] : []
   for (const [host, layer] of layers) {
     if (hosts.includes(host)) continue

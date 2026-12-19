@@ -65,4 +65,3 @@ body:not(.still) .headline .bannerArt img.loaded,body:not(.still) :is(.articleCo
 @container (min-width:640px){
   :is(.articleCover,.newsMovie):has(img.compactCover){float:right;max-width:43%;margin:4px 0 16px 24px}
 }
-.newsColumn img.bundledCover,.headline .bannerArt img.bundledCover{object-fit:contain;object-position:center}

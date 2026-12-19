@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="210" viewBox="0 0 1040 210" role="img" aria-labelledby="name">
+  <title id="name">GTA5RP Launcher · Неофициальный проект 5RP Hub для Windows</title>
+  <defs>
+    <radialGradient id="sun" cx="76%" cy="92%" r="57%">
+      <stop stop-color="#ab522b"/>
+      <stop offset=".6" stop-color="#34231f"/>
+      <stop offset="1" stop-color="#111216"/>
+    </radialGradient>
+    <linearGradient id="fade">
+      <stop offset=".35" stop-color="#111216"/>
+      <stop offset=".66" stop-color="#111216" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="disc" x2="0" y2="1">
+      <stop stop-color="#ffac59"/><stop offset="1" stop-color="#ff7226"/>
+    </linearGradient>
+    <pattern id="windows" width="9" height="12" patternUnits="userSpaceOnUse">
+      <rect x="3" y="3" width="3" height="5" fill="#ffb675" opacity=".53"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1040" height="210" rx="18"/></clipPath>
+    <path id="towers" d="M512 210v-46h56v-26h34v23h16v-45h16v-8h8v8h14v57h10v-39h32v-14h7v-18h14v18h5v45h15V74h5V61h4V49h4V25h2v24h6v12h4v13h5v74h13v-43h29v61h16v-35h47v-11h16v-9h9v9h15v50h9V90h34v77h20v-28h29v19h61v52Z"/>
+    <g id="palm" fill="#101115">
+      <path d="M-5 120Q6 64 0 0L4 0Q15 73 5 120Z"/>
+      <path d="M2 3Q-29-8-45 21Q-41-14-6-4Q-23-21-46-10Q-27-33 0-9Q-4-31-23-36Q0-37 5-12Q17-33 39-21Q16-22 8-5Q34-17 46 8Q28-6 7 2Q33 3 28 33Q20 9 4 8Q-12 14-13 37Q-25 16 2 3Z"/>
+    </g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1040" height="210" fill="url(#sun)"/>
+    <circle cx="843" cy="127" r="95" fill="none" stroke="#ffa864" opacity=".2"/>
+    <circle cx="843" cy="127" r="80" fill="url(#disc)"/>
+    <path d="M505 159L638 89l49 26 44-16 51 24 61 19 34-32 31 11 65-42 67 19v112H505Z" fill="#663a2f" opacity=".8"/>
+    <use href="#towers" fill="#201b1c"/>
+    <use href="#towers" fill="url(#windows)" opacity=".55"/>
+    <path d="M488 210v-31h38v10h55v-17h69v12h55v-13h12v-23h36v29h53v-20h41v-10h18v34h25v-21h52v15h51v-23h47v58Z" fill="#131418"/>
+    <use href="#palm" transform="translate(646 140) scale(.8)"/>
+    <use href="#palm" transform="translate(973 69) rotate(-8) scale(1.46)"/>
+    <use href="#palm" transform="translate(915 129) rotate(7) scale(.92)"/>
+    <path d="M628 59l78-12m-21 1 21-1-20 5" stroke="#ffab61" stroke-width="1.2" fill="#ffab61"/>
+    <rect width="1040" height="210" fill="url(#fade)"/>
+    <g font-family="Segoe UI,Arial,sans-serif">
+      <rect x="45" y="33" width="27" height="27" rx="6" fill="#ff8a36"/>
+      <path transform="translate(47.5 33) scale(.84375) skewX(-10)" fill="#101114" d="M8 5h16v5H13v3h4c5 0 8 2 8 7 0 4-3 7-8 7H7v-5h10c2 0 3-.7 3-2s-1-2-3-2H8Z"/>
+      <text x="84" y="53" font-size="16" font-weight="700" fill="#f3f4f6" letter-spacing="2">5RP HUB</text>
+      <text x="43" y="128" font-size="58" font-weight="800" letter-spacing="-2" fill="#fff">GTA5RP <tspan fill="#ff8a36">Launcher</tspan></text>
+      <text x="46" y="171" font-size="19" font-weight="500" fill="#cdcdd2">Неофициальный лаунчер для Windows 10 и 11</text>
+    </g>
+  </g>
+</svg>

@@ -201,8 +201,31 @@ fn valid_image(url: &str) -> bool {
         && url.len() < 1024
         && reqwest::Url::parse(url).is_ok_and(|u| u.path().starts_with("/images/news/"))
 }
-fn picture(url: &str) -> Result<Vec<u8>> {
+// The portal has only square game images for these two stories. Use the
+// published landscape copies while those exact originals are in the feed.
+// Neither the webview nor the portal can supply an arbitrary archive URL.
+const WIDE_COVERS: [(&str, &str); 2] = [
+    (
+        "https://storage.gta5rp.com/images/news/173e4645f911fc28d95f.jpg",
+        "https://raw.githubusercontent.com/poberezkij/gta5rp-launcher/8a67c536061ec5e2e395a2832753b7dd7f988a0f/ui/media/organizations-135.webp",
+    ),
+    (
+        "https://storage.gta5rp.com/images/news/625fd87815f9a65c1404.jpg",
+        "https://raw.githubusercontent.com/poberezkij/gta5rp-launcher/8a67c536061ec5e2e395a2832753b7dd7f988a0f/ui/media/vice-city-138.webp",
+    ),
+];
+
+fn picture_from(url: &str, mut load: impl FnMut(&str, bool) -> Result<Vec<u8>>) -> Result<Vec<u8>> {
     ensure!(valid_image(url));
+    if let Some((_, wide)) = WIDE_COVERS.iter().find(|(source, _)| *source == url) {
+        if let Ok(bytes) = load(wide, true) {
+            return Ok(bytes);
+        }
+    }
+    load(url, false)
+}
+
+fn picture(url: &str, archive: bool) -> Result<Vec<u8>> {
     let file = root().join(format!("{:x}.img", Sha256::digest(url.as_bytes())));
     let local = fs::File::open(&file)
         .ok()
@@ -210,8 +233,16 @@ fn picture(url: &str) -> Result<Vec<u8>> {
     if let Some(bytes) = local {
         return Ok(bytes);
     }
-    let res = client().get(url).send()?.error_for_status()?;
-    ensure!(valid_image(res.url().as_str()));
+    let mut request = client().get(url);
+    if archive {
+        request = request.timeout(std::time::Duration::from_secs(6));
+    }
+    let res = request.send()?.error_for_status()?;
+    if archive {
+        ensure!(res.url().as_str() == url);
+    } else {
+        ensure!(valid_image(res.url().as_str()));
+    }
     let bytes = bounded(res, 5 * MB)?;
     ensure!(
         bytes.starts_with(&[255, 216, 255])
@@ -239,7 +270,7 @@ fn response(query: &str) -> Option<tauri::http::Response<Vec<u8>>> {
             return None;
         }
     }
-    let result = picture(&url);
+    let result = picture_from(&url, picture);
     ACTIVE.lock().unwrap().remove(url.as_ref());
     let bytes = result.ok()?;
     let mime = if bytes.starts_with(&[255, 216, 255]) {
@@ -325,6 +356,33 @@ mod tests {
             "article"
         ));
     }
+    #[test]
+    fn archived_covers_fall_back_to_the_portal_and_never_accept_external_input() -> Result<()> {
+        for (original, wide) in WIDE_COVERS {
+            let mut attempts = Vec::new();
+            let bytes = picture_from(original, |url, archive| {
+                attempts.push(url.to_owned());
+                ensure!(!archive, "archive offline");
+                Ok(vec![1])
+            })?;
+            assert_eq!(attempts, [wide, original]);
+            assert_eq!(bytes, [1]);
+            assert_eq!(
+                picture_from(original, |url, archive| {
+                    assert!(archive && url == wide);
+                    Ok(vec![2])
+                })?,
+                [2]
+            );
+            assert!(picture_from(wide, |_, _| panic!("untrusted request")).is_err());
+            picture_from(&format!("{original}?changed"), |_, archive| {
+                assert!(!archive);
+                Ok(vec![])
+            })?;
+        }
+        Ok(())
+    }
+
     #[test]
     fn links() {
         assert!(valid_image(

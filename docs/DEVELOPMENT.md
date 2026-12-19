@@ -4,7 +4,7 @@
 
 ## Устройство проекта
 
-[Карта проекта](ARCHITECTURE.md) · [Проверка прав на материалы](RIGHTS-REVIEW.md) · [Аудит](../AUDIT.md) · [Лицензия Inter](../ui/INTER-LICENSE.txt)
+[Карта проекта](ARCHITECTURE.md) · [Проверка прав на материалы](RIGHTS-REVIEW.md) · [Архив аудитов](audits/) · [Лицензия Inter](../ui/INTER-LICENSE.txt)
 
 - [Windows](https://github.com/poberezkij/gta5rp-launcher/actions/workflows/windows.yml) собирает EXE, запускает тесты интерфейса и Rust, проверяет форматирование, Clippy и установщик. Тестовые сборки основной ветки доступны семь дней. К установке допускаются только выпуски с проверенной подписью разработчика.
 - [CodeQL](https://github.com/poberezkij/gta5rp-launcher/actions/workflows/codeql.yml) анализирует Rust, JavaScript и сценарии GitHub Actions при изменениях в main, в запросах на слияние и раз в неделю.
