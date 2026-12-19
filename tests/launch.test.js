@@ -7,7 +7,7 @@ const view = (s, choice = game, online = true) => launchView({ rage: true, ...s 
 
 test('Game, client and server checks lead to the relevant action', () => {
   assert.equal(view({}, null).action, 'Указать папку')
-  assert.equal(view({ rage: false }).action, 'Настроить')
+  assert.equal(view({ rage: false }).action, 'Играть')
   assert.equal(view({}, game, false).phase, 'refresh')
   assert.equal(view({}).phase, 'ready')
   assert.equal(launchView({ official: true }, null, false).action, 'Указать папку')
@@ -21,11 +21,26 @@ test('Launching never reports a server connection based on process state alone',
   s.rageRunning = true
   assert.match(view(s).hint, /RAGE MP/)
   s.launchElapsed = 50
-  assert.match(view(s).hint, /магазин/)
+  assert.match(view(s).hint, /загрузка файлов/)
   assert.equal(view(s).disabled, true)
   const running = view({ ...s, runningEdition: 'Legacy', gamePid: 123 })
   assert.equal(running.label, 'GTA V Legacy запущена')
   assert.doesNotMatch(running.label + running.hint, /Mirror|\d+:\d+/)
+})
+test('Installation requires the game and an online server, and never enables a second launch', () => {
+  const clean = { rage: false, official: false }
+  assert.equal(view(clean, null).phase, 'setup')
+  assert.equal(view(clean, game, false).phase, 'refresh')
+  assert.equal(launchView(clean, game, false, true).phase, 'choose')
+  assert.equal(view(clean).phase, 'ready')
+  for (const stage of ['download', 'confirm']) {
+    const v = view({ ...clean, rageSetupStage: stage, pendingServer: 'Mirror' })
+    assert.equal(v.disabled, true)
+    assert.match(v.hint, stage === 'download' ? /установщик/ : /Windows/)
+  }
+  assert.equal(view({ ...clean, rageInstalling: true }).disabled, true)
+  assert.equal(view({ ...clean, rageRunning: true }).phase, 'waiting')
+  assert.equal(view({ pendingServer: 'Mirror', rageRunning: true, launchElapsed: 1900 }).phase, 'pending')
 })
 test('Exit needs a PID, and the play action returns after both processes exit', () => {
   assert.equal(view({ runningEdition: 'Legacy' }).disabled, true)

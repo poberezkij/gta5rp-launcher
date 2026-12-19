@@ -22,7 +22,7 @@ export function pathResults(error) {
   const checks = launchChecks(state, selectedGame())
   const missing = checks.some(item => item.required && !item.ok)
   panel.append(node('p', missing
-    ? 'Укажите недостающие файлы для запуска через RAGE MP.'
+    ? !selectedGame() ? 'Укажите папку GTA V.' : 'Нажмите «Играть», чтобы установить RAGE MP, или укажите готовый клиент.'
     : 'Файлы для запуска через RAGE MP найдены.'))
   for (const { name, ok, required, file, command } of checks) {
     const row = node('div', '', 'serviceRow')

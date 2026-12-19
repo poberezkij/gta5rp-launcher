@@ -46,7 +46,7 @@ fn steam_directory(manifest: &str) -> Option<&str> {
     (!dir.is_empty() && !dir.contains(['\\', '/', ':', '"']) && dir != ".." && dir != ".")
         .then_some(dir)
 }
-pub(super) fn rage() -> Option<PathBuf> {
+fn candidates() -> impl Iterator<Item = PathBuf> {
     let protocol =
         reg(HKEY_CLASSES_ROOT, r"rage\shell\open\command", "").and_then(|s| protocol_path(&s));
     [
@@ -61,7 +61,20 @@ pub(super) fn rage() -> Option<PathBuf> {
     ]
     .into_iter()
     .flatten()
-    .find(|p| valid(p, "ragemp_v.exe"))
+    .filter(|p| {
+        local(p)
+            && p.file_name()
+                .is_some_and(|s| s.eq_ignore_ascii_case("ragemp_v.exe"))
+    })
+}
+
+pub(super) fn rage() -> Option<PathBuf> {
+    candidates().find(|p| p.is_file() && p.with_file_name("updater.exe").is_file())
+}
+
+// After a cancelled first install the updater and shared assets may already be present.
+pub(super) fn incomplete() -> Option<PathBuf> {
+    candidates().find(|p| p.with_file_name("updater.exe").is_file())
 }
 #[derive(Clone, serde::Serialize, Debug)]
 pub struct Game {
@@ -71,6 +84,10 @@ pub struct Game {
     pub(super) active: bool,
 }
 pub(super) fn edition(dir: &Path) -> Option<&'static str> {
+    // The multiplayer directory also contains executables named like both game editions.
+    if dir.join("ragemp_v.exe").is_file() || dir.join("multiplayer_g9.dll").is_file() {
+        return None;
+    }
     if dir.join("GTA5_Enhanced.exe").is_file() {
         Some("Enhanced")
     } else if dir.join("GTA5.exe").is_file() {
@@ -208,6 +225,18 @@ mod tests {
             );
         }
         assert!(protocol_path(r"\\host\ragemp_v.exe").is_none());
+    }
+    #[test]
+    fn multiplayer_files_are_not_the_game() -> std::io::Result<()> {
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().simple().to_string());
+        fs::create_dir(&dir)?;
+        fs::write(dir.join("GTA5.exe"), [])?;
+        assert_eq!(edition(&dir), Some("Legacy"));
+        fs::write(dir.join("ragemp_v.exe"), [])?;
+        assert_eq!(edition(&dir), None);
+        fs::remove_file(dir.join("GTA5.exe"))?;
+        fs::remove_file(dir.join("ragemp_v.exe"))?;
+        fs::remove_dir(dir)
     }
     #[test]
     fn steam_manifest_accepts_only_directory_names() {

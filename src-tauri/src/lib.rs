@@ -10,7 +10,7 @@ use std::{
         Mutex, OnceLock,
     },
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 use tauri::{
     menu::{Menu, MenuItem},
@@ -37,7 +37,8 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 struct State {
     links: Mutex<HashMap<String, String>>,
     servers: Mutex<HashMap<String, portal::Endpoint>>,
-    pending: Mutex<Option<(String, Instant, String)>>,
+    pending: Mutex<Option<game::Pending>>,
+    rage_installer: Mutex<Option<std::os::windows::io::OwnedHandle>>,
     package: Mutex<Option<updates::Package>>,
     release_lock: Mutex<()>,
     watch: AtomicBool,
@@ -197,6 +198,7 @@ fn start(w: &Window) -> Result<()> {
                         && status["game"] == ""
                         && status["pending"].is_null()
                         && !status["rageRunning"].as_bool().unwrap_or_default()
+                        && !status["rageInstalling"].as_bool().unwrap_or_default()
                         && !s.installing.load(Ordering::Acquire);
                     if status["timedOut"] == true {
                         status["eventId"] =

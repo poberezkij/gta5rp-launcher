@@ -195,17 +195,28 @@ export function askReporting(firstRun = false) {
 }
 
 // Acknowledgement of the local registry change stays on this device.
-export function confirmDirect(proceed) {
-  if (localStorage.directNoticeV1 === 'seen') return proceed()
+export function confirmDirect(proceed, install = null) {
+  if (!install && localStorage.directNoticeV1 === 'updater') return proceed()
   const cancel = () => panel.close()
-  const panel = surface('Прямой запуск', 'legalDirect', cancel)
-  heading(panel, 'gamepad-2', 'RAGE Multiplayer', 'Прямой запуск', cancel)
+  const title = install ? 'Установить RAGE MP?' : 'Прямой запуск'
+  const panel = surface(title, 'legalDirect', cancel)
+  heading(panel, 'gamepad-2', install ? install.server + ' · GTA V ' + install.edition : 'RAGE Multiplayer', title, cancel)
+  if (install) {
+    panel.append(node('p', 'Проверим установщик RAGE MP. Если его нет, скачаем с сервера RAGE MP. Клиент продолжит установку и подключение.', 'legalLead'))
+    summary(panel, 'download', 'Общие файлы GTA5RP', 'Для первого входа может потребоваться несколько десятков гигабайт. Файлы подходят для всех серверов проекта.')
+  }
+  summary(panel, 'shield-check', 'Подтверждение Windows', 'RAGE MP запускает updater.exe с правами администратора. Windows может показать неизвестного издателя.')
   panel.append(node('p', 'Лаунчер изменит адрес, порт и пути в настройках RAGE MP и очистит поле пароля сервера. Изменения могут сохраниться после игры. Пароль аккаунта GTA5RP не затрагивается.', 'legalLead'))
   summary(panel, 'triangle-alert', 'Проверьте правила сервера',
     'Разрешение на такой способ входа не подтверждено. Возможны ограничения аккаунта. Официальный клиент можно запустить отдельно.')
   const bar = node('div', '', 'legalActions')
-  bar.append(button('Отмена', cancel, 'legalPlain'), button('Продолжить через RAGE MP', () => {
-    localStorage.directNoticeV1 = 'seen'
+  bar.append(button('Отмена', cancel, 'legalPlain'))
+  if (install) bar.append(button('Уже установлен', () => {
+    panel.close()
+    post('pickRage')
+  }, 'legalPlain'))
+  bar.append(button(install ? 'Установить и играть' : 'Продолжить через RAGE MP', () => {
+    localStorage.directNoticeV1 = 'updater'
     panel.close()
     proceed()
   }, 'legalPrimary'))

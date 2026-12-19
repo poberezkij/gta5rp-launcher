@@ -207,6 +207,16 @@ function runPreview() {
     await capturePreview('direct')
     document.querySelector('.legalDirect .legalPlain').click()
     if (localStorage.directNoticeV1) throw Error('Cancelled launch remembered')
+    localStorage.directNoticeV1 = 'updater'
+    confirmDirect(() => { throw Error('Unexpected installation') }, { server: 'Mirror', edition: 'Legacy' })
+    const setupDialog = document.querySelector('.legalDirect[open]')
+    if (setupDialog?.querySelector('.legalPrimary')?.textContent !== 'Установить и играть' ||
+        !setupDialog.textContent.includes('Mirror · GTA V Legacy') ||
+        setupDialog.scrollWidth > setupDialog.clientWidth + 1)
+      throw Error('RAGE MP installation prompt missing or overflowing')
+    await capturePreview('rageSetup')
+    document.querySelector('.legalDirect .legalPlain').click()
+    delete localStorage.directNoticeV1
     navigate('servers')
     const historyButtons = content.querySelectorAll('.serverHistory')
     if (historyButtons.length !== state.servers.length || $('short').getClientRects().length)

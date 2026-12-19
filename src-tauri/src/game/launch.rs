@@ -1,12 +1,13 @@
 //! Game state and transactional RAGE MP launch.
-use super::library::{rage, scan, Game, RAGE};
+use super::library::{incomplete, rage, scan, Game, RAGE};
+use super::setup;
 use crate::{
     platform::{wide, Handle},
     portal, preview, State,
 };
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
-use std::{path::Path, process::Command, time::Instant};
+use std::{path::Path, time::Instant};
 use windows_sys::Win32::{
     Foundation::*,
     System::{Diagnostics::ToolHelp::*, Threading::*},
@@ -87,8 +88,37 @@ pub(super) fn processes() -> Result<Processes> {
         })
     }
 }
-fn cancel(pending: &mut Option<(String, Instant, String)>, token: &str) -> bool {
-    if pending.as_ref().is_some_and(|(_, _, id)| id == token) {
+pub(crate) struct Pending {
+    server: String,
+    id: String,
+    started: Instant,
+    last_active: Option<Instant>,
+}
+
+impl Pending {
+    fn new(server: String, id: String) -> Self {
+        Self {
+            server,
+            id,
+            started: Instant::now(),
+            last_active: None,
+        }
+    }
+
+    fn expired(&mut self, now: Instant, active: bool) -> bool {
+        if active {
+            self.last_active = Some(now);
+            return false;
+        }
+        // Allow handoff from the updater to RAGE MP, then to the game store.
+        now.duration_since(self.last_active.unwrap_or(self.started))
+            .as_secs()
+            >= 90
+    }
+}
+
+fn cancel(pending: &mut Option<Pending>, token: &str) -> bool {
+    if pending.as_ref().is_some_and(|p| p.id == token) {
         *pending = None;
         return true;
     }
@@ -109,26 +139,24 @@ pub fn game_status(state: &State) -> Result<Value> {
         rage,
         game: pid,
     } = processes()?;
+    let installing = setup::installing(state);
     let mut pending = state.pending.lock().unwrap();
     let elapsed = pending
         .as_ref()
-        .map(|(_, time, _)| time.elapsed().as_secs())
+        .map(|p| p.started.elapsed().as_secs())
         .unwrap_or_default();
-    let timeout = game.is_empty() && elapsed >= 90;
+    let timeout = game.is_empty()
+        && pending
+            .as_mut()
+            .is_some_and(|p| p.expired(Instant::now(), installing || rage != 0));
     if timeout || !game.is_empty() {
         *pending = None
     }
     Ok(
-        json!({"game":game,"pid":pid,"rageRunning":rage != 0,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.0),"waitId":pending.as_ref().map(|p| &p.2),"timedOut":timeout}),
+        json!({"game":game,"pid":pid,"rageRunning":rage != 0,"rageInstalling":installing,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.server),"waitId":pending.as_ref().map(|p| &p.id),"timedOut":timeout}),
     )
 }
 
-pub(super) fn spawn(exe: &Path) -> Result<()> {
-    Command::new(exe)
-        .current_dir(exe.parent().context("Нет папки")?)
-        .spawn()?;
-    Ok(())
-}
 fn transaction(
     key: &RegKey,
     values: &[(&str, String)],
@@ -197,7 +225,7 @@ fn settings(
     }
     Ok(values)
 }
-pub fn connect(state: &State, cmd: &str) -> Result<Value> {
+pub fn connect(state: &State, cmd: &str, install: bool, stage: impl Fn(&str)) -> Result<Value> {
     ensure!(!preview(), "Запуск отключён в предпросмотре");
     let (id, choice) = cmd.split_once(':').context("Выберите версию")?;
     // Serialise launches using the named gate. Never hold the status lock while
@@ -205,6 +233,7 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
     exclusive_launch(|| {
         let pending = state.pending.lock().unwrap().is_some();
         processes()?.ready(pending)?;
+        ensure!(!setup::installing(state), "Обновление RAGE MP уже запущено");
         let game = scan()
             .into_iter()
             .find(|g| g.edition == choice)
@@ -216,16 +245,31 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
             .get(id)
             .cloned()
             .context("Обновите список серверов")?;
-        let exe = rage().context("Укажите ragemp_v.exe в настройках")?;
-        let values = settings(&server, &game, &exe)?;
+        let client = rage().or_else(|| if install { incomplete() } else { None });
+        let mut updater = match client {
+            Some(client) => setup::Setup::existing(&client)?,
+            None if install => {
+                ensure!(
+                    server.online && portal::valid_host(&server.host) && server.port > 0,
+                    "Сервер недоступен. Обновите список."
+                );
+                stage("download");
+                setup::Setup::prepare()?
+            }
+            None => anyhow::bail!("RAGE MP не найден. Проверьте пути к игре и повторите запуск."),
+        };
+        let values = settings(&server, &game, &updater.dir.join("updater.exe"))?;
+        processes()?.ready(false)?;
         let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(RAGE)?;
         transaction(&key, &values, || {
-            spawn(&exe)
-                .context("Не удалось запустить RAGE MP. Проверьте доступ к файлу ragemp_v.exe.")
+            stage("confirm");
+            updater.start_after_consent(state)
         })?;
         let id = uuid::Uuid::new_v4().simple().to_string();
-        *state.pending.lock().unwrap() = Some((server.name.clone(), Instant::now(), id.clone()));
-        Ok(json!({"game":"","pending":server.name,"waitId":id,"rageRunning":true,"elapsed":0}))
+        *state.pending.lock().unwrap() = Some(Pending::new(server.name.clone(), id.clone()));
+        Ok(
+            json!({"game":"","pending":server.name,"waitId":id,"rageRunning":false,"rageInstalling":true,"elapsed":0}),
+        )
     })
 }
 
@@ -269,10 +313,21 @@ mod tests {
     use std::{path::PathBuf, time::Duration};
     #[test]
     fn stop_only_matching_attempt() {
-        let mut pending = Some(("Mirror".to_string(), Instant::now(), "new".into()));
+        let mut pending = Some(Pending::new("Mirror".into(), "new".into()));
         assert!(!cancel(&mut pending, "old"));
         assert!(cancel(&mut pending, "new"));
         assert!(!cancel(&mut pending, "new"));
+    }
+    #[test]
+    fn downloads_do_not_expire_and_client_exit_restarts_grace_period() {
+        let mut pending = Pending::new("Mirror".into(), "wait".into());
+        let start = pending.started;
+        assert!(!pending.expired(start + Duration::from_secs(89), false));
+        assert!(pending.expired(start + Duration::from_secs(90), false));
+        let end = start + Duration::from_secs(2400);
+        assert!(!pending.expired(end, true));
+        assert!(!pending.expired(end + Duration::from_secs(5), false));
+        assert!(pending.expired(end + Duration::from_secs(90), false));
     }
     #[test]
     fn rollback() {
@@ -306,7 +361,12 @@ mod tests {
                 platform: "steam".into(),
                 active: false,
             };
-            let vals = settings(&s, &game, Path::new(r"C:\RAGEMP\ragemp_v.exe")).unwrap();
+            let vals = settings(&s, &game, Path::new(r"C:\RAGEMP\updater.exe")).unwrap();
+            assert!(vals.contains(&("launch.ip", "mirror.gta5rp.com".to_string())));
+            assert!(vals.contains(&("launch.port", "22005".to_string())));
+            assert!(vals.contains(&("launch.type", "connect".to_string())));
+            assert!(vals.contains(&("type", "steam".to_string())));
+            assert!(vals.contains(&("rage_path", r"C:\RAGEMP".to_string())));
             assert!(vals.contains(&("game_v_path", edition.to_string())));
             let mut expired = s.clone();
             expired.timestamp = Instant::now() - Duration::from_secs(181);

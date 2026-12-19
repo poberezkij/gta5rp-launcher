@@ -24,7 +24,7 @@ test('Deferred installation requires the same offer, a stopped game and no pendi
   state.runningEdition = ''
   assert.equal(deferredReady(state), true)
   assert.equal(canDefer(state, '0.8.27'), false)
-  for (const change of [{ pendingServer: 'Mirror' }, { launchChecking: true }, { updateProgress: 0 },
+  for (const change of [{ pendingServer: 'Mirror' }, { launchChecking: true }, { rageInstalling: true }, { rageRunning: true }, { updateProgress: 0 },
     { availableVersion: '0.8.28' }, { afterGame: '' }])
     assert.equal(deferredReady({ ...state, ...change }), false)
 })

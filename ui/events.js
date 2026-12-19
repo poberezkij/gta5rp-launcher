@@ -221,6 +221,13 @@ function receive(d) {
     return
   }
 
+  if (d.rageSetupStage) {
+    if (state.launchChecking) {
+      state.rageSetupStage = d.rageSetupStage
+      launchStatus()
+    }
+    return
+  }
   if ('game' in d) {
     if (state.launchChecking && !d.game && !d.pending && !d.timedOut) return
     if (d.waitId && d.waitId === state.cancelledWait) return
@@ -232,9 +239,13 @@ function receive(d) {
     const changed = state.runningEdition !== d.game || state.pendingServer !== (d.pending || '')
     const stageChanged =
       state.launchChecking ||
+      state.rageInstalling !== !!d.rageInstalling ||
       state.rageRunning !== !!d.rageRunning ||
       state.gamePid !== (d.pid || 0) ||
       state.launchElapsed !== (d.elapsed || 0)
+    if ((state.rageInstalling && !d.rageInstalling) || (!state.rage && !state.rageRunning && d.rageRunning)) post('scan')
+    state.rageInstalling = !!d.rageInstalling
+    state.rageSetupStage = ''
     state.launchChecking = false
     state.rageRunning = !!d.rageRunning
     state.gamePid = d.pid || 0
@@ -246,9 +257,7 @@ function receive(d) {
     if (d.timedOut) {
       state.retry = true
       failure(
-        d.rageRunning
-          ? 'За 90 секунд GTA V не запустилась. Проверьте окно RAGE MP и вход в игровой магазин.'
-          : 'GTA V не запустилась за 90 секунд. Проверьте пути к игре и RAGE MP, затем повторите запуск.',
+        'Уже 90 секунд нет активного клиента RAGE MP. Проверьте вход в игровой магазин и пути к игре.',
         'timeout',
         d.eventId,
       )
@@ -265,7 +274,7 @@ function receive(d) {
     if (launchTarget) state.lastLaunchTarget = launchTarget
     if (d.game || d.pending) state.reconnect = null
     state.runningEdition = d.game
-    if (changed) checkDeferred()
+    if (changed || stageChanged) checkDeferred()
     if (changed) document.body.classList.toggle('playing', !!d.game)
     if (!('official' in d)) {
       if (changed && state.runningEdition) {
@@ -285,9 +294,14 @@ function receive(d) {
     if (d.command?.startsWith('closeGame:')) state.requestedExit = false
     if (d.command?.startsWith('server')) {
       state.launchChecking = false
+      state.rageSetupStage = ''
       post('scan')
       state.pendingServer = ''
       state.retry = true
+      if (d.error.includes('отменён в Windows')) {
+        launchStatus()
+        return toast(d.error)
+      }
     }
     launchStatus()
     return failure(

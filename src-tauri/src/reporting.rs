@@ -125,7 +125,10 @@ fn classify(command: &str, error: &str) -> Kind {
     Kind::Connection(edition, cause)
 }
 pub fn launch(command: &str, error: &str) -> Option<String> {
-    if enabled() && !error.contains("уже запущены") && !error.contains("Идёт запуск")
+    if enabled()
+        && !error.contains("уже запущен")
+        && !error.contains("отменён в Windows")
+        && !error.contains("Идёт запуск")
     {
         capture_id(classify(command, error))
     } else {

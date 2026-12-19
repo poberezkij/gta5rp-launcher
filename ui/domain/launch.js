@@ -17,33 +17,42 @@ export function launchView(s, choice, ready, missing = false) {
       disabled: !s.gamePid,
       phase: 'running',
     }
+  if (s.rageSetupStage || (s.rageInstalling && !s.rageRunning)) {
+    const download = s.rageSetupStage === 'download'
+    const consent = s.rageSetupStage === 'confirm'
+    return {
+      label: download ? 'Загрузка RAGE MP' : consent ? 'Запуск RAGE MP' : 'Проверка файлов RAGE MP',
+      hint: download ? 'Скачиваем и проверяем установщик' : consent ? 'Проверьте запрос Windows' : 'Дождитесь завершения в окне RAGE MP',
+      action: download ? 'Загрузка…' : consent ? 'Ожидание…' : 'Подготовка…',
+      phase: 'pending',
+      disabled: true,
+    }
+  }
   if (s.pendingServer)
     return {
       label: s.pendingServer + ' · ' + (s.launchChecking ? 'Проверка' : s.rageRunning ? 'Ожидание GTA V' : 'Запуск клиента'),
       hint: s.launchChecking
         ? 'Проверяем файлы и сервер'
-        : s.launchElapsed >= 45
-          ? 'Проверьте вход в игровой магазин'
-          : s.rageRunning
-            ? 'RAGE MP запущен · ждём GTA V'
-            : 'Ожидаем запуск GTA V',
+        : s.rageRunning
+          ? 'RAGE MP открыт · возможна загрузка файлов'
+          : s.launchElapsed >= 45 ? 'Проверьте вход в игровой магазин' : 'Ожидаем запуск GTA V',
       action: s.launchChecking ? 'Проверка…' : 'Запуск · ' + s.launchElapsed + ' с',
       phase: 'pending',
       disabled: true,
     }
-  if (!choice || !s.rage)
-    return {
-      label: 'Настроить игру',
-      hint: !choice ? 'GTA V не найдена' : 'Укажите ragemp_v.exe',
-      action: !choice ? 'Указать папку' : 'Настроить',
-      phase: 'setup',
-    }
   if (s.rageRunning)
     return {
       label: 'RAGE MP открыт',
-      hint: s.retry ? 'GTA V не запустилась · проверьте окно клиента' : 'Закройте клиент перед повторным запуском',
+      hint: 'Проверьте загрузку и запуск в окне клиента',
       action: 'Открыть RAGE MP',
       phase: 'waiting',
+    }
+  if (!choice)
+    return {
+      label: 'Настроить игру',
+      hint: 'GTA V не найдена',
+      action: 'Указать папку',
+      phase: 'setup',
     }
   if (missing)
     return {
@@ -60,8 +69,8 @@ export function launchView(s, choice, ready, missing = false) {
       phase: 'refresh',
     }
   return {
-    label: 'Готово к запуску',
-    hint: 'GTA V ' + choice.edition + ' · RAGE MP',
+    label: s.rage ? 'Готово к запуску' : 'Нужен RAGE MP',
+    hint: 'GTA V ' + choice.edition + (s.rage ? ' · RAGE MP' : ' · установим при запуске'),
     action: s.retry ? 'Повторить' : 'Играть',
     phase: 'ready',
   }
@@ -71,7 +80,7 @@ export function launchChecks(s, game) {
   return [
     { name: 'GTA V', file: game ? game.edition : 'GTA5.exe или GTA5_Enhanced.exe',
       ok: !!game, required: true, command: 'pickGame' },
-    { name: 'RAGE MP', file: 'ragemp_v.exe', ok: s.rage, required: true, command: 'pickRage' },
+    { name: 'RAGE MP', file: 'ragemp_v.exe и updater.exe', ok: s.rage, required: true, command: 'pickRage' },
     { name: 'Официальный клиент', file: 'GTA5RPLauncher.exe',
       ok: s.official, required: false, command: 'choose' },
   ]

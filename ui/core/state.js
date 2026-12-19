@@ -22,6 +22,8 @@ export const state = {
   waitId: '',
   cancelledWait: '',
   rageRunning: false,
+  rageInstalling: false,
+  rageSetupStage: '',
   gamePid: 0,
   runningEdition: '',
   retry: false,

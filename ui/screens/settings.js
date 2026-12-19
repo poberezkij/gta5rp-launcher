@@ -85,7 +85,7 @@ function gameSettings(pane) {
     paths('GTA V ' + g.edition + (platform ? ' · ' + platform : ''), g.dir)
   }
   const rage = !state.rage ? game : paths
-  rage('RAGE Multiplayer', state.hardware.ragePath || 'Укажите ragemp_v.exe',
+  rage('RAGE Multiplayer', state.hardware.ragePath || 'Установится по кнопке «Играть». Можно выбрать готовый клиент.',
     button(state.rage ? 'Изменить' : 'Выбрать', () => post('pickRage')), 'folder')
   paths('Клиент GTA5RP · оформление', (state.official && state.hardware.official) || 'Необязательно · GTA5RPLauncher.exe',
     button(state.official ? 'Изменить' : 'Выбрать', () => post('choose')), 'folder')

@@ -6,6 +6,9 @@ test('Failure actions are scoped to the cause and never execute arbitrary comman
   for (const [text, source, cmd] of [
     ['GTA V или RAGE MP уже запущены', '', 'close'],
     ['Не удалось обновить адрес сервера', '', 'refresh'],
+    ['Изменился установщик RAGE MP. Проверьте обновления лаунчера.', 'launch', 'history'],
+    ['Сервер загрузки RAGE MP недоступен.', 'launch', 'close'],
+    ['Windows не запустила установщик RAGE MP', 'launch', 'settings'],
     ['Укажите ragemp_v.exe', '', 'pickRage'],
     ['Файлы выбранной версии GTA V не найдены', '', 'pickGame'],
     ['RAGE MP не запустился', 'timeout', 'settings'],

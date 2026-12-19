@@ -122,7 +122,7 @@ export function bindLaunch() {
   }
   $('play').onclick = () => {
     if (state.runningEdition && state.gamePid) return confirmExit()
-    if (state.runningEdition || state.pendingServer || state.launchChecking) return
+    if (state.runningEdition || state.pendingServer || state.launchChecking || (state.rageInstalling && !state.rageRunning)) return
     if ($('play').dataset.phase === 'waiting') return post('focusRage')
     if ($('play').dataset.phase === 'choose') return navigate('servers')
     if ($('play').dataset.phase === 'refresh') {
@@ -130,23 +130,20 @@ export function bindLaunch() {
       return toast('Обновляем список серверов…')
     }
     if (!selectedGame()) return post('pickGame')
-    if (!state.rage) {
-      settings()
-      return toast('Укажите ragemp_v.exe в настройках игры')
-    }
     if (!current()?.online || state.offline) return toast('Нет актуального адреса доступного сервера')
     const target = current()
     const edition = selectedGame().edition
-    if (localStorage.directNoticeV1 !== 'seen') return confirmDirect(() => {
-      if (target.id !== current()?.id || edition !== selectedGame()?.edition || state.offline)
+    const install = !state.rage
+    confirmDirect(() => {
+      if (target.id !== current()?.id || edition !== selectedGame()?.edition || !current()?.online || state.offline ||
+          state.runningEdition || state.pendingServer || state.rageRunning || state.rageInstalling)
         return toast('Параметры изменились. Проверьте выбор перед запуском.')
-      $('play').click()
-    })
-    rememberEdition(edition)
-    state.launchChecking = true
-    state.launchElapsed = 0
-    state.pendingServer = target.name
-    launchStatus()
-    post(target.id + ':' + edition)
+      rememberEdition(edition)
+      state.launchChecking = true
+      state.launchElapsed = 0
+      state.pendingServer = target.name
+      launchStatus()
+      post(target.id + ':' + edition + (install ? ':setup' : ''))
+    }, install ? { server: target.name, edition } : null)
   }
 }

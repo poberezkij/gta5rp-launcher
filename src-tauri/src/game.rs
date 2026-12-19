@@ -4,10 +4,12 @@ mod hardware;
 pub use close::{focus_rage, request as request_close};
 mod launch;
 mod library;
+mod setup;
 use crate::{executable, folder, platform::reg, preview, send, theme, Window, VERSION};
 use anyhow::{ensure, Result};
 pub use hardware::system;
 use launch::processes;
+pub(crate) use launch::Pending;
 pub use launch::{connect, game_status, stop_waiting};
 use library::{edition, local, rage, valid, Game};
 pub use library::{official, scan};
@@ -84,6 +86,9 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
                 .pick_file()
             {
                 ensure!(valid(&p, name), "Выберите локальный {name}");
+                if cmd == "pickRage" {
+                    setup::Setup::existing(&p)?.lock()?;
+                }
                 fs::write(folder().join(file), p.display().to_string())?;
                 if cmd == "choose" {
                     theme::reload(w);

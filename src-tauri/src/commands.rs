@@ -188,7 +188,8 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
                 .unwrap_or_else(|_| json!({"articleId":&s[8..],"lines":[]})),
         ),
         s if s.starts_with("server") => {
-            let (id, edition) = s.split_once(':').context("Выберите версию GTA V")?;
+            let (request, install) = s.strip_suffix(":setup").map_or((s, false), |r| (r, true));
+            let (id, edition) = request.split_once(':').context("Выберите версию GTA V")?;
             ensure!(
                 matches!(edition, "Legacy" | "Enhanced"),
                 "Неизвестная версия GTA V"
@@ -202,7 +203,12 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             if stale {
                 send(w,portal::fetch(&state,false).context("Не удалось обновить адрес сервера. Проверьте соединение и повторите попытку.")?);
             }
-            send(w, game::connect(&state, s)?);
+            send(
+                w,
+                game::connect(&state, request, install, |stage| {
+                    send(w, json!({"rageSetupStage":stage}))
+                })?,
+            );
         }
         _ => {
             let url = portal::link(cmd)

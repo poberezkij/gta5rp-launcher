@@ -433,7 +433,10 @@ pub fn install(w: &Window, expected: &str, deferred: bool) -> Result<()> {
         );
         let status = crate::game::game_status(&s)?;
         ensure!(
-            status["game"] == "" && status["pending"].is_null(),
+            status["game"] == ""
+                && status["pending"].is_null()
+                && status["rageInstalling"] != true
+                && status["rageRunning"] != true,
             "Игра снова запущена. Повторите установку после выхода из игры."
         );
     }
