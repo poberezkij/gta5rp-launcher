@@ -4,13 +4,15 @@ mod hardware;
 pub use close::{focus_rage, request as request_close};
 mod launch;
 mod library;
+mod progress;
 mod setup;
+mod windows;
 use crate::{executable, folder, platform::reg, preview, send, Window, VERSION};
 use anyhow::{ensure, Result};
 pub use hardware::system;
 use launch::processes;
 pub(crate) use launch::Pending;
-pub use launch::{connect, game_status, stop_waiting};
+pub use launch::{connect, game_status, reveal, stop_waiting};
 pub use library::scan;
 use library::{edition, local, rage, valid, Game};
 use serde_json::{json, Value};
@@ -31,6 +33,7 @@ pub fn editions(games: &[Game]) -> Vec<&'static str> {
 pub(crate) fn busy(state: &crate::State) -> Result<bool> {
     let p = processes()?;
     Ok(p.game != 0
+        || p.starting
         || p.rage != 0
         || setup::installing(state)
         || state.pending.lock().unwrap().is_some())
@@ -41,9 +44,13 @@ pub fn initial(games: &[Game]) -> Value {
         .find(|g| g.active)
         .map(|g| g.edition)
         .unwrap_or_default();
-    let p = processes().unwrap_or_default();
+    let p = if preview() {
+        Default::default()
+    } else {
+        processes().unwrap_or_default()
+    };
     let client = rage();
-    json!({"pid":p.game,"rageRunning":p.rage != 0,"rage":client.path().is_some(),
+    json!({"pid":p.game,"gameStarting":p.starting,"rageRunning":p.rage != 0,"rage":client.path().is_some(),
         "rageRepair":client.needs_repair(),"edition":active,"game":p.edition,"version":VERSION})
 }
 

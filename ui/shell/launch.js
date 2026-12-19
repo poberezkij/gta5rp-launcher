@@ -2,6 +2,7 @@ import { blocksLaunch } from '../domain/transfer.js'
 import { measure } from '../core/probes.js'
 import { confirmDirect } from '../screens/legal.js'
 import { launchView } from '../domain/launch.js'
+import { showLaunchProgress } from './launchProgress.js'
 import { current, preferredEdition, selectedGame, rememberEdition } from '../core/select.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
@@ -35,9 +36,10 @@ function launchStatus() {
   const dock = $('editions'),
     play = $('play')
   const waiting = view.phase === 'pending' && !!state.waitId
+  showLaunchProgress(state)
   $('waitActions').hidden = !waiting
   $('focusRage').hidden = !state.rageRunning
-  dock.hidden = !choice || waiting
+  dock.hidden = !choice || !!state.pendingServer || state.gameStarting
   const key = dock.hidden ? '' : [choice.edition, state.games.length, !!state.pendingServer].join(':')
   if (dock.dataset.key !== key) {
     dock.replaceChildren()
@@ -115,7 +117,7 @@ function startLaunch(target, edition, onceFor = null) {
   const install = !state.rage
   const unchanged = () =>
     target.id === current()?.id && current()?.online && !state.offline &&
-    !state.runningEdition && !state.pendingServer && !state.launchChecking &&
+    !state.runningEdition && !state.gameStarting && !state.pendingServer && !state.launchChecking &&
     !state.rageRunning && !state.rageInstalling && install === !state.rage &&
     state.games.some(g => g.edition === edition) &&
     (onceFor ? preferredEdition() === onceFor && !selectedGame() : selectedGame()?.edition === edition)
@@ -125,6 +127,7 @@ function startLaunch(target, edition, onceFor = null) {
     if (!unchanged()) return changed()
     state.launchChecking = true
     state.launchElapsed = 0
+    state.launchProgress = { edition, platform: state.games.find(g => g.edition === edition)?.platform }
     state.pendingServer = target.name
     launchStatus()
     post(target.id + ':' + edition + (install ? ':setup' : ''))
@@ -151,7 +154,9 @@ function missingEdition(target) {
 
 export function bindLaunch() {
   $('mode').onclick = settings
-  $('focusRage').onclick = () => post('focusRage')
+  const reveal = () => state.waitId && post('revealLaunch:' + state.waitId)
+  $('revealLaunch').onclick = reveal
+  $('focusRage').onclick = async () => { await reveal(); post('focusRage') }
   $('stopWait').onclick = async () => {
     if (!state.waitId) return
     $('stopWait').disabled = true
@@ -161,7 +166,7 @@ export function bindLaunch() {
   $('play').onclick = () => {
     if (blocksLaunch(state)) return
     if (state.runningEdition && state.gamePid) return confirmExit()
-    if (state.runningEdition || state.pendingServer || state.launchChecking || (state.rageInstalling && !state.rageRunning)) return
+    if (state.runningEdition || state.gameStarting || state.pendingServer || state.launchChecking || (state.rageInstalling && !state.rageRunning)) return
     if ($('play').dataset.phase === 'waiting') return post('focusRage')
     if ($('play').dataset.phase === 'choose') return navigate('servers')
     if ($('play').dataset.phase === 'refresh') {

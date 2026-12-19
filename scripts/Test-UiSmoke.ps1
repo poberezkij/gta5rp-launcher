@@ -23,7 +23,7 @@ $report=Join-Path $dir 'rust-preview.json'
 if($proc.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)){throw "No UI report in $dir"}
 $data=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
 if($data.error){throw "UI smoke failed: $($data.error)"}
-if(!$data.offlineRecovery -or !$data.staleServers -or $data.readyMs -le 0 -or $null -eq $data.eventMs){throw 'Incomplete UI report'}
+if(!$data.offlineRecovery -or !$data.staleServers -or !$data.launchSteps -or $data.readyMs -le 0 -or $null -eq $data.eventMs){throw 'Incomplete UI report'}
 foreach ($name in 'home','servers','news','updates','profile','settings'){
     if($null -eq $data.screens.$name){throw "Missing screen: $name"}
 }

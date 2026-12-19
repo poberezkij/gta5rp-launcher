@@ -100,6 +100,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             updates::signal();
         }
         "focusRage" => game::focus_rage()?,
+        s if s.starts_with("revealLaunch:") => game::reveal(&state, &s[13..])?,
         s if s.starts_with("stopWait:") => send(w, game::stop_waiting(&state, &s[9..])?),
         "scan" | "checkPaths" => {
             let mut paths = game::paths();
@@ -217,6 +218,9 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
                     send(w, json!({"rageSetupStage":stage}))
                 })?,
             );
+            if let Some(poller) = state.poller.get() {
+                poller.unpark();
+            }
         }
         _ => {
             let url = portal::link(cmd)

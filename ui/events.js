@@ -119,11 +119,12 @@ function receive(d) {
   if (receiveGame(d)) return
   if (d.error) {
     if (d.command === 'checkPaths') return pathResults(d.error)
-    if (d.command === 'focusRage') return toast(d.error)
+    if (d.command === 'focusRage' || d.command?.startsWith('revealLaunch:')) return toast(d.error)
     if (d.command?.startsWith('closeGame:')) state.requestedExit = false
     if (d.command?.startsWith('server')) {
       state.launchChecking = false
       state.rageSetupStage = ''
+      state.launchProgress = null
       post('scan')
       state.pendingServer = ''
       state.retry = true

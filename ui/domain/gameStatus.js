@@ -5,7 +5,9 @@ export function applyGameStatus(s, d) {
   if (d.waitId && d.waitId === s.cancelledWait) return null
 
   const changed = s.runningEdition !== d.game || s.pendingServer !== (d.pending || '')
-  const stageChanged = s.launchChecking ||
+  const progress = d.pending ? d.launch || s.launchProgress : null
+  const stageChanged = s.launchChecking || s.gameStarting !== !!d.gameStarting ||
+    JSON.stringify(s.launchProgress) !== JSON.stringify(progress) ||
     s.rageInstalling !== !!d.rageInstalling || s.rageRunning !== !!d.rageRunning ||
     s.gamePid !== (d.pid || 0) || s.launchElapsed !== (d.elapsed || 0)
   const rescan = (s.rageInstalling && !d.rageInstalling) || (!s.rage && !s.rageRunning && !!d.rageRunning)
@@ -22,6 +24,8 @@ export function applyGameStatus(s, d) {
   }
   if (d.game || d.pending) s.reconnect = null
   s.rageInstalling = !!d.rageInstalling
+  s.launchProgress = progress
+  s.gameStarting = !!d.gameStarting
   s.rageSetupStage = ''
   s.launchChecking = false
   s.rageRunning = !!d.rageRunning

@@ -56,14 +56,19 @@ fn download() -> Result<Vec<u8>> {
 }
 
 pub(super) fn installing(state: &State) -> bool {
+    installer_pid(state).is_some()
+}
+pub(super) fn installer_pid(state: &State) -> Option<u32> {
     let mut slot = state.rage_installer.lock().unwrap();
     if let Some(proc) = slot.as_ref() {
         if unsafe { WaitForSingleObject(proc.as_raw_handle(), 0) } == WAIT_TIMEOUT {
-            return true;
+            return Some(unsafe {
+                windows_sys::Win32::System::Threading::GetProcessId(proc.as_raw_handle())
+            });
         }
         *slot = None;
     }
-    false
+    None
 }
 
 pub(super) struct Setup {
@@ -139,7 +144,12 @@ impl Setup {
             lpVerb: verb.as_ptr(),
             lpFile: file.as_ptr(),
             lpDirectory: dir.as_ptr(),
-            nShow: 1,
+            // First installation needs a visible download window and consent.
+            nShow: if self.dir.join("ragemp_v.exe").is_file() {
+                windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWMINNOACTIVE
+            } else {
+                windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL
+            },
             ..Default::default()
         };
         // The installer manifest requests elevation. Windows presents its normal consent UI.

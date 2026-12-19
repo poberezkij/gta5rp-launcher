@@ -1,0 +1,28 @@
+footer{position:relative}
+#launchPanel{
+  position:absolute;z-index:6;bottom:calc(100% + 10px);right:24px;
+  width:min(394px,calc(100% - 28px));max-height:calc(100vh - 174px);
+  overflow:auto;box-sizing:border-box;padding:17px 19px;
+  background:var(--surface);color:var(--text);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:0 12px 40px #0004
+}
+#launchPanel>div{display:flex;align-items:center;gap:14px;font-size:15px}
+#launchTarget{margin-left:auto;color:var(--accentText);font-size:13px;font-weight:700}
+#launchSteps{list-style:none;padding:9px 0 0;margin:13px 0 0;border-top:1px solid var(--line)}
+#launchSteps li{display:grid;grid-template-columns:16px 1fr auto;align-items:center;gap:10px;min-height:34px;font-size:13px}
+#launchSteps small{font-size:12px;color:var(--hint)}
+#launchSteps i{height:15px;width:15px;display:grid;place-items:center}
+#launchSteps i:empty:before{content:'';box-sizing:border-box;border:1px solid var(--hint);width:7px;height:7px;border-radius:50%}
+#launchSteps .done i{color:var(--good,#42bc8d)}
+#launchSteps svg{width:15px;height:15px;stroke-width:2.6}
+#launchSteps .active small{color:var(--accentText);font-weight:600}
+#launchSteps .active i:empty:before{width:13px;height:13px;border:2px solid var(--accent);border-right-color:transparent}
+#launchSteps .idle{color:var(--hint)}
+body:not(.still,.asleep) #launchSteps .active i:empty:before{animation:launchSpin 1s linear infinite}
+#launchPanel #revealLaunch{margin-top:11px;width:100%;height:34px;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:var(--radius);font-size:12px;color:var(--text);background:var(--side)}
+#launchPanel #revealLaunch:hover{border-color:var(--accent);color:var(--accentText)}
+@media(max-width:1120px){#launchPanel{right:14px}}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.still,.asleep) #launchPanel:not([hidden]){animation:launchOpen .18s ease-out}
+}
+@keyframes launchOpen{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}

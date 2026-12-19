@@ -11,6 +11,7 @@
 | Изменить соглашение и согласие на отчёты | `ui/legal/*.txt`, `ui/screens/legal.js`, `ui/styles/legal.css` | `legal.rs`, `commands.rs`, `reporting.rs`, `../install.ps1`, `../portable.rs` |
 | Добавить сервер в отображение, изменить избранное | `ui/screens/servers.js`, `ui/core/select.js` | `portal.rs` получает список и адреса |
 | Изменить запуск и выбор версии GTA V | `ui/shell/launch.js` управляет кнопкой «Играть», `ui/domain/gameStatus.js` обрабатывает состояние игры, `ui/events/game.js` обновляет окно | `game.rs` связывает `game/library.rs` (поиск) и `game/launch.rs` (запуск и откат) |
+| Изменить [этапы запуска](audits/0.8.74.md) | `ui/domain/launchSteps.js` формирует список этапов, `ui/shell/launchProgress.js` показывает его над кнопкой «Играть» | `game/progress.rs` сопоставляет наблюдения с текущей попыткой, `game/windows.rs` распознаёт игровое окно и управляет служебными окнами |
 | Проверить требования к ПК | `ui/domain/hardware.js` оценивает, `ui/screens/diagnostics.js` показывает | `game/hardware.rs` собирает показатели |
 | Изменить профиль и избранное | [Профиль](../ui/screens/profile.js) | Ядро сообщает о запущенной GTA V. Подключение к выбранному серверу не отслеживается |
 | Изменить вход и резервное копирование | [Аккаунт](../ui/screens/account.js), [копии](../ui/domain/cloud.js) | [Вход через браузер и сеансы 5RP Hub](../src-tauri/src/account.rs) |

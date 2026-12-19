@@ -1,4 +1,5 @@
 import { updateBar } from '../screens/releases.js'
+import { launchStatus } from '../shell/launch.js'
 import { state } from '../core/state.js'
 import { $, content } from '../core/dom.js'
 import { navigate, render } from '../core/navigation.js'
@@ -43,6 +44,17 @@ export async function checkHome() {
     switchSlide(1)
   }
   await pause(700)
+  const demo = {pendingServer:'Mirror', waitId:'preview', launchElapsed:28, rageRunning:true,
+    launchProgress:{platform:'steam', edition:'Legacy', already:['steam'], seen:['rage','rockstar','eac']}}
+  const restore = Object.fromEntries(Object.keys(demo).map(key => [key, state[key]]))
+  try {
+    Object.assign(state, demo)
+    launchStatus()
+    await capture('launchSteps')
+  } finally {
+    Object.assign(state, restore)
+    launchStatus()
+  }
   let serverSwitches = 0
   const hero = content.querySelector('.headline')
   const stories = state.projectNews?.length ? state.projectNews : state.news

@@ -21,6 +21,8 @@ export const state = {
   pendingServer: '',
   launchChecking: false,
   launchElapsed: 0,
+  launchProgress: null,
+  gameStarting: false,
   waitId: '',
   cancelledWait: '',
   rageRunning: false,

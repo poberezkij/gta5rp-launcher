@@ -174,7 +174,10 @@ fn start(w: &Window) -> Result<()> {
         thread::spawn(move || {
             let mut previous: Option<Value> = None;
             let mut probe = startup::Responsiveness::default();
-            let monitor_ui = !preview();
+            // The preview drives its own states, including launches, in isolation.
+            if preview() {
+                return;
+            }
             let _ = window.state::<State>().poller.set(thread::current());
             loop {
                 let s = window.state::<State>();
@@ -190,23 +193,32 @@ fn start(w: &Window) -> Result<()> {
                         10000
                     }
                 } else if pending {
-                    1000
+                    // Track short bootstrap windows only in the first minute.
+                    if previous
+                        .as_ref()
+                        .and_then(|v| v["elapsed"].as_u64())
+                        .unwrap_or_default()
+                        < 60
+                    {
+                        350
+                    } else {
+                        1000
+                    }
                 } else if playing {
                     5000
                 } else {
                     2500
                 }));
-                if monitor_ui {
-                    let active = s.rendered.load(Ordering::Acquire)
-                        && !s.hidden.load(Ordering::Acquire)
-                        && !s.installing.load(Ordering::Acquire)
-                        && !playing;
-                    probe.check(&window, active);
-                }
+                let active = s.rendered.load(Ordering::Acquire)
+                    && !s.hidden.load(Ordering::Acquire)
+                    && !s.installing.load(Ordering::Acquire)
+                    && !playing;
+                probe.check(&window, active);
                 if let Ok(mut status) = game::game_status(&s) {
                     let idle = !s.slots.load(Ordering::Acquire)
                         && s.hidden.load(Ordering::Acquire)
                         && status["game"] == ""
+                        && status["gameStarting"] != true
                         && status["pending"].is_null()
                         && !status["rageRunning"].as_bool().unwrap_or_default()
                         && !status["rageInstalling"].as_bool().unwrap_or_default()

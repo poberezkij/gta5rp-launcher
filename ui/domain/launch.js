@@ -22,6 +22,14 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
       disabled: !s.gamePid,
       phase: 'running',
     }
+  if (s.gameStarting || (s.pendingServer && s.launchProgress?.seen?.includes('eac'))) {
+    return {
+      label: (s.pendingServer ? s.pendingServer + ' · ' : '') + (s.gameStarting ? 'Запуск GTA V' : 'Easy Anti-Cheat запущен'),
+      hint: slow ? guidance : s.gameStarting ? 'Ожидаем окно игры' : 'Ожидаем запуск GTA V',
+      action: s.pendingServer ? 'Запуск · ' + s.launchElapsed + ' с' : 'Запуск…',
+      disabled: true, phase: 'pending',
+    }
+  }
   if (s.rageSetupStage || (s.rageInstalling && !s.rageRunning)) {
     const download = s.rageSetupStage === 'download'
     const consent = s.rageSetupStage === 'confirm'

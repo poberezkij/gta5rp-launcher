@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="styles/controls.css">
 <link rel="stylesheet" href="styles/servers.css">
 <link rel="stylesheet" href="styles/settings.css">
+<link rel="stylesheet" href="styles/launch.css">
 
 <div id="intro"><div class="curtain"></div><div id="introLogo"></div><div class="boot"><progress id="bootProgress" max="4" value="0" aria-label="Загрузка"></progress><span id="bootLabel">Подготовка лаунчера</span></div></div>
 <aside>
@@ -57,6 +58,11 @@
   <button id="latest"></button><div class="social"><button data-go="discord">Discord</button><button data-go="telegram">Telegram</button></div>
 </main>
 <footer>
+  <section id="launchPanel" hidden aria-label="Этапы запуска">
+    <div><strong>Запуск игры</strong><span id="launchTarget"></span></div>
+    <ul id="launchSteps" aria-live="polite" aria-relevant="additions text"></ul>
+    <button id="revealLaunch" hidden title="Вернуть свёрнутые окна и больше не сворачивать их в этом запуске">Показать окна</button>
+  </section>
   <button id="select"><small>Сервер</small><b id="name">—</b><i data-icon="chevron-up"></i></button>
   <button id="mode" aria-live="polite"></button>
   <div id="editions"></div>

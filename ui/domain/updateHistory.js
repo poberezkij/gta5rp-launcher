@@ -37,7 +37,7 @@ export function canDefer(s, version) {
 
 export function deferredReady(s) {
   return !!s.afterGame && s.availableVersion === s.afterGame &&
-    !s.runningEdition && !s.pendingServer && !s.launchChecking && !s.rageInstalling && !s.rageRunning && s.updateProgress === null
+    !s.runningEdition && !s.gameStarting && !s.pendingServer && !s.launchChecking && !s.rageInstalling && !s.rageRunning && s.updateProgress === null
 }
 
 export function transferLabel(s) {

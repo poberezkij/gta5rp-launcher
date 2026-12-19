@@ -28,6 +28,16 @@ export async function smoke(receive) {
     receive({list:[server],news:[]})
     if (state.offline || state.savedAt || !$('play').textContent.includes('Играть'))
       throw Error('Refresh did not restore play')
+    const launch = {edition:'Legacy', platform:'steam', already:['steam'], seen:['rage','rockstar','eac']}
+    receive({game:'', pending:'Mirror', waitId:'ui-test', elapsed:11, launch, gameStarting:true})
+    const panel = $('launchPanel')
+    const box = panel.getBoundingClientRect()
+    if (panel.hidden || box.top < 0 || box.right > innerWidth || box.width < 250 ||
+        panel.scrollWidth > panel.clientWidth || !panel.textContent.includes('Easy Anti-Cheat') ||
+        !$('play').disabled || $('launchSteps').children.length !== 6)
+      throw Error('Launch steps did not fit the window')
+    receive({game:'', cancelled:'ui-test'})
+    if (!panel.hidden || $('play').disabled) throw Error('Launch panel not cleared')
     for (const local of [true,false]) {
       const lookup = document.createElement('p')
       lookup.id = 'previousLookup'
@@ -41,7 +51,7 @@ export async function smoke(receive) {
     const start = performance.now()
     await pause(0)
     await report({screens, readyMs:window.agreementReadyMs, eventMs:Math.round(performance.now()-start),
-      offlineRecovery:true, staleServers:true})
+      offlineRecovery:true, staleServers:true, launchSteps:true})
   } catch (error) {
     await report({error:String(error)})
   }
