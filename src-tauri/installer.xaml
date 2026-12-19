@@ -193,14 +193,26 @@
         </ScrollViewer>
         <StackPanel Grid.Row="1">
           <Border Height="1" Background="#303034" Margin="0,0,0,11"/>
+          <Border Name="RunningNotice" Visibility="Collapsed" Background="#382B23" CornerRadius="10"
+                  Padding="14,11" Margin="0,0,0,12" AutomationProperties.LiveSetting="Polite">
+            <DockPanel>
+              <Path Style="{StaticResource Icon}" Data="M18,9.5 A8.5,8.5 0 1 1 1,9.5 A8.5,8.5 0 1 1 18,9.5 M9.5,5 V10 M9.5,13 V13.5"/>
+              <StackPanel>
+                <TextBlock FontWeight="SemiBold" Foreground="{StaticResource Accent}">Лаунчер уже запущен</TextBlock>
+                <TextBlock Style="{StaticResource Note}">Закройте окно лаунчера. Если он остался в трее рядом с часами, нажмите правой кнопкой на его значок и выберите «Выход».</TextBlock>
+              </StackPanel>
+            </DockPanel>
+          </Border>
           <CheckBox Name="Desktop">Создать ярлык на рабочем столе</CheckBox>
           <CheckBox Name="Agree" IsChecked="True" Margin="0,4,0,0">Я принимаю пользовательское соглашение</CheckBox>
           <TextBlock Margin="31,1,0,0" Style="{StaticResource Note}" FontSize="13">Отправку отчётов в Sentry можно настроить при первом запуске.</TextBlock>
         </StackPanel>
         <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,18,0,0">
           <Button Name="Cancel" IsCancel="True" Margin="0,0,10,0">Отмена</Button>
-          <Button Name="Install" IsEnabled="{Binding IsChecked, ElementName=Agree}" IsDefault="True"
-                  Background="{StaticResource Accent}" Foreground="#1A120C">Установить и запустить</Button>
+          <Grid Name="InstallGate">
+            <Button Name="Install" IsEnabled="{Binding IsChecked, ElementName=Agree}" IsDefault="True"
+                    Background="{StaticResource Accent}" Foreground="#1A120C">Установить и запустить</Button>
+          </Grid>
         </WrapPanel>
       </Grid>
       <DockPanel Name="Reader" Visibility="Collapsed">

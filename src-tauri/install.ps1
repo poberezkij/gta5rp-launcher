@@ -154,8 +154,17 @@ if ($interactive) {
     $window.FindName('Build').Text = "Версия $version"
     $window.FindName('Desktop').IsChecked = $wantDesktop
     if ($registered -eq $exe) {
-        $window.FindName('Heading').Text = 'Восстановление лаунчера'
-        $window.FindName('Install').Content = 'Восстановить и запустить'
+        $current = $null
+        if ((Test-Path -LiteralPath $exe -PathType Leaf) -and
+            [version]::TryParse((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion, [ref]$current) -and
+            [version]$version -gt $current) {
+            $window.FindName('Build').Text = "$current → $version"
+            $window.FindName('Heading').Text = 'Обновление лаунчера'
+            $window.FindName('Install').Content = 'Обновить и запустить'
+        } else {
+            $window.FindName('Heading').Text = 'Восстановление лаунчера'
+            $window.FindName('Install').Content = 'Восстановить и запустить'
+        }
     }
     $window.MaxHeight = [Windows.SystemParameters]::WorkArea.Height
     $window.MaxWidth = [Windows.SystemParameters]::WorkArea.Width
@@ -184,8 +193,27 @@ if ($interactive) {
         }
     })
     $window.Add_MouseLeftButtonDown({ if ($_.ButtonState -eq 'Pressed') { $window.DragMove() } })
-    $window.FindName('Install').Add_Click({ $window.DialogResult = $true })
-    if (!$window.ShowDialog()) { exit 2 }
+    # Observe the same per-session event as the installed launcher, including older builds.
+    # Do not signal it or keep a handle open across ticks, or it will outlive the launcher.
+    function Update-LauncherInstallState {
+        $instance = $null
+        $running = [Threading.EventWaitHandle]::TryOpenExisting('Local\GTA5RP-Community-false', [ref]$instance)
+        if ($instance) { $instance.Dispose() }
+        $window.FindName('RunningNotice').Visibility = if ($running) { 'Visible' } else { 'Collapsed' }
+        $window.FindName('InstallGate').IsEnabled = !$running
+    }
+    $window.FindName('Install').Add_Click({
+        Update-LauncherInstallState
+        if ($window.FindName('Install').IsEnabled) { $window.DialogResult = $true }
+    })
+    $timer = [Windows.Threading.DispatcherTimer]::new()
+    $timer.Interval = [TimeSpan]::FromMilliseconds(600)
+    $timer.Add_Tick({ Update-LauncherInstallState })
+    Update-LauncherInstallState
+    $timer.Start()
+    try {
+        if (!$window.ShowDialog()) { exit 2 }
+    } finally { $timer.Stop() }
     if (!$window.FindName('Agree').IsChecked -or !$env:GTA5RP_TERMS) { exit 2 }
     $wantDesktop = $window.FindName('Desktop').IsChecked
 }

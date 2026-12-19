@@ -78,7 +78,7 @@ fn verify_component(path: &Path, bytes: &[u8]) -> io::Result<fs::File> {
     }
     Ok(file)
 }
-// Wake the installed launcher before unpacking DLLs or offering to reinstall from Downloads.
+// A second shortcut click restores the running instance. External installers handle it in WPF.
 fn wake_existing(test: bool) -> bool {
     let name = wide(format!(r"Local\GTA5RP-Community-{test}"));
     unsafe {
@@ -118,10 +118,14 @@ fn setup() -> io::Result<bool> {
     let target = root.join("GTA5RP-Launcher.exe");
     let restart = env::args().find(|a| valid_restart(a));
     let remove = env::args().any(|a| a == "--uninstall");
-    if !remove && restart.is_none() && wake_existing(false) {
+    let from_install = source.as_os_str().eq_ignore_ascii_case(target.as_os_str());
+    let tray = env::args().any(|a| a == "--tray");
+    let ordinary = !remove && restart.is_none();
+    let interactive = ordinary && !from_install && !tray;
+    if ordinary && !interactive && wake_existing(false) {
         return Ok(true);
     }
-    if source == target && restart.is_none() && !remove {
+    if ordinary && from_install {
         return Ok(false);
     }
     let shell = std::path::PathBuf::from(env::var_os("SystemRoot").ok_or(io::ErrorKind::NotFound)?)
@@ -137,11 +141,7 @@ fn setup() -> io::Result<bool> {
         .env("GTA5RP_RIGHTS", include_str!("../ui/legal/rights.txt"))
         .env(
             "GTA5RP_SETUP",
-            if !remove && restart.is_none() && !env::args().any(|a| a == "--tray") {
-                "interactive"
-            } else {
-                "quiet"
-            },
+            if interactive { "interactive" } else { "quiet" },
         )
         .env("GTA5RP_SOURCE", &source)
         .args([
@@ -151,7 +151,7 @@ fn setup() -> io::Result<bool> {
             include_str!("install.ps1"),
         ]);
     if remove {
-        if source == target
+        if from_install
             && unsafe {
                 MessageBoxW(std::ptr::null_mut(),wide("Удалить GTA5RP Launcher? Настройки и история сохранятся. Сначала закройте лаунчер в трее.").as_ptr(),wide("GTA5RP Launcher").as_ptr(),36)
             } == 6
@@ -187,12 +187,12 @@ fn setup() -> io::Result<bool> {
     if !status.success() {
         return Err(io::Error::other("Не удалось установить GTA5RP Launcher в локальную папку программ. Проверьте доступ к папке и закройте запущенный лаунчер."));
     }
-    if source == target {
+    if from_install {
         return Ok(false);
     }
     let mut installed = Command::new(target);
     installed.current_dir(root).args(restart.iter());
-    if env::args().any(|a| a == "--tray") {
+    if tray {
         installed.arg("--tray");
     }
     if env::args().any(|a| a == "--safe-mode") {

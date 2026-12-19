@@ -3,14 +3,23 @@ $ErrorActionPreference='Stop'
 $id=[guid]::NewGuid().ToString("N")
 $test=New-Item -ItemType Directory -Path "obj\install тест 中文 $id"
 # Run in a separate pwsh process. All persistent Windows targets are redirected.
+function New-LauncherFixture([string]$path, [string]$version) {
+    # Give the fixture a Windows version resource that FileVersionInfo can read.
+    $cs = Join-Path $test.FullName "setup-$version.cs"
+    Set-Content -LiteralPath $cs -Value ('[assembly:System.Reflection.AssemblyInformationalVersion("'+$version+'")] public class SetupFixture {}')
+    & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:library "/out:$path" $cs
+    if ($LASTEXITCODE -or (Get-Item -LiteralPath $path).VersionInfo.ProductVersion -ne $version) { throw 'Fixture version' }
+}
 if ($Fixture) {
     # Exercise setup before the Rust build on a clean Windows runner.
     $source=Join-Path $test.FullName 'GTA5RP-Launcher.exe'
-    Add-Type -TypeDefinition '[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")] public class SetupFixture {}' -OutputAssembly $source
+    New-LauncherFixture $source '1.0.0'
 } else {
     $source=(Resolve-Path out/check/GTA5RP-Launcher.exe).Path
 }
 $script=(Get-Content src-tauri/install.ps1 -Raw).Replace("[Environment]::GetFolderPath('Programs')",'$env:LOCALAPPDATA').Replace('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GTA5RP-Community-Launcher',"HKCU:\Software\GTA5RP-Test-$id").Replace('HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',"HKCU:\Software\GTA5RP-Test-Run-$id")
+$eventName="Local\GTA5RP-SetupTest-$id"
+$script=$script.Replace('Local\GTA5RP-Community-false',$eventName)
 $desk=New-Item -ItemType Directory -Path "$test\Desktop"
 $exercise = @'
     $content = $window.Content
@@ -34,6 +43,34 @@ $exercise = @'
     }
     Save-SetupView 'setup'
     if (!$window.FindName('Agree').IsChecked -or !$window.FindName('Install').IsEnabled) { throw 'default agreement' }
+    if ($env:SETUP_STAGE -eq 'upgrade') {
+        if ($window.FindName('Heading').Text -ne 'Обновление лаунчера' -or
+            $window.FindName('Build').Text -notlike '0.8.31* → *' -or
+            $window.FindName('Install').Content -ne 'Обновить и запустить') { throw 'Incorrect upgrade labels' }
+        $busy = [Threading.EventWaitHandle]::new($false,'AutoReset',$env:SETUP_TEST_EVENT)
+        try {
+            # The old launcher may also start between a timer tick and a click.
+            $window.FindName('Install').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+            if ($window.FindName('RunningNotice').Visibility -ne 'Visible' -or $window.FindName('Install').IsEnabled -or
+                !$window.FindName('Cancel').IsEnabled -or $busy.WaitOne(0)) { throw 'Running launcher must block setup without waking it' }
+            Save-SetupView 'setup-running-small' 500 430
+            if ($content.ActualHeight -gt 430) { throw 'Running notice overflows' }
+            Save-SetupView 'setup-running'
+            $window.FindName('Agree').IsChecked=$false
+        } finally { $busy.Dispose() }
+        # Let the real WPF timer see the exit without a second click.
+        $frame=[Windows.Threading.DispatcherFrame]::new()
+        $finish=[Windows.Threading.DispatcherTimer]::new()
+        $finish.Interval=[TimeSpan]::FromMilliseconds(900)
+        $finish.Add_Tick({ $frame.Continue=$false })
+        $finish.Start()
+        try { [Windows.Threading.Dispatcher]::PushFrame($frame) } finally { $finish.Stop() }
+        if ($window.FindName('RunningNotice').Visibility -ne 'Collapsed' -or $window.FindName('Install').IsEnabled) { throw 'Exit must preserve agreement choice' }
+        $window.FindName('Agree').IsChecked=$true
+        $window.FindName('Install').GetBindingExpression([Windows.UIElement]::IsEnabledProperty).UpdateTarget()
+        if (!$window.FindName('Install').IsEnabled) { throw 'Still blocked after launcher exit' }
+        Save-SetupView 'setup-upgrade'
+    }
     $window.FindName('Agree').IsChecked=$false
     $window.FindName('Install').GetBindingExpression([Windows.UIElement]::IsEnabledProperty).UpdateTarget()
     if ($window.FindName('Install').IsEnabled -or !$window.FindName('Cancel').IsEnabled) { throw 'agreement declined' }
@@ -64,6 +101,8 @@ function Invoke-SetupTest([string]$stage) {
  $p=[Diagnostics.ProcessStartInfo]::new('powershell.exe')
  $p.Environment['LOCALAPPDATA']=$test.FullName
  $p.Environment['GTA5RP_SOURCE']=$source
+ $p.Environment['SETUP_STAGE']=$stage
+ $p.Environment['SETUP_TEST_EVENT']=$eventName
  $p.Environment['GTA5RP_ICON_FILE']=$iconSource
  $p.Environment['GTA5RP_INSTALL_UI']=Get-Content src-tauri/installer.xaml -Raw
  foreach($file in 'terms','privacy','rights'){
@@ -92,6 +131,16 @@ if (!$receipt.acceptedAt -or $receipt.sha256 -ne [Convert]::ToHexString([Securit
 Set-Content -LiteralPath $dest -Value 'damaged'
 Invoke-SetupTest 'repair'
 Invoke-SetupTest 'reinstall'
+$oldExe='out/v0.8.31/GTA5RP-Launcher.exe'
+if ($Fixture -or !(Test-Path -LiteralPath $oldExe)) {
+    $oldExe=Join-Path $test.FullName 'previous.exe'
+    New-LauncherFixture $oldExe '0.8.31'
+}
+Copy-Item -LiteralPath $oldExe -Destination $dest -Force
+Invoke-SetupTest 'upgrade'
+if (!$Fixture) {
+    foreach ($name in 'setup-running','setup-running-small','setup-upgrade') { Copy-Item "$test\$name.png" "out/check/rust-$name.png" }
+}
 if(!(Get-ChildItem $desk -Filter '*.lnk')){throw 'desktop shortcut'}
 if((Get-FileHash $dest).Hash -ne (Get-FileHash $source).Hash){throw 'hash'}
 $shell=New-Object -ComObject Shell.Application
@@ -124,7 +173,8 @@ foreach ($file in $desktopFile,$startFile) {
 }
 # Match the write handle and FILE_SHARE_READ used by portable.rs.
 $writer=[IO.File]::Open($iconSource,'Open','Write','Read')
-try { Invoke-SetupTest 'silent update' } finally { $writer.Dispose() }
+$active=[Threading.EventWaitHandle]::new($false,'AutoReset',$eventName)
+try { Invoke-SetupTest 'silent update' } finally { $active.Dispose(); $writer.Dispose() }
 foreach ($file in $desktopFile,$startFile) {
     Assert-TestIcon $file $icon
     if ((Get-TestLink $file).Arguments -ne '--tray') { throw 'Lost shortcut arguments' }
@@ -144,4 +194,4 @@ Move-Item -LiteralPath $held -Destination $desktopFile
 Invoke-SetupTest 'uninstall'
 if ((Test-Path -LiteralPath $icon) -or !(Test-Path -LiteralPath $otherIcon)) { throw 'Wrong icon cleanup' }
 if((Get-ChildItem $desk -Filter '*.lnk') -or (Test-Path $dest) -or (Test-Path "HKCU:\Software\GTA5RP-Test-$id") -or (Get-ChildItem $test -Filter '*.lnk')){throw 'uninstall'}
-'install, repair, silent icon update, shortcut preferences, cleanup, uninstall passed'
+'install, repair, running launcher guard, 0.8.31 upgrade, silent icon update, shortcut preferences, cleanup, uninstall passed'
