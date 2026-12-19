@@ -182,7 +182,16 @@ pub fn excerpt(state: &State, id: &str) -> Result<Value> {
 }
 
 fn live_article(url: &str, id: &str) -> Result<Value> {
-    let data = page(url)?;
+    let (lines, video) = article_content(url, cache::text)?;
+    cache::save_article(url, &lines, video.as_deref());
+    Ok(json!({"articleId":id,"lines":lines,"video":video}))
+}
+
+fn article_content(
+    url: &str,
+    load: impl FnOnce(&str) -> Result<String>,
+) -> Result<(Vec<String>, Option<String>)> {
+    let data = page(&load(url)?)?;
     let html = data
         .as_object()
         .context("Нет данных")?
@@ -199,8 +208,7 @@ fn live_article(url: &str, id: &str) -> Result<Value> {
         .collect();
     let video = youtube_id(html);
     ensure!(!lines.is_empty() || video.is_some(), "Нет публикации");
-    cache::save_article(url, &lines, video);
-    Ok(json!({"articleId":id,"lines":lines,"video":video}))
+    Ok((lines, video.map(str::to_owned)))
 }
 
 fn youtube_id(html: &str) -> Option<&str> {

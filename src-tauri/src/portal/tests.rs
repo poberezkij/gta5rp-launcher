@@ -53,3 +53,32 @@ fn broken_portal_is_not_a_network_outage() {
         "site"
     );
 }
+
+#[test]
+fn article_uses_response_body_and_keeps_video() -> Result<()> {
+    let url = "https://gta5rp.com/news/update";
+    let (lines, video) = article_content(url, |requested| {
+        assert_eq!(requested, url);
+        let doc = json!({"props":{"pageProps":{"values":{"article":{
+            "text":r#"<p>A &amp; B</p><p>C</p><iframe src="//www.youtube.com/embed/0gOSGfqpLfU"></iframe>"#
+        }}}}});
+        Ok(format!(r#"<script id="__NEXT_DATA__">{doc}</script>"#))
+    })?;
+    assert_eq!(lines, ["A & B", "C"]);
+    assert_eq!(video.as_deref(), Some("0gOSGfqpLfU"));
+    assert!(article_content(url, |_| Ok(HOME.to_owned())).is_err());
+    Ok(())
+}
+
+#[test]
+#[ignore = "Downloads a current project article"]
+fn live_article_from_project_feed() -> Result<()> {
+    let state = State::default();
+    let data = fetch(&state, true)?;
+    let id = data["project"][0]["id"].as_str().context("Missing id")?;
+    let story = excerpt(&state, id)?;
+    assert_eq!(story["articleId"], id);
+    assert!(story.get("savedStory").is_none());
+    assert!(story["lines"][0].is_string() || story["video"].is_string());
+    Ok(())
+}
