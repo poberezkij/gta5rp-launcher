@@ -29,7 +29,7 @@
 <details>
 <summary>Что именно меняется в реестре Windows</summary>
 
-В `HKCU\Software\RAGE-MP` записываются `launch.type`, `launch.ip`, `launch.port`, `rage_path`, `game_v_path` и, если известна платформа, `type`. Для публичного сервера `launch.password` очищается. Это поле относится к серверу. Пароль аккаунта GTA5RP лаунчеру не нужен. При ошибке создания процесса прежние значения восстанавливаются.
+В `HKCU\Software\RAGE-MP` записываются `launch2.ip`, `launch2.port`, `rage_path`, `game_v_path` и, если известна платформа, `type`. Пароли остаются без изменений. При ошибке создания процесса прежние значения восстанавливаются.
 
 </details>
 

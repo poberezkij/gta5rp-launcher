@@ -606,6 +606,8 @@ function runPreview() {
     }
     delete localStorage.covers
     delete localStorage.rotate
+    // Test both idle and playing states, even if a real game is already open on this PC.
+    document.body.classList.remove('playing')
     const savedLook = ['motion','season','snowDensity','glass'].map(k => [k,localStorage.getItem(k)])
     navigate('settings')
     openSettingsPane('interface')
@@ -664,6 +666,7 @@ function runPreview() {
       if (v === null) localStorage.removeItem(k)
       else localStorage[k] = v
     }
+    document.body.classList.toggle('playing', !!state.runningEdition)
     appearance()
     const trigger = $('community'),
       menu = $('communityMenu')

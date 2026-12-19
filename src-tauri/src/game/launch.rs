@@ -207,10 +207,9 @@ fn settings(
         "Сервер недоступен. Обновите список."
     );
     let mut values = vec![
-        ("launch.type", "connect".into()),
-        ("launch.ip", server.host.clone()),
-        ("launch.port", server.port.to_string()),
-        ("launch.password", String::new()),
+        // The GTA5RP updater consumes this one-shot address pair. Leave legacy login settings alone.
+        ("launch2.ip", server.host.clone()),
+        ("launch2.port", server.port.to_string()),
         (
             "rage_path",
             exe.parent()
@@ -335,14 +334,30 @@ mod tests {
         let path = format!(r"Software\Orbit-Test-{}", uuid::Uuid::new_v4());
         let (key, _) = root.create_subkey(&path).unwrap();
         key.set_value("type", &123u32).unwrap();
+        key.set_value("launch2.ip", &"previous.gta5rp.com").unwrap();
         assert!(transaction(
             &key,
-            &[("type", "steam".into()), ("launch.port", "22005".into())],
-            || anyhow::bail!("test")
+            &[
+                ("type", "steam".into()),
+                ("launch2.ip", "mirror.gta5rp.com".into()),
+                ("launch2.port", "22005".into())
+            ],
+            || {
+                assert_eq!(
+                    key.get_value::<String, _>("launch2.ip")?,
+                    "mirror.gta5rp.com"
+                );
+                assert_eq!(key.get_value::<String, _>("launch2.port")?, "22005");
+                anyhow::bail!("cancelled")
+            }
         )
         .is_err());
+        assert_eq!(
+            key.get_value::<String, _>("launch2.ip").unwrap(),
+            "previous.gta5rp.com"
+        );
         assert_eq!(key.get_value::<u32, _>("type").unwrap(), 123);
-        assert!(key.get_raw_value("launch.port").is_err());
+        assert!(key.get_raw_value("launch2.port").is_err());
         root.delete_subkey_all(&path).unwrap();
     }
     #[test]
@@ -362,9 +377,9 @@ mod tests {
                 active: false,
             };
             let vals = settings(&s, &game, Path::new(r"C:\RAGEMP\updater.exe")).unwrap();
-            assert!(vals.contains(&("launch.ip", "mirror.gta5rp.com".to_string())));
-            assert!(vals.contains(&("launch.port", "22005".to_string())));
-            assert!(vals.contains(&("launch.type", "connect".to_string())));
+            assert!(vals.contains(&("launch2.ip", "mirror.gta5rp.com".to_string())));
+            assert!(vals.contains(&("launch2.port", "22005".to_string())));
+            assert!(vals.iter().all(|(name, _)| !name.starts_with("launch.")));
             assert!(vals.contains(&("type", "steam".to_string())));
             assert!(vals.contains(&("rage_path", r"C:\RAGEMP".to_string())));
             assert!(vals.contains(&("game_v_path", edition.to_string())));
