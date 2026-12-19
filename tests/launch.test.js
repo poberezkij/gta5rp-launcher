@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { launchView } from '../ui/domain/launch.js'
 import { brands } from '../ui/brands.js'
 const game = { edition: 'Legacy' }
-const view = (s, choice = game, online = true) => launchView({ rage: true, ...s }, true, choice, online)
+const view = (s, choice = game, online = true) => launchView({ rage: true, ...s }, choice, online)
 
 test('Game, client and server checks lead to the relevant action', () => {
   assert.equal(view({}, null).action, 'Указать папку')
   assert.equal(view({ rage: false }).action, 'Настроить')
   assert.equal(view({}, game, false).phase, 'refresh')
   assert.equal(view({}).phase, 'ready')
-  assert.equal(launchView({ official: true }, false, null, false).action, 'Играть')
+  assert.equal(launchView({ official: true }, null, false).action, 'Указать папку')
 })
 test('Launching never reports a server connection based on process state alone', () => {
   const s = { pendingServer: 'Mirror', launchChecking: true }

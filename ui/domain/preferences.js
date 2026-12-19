@@ -39,7 +39,6 @@ export const settingKeys = [
   'alerts',
   'tray',
   'ping',
-  'launchMode',
   'edition',
 ]
 const choices = {
@@ -49,7 +48,6 @@ const choices = {
   snowDensity: 'normal heavy soft',
   scheme: 'dark light auto',
   edition: 'Legacy Enhanced',
-  launchMode: 'direct official rage',
   onClose: 'tray exit',
 }
 // Older local exports and cloud backups may still include these two switches.
@@ -66,7 +64,8 @@ export function validPreference(key, value) {
 }
 export function importedSettings(values, systemLight) {
   if (!values || typeof values !== 'object' || Array.isArray(values) ||
-      Object.entries(values).some(([k,v]) => !validPreference(k,v) && !retiredNewsPreference(k,v))) throw Error('Invalid settings')
+      Object.entries(values).some(([k,v]) => !validPreference(k,v) && !retiredNewsPreference(k,v) &&
+        !(k === 'launchMode' && ['direct','official','rage'].includes(v)))) throw Error('Invalid settings')
   const current = Object.fromEntries(Object.entries(values).filter(([k]) => settingKeys.includes(k)))
   current.skin ??= legacyTheme(values,systemLight)
   return current

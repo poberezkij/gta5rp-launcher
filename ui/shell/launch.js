@@ -1,7 +1,7 @@
 import { measure } from '../core/probes.js'
 import { confirmDirect } from '../screens/legal.js'
 import { launchView } from '../domain/launch.js'
-import { current, direct, selectedGame, rememberEdition } from '../core/select.js'
+import { current, selectedGame, rememberEdition } from '../core/select.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { $, icon, node, segments, toast, popup, button, dialog } from '../core/dom.js'
@@ -31,13 +31,13 @@ function launchStatus() {
   const ready = current()?.online && !state.offline,
     choice = selectedGame()
   const missing = !state.offline && state.servers.length > 0 && !current()
-  const view = launchView(state, direct(), choice, ready, missing)
+  const view = launchView(state, choice, ready, missing)
   const dock = $('editions'),
     play = $('play')
   const waiting = view.phase === 'pending' && !!state.waitId
   $('waitActions').hidden = !waiting
   $('focusRage').hidden = !state.rageRunning
-  dock.hidden = !direct() || !choice || waiting
+  dock.hidden = !choice || waiting
   const key = dock.hidden ? '' : [choice.edition, state.games.length, !!state.pendingServer].join(':')
   if (dock.dataset.key !== key) {
     dock.replaceChildren()
@@ -74,7 +74,7 @@ function launchStatus() {
   }[view.phase]
   if (glyph) play.prepend(icon(glyph))
   $('mode').replaceChildren(node('b', view.label), node('small', view.hint))
-  if (view.phase === 'ready' && direct() && pingText()) {
+  if (view.phase === 'ready' && pingText()) {
     const ms = state.timings[current()?.id]
     const ping = node('span', pingText())
     if (ms != null)
@@ -84,7 +84,7 @@ function launchStatus() {
     ping.dataset.tip = 'ICMP · время ответа узла сервера'
     $('mode').lastChild.append(ping)
   }
-  if (!state.runningEdition && view.phase === 'ready' && direct() && state.reconnect === current()?.name) {
+  if (!state.runningEdition && view.phase === 'ready' && state.reconnect === current()?.name) {
     $('mode').firstChild.textContent = 'Игра завершена'
     play.lastChild.textContent = 'Снова играть'
   }
@@ -129,34 +129,24 @@ export function bindLaunch() {
       post('refresh')
       return toast('Обновляем список серверов…')
     }
-    if (direct()) {
-      if (!selectedGame()) return post('pickGame')
-      if (!state.rage) {
-        settings()
-        return toast('Укажите ragemp_v.exe в настройках игры')
-      }
-      if (!current()?.online || state.offline) return toast('Нет актуального адреса доступного сервера')
-      const target = current()
-      const edition = selectedGame().edition
-      if (localStorage.directNoticeV1 !== 'seen') return confirmDirect(() => {
-        if (target.id !== current()?.id || edition !== selectedGame()?.edition || !direct() || state.offline)
-          return toast('Параметры изменились. Проверьте выбор перед запуском.')
-        $('play').click()
-      })
-      rememberEdition(edition)
-      state.launchChecking = true
-      state.launchElapsed = 0
-      state.pendingServer = target.name
-      launchStatus()
-      post(target.id + ':' + edition)
-    } else if (state.official) {
-      if (state.officialStarting || state.officialRunning) return
-      state.officialStarting = true
-      launchStatus()
-      post('official').finally(() => {
-        state.officialStarting = false
-        launchStatus()
-      })
-    } else settings()
+    if (!selectedGame()) return post('pickGame')
+    if (!state.rage) {
+      settings()
+      return toast('Укажите ragemp_v.exe в настройках игры')
+    }
+    if (!current()?.online || state.offline) return toast('Нет актуального адреса доступного сервера')
+    const target = current()
+    const edition = selectedGame().edition
+    if (localStorage.directNoticeV1 !== 'seen') return confirmDirect(() => {
+      if (target.id !== current()?.id || edition !== selectedGame()?.edition || state.offline)
+        return toast('Параметры изменились. Проверьте выбор перед запуском.')
+      $('play').click()
+    })
+    rememberEdition(edition)
+    state.launchChecking = true
+    state.launchElapsed = 0
+    state.pendingServer = target.name
+    launchStatus()
+    post(target.id + ':' + edition)
   }
 }

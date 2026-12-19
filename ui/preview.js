@@ -99,9 +99,11 @@ export async function checkReportOffer(panel) {
   const confirm = panel.querySelector('.legalPrimary')
   const decline = panel.querySelector('.legalPlain')
   const toggle = consentCheckbox(panel)
-  if (!toggle?.checked || confirm.disabled || decline.disabled || !panel.open ||
+  if (!toggle || toggle.checked || !confirm.disabled || decline.disabled || !panel.open ||
       document.querySelector('.legalWelcome[open]')) throw Error('Invalid reporting step')
   await capturePreview('reports')
+  toggle.click()
+  if (confirm.disabled) throw Error('Reporting opt-in unavailable')
   toggle.click()
   if (!confirm.disabled || decline.disabled) throw Error('Reporting opt-out unavailable')
   decline.click()
@@ -170,7 +172,7 @@ function runPreview() {
         return report({ error: 'Repeated navigation to ' + page, elapsed })
       }
       samples.push([elapsed, document.querySelectorAll('*').length, performance.memory?.usedJSHeapSize])
-      if (elapsed >= (window.shortSoak ? 300 : 3600)) {
+      if (elapsed >= (window.quickSoak ? 50 : window.shortSoak ? 300 : 3600)) {
         report({ samples, version: state.version, readyMs })
       }
     })
@@ -197,7 +199,7 @@ function runPreview() {
     }
     askReporting()
     const reports = document.querySelector('.legalReports')
-    if (!consentCheckbox(reports).checked || state.reporting !== false)
+    if (consentCheckbox(reports).checked || state.reporting !== false)
       throw Error('Sentry changed before confirmation')
     reports.querySelector('.legalPlain').click()
     delete localStorage.directNoticeV1
@@ -307,10 +309,13 @@ function runPreview() {
     search.dispatchEvent(new Event('input'))
     if (activeSettingsPane()?.id !== 'settings-game' || content.querySelector('#launcherData').open)
       throw Error('Settings search did not restore the current pane')
+    if (activeSettingsPane().textContent.includes('Способ запуска')) throw Error('Obsolete launch mode')
+    openSettingsPane('launcher')
     const method = activeSettingsPane().querySelector('.segments button')
     method.focus()
     method.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     if (document.activeElement !== method.nextElementSibling) throw Error('Segment keyboard focus')
+    openSettingsPane('game')
     checkPaths()
     for (let i=0; i<40 && !dialog.querySelector('.pathChecks .serviceRow'); i++)
       await new Promise(resolve => setTimeout(resolve, 75))

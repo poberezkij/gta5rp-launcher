@@ -303,6 +303,19 @@ fn archive_previous(backup: &Path, dir: &Path) -> std::io::Result<()> {
     fs::create_dir_all(dir)?;
     fs::rename(backup, dir.join("previous.exe.bak"))
 }
+// Temporary file locks are common just after process exit. Wait only on the
+// installer worker, and only for transient Windows access/sharing errors.
+fn retry_move(mut action: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    for delay in [40, 80, 160, 320] {
+        match action() {
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
+                std::thread::sleep(std::time::Duration::from_millis(delay))
+            }
+            result => return result,
+        }
+    }
+    action()
+}
 fn replace_and_confirm(
     target: &Path,
     temp: &Path,
@@ -310,18 +323,19 @@ fn replace_and_confirm(
     confirm: impl FnOnce() -> Result<()>,
 ) -> Result<()> {
     ensure!(!backup.exists(), "Резервная копия уже существует");
-    fs::rename(target, backup).context("Не удалось заменить файл лаунчера")?;
-    let replacement = fs::rename(temp, target);
+    retry_move(|| fs::rename(target, backup)).context("Не удалось заменить файл лаунчера")?;
+    let replacement = retry_move(|| fs::rename(temp, target));
     let replaced = replacement.is_ok();
     let result = replacement
         .map_err(anyhow::Error::from)
         .and_then(|_| confirm());
     if result.is_err() {
-        if replaced {
-            fs::rename(target, temp)
+        if replaced && fs::hard_link(target, temp).is_err() {
+            // File systems without hard links still support the two-move fallback.
+            retry_move(|| fs::rename(target, temp))
                 .with_context(|| format!("Закройте лаунчер и восстановите {}", backup.display()))?
         }
-        fs::rename(backup, target)
+        retry_move(|| fs::rename(backup, target))
             .with_context(|| format!("Восстановите файл {}", backup.display()))?;
         return result.context("Обновление не удалось. Восстановлена предыдущая версия лаунчера.");
     }
@@ -452,6 +466,26 @@ fn apply(w: &Window, s: &State, pkg: &Package) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn temporary_locks_retry_but_missing_files_do_not() {
+        let mut calls = 0;
+        retry_move(|| {
+            calls += 1;
+            if calls == 1 {
+                return Err(std::io::Error::from_raw_os_error(32));
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(calls, 2);
+        let err = retry_move(|| {
+            calls += 1;
+            Err(std::io::Error::from_raw_os_error(2))
+        })
+        .unwrap_err();
+        assert_eq!(err.raw_os_error(), Some(2));
+        assert_eq!(calls, 3);
+    }
     #[test]
     fn file_rollback() -> Result<()> {
         let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());

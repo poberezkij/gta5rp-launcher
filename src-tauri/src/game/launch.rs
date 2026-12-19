@@ -17,11 +17,10 @@ pub(super) struct Processes {
     pub edition: &'static str,
     pub rage: u32,
     pub game: u32,
-    pub official: bool,
 }
 
 impl Processes {
-    fn ready(&self, pending: bool, official: bool) -> Result<()> {
+    fn ready(&self, pending: bool) -> Result<()> {
         ensure!(
             !pending,
             "Идёт запуск RAGE MP. Дождитесь открытия окна игры."
@@ -33,10 +32,6 @@ impl Processes {
         ensure!(
             self.rage == 0,
             "RAGE MP уже запущен. Переключитесь в окно клиента."
-        );
-        ensure!(
-            !official || !self.official,
-            "Официальный клиент уже запущен. Проверьте окно GTA5RP или значок в трее."
         );
         Ok(())
     }
@@ -54,7 +49,6 @@ pub(super) fn processes() -> Result<Processes> {
         info.dwSize = std::mem::size_of_val(&info) as _;
         let mut more = Process32FirstW(handle.0, &mut info);
         ensure!(more != 0, "Не удалось прочитать список процессов");
-        let mut official = false;
         let mut game = "";
         let mut running = 0;
         let mut pid = 0;
@@ -79,8 +73,6 @@ pub(super) fn processes() -> Result<Processes> {
                 pid = info.th32ProcessID;
             } else if is(b"ragemp_v.exe") {
                 running = info.th32ProcessID;
-            } else if is(b"GTA5RPLauncher.exe") && info.th32ProcessID != std::process::id() {
-                official = true;
             }
             more = Process32NextW(handle.0, &mut info);
         }
@@ -92,7 +84,6 @@ pub(super) fn processes() -> Result<Processes> {
             edition: game,
             rage: running,
             game: pid,
-            official,
         })
     }
 }
@@ -113,13 +104,12 @@ pub fn stop_waiting(state: &State, token: &str) -> Result<Value> {
     Ok(snapshot)
 }
 pub fn game_status(state: &State) -> Result<Value> {
-    let mut pending = state.pending.lock().unwrap();
     let Processes {
         edition: game,
         rage,
         game: pid,
-        official,
     } = processes()?;
+    let mut pending = state.pending.lock().unwrap();
     let elapsed = pending
         .as_ref()
         .map(|(_, time, _)| time.elapsed().as_secs())
@@ -129,7 +119,7 @@ pub fn game_status(state: &State) -> Result<Value> {
         *pending = None
     }
     Ok(
-        json!({"game":game,"pid":pid,"officialRunning":official,"rageRunning":rage != 0,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.0),"waitId":pending.as_ref().map(|p| &p.2),"timedOut":timeout}),
+        json!({"game":game,"pid":pid,"rageRunning":rage != 0,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.0),"waitId":pending.as_ref().map(|p| &p.2),"timedOut":timeout}),
     )
 }
 
@@ -210,9 +200,11 @@ fn settings(
 pub fn connect(state: &State, cmd: &str) -> Result<Value> {
     ensure!(!preview(), "Запуск отключён в предпросмотре");
     let (id, choice) = cmd.split_once(':').context("Выберите версию")?;
-    let mut pending = state.pending.lock().unwrap();
+    // Serialise launches using the named gate. Never hold the status lock while
+    // scanning disks, writing the registry or waiting for the OS to spawn a client.
     exclusive_launch(|| {
-        processes()?.ready(pending.is_some(), false)?;
+        let pending = state.pending.lock().unwrap().is_some();
+        processes()?.ready(pending)?;
         let game = scan()
             .into_iter()
             .find(|g| g.edition == choice)
@@ -232,20 +224,8 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
                 .context("Не удалось запустить RAGE MP. Проверьте доступ к файлу ragemp_v.exe.")
         })?;
         let id = uuid::Uuid::new_v4().simple().to_string();
-        *pending = Some((server.name.clone(), Instant::now(), id.clone()));
+        *state.pending.lock().unwrap() = Some((server.name.clone(), Instant::now(), id.clone()));
         Ok(json!({"game":"","pending":server.name,"waitId":id,"rageRunning":true,"elapsed":0}))
-    })
-}
-
-pub(super) fn launch_official(state: &State, exe: &Path) -> Result<()> {
-    let pending = state.pending.lock().unwrap();
-    exclusive_launch(|| {
-        processes()?.ready(pending.is_some(), true)?;
-        ensure!(
-            super::library::valid(exe, "GTA5RPLauncher.exe"),
-            "Укажите GTA5RPLauncher.exe"
-        );
-        spawn(exe).context("Не удалось запустить GTA5RPLauncher.exe. Проверьте доступ к файлу.")
     })
 }
 
@@ -278,16 +258,13 @@ mod tests {
     #[test]
     fn refuses_competing_clients_and_pending_launch() {
         let mut p = Processes::default();
-        assert!(p.ready(false, true).is_ok());
-        assert!(p.ready(true, false).is_err());
-        assert!(p.ready(true, true).is_err());
-        p.official = true;
-        assert!(p.ready(false, true).is_err());
+        assert!(p.ready(false).is_ok());
+        assert!(p.ready(true).is_err());
         p.rage = 12;
-        assert!(p.ready(false, false).is_err());
+        assert!(p.ready(false).is_err());
         p.rage = 0;
         p.game = 34;
-        assert!(p.ready(false, false).is_err());
+        assert!(p.ready(false).is_err());
     }
     use std::{path::PathBuf, time::Duration};
     #[test]

@@ -42,6 +42,8 @@ export async function start() {
   if (!(await connect(receive))) return
   await welcome(window.orbitPreview ? await import('./preview.js') : null)
   if (!window.safeMode) migrateTheme(localStorage,matchMedia('(prefers-color-scheme:light)').matches)
+  if (localStorage.launchMode === 'official') localStorage.removeItem('directNoticeV1')
+  localStorage.removeItem('launchMode')
   const repaired = repairPreferences(localStorage)
   if (!localStorage.server && localStorage.lastServer) localStorage.server = localStorage.lastServer
   state.favorites = new Set(storedArray('favorites'))

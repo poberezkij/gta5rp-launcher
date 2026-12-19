@@ -96,6 +96,10 @@ function receive(d) {
     state.version = d.version
     rememberVersion(d.version)
   }
+  if (d.uiStall) {
+    const when = d.seconds ? 'Окно не отвечало не менее ' + d.seconds + ' с' : 'Предыдущий сеанс прерван после зависания окна'
+    journal('Окно', when + '. Последняя операция — ' + d.uiStall)
+  }
   if (d.releaseNotes) {
     if (window.orbitPreview) {
       delete localStorage.seenNotes
@@ -228,12 +232,10 @@ function receive(d) {
     const changed = state.runningEdition !== d.game || state.pendingServer !== (d.pending || '')
     const stageChanged =
       state.launchChecking ||
-      ('officialRunning' in d && state.officialRunning !== d.officialRunning) ||
       state.rageRunning !== !!d.rageRunning ||
       state.gamePid !== (d.pid || 0) ||
       state.launchElapsed !== (d.elapsed || 0)
     state.launchChecking = false
-    if ('officialRunning' in d) state.officialRunning = !!d.officialRunning
     state.rageRunning = !!d.rageRunning
     state.gamePid = d.pid || 0
     state.launchElapsed = d.elapsed || 0
@@ -290,7 +292,7 @@ function receive(d) {
     launchStatus()
     return failure(
       d.error,
-      d.command === 'official' || d.command?.startsWith('server') ? 'launch' : d.command?.startsWith('closeGame:') ? 'close' : '',
+      d.command?.startsWith('server') ? 'launch' : d.command?.startsWith('closeGame:') ? 'close' : '',
       d.eventId,
     )
   }

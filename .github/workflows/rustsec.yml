@@ -1,0 +1,27 @@
+name: RustSec
+
+on:
+  schedule:
+    - cron: '21 6 * * 2'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src-tauri/Cargo.lock', '.github/workflows/rustsec.yml']
+  pull_request:
+    paths: ['src-tauri/Cargo.lock', '.github/workflows/rustsec.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.23.0 --locked
+      - name: Check all locked dependencies against RustSec
+        run: cargo audit --file src-tauri/Cargo.lock

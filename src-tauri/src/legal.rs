@@ -49,7 +49,13 @@ pub fn permitted(state: &State, cmd: &str) -> bool {
 
 // The visible consent screen is a usable UI. Never wait for a human on the updater timeout.
 #[tauri::command]
-pub fn agreement(window: Window, action: String) -> Result<bool, String> {
+pub async fn agreement(window: Window, action: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || handle_agreement(window, action))
+        .await
+        .map_err(|_| "Не удалось обработать выбор".to_owned())?
+}
+
+fn handle_agreement(window: Window, action: String) -> Result<bool, String> {
     let state = window.state::<State>();
     if window.label() != "main" {
         return Err("Неожиданный запрос соглашения".into());

@@ -13,7 +13,6 @@ use library::{edition, local, rage, valid, Game};
 pub use library::{official, scan};
 use serde_json::{json, Value};
 use std::fs;
-use tauri::Manager;
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const ENTRY: &str = "GTA5RP-Community-Launcher";
@@ -34,7 +33,7 @@ pub fn initial(games: &[Game]) -> Value {
         .map(|g| g.edition)
         .unwrap_or_default();
     let p = processes().unwrap_or_default();
-    json!({"pid":p.game,"rageRunning":p.rage != 0,"officialRunning":p.official,"official":valid(&official(),"GTA5RPLauncher.exe"),"rage":rage().is_some(),"edition":active,"game":p.edition,"version":VERSION})
+    json!({"pid":p.game,"rageRunning":p.rage != 0,"official":valid(&official(),"GTA5RPLauncher.exe"),"rage":rage().is_some(),"edition":active,"game":p.edition,"version":VERSION})
 }
 
 pub fn paths() -> Value {
@@ -56,13 +55,6 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
                 key.delete_value(ENTRY)?
             }
             send(w, desktop()?);
-        }
-        "official" => {
-            launch::launch_official(&w.state::<crate::State>(), &official())?;
-            send(
-                w,
-                json!({"started":"Выберите сервер в официальном клиенте."}),
-            );
         }
         "pickGame" => {
             if let Some(dir) = rfd::FileDialog::new()

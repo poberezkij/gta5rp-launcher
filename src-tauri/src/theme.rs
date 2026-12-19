@@ -12,8 +12,13 @@ use tauri::{
 type Files = HashMap<String, Vec<u8>>;
 static FILES: std::sync::LazyLock<Mutex<Files>> =
     std::sync::LazyLock::new(|| Mutex::new(read().unwrap_or_default()));
+// Resolve the optional client's local artwork before starting the WebView message loop.
+pub fn preload() {
+    std::sync::LazyLock::force(&FILES);
+}
 pub fn reload(_: &Window) {
-    *FILES.lock().unwrap() = read().unwrap_or_default()
+    let files = read().unwrap_or_default();
+    *FILES.lock().unwrap() = files
 }
 
 pub struct Theme(pub Box<dyn Assets<Wry>>);

@@ -1,3 +1,5 @@
+import { journal } from '../screens/diagnostics.js'
+import { observeDelays } from '../domain/responsiveness.js'
 import { storedArray } from '../core/storage.js'
 import { probe } from '../screens/servers.js'
 import { pingAge } from '../domain/population.js'
@@ -71,6 +73,10 @@ function initTips() {
     window.addEventListener(event, hide, true)
 }
 function initDesktop() {
+  observeDelays(window.PerformanceObserver, () => ({
+    visible: !document.hidden && !state.inTray && !state.runningEdition,
+    page: state.page,
+  }), journal)
   function focusState() {
     document.body.classList.toggle('backgrounded', document.hidden)
     document.body.classList.toggle('unfocused', !window.orbitPreview && !document.hasFocus())

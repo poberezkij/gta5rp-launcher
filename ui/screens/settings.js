@@ -10,7 +10,7 @@ import { noticeCount } from '../shell/notifications.js'
 import { launchStatus, refreshPing, selectEdition } from '../shell/launch.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
-import { direct, selectedGame } from '../core/select.js'
+import { selectedGame } from '../core/select.js'
 import { render } from '../core/navigation.js'
 import { opening } from '../shell/intro.js'
 
@@ -60,21 +60,11 @@ function togglePref(name, def = false) {
 
 function gameSettings(pane) {
   const game = rows(card(pane))
-  game(
-    'Способ запуска',
-    direct() ? 'Подключаться к выбранному серверу напрямую' : 'Выбирать сервер в официальном клиенте',
-    segments({ rage: 'RAGE MP', official: 'GTA5RP' }, direct() ? 'rage' : 'official', id => {
-      if (state.pendingServer) return toast('Дождитесь запуска игры')
-      localStorage.launchMode = id
-      render()
-    }),
-    'rocket',
-  )
   const choice = selectedGame()
   if (!choice) {
     game('GTA V не найдена', 'Выберите папку с GTA5.exe или GTA5_Enhanced.exe',
       button('Указать папку', () => post('pickGame')), 'gamepad-2')
-  } else if (direct()) {
+  } else {
     const editions = Object.fromEntries(state.games.map(g => [g.edition, g.edition]))
     game(
       'Версия GTA V',
@@ -94,11 +84,10 @@ function gameSettings(pane) {
     const platform = { steam: 'Steam', egs: 'Epic Games', rgl: 'Rockstar' }[g.platform]
     paths('GTA V ' + g.edition + (platform ? ' · ' + platform : ''), g.dir)
   }
-  const rage = direct() && !state.rage ? game : paths
+  const rage = !state.rage ? game : paths
   rage('RAGE Multiplayer', state.hardware.ragePath || 'Укажите ragemp_v.exe',
     button(state.rage ? 'Изменить' : 'Выбрать', () => post('pickRage')), 'folder')
-  const official = !direct() && !state.official ? game : paths
-  official('Официальный клиент', (state.official && state.hardware.official) || 'Укажите GTA5RPLauncher.exe',
+  paths('Клиент GTA5RP · оформление', (state.official && state.hardware.official) || 'Необязательно · GTA5RPLauncher.exe',
     button(state.official ? 'Изменить' : 'Выбрать', () => post('choose')), 'folder')
 }
 

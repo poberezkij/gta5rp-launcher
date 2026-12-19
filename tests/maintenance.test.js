@@ -4,24 +4,19 @@ import { launchChecks, launchView } from '../ui/domain/launch.js'
 import { transferLabel } from '../ui/domain/updateHistory.js'
 import { remedy } from '../ui/domain/remedies.js'
 
-test('File checks respect the launch method and preserve the selected edition', () => {
+test('Direct launch requires both game and RAGE MP, never the official launcher', () => {
   const local = { rage: true, official: false }
   const game = { edition: 'Enhanced' }
-  assert.equal(launchChecks(local, true, game)[0].file, 'Enhanced')
-  const missing = (s, direct, g) => launchChecks(s, direct, g)
+  assert.equal(launchChecks(local, game)[0].file, 'Enhanced')
+  const missing = (s, g) => launchChecks(s, g)
     .filter(x => x.required && !x.ok).map(x => x.command)
-  assert.deepEqual(missing(local, true, game), [])
-  assert.deepEqual(missing(local, false, game), ['choose'])
-  assert.deepEqual(missing({ official: true }, false), [])
-  assert.deepEqual(missing({}, true), ['pickGame', 'pickRage'])
+  assert.deepEqual(missing(local, game), [])
+  assert.deepEqual(missing({ official: true }), ['pickGame', 'pickRage'])
+  assert.deepEqual(missing({}, game), ['pickRage'])
 })
 
-test('Official mode blocks duplicate launches and lets the user focus RAGE MP', () => {
-  for (const key of ['officialStarting', 'officialRunning']) {
-    assert.equal(launchView({ official: true, [key]: true }, false).disabled, true)
-  }
-  assert.equal(launchView({ official: true, rageRunning: true }, false).action, 'Открыть RAGE MP')
-  assert.equal(launchView({ official: true }, false).phase, 'ready')
+test('An already running RAGE MP can be focused without relaunching', () => {
+  assert.equal(launchView({ rage: true, rageRunning: true }, {}, true).action, 'Открыть RAGE MP')
 })
 
 test('Download status distinguishes progress, retries, repair and cancellation', () => {

@@ -166,9 +166,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
         }
         "min" => w.minimize()?,
-        "autoOn" | "autoOff" | "pickGame" | "pickRage" | "choose" | "official" => {
-            game::action(w, cmd)?
-        }
+        "autoOn" | "autoOff" | "pickGame" | "pickRage" | "choose" => game::action(w, cmd)?,
         s if s.starts_with("scale:") => {
             let max = if preview() { 150 } else { 120 };
             w.set_zoom(s[6..].parse::<u32>()?.clamp(85, max) as f64 / 100.)?
@@ -224,6 +222,7 @@ pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), Stri
     if window.label() != "main" || message.len() > 160 {
         return Err("Некорректная команда".into());
     }
+    crate::startup::note(&message);
     if message == "drag" {
         return window.start_dragging().map_err(|e| e.to_string());
     }

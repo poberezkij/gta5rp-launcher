@@ -18,8 +18,6 @@ export const state = {
   rage: false,
   pendingServer: '',
   launchChecking: false,
-  officialRunning: false,
-  officialStarting: false,
   launchElapsed: 0,
   waitId: '',
   cancelledWait: '',

@@ -102,7 +102,7 @@ function decision(panel, text, reject, decline, accept, confirm) {
   const label = node('label', '', 'legalChoice')
   const check = node('input')
   check.type = 'checkbox'
-  check.defaultChecked = true
+  check.defaultChecked = !panel.classList.contains('legalReports')
   label.append(check, node('span', text))
   const error = node('p', '', 'legalError')
   error.hidden = true
@@ -120,6 +120,7 @@ function decision(panel, text, reject, decline, accept, confirm) {
       check.disabled = cancel.disabled = submit.disabled = false
     }
   }, 'legalPrimary')
+  submit.disabled = !check.checked
   check.onchange = () => { submit.disabled = !check.checked }
   const bar = node('div', '', 'legalActions')
   bar.append(cancel, submit)
@@ -193,7 +194,7 @@ export function askReporting(firstRun = false) {
   return panel
 }
 
-// The launch-mode preference is portable. Acknowledgement of the local registry change is not.
+// Acknowledgement of the local registry change stays on this device.
 export function confirmDirect(proceed) {
   if (localStorage.directNoticeV1 === 'seen') return proceed()
   const cancel = () => panel.close()
@@ -201,7 +202,7 @@ export function confirmDirect(proceed) {
   heading(panel, 'gamepad-2', 'RAGE Multiplayer', 'Прямой запуск', cancel)
   panel.append(node('p', 'Лаунчер изменит адрес, порт и пути в настройках RAGE MP и очистит поле пароля сервера. Изменения могут сохраниться после игры. Пароль аккаунта GTA5RP не затрагивается.', 'legalLead'))
   summary(panel, 'triangle-alert', 'Проверьте правила сервера',
-    'Разрешение на такой способ входа не подтверждено. Возможны ограничения аккаунта. В настройках игры можно выбрать официальный клиент.')
+    'Разрешение на такой способ входа не подтверждено. Возможны ограничения аккаунта. Официальный клиент можно запустить отдельно.')
   const bar = node('div', '', 'legalActions')
   bar.append(button('Отмена', cancel, 'legalPlain'), button('Продолжить через RAGE MP', () => {
     localStorage.directNoticeV1 = 'seen'

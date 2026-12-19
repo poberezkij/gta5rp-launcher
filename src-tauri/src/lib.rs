@@ -74,6 +74,7 @@ fn client() -> &'static Client {
     HTTP.get_or_init(|| {
         Client::builder()
             .user_agent(format!("GTA5RP-Launcher/{VERSION}"))
+            .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(12))
             .https_only(true)
             .build()
@@ -129,6 +130,9 @@ fn start(w: &Window) -> Result<()> {
     let games = game::scan();
     let mut initial = game::initial(&games);
     initial["reporting"] = json!(reporting::enabled());
+    if let Some(action) = startup::interrupted() {
+        initial["uiStall"] = json!(action);
+    }
     if state.upgraded {
         initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
     }
@@ -139,8 +143,13 @@ fn start(w: &Window) -> Result<()> {
         if preview() && std::env::args().any(|a| a == "--soak") {
             // Hidden WebView2 windows can throttle JavaScript timers during a long run.
             let window = w.clone();
+            let interval = if std::env::args().any(|a| a == "--quick-soak") {
+                1
+            } else {
+                5
+            };
             thread::spawn(move || loop {
-                thread::sleep(Duration::from_secs(5));
+                thread::sleep(Duration::from_secs(interval));
                 if window.emit("preview-tick", ()).is_err() {
                     break;
                 }
@@ -156,7 +165,7 @@ fn start(w: &Window) -> Result<()> {
             let _ = window.state::<State>().poller.set(thread::current());
             loop {
                 let s = window.state::<State>();
-                let pending = s.pending.lock().unwrap().is_some();
+                let pending = s.pending.try_lock().map_or(true, |v| v.is_some());
                 let quiet = s.hidden.load(Ordering::Acquire) && !pending;
                 let playing = previous
                     .as_ref()
@@ -343,6 +352,7 @@ fn run() {
         reporting::start()
     }
     let recovery = startup::begin();
+    theme::preload();
     let mut context = tauri::generate_context!();
     context.assets = Box::new(theme::Theme(context.assets));
     tauri::Builder::default()
@@ -414,14 +424,15 @@ fn run() {
                 .background_color(tauri::window::Color(16, 16, 18, 255))
                 .data_directory(migration::profile()?)
                 .initialization_script(format!(
-                    "window.orbitPreview={};window.previewStarted={};window.soak={};window.shortSoak={};window.safeMode={recovery};",
+                    "window.orbitPreview={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.safeMode={recovery};",
                     preview(),
                     std::env::var("GTA5RP_PREVIEW_START")
                         .unwrap_or_default()
                         .parse::<u64>()
                         .unwrap_or_default(),
                     preview() && std::env::args().any(|a| a == "--soak"),
-                    preview() && std::env::args().any(|a| a == "--short-soak")
+                    preview() && std::env::args().any(|a| a == "--short-soak"),
+                    preview() && std::env::args().any(|a| a == "--quick-soak")
                 ))
                 .on_navigation(|url| {
                     url.port().is_none()

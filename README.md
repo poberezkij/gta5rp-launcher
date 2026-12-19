@@ -27,11 +27,11 @@
 
 ## Установка
 
-Понадобятся **Windows 10 или 11 x64**, установленная GTA V, [клиент GTA5RP](https://gta5rp.com/download) и [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Для прямого запуска нужен RAGE MP.
+Понадобятся **Windows 10 или 11 x64**, установленная GTA V, RAGE MP и [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). [Официальный клиент GTA5RP](https://gta5rp.com/download) можно использовать отдельно.
 
 1. **[Скачайте GTA5RP-Launcher.exe](https://5rphub.ru/launcher/v1/GTA5RP-Launcher.exe)** и откройте файл. [Запасная ссылка на GitHub](https://github.com/poberezkij/gta5rp-launcher/releases/latest/download/GTA5RP-Launcher.exe). Файл `index.json` и архивы исходного кода для установки не нужны.
 2. **Установите лаунчер.** Прочитайте [соглашение](ui/legal/terms.txt) и, если согласны, нажмите «Установить и запустить». При первом запуске можно выбрать «Продолжить без отчётов». Все функции останутся доступны.
-3. **Выберите способ запуска** в «Настройки → Игра». В режиме **GTA5RP** нажмите «Играть» и выберите сервер в официальном клиенте. В режиме **RAGE MP** выберите сервер и версию игры в лаунчере, затем нажмите «Играть».
+3. **Выберите сервер и версию GTA V**, затем нажмите «Играть». Лаунчер подключится через RAGE MP. Пути к файлам можно проверить в «Настройки → Игра».
 
 Прямой запуск меняет [параметры RAGE MP в реестре Windows](docs/GUIDE.md#способы-запуска). Разрешение на такой способ подключения для сторонней программы не подтверждено.
 

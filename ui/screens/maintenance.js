@@ -1,7 +1,7 @@
 import { $, button, dialog, icon, node, popup } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
-import { direct, selectedGame } from '../core/select.js'
+import { selectedGame } from '../core/select.js'
 import { launchChecks } from '../domain/launch.js'
 import { startMaintenance } from './releases.js'
 
@@ -19,11 +19,11 @@ export function pathResults(error) {
   if (!dialog.open || !panel) return
   panel.replaceChildren()
   if (error) return panel.append(node('p', error), button('Повторить', checkPaths))
-  const checks = launchChecks(state, direct(), selectedGame())
+  const checks = launchChecks(state, selectedGame())
   const missing = checks.some(item => item.required && !item.ok)
   panel.append(node('p', missing
-    ? 'Укажите недостающие файлы для выбранного способа запуска.'
-    : 'Файлы для выбранного способа запуска найдены.'))
+    ? 'Укажите недостающие файлы для запуска через RAGE MP.'
+    : 'Файлы для запуска через RAGE MP найдены.'))
   for (const { name, ok, required, file, command } of checks) {
     const row = node('div', '', 'serviceRow')
     if (ok || required) row.dataset.ok = String(ok)

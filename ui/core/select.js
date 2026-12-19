@@ -15,8 +15,4 @@ function selectedGame() {
   const key = editionKey()
   return gameForServer(state.games, key && localStorage.getItem(key), localStorage.edition)
 }
-function direct() {
-  return localStorage.launchMode !== 'official'
-}
-
-export { current, direct, selectedGame }
+export { current, selectedGame }
