@@ -74,11 +74,6 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         "Сначала примите условия использования"
     );
     match cmd {
-        "reportsOn" | "reportsOff" => {
-            crate::reporting::consent(cmd == "reportsOn")?;
-            send(w, json!({"reporting":crate::reporting::enabled()}));
-        }
-        s if s.starts_with("jsFault:") => crate::reporting::javascript(&s[8..]),
         "repair" => {
             if let Err(e) = updates::repair(w) {
                 send(w, json!({"installError":e.to_string()}));
@@ -140,7 +135,6 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         }
         "history" | "manualHistory" => {
             if updates::history(w, cmd == "manualHistory").is_err() {
-                crate::reporting::capture(crate::reporting::Kind::ReleaseCheck);
                 updates::report_failure(w)
             }
         }
@@ -174,16 +168,18 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         s if s.starts_with("install:") || s.starts_with("installAfter:") => {
             let (action, version) = s.split_once(':').unwrap();
             if let Err(e) = updates::install(w, version, action == "installAfter") {
-                let event = crate::reporting::capture_id(crate::reporting::Kind::UpdateInstall);
-                send(w, json!({"installError":e.to_string(),"eventId":event}))
+                send(w, json!({"installError":e.to_string()}))
             }
         }
         s if s.starts_with("ping:") => send(w, json!({"ping":&s[5..],"ms":ping(&state,&s[5..])})),
-        s if s.starts_with("excerpt:") => send(
-            w,
-            portal::excerpt(&state, &s[8..])
-                .unwrap_or_else(|_| json!({"articleId":&s[8..],"lines":[]})),
-        ),
+        s if s.starts_with("excerpt:") => {
+            let (id, token) = s[8..].split_once(':').unwrap_or((&s[8..], ""));
+            ensure!(token.len() <= 20 && token.bytes().all(|b| b.is_ascii_digit()));
+            let mut data =
+                portal::excerpt(&state, id).unwrap_or_else(|_| json!({"articleId":id,"lines":[]}));
+            data["articleRequest"] = json!(token);
+            send(w, data)
+        }
         s if s.starts_with("server") => {
             // Cover the address refresh too, before game::connect sets pending.
             let _gate = state
@@ -245,10 +241,9 @@ pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), Stri
         let result = handle(&window, &message);
         if let Err(error) = &result {
             if message.starts_with("server") {
-                let id = crate::reporting::launch(&message, &error.to_string());
                 send(
                     &window,
-                    json!({"error":error.to_string(),"command":message,"eventId":id}),
+                    json!({"error":error.to_string(),"command":message}),
                 );
                 return Ok(());
             }

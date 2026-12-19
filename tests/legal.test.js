@@ -8,7 +8,7 @@ const text = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf
 test('Terms and data notices have a consistent public contact and no pending placeholders', () => {
   const email = text('ui/legal/privacy.txt').match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0]
   assert.ok(email)
-  for (const file of ['terms', 'privacy', 'reports', 'rights']) {
+  for (const file of ['terms', 'privacy', 'rights']) {
     const body = text('ui/legal/' + file + '.txt')
     assert.ok(body.includes(email), file)
     assert.doesNotMatch(body, /__CONTACT__|TODO|FIXME/)
@@ -23,7 +23,7 @@ test('Imported preferences cannot consent to diagnostics, terms or registry chan
   assert.deepEqual(settingKeys.filter((key) => /agreement|consent|terms|directNotice|report|sentry/i.test(key)), [])
 })
 
-test('A dismissed diagnostic offer stays closed after restart and never enables reports', async () => {
+test('Accepted terms do not initiate any additional requests', async () => {
   const calls = []
   const before = { window: globalThis.window, document: globalThis.document, localStorage: globalThis.localStorage }
   try {
@@ -32,7 +32,7 @@ test('A dismissed diagnostic offer stays closed after restart and never enables 
       calls.push([cmd, params.action])
       return true
     } } } }
-    globalThis.localStorage = { reportOfferV3: 'dismissed' }
+    globalThis.localStorage = {}
     const { welcome } = await import('../ui/screens/legal.js')
     await welcome()
     assert.deepEqual(calls, [['agreement', 'status']])

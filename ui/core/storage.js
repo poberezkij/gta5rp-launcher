@@ -1,9 +1,38 @@
-// Only non-essential UI preferences may fall back to memory. Cloud restores
-// and required agreements keep their own transactional persistence.
+// Probe before importing the application. Even the WebView storage getter may throw.
+let volatile = false
+export function prepareStorage(scope) {
+  try {
+    scope.localStorage.getItem('skin')
+    return true
+  } catch {
+    const data = Object.create(null)
+    const methods = {
+      getItem: key => data[key] ?? null,
+      setItem: (key, value) => { data[key] = String(value) },
+      removeItem: key => { delete data[key] },
+      key: i => Object.keys(data)[i] ?? null,
+    }
+    const memory = new Proxy(data, {
+      get: (target, key) => key === 'length' ? Object.keys(target).length
+        : Object.hasOwn(methods, key) ? methods[key] : target[key],
+      set: (_, key, value) => { methods.setItem(key, value); return true },
+    })
+    Object.defineProperty(scope, 'localStorage', { configurable: true, value: memory })
+    volatile = true
+    return false
+  }
+}
+
+export function temporaryStorage() { return volatile }
+
 const temporary = new Map()
 let warn
 export function onStorageFailure(handler) {
   warn = handler
+  if (volatile) {
+    warn = null
+    handler('Хранилище недоступно. Настройки действуют до закрытия лаунчера.')
+  }
 }
 
 export function preference(key) {
@@ -12,6 +41,7 @@ export function preference(key) {
 }
 
 export function savePreference(key, value) {
+  if (volatile && key === 'directNoticeV1') return false
   try {
     localStorage.setItem(key, String(value))
     temporary.delete(key)

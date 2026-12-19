@@ -50,8 +50,8 @@ export async function checkSettings() {
       !activeSettingsPane().textContent.includes('Документы и права'))
     throw Error('Unexpected About items')
   openSettingsPane('launcher')
-  if (!activeSettingsPane().querySelector('[aria-label*="Sentry"]'))
-    throw Error('Reporting preferences missing')
+  if (!activeSettingsPane().querySelector('#launcherData'))
+    throw Error('Local settings missing')
   document.querySelector('output').hidden = true
   await capturePreview('launcher')
   for (let i = 0; i < 4; i++) $('settings').click()

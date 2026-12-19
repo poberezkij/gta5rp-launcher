@@ -19,7 +19,7 @@ test('smoke, soak and full checks link independently and only load on demand', a
     assert.equal(typeof module[name], 'function')
   }
   assert.equal(typeof preview.checkWelcome, 'function')
-  assert.equal(typeof preview.checkReportOffer, 'function')
+  assert.equal(preview.checkReportOffer, undefined)
   const seen = new Set()
   function staticImports(url) {
     if (seen.has(url.href)) return

@@ -213,9 +213,9 @@ function noticeCount() {
     ;(match || filter.querySelector('[aria-pressed=true]')).focus({ preventScroll: true })
   }
 }
-function failure(message, source = '', eventId) {
+function failure(message, source = '') {
   const [code, title] = remedy(message, source)
-  journal(code, message, eventId)
+  journal(code, message)
   const errors = storedArray('failures')
   const groups = recordFailure(errors, {
     id: 'err-' + crypto.randomUUID(),

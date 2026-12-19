@@ -10,7 +10,7 @@ if ($version -cne $expected -or !$notes.StartsWith("GTA5RP Launcher $version "))
 }
 $readme = (Get-Content -LiteralPath "$root/README.md" -Raw -Encoding utf8).Replace("`r",'')
 $warning = [regex]::Match($readme, '(?m)^> \[!WARNING\]\n(?:>[^\n]*\n)+').Value.TrimEnd()
-if (!$warning.Contains('https://gta5rp.com/download') -or !$warning.Contains('Sentry')) {
+if (!$warning.Contains('https://gta5rp.com/download') -or !$warning.Contains('неофициальн')) {
     throw 'Missing release warning in README'
 }
 # Legacy clients stop rendering at the first HTML comment. GitHub renders the notice below it.

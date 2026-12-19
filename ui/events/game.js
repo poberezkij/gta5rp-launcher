@@ -24,7 +24,6 @@ export function receiveGame(d) {
   if (d.timedOut) failure(
     'Уже 90 секунд нет активного клиента RAGE MP. Проверьте вход в игровой магазин и пути к игре.',
     'timeout',
-    d.eventId,
   )
   if (result.reconnect) toast('Игра завершена · можно повторить запуск')
   if (result.changed || result.stageChanged) checkDeferred()

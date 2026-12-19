@@ -17,7 +17,6 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager, WebviewUrl, WebviewWindow as Window, WebviewWindowBuilder,
 };
-mod account;
 mod background;
 mod cache;
 mod commands;
@@ -27,7 +26,7 @@ mod masterlist;
 mod migration;
 mod platform;
 mod portal;
-mod reporting;
+mod retired;
 mod screenshots;
 mod startup;
 mod updates;
@@ -120,11 +119,6 @@ fn refresh(w: &Window, cmd: &str) {
         }
         Err(error) => {
             let issue = portal::issue(&error);
-            reporting::capture(match index {
-                0 => reporting::Kind::ServerList,
-                1 => reporting::Kind::News,
-                _ => reporting::Kind::DevBlog,
-            });
             if index == 0 {
                 state.servers.lock().unwrap().clear();
                 send(
@@ -143,17 +137,6 @@ fn refresh(w: &Window, cmd: &str) {
 }
 fn start(w: &Window) -> Result<()> {
     let state = w.state::<State>();
-    let games = game::scan();
-    let mut initial = game::initial(&games);
-    initial["reporting"] = json!(reporting::enabled());
-    if let Some(action) = startup::interrupted() {
-        initial["uiStall"] = json!(action);
-    }
-    if state.upgraded {
-        initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
-    }
-    send(w, initial);
-    send(w, json!({"games":games}));
     let desktop = game::desktop()?;
     if !state.started.swap(true, Ordering::AcqRel) {
         if preview() && std::env::args().any(|a| a == "--soak") {
@@ -182,6 +165,8 @@ fn start(w: &Window) -> Result<()> {
             let _ = w.set_focus();
         }
     }
+    // The WebView can be interactive before library and process discovery finishes.
+    send(w, json!({"shellReady": true}));
     send(w, desktop);
     for cmd in ["refresh", "projects", "devRefresh"] {
         if cmd != "refresh" && state.start_in_tray {
@@ -190,6 +175,16 @@ fn start(w: &Window) -> Result<()> {
         let window = w.clone();
         thread::spawn(move || refresh(&window, cmd));
     }
+    let games = game::scan();
+    let mut initial = game::initial(&games);
+    if let Some(action) = startup::interrupted() {
+        initial["uiStall"] = json!(action);
+    }
+    if state.upgraded {
+        initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
+    }
+    send(w, initial);
+    send(w, json!({"games":games}));
     Ok(())
 }
 fn suspend(w: &Window, pause: bool) {
@@ -311,8 +306,8 @@ fn run() {
     if upgraded && !preview() {
         platform::refresh_launcher_icon();
     }
-    if accepted {
-        reporting::start()
+    if !preview() {
+        retired::cleanup();
     }
     let recovery = startup::begin();
     let start_in_tray = !preview() && !recovery && std::env::args().any(|a| a == "--tray");
@@ -327,7 +322,6 @@ fn run() {
         .manage(State{recovery,upgraded,start_in_tray,accepted:AtomicBool::new(accepted),..State::default()})
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
-            account::account,
             masterlist::population,
             legal::agreement,
             screenshots::report,

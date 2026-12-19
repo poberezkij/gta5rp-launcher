@@ -119,23 +119,23 @@ body header #updateNow.downloading i {color:var(--accentText)}
 #body .pathChecks button {padding:8px 14px;background:var(--tile);border:1px solid var(--line)}
 #body .pathChecks button:hover {background:var(--hover-fill)}
 #body .pathChecks>button {justify-self:end;margin-top:6px}
-body #content :is(.settingsPane,.profilePanel,.hubAccount,.tools,.archiveBar) button:not(:disabled) {
+body #content :is(.settingsPane,.profilePanel,.tools,.archiveBar) button:not(:disabled) {
   transition:background-color var(--quick),color var(--quick),border-color var(--quick);
 }
-body #content :is(.settingsPane,.profilePanel,.hubAccount,.tools) button:disabled {
+body #content :is(.settingsPane,.profilePanel,.tools) button:disabled {
   color:var(--hint);cursor:default
 }
 body :is(.serverCount,.gameFact,.serviceRow,.archiveBar,.entry time,.article small,#mode small,.favoriteEntry small) {
   font-variant-numeric:tabular-nums;
 }
-body #content :is(.pref,.gameFact,.profileHead,.hubAccount,.newsStory,.entry,.notice) {line-height:1.45}
+body #content :is(.pref,.gameFact,.profileHead,.newsStory,.entry,.notice) {line-height:1.45}
 body #content :is(.pref,.gameFact,.profileHead,.favoriteEntry,.entry,.article) small {line-height:1.5}
 body :is(.settingsPane,.profilePanel,.newsStory,.entry,.serviceList) :is(button,input,summary) {
   scroll-margin-block:12px;
 }
 #body .pathChecks .serviceRow {padding:12px 14px;line-height:1.45}
 #body .pathChecks .serviceRow small {font-size:13px;line-height:1.5}
-body :is(.pathChecks,.subnav,.settingsPane,.hubActions,#editions) :is(button,input,summary):focus-visible {
+body :is(.pathChecks,.subnav,.settingsPane,#editions) :is(button,input,summary):focus-visible {
   outline:2px solid var(--accent);outline-offset:2px
 }
 body.still #content *,body.still #content *::before,body.still #content *::after {transition-duration:0s!important}

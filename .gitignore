@@ -7,3 +7,16 @@ out/
 /src-tauri/target/
 rust-preview.json
 rust-*.png
+**/__pycache__/
+.env*
+*.cred
+*.pem
+*.key
+*.pfx
+*.dump*
+*.age
+*.pgpass
+*.session
+*.kdbx
+*.p12
+*.secret

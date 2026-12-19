@@ -6,7 +6,6 @@ const documents = {
   terms: ['Соглашение', 'scroll-text'],
   privacy: ['Конфиденциальность', 'shield-check'],
   rights: ['Права на материалы', 'award'],
-  reports: ['Отчёты об ошибках', 'activity'],
   licenses: ['Лицензии', 'package-check'],
 }
 const invoke = (action) => window.__TAURI__.core.invoke('agreement', { action })
@@ -103,7 +102,7 @@ function decision(panel, text, reject, decline, accept, confirm) {
   const label = node('label', '', 'legalChoice')
   const check = node('input')
   check.type = 'checkbox'
-  check.defaultChecked = !panel.classList.contains('legalReports')
+  check.defaultChecked = true
   label.append(check, node('span', text))
   const error = node('p', '', 'legalError')
   error.hidden = true
@@ -132,16 +131,6 @@ export async function welcome(preview) {
   document.body.classList.add('choosingTerms')
   try {
     if (!(await invoke('status'))) await showTerms(preview)
-    // Only the presentation flag lives here. Uploads require a separate native receipt.
-    if (!preview && localStorage.reportOfferV3 === 'dismissed') return
-    if (!(await invoke('offerReports'))) return
-    const panel = askReporting(true)
-    const done = new Promise((resolve) => panel.addEventListener('close', resolve, { once: true }))
-    // On manual installs the terms were already accepted in the setup wizard.
-    await invoke('shown')
-    if (preview) await preview.checkReportOffer(panel)
-    await done
-    if (!preview) localStorage.reportOfferV3 = 'dismissed'
   } finally {
     document.body.classList.remove('choosingTerms')
   }
@@ -170,27 +159,6 @@ async function showTerms(preview) {
   await invoke('shown')
   if (preview) await preview.checkWelcome(panel)
   return result
-}
-
-export function askReporting(firstRun = false) {
-  const cancel = () => {
-    if (!panel.querySelector('.legalPlain').disabled) panel.close()
-  }
-  const panel = surface('Отчёты об ошибках', firstRun ? 'legalReports legalFirst' : 'legalReports', cancel)
-  heading(panel, 'activity', 'Диагностика · Sentry', 'Отчёты об ошибках', cancel)
-  panel.append(node('p', 'Технические отчёты помогают выявлять и исправлять ошибки лаунчера. Отправка добровольна и не влияет на доступ к игре.', 'legalLead'))
-  summary(panel, 'list-checks', 'Состав отчёта',
-    'Время и код события, версия лаунчера, сведения о системе, тип ошибки и место сбоя в коде. Пароли, история игр и снимки экрана в отчёт не входят.')
-  summary(panel, 'globe', 'Передача и хранение',
-    'Sentry принимает отчёты в Германии и видит IP-адрес. Срок хранения зависит от тарифа на дату получения. На Developer — 30 дней, в пробный период и на платных тарифах — 90 дней.')
-  const links = node('div', '', 'legalLinks')
-  links.append(documentsButton('reports', 'Условия передачи'), documentsButton('privacy'))
-  panel.append(links)
-  decision(panel, 'Отправлять отчёты об ошибках в Sentry',
-    firstRun ? 'Продолжить без отчётов' : 'Оставить выключенным', cancel, 'Разрешить отправку',
-    () => window.__TAURI__.core.invoke('dispatch', { message: 'reportsOn' }))
-  panel.showModal()
-  return panel
 }
 
 // Acknowledgement of the local registry change stays on this device.

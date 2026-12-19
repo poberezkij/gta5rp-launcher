@@ -29,12 +29,9 @@ try {
     cargo test --manifest-path $manifest --release --locked -- @options
     if ($LASTEXITCODE) { throw 'Rust tests failed' }
     if ($Preview) {
-        $report = Join-Path $dir 'rust-preview.json'
-        if (Test-Path $report) { Remove-Item -LiteralPath $report }
-        $process = Start-Process -FilePath "$dir\GTA5RP-Launcher.exe" -WorkingDirectory $dir -ArgumentList '--preview' -WindowStyle Hidden -PassThru
-        if (!$process.WaitForExit(85000)) { throw 'Preview timed out' }
+        $report = & ./scripts/Invoke-LauncherPreview.ps1 -File "$dir\GTA5RP-Launcher.exe"
         $result = Get-Content $report -Raw | ConvertFrom-Json
-        if ($process.ExitCode -ne 0 -or $result.error) { throw "Preview failed. See $report" }
+        if ($result.error) { throw "Preview failed. See $report" }
         foreach ($page in 'home','servers','news','profile','updates','settings') {
             if (!$result.screens.$page) { throw "Empty preview for $page" }
         }

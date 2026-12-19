@@ -107,11 +107,11 @@ function diagnostics(edition = selectedGame()?.edition || preferredEdition() || 
   wrap.append(head, status, metrics, labels, specs, tip, subtitle)
   return wrap
 }
-function journal(area, message, eventId) {
+function journal(area, message) {
   const now = Date.now(),
     log = storedArray('journal').filter((x) => x?.at && typeof x.message === 'string')
-  if (!eventId && log[0]?.message === message && now - log[0].at < 60000) return
-  log.unshift({ area, at: now, version: state.version, eventId, message: String(message).slice(0, 350) })
+  if (log[0]?.message === message && now - log[0].at < 60000) return
+  log.unshift({ area, at: now, version: state.version, message: String(message).slice(0, 350) })
   savePreference('journal', JSON.stringify(log.slice(0, 40)))
 }
 function showJournal() {
@@ -125,8 +125,7 @@ function showJournal() {
     ...storedArray('journal')
       .filter((x) => x?.at && x.message)
       .map((x) => new Date(x.at).toLocaleString('ru') + ' · ' + x.area +
-          (x.version ? ' · ' + x.version : '') + '\n' + x.message +
-          (x.eventId ? '\nID отчёта Sentry · ' + x.eventId : '')),
+          (x.version ? ' · ' + x.version : '') + '\n' + x.message),
   ]
   const area = node('textarea', '', 'logText')
   area.readOnly = true

@@ -17,15 +17,20 @@ export function portalRetries(post, paused = () => false) {
     clearTimeout(entry.timer)
     entry.inFlight = true
     entry.attempt++
-    post(command)
+    const rejected = () => {
+      if (pending.get(command) === entry && entry.inFlight) observe({ command, error: 'request' })
+    }
+    entry.timer = setTimeout(rejected, 30000)
+    try { Promise.resolve(post(command)).catch(rejected) } catch { rejected() }
   }
   function observe(data) {
-    const command = data.list || data.offline ? 'refresh'
+    const rejected = data.error && ['refresh','projects','devRefresh'].includes(data.command)
+    const command = rejected ? data.command : data.list || data.offline ? 'refresh'
       : data.project ? 'projects' : data.patches ? 'devRefresh' : ''
     if (!command) return
     const previous = pending.get(command)
     if (previous) clearTimeout(previous.timer)
-    if (data.portalIssue !== 'network' || !(data.offline || data.unavailable)) {
+    if (!rejected && (data.portalIssue !== 'network' || !(data.offline || data.unavailable))) {
       pending.delete(command)
       return
     }

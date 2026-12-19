@@ -33,7 +33,9 @@ function launchStatus() {
   const ready = current()?.online && !state.offline,
     choice = selectedGame()
   const missing = !state.offline && state.servers.length > 0 && !current()
-  const view = launchView(state, choice, ready, missing, preferredEdition())
+  const view = !state.scanned && !state.runningEdition && !state.gameStarting
+    ? { phase: 'scanning', action: 'Проверка…', label: 'Проверяем установку', hint: 'Ищем GTA V и RAGE MP', disabled: true }
+    : launchView(state, choice, ready, missing, preferredEdition())
   const dock = $('editions'),
     play = $('play')
   const waiting = view.phase === 'pending' && !!state.waitId
@@ -74,6 +76,7 @@ function launchStatus() {
   play.dataset.stage = view.label + view.hint
   play.textContent = view.action
   const glyph = {
+    scanning: 'refresh-cw',
     ready: 'play',
     setup: 'folder',
     edition: 'gamepad-2',
@@ -151,7 +154,7 @@ export function bindLaunch() {
     finally { $('stopWait').disabled = false }
   }
   $('play').onclick = () => {
-    if (blocksLaunch(state)) return
+    if (!state.scanned || blocksLaunch(state)) return
     if (state.runningEdition || state.gameStarting || state.pendingServer || state.launchChecking || (state.rageInstalling && !state.rageRunning)) return
     if ($('play').dataset.phase === 'waiting') return post('focusRage')
     if ($('play').dataset.phase === 'choose') return navigate('servers')

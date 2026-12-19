@@ -27,7 +27,6 @@ body dialog.legalPanel:not(.legalFirst)::backdrop{background:#05060ac2}
 .legalPoint p{font-size:13px;color:var(--note);margin-top:3px}
 .legalPoint b{font-size:14px}
 .legalLinks{flex-wrap:wrap;justify-content:space-between;margin:9px 0 13px;gap:4px}
-.legalReports .legalLinks{justify-content:flex-start;gap:14px}
 body .legalPanel button.legalLink{font-size:12px;padding:0 3px;color:var(--note,var(--hint));gap:6px;min-height:30px}
 .legalPanel button.legalLink i svg{width:15px;height:15px}
 body .legalPanel .legalLink:hover{color:var(--text,#fff);background:var(--tile)}
@@ -38,7 +37,6 @@ body .legalPanel .legalChoice input:after{content:none}
 body .legalPanel .legalChoice input:checked:after{content:"";width:9px;height:5px;background:none;border:solid var(--ink,#18120d);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg);position:static;border-radius:0}
 .legalChoice input:focus-visible{outline:2px solid var(--mark);outline-offset:3px}
 .legalActions{margin-top:22px;gap:9px;justify-content:flex-end;flex-wrap:wrap}
-body .legalReports:has(.legalChoice input:not(:checked)) .legalPlain{background:var(--action);color:var(--ink,#1d1209);border-color:transparent}
 body .legalPanel button.legalPrimary,body .legalPanel button.legalPlain{font-size:13px;font-weight:700;min-height:41px;padding:0 17px}
 body .legalPanel .legalPrimary{color:var(--ink,#1d1209);background:var(--action)}
 body .legalPanel .legalPrimary:disabled{background:var(--tile);color:var(--note);opacity:.56;cursor:not-allowed}

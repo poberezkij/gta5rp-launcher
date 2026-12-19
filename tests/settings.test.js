@@ -35,11 +35,9 @@ test('one after-launch choice preserves legacy behavior and is independent of cl
   assert.equal(afterLaunch(storage), 'open')
   storage.minimize = 'true'
   assert.equal(afterLaunch(storage), 'tray')
-  for (const [mode, minimize, tray] of [
-    ['min', 'true', 'false'], ['tray', 'true', 'true'], ['open', 'false', 'false'],
-  ]) {
-    setAfterLaunch(storage, mode)
-    assert.deepEqual(storage, { onClose: 'tray', minimize, tray })
+  for (const mode of ['min', 'tray', 'open']) {
+    assert.equal(setAfterLaunch(storage, mode), '')
+    assert.deepEqual(storage, { onClose: 'tray', afterLaunch: mode })
     assert.equal(afterLaunch(storage), mode)
   }
 })

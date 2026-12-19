@@ -5,7 +5,7 @@ import { $ } from './core/dom.js'
 import { startupSteps } from './shell/intro.js'
 import { checkUpdates } from './screens/releases.js'
 import { report } from './preview/common.js'
-export { checkWelcome, checkReportOffer } from './preview/welcome.js'
+export { checkWelcome } from './preview/welcome.js'
 
 export async function smoke(receive) {
   const scenario = await import('./preview/smoke.js')
@@ -13,7 +13,7 @@ export async function smoke(receive) {
 }
 
 function ready() {
-  return startupSteps.size >= 4 && state.releases && $('intro').hidden &&
+  return state.scanned && startupSteps.size >= 4 && state.releases && $('intro').hidden &&
     (!state.previewUpdate || document.querySelector('dialog[open]'))
 }
 

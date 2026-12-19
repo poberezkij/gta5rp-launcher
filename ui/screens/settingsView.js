@@ -32,7 +32,7 @@ export function hideDeveloperSettings() {
 
 const expanded = new Set()
 
-export function settingsView() {
+export function settingsView(activate = () => {}) {
   const shell = node('div', '', 'prefs')
   const nav = node('div', '', 'subnav')
   const panels = node('div', '', 'panels')
@@ -80,6 +80,7 @@ export function settingsView() {
       const { id, link, pane, title } = group
       const current = !query && id === state.settingsPane
       link.classList.toggle('chosen', current)
+      if (current) activate(id)
       if (current) link.setAttribute('aria-current', 'page')
       else link.removeAttribute('aria-current')
       // Clearing a search must restore collapsed sections in every pane it touched.

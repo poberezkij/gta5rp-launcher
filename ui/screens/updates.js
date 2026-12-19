@@ -1,3 +1,4 @@
+import { requestArticle } from './news.js'
 import { portalMessage } from '../domain/portalStatus.js'
 import { state } from '../core/state.js'
 import { $, button, content, icon, node, segments } from '../core/dom.js'
@@ -158,7 +159,7 @@ function appendEntry(item, index, gameTab) {
     state.expanded.set(key, box.open)
     if (box.open && gameTab && box.isConnected) {
       const text = $('excerpt' + key)
-      if (!(key in state.excerpts)) post('excerpt:' + key)
+      if (!(key in state.excerpts)) requestArticle(key)
       else if (!text.childElementCount) fillGame(text, key)
     }
   }

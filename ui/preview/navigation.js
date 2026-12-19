@@ -58,9 +58,9 @@ export async function checkNavigation() {
     }
   }
   navigate('profile')
-  if (!content.querySelector('.hubAccount') || !content.querySelector('.gamePanel') ||
+  if (!content.querySelector('.gamePanel') ||
       !content.querySelector('.favoritePanel') || content.querySelectorAll('.profilePanel').length !== 2)
-    throw Error('Profile must show account, launch settings and favorites')
+    throw Error('Profile must show launch settings and favorites')
   const gameFacts = [...content.querySelectorAll('.gamePanel .gameFact small')].map(el => el.textContent)
   if (gameFacts.join(',') !== 'GTA V,Издание для запуска,RAGE MP') throw Error('Profile game details')
   if (content.querySelector('.profileStats, .sessionLine, .heat, .personalEdit, .openBackup'))
@@ -69,9 +69,6 @@ export async function checkNavigation() {
     throw Error('Favorite servers missing from profile')
   state.favorites = originalFavorites
   render()
-  content.querySelector('.hubLogin').click()
-  if (!document.querySelector('dialog[open] .installRelease')) throw Error('Discord sign-in details')
-  document.querySelector('dialog').close()
   return { screens, glyphCount: iconsToTest.length }
 }
 
@@ -109,7 +106,7 @@ export async function checkProfileGrowth() {
     await pause(300)
     nodeCounts.push(document.querySelectorAll('*').length)
   }
-  if (!content.querySelector('.hubAccount') || nodeCounts.at(-1) > nodeCounts[0] + 4)
+  if (!content.querySelector('.gamePanel') || nodeCounts.at(-1) > nodeCounts[0] + 4)
     throw Error('Profile DOM growth')
   return nodeCounts
 }

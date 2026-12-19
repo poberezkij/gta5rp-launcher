@@ -1,13 +1,42 @@
 import { decode, hex, legacyKeys, legacyTheme, presets } from './themes.js'
-// The two existing flags remain compatible with imported preferences and previous versions.
+// Old settings are read until the first change or import.
 export function afterLaunch(storage) {
+  if (['open', 'min', 'tray'].includes(storage.afterLaunch)) return storage.afterLaunch
   if (storage.minimize !== 'true') return 'open'
   return storage.tray === 'true' ? 'tray' : 'min'
 }
 
+// Web Storage has no transactions. Restore only successfully written keys.
+export function applyPreferences(storage, values) {
+  const previous = []
+  try {
+    for (const [key, value] of Object.entries(values)) {
+      const old = storage.getItem ? storage.getItem(key) : storage[key] ?? null
+      if (old === value) continue
+      write(key, value)
+      previous.push([key, old])
+    }
+    return ''
+  } catch {
+    let restored = true
+    for (const [key, old] of previous.reverse()) {
+      try { write(key, old) } catch { restored = false }
+    }
+    return restored ? 'Запись недоступна. Настройки не изменены.'
+      : 'Не удалось вернуть часть настроек. Проверьте их перед запуском.'
+  }
+  function write(key, value) {
+    if (value === null) {
+      if (storage.removeItem) storage.removeItem(key)
+      else delete storage[key]
+    } else if (storage.setItem) storage.setItem(key, value)
+    else storage[key] = value
+  }
+}
+
 export function setAfterLaunch(storage, mode) {
-  storage.minimize = String(mode !== 'open')
-  storage.tray = String(mode === 'tray')
+  if (!['open', 'min', 'tray'].includes(mode)) return 'Неизвестный режим окна.'
+  return applyPreferences(storage, { afterLaunch: mode, minimize: null, tray: null })
 }
 
 export function settingsClicks() {
@@ -27,6 +56,7 @@ export function settingsClicks() {
 
 export const settingKeys = [
   'onClose',
+  'afterLaunch',
   'motion',
   'minimize',
   'check',
@@ -48,9 +78,10 @@ const choices = {
   snowDensity: 'normal heavy soft',
   scheme: 'dark light auto',
   edition: 'Legacy Enhanced',
+  afterLaunch: 'open min tray',
   onClose: 'tray exit',
 }
-// Older local exports and cloud backups may still include these two switches.
+// Older local exports may still include these two switches.
 export function retiredNewsPreference(key, value) {
   return (key === 'covers' || key === 'rotate') && (value === 'true' || value === 'false')
 }
@@ -64,6 +95,8 @@ export function validPreference(key, value) {
 }
 // One-time import from the old WebView origin. Never transfer consent,
 // error history, account identity or arbitrary localStorage entries via URL.
+const serverId = /^server\d{1,6}$/
+const favoriteLimit = 64
 export function migratedEntries(values) {
   const options = ['motion','minimize','check','intro','tint','accent','season','scheme',
     'glass','scale','alerts','tray','ping','edition']
@@ -71,12 +104,12 @@ export function migratedEntries(values) {
     if (typeof value !== 'string') return false
     if (options.includes(key)) return validPreference(key, value)
     if (key === 'launchMode') return ['direct','official','rage'].includes(value)
-    if (key === 'server' || key === 'lastServer') return /^server\d+$/.test(value)
+    if (key === 'server' || key === 'lastServer') return serverId.test(value)
     if (key !== 'favorites' && key !== 'readItems') return false
     try {
       const items = JSON.parse(value)
-      return Array.isArray(items) && items.length <= 100 && items.every(id =>
-        typeof id === 'string' && (key === 'favorites' ? /^server\d+$/.test(id) : id.length <= 256))
+      return Array.isArray(items) && items.length <= (key === 'favorites' ? favoriteLimit : 100) && items.every(id =>
+        typeof id === 'string' && (key === 'favorites' ? serverId.test(id) : id.length <= 256))
     } catch { return false }
   })
 }
@@ -86,13 +119,18 @@ export function importedSettings(values, systemLight) {
       Object.entries(values).some(([k,v]) => !validPreference(k,v) && !retiredNewsPreference(k,v) &&
         !(k === 'launchMode' && ['direct','official','rage'].includes(v)))) throw Error('Invalid settings')
   const current = Object.fromEntries(Object.entries(values).filter(([k]) => settingKeys.includes(k)))
+  if ('minimize' in current || 'tray' in current) {
+    current.afterLaunch = afterLaunch(current)
+    delete current.minimize
+    delete current.tray
+  }
   current.skin ??= legacyTheme(values,systemLight)
   return current
 }
 export function migrateServer(storage, save = (key, value) => storage.setItem(key, value)) {
   const previous = storage.getItem('lastServer')
   if (previous === null) return
-  if (!storage.getItem('server') && /^server\d+$/.test(previous) && save('server', previous) === false) return
+  if (!storage.getItem('server') && serverId.test(previous) && save('server', previous) === false) return
   storage.removeItem('lastServer')
 }
 
@@ -100,7 +138,7 @@ export function repairPreferences(storage, save = (key, value) => storage.setIte
   const invalid = [...settingKeys,...legacyKeys].filter(
     (k) => storage.getItem(k) !== null && !validPreference(k, storage.getItem(k)),
   )
-  const id = /^server\d+$/
+  const id = serverId
   for (const key of ['server', 'lastServer']) {
     const value = storage.getItem(key)
     if (value !== null && !id.test(value)) invalid.push(key)
@@ -116,7 +154,7 @@ export function repairPreferences(storage, save = (key, value) => storage.setIte
     if (raw === null) continue
     let list
     try { list = JSON.parse(raw) } catch {}
-    const clean = Array.isArray(list) ? [...new Set(list.filter(v => typeof v === 'string' && id.test(v)))] : []
+    const clean = Array.isArray(list) ? [...new Set(list.filter(v => typeof v === 'string' && id.test(v)))].slice(0, favoriteLimit) : []
     if (!Array.isArray(list) || list.length !== clean.length) {
       save(key, JSON.stringify(clean))
       invalid.push(key)

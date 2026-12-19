@@ -1,5 +1,5 @@
 //! A missing clean exit is a hint, not proof of a crash. Recover after two incomplete boots or a sustained UI stall.
-use crate::{folder, preview, reporting, updates};
+use crate::{folder, preview, updates};
 use std::{
     fs,
     sync::{
@@ -97,9 +97,6 @@ pub fn begin() -> bool {
         _ => 0,
     };
     save(count.saturating_add(1));
-    if prior.is_some() {
-        reporting::capture(reporting::Kind::UncleanExit);
-    }
     matches!(prior, Some(Boot::Hung(_)))
         || count >= 2
         || std::env::args().any(|a| a == "--safe-mode")
@@ -226,7 +223,7 @@ mod tests {
         assert_eq!(category("server5:Legacy"), Some(1));
         assert_eq!(category("excerpt:some-id"), Some(5));
         assert_eq!(category("ping:host"), None);
-        assert_eq!(category("jsFault:message"), None);
+        assert_eq!(category("unknown:message"), None);
     }
     #[test]
     fn legacy_boot_records() {

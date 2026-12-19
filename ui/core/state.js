@@ -9,7 +9,6 @@ export const state = {
   favoritesOnly: false,
   slotsOnly: false,
   inTray: false,
-  reporting: false,
   cacheBytes: null,
 
   // Game library, machine and connection

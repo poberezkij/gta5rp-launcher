@@ -1,5 +1,4 @@
-import { askReporting, confirmDirect } from '../screens/legal.js'
-import { state } from '../core/state.js'
+import { confirmDirect } from '../screens/legal.js'
 import { pause, capturePreview } from './common.js'
 
 function consentCheckbox(panel) {
@@ -44,26 +43,7 @@ export async function checkWelcome(panel) {
   go.click()
 }
 
-export async function checkReportOffer(panel) {
-  const confirm = panel.querySelector('.legalPrimary')
-  const decline = panel.querySelector('.legalPlain')
-  const toggle = consentCheckbox(panel)
-  if (!toggle || toggle.checked || !confirm.disabled || decline.disabled || !panel.open ||
-      document.querySelector('.legalWelcome[open]')) throw Error('Invalid reporting step')
-  await capturePreview('reports')
-  toggle.click()
-  if (confirm.disabled) throw Error('Reporting opt-in unavailable')
-  toggle.click()
-  if (!confirm.disabled || decline.disabled) throw Error('Reporting opt-out unavailable')
-  decline.click()
-}
-
 export async function checkPrompts() {
-  askReporting()
-  const reports = document.querySelector('.legalReports')
-  if (consentCheckbox(reports).checked || state.reporting !== false)
-    throw Error('Sentry changed before confirmation')
-  reports.querySelector('.legalPlain').click()
   delete localStorage.directNoticeV1
   confirmDirect(() => { throw Error('Unexpected game launch') })
   await capturePreview('direct')

@@ -12,7 +12,6 @@ use std::{
 use tauri::Manager;
 
 pub const TERMS: &str = include_str!("../../ui/legal/terms.txt");
-pub const REPORTS: &str = include_str!("../../ui/legal/reports.txt");
 
 fn location() -> PathBuf {
     PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
@@ -64,9 +63,6 @@ fn handle_agreement(window: Window, action: String) -> Result<bool, String> {
     if action == "status" {
         return Ok(accepted);
     }
-    if action == "offerReports" && accepted {
-        return Ok(!crate::reporting::enabled() && !std::env::args().any(|arg| arg == "--tray"));
-    }
     match action.as_str() {
         "shown" if !state.started.load(Ordering::Acquire) => {
             if !preview() {
@@ -83,9 +79,7 @@ fn handle_agreement(window: Window, action: String) -> Result<bool, String> {
                     "Не удалось сохранить выбор. Проверьте доступ к локальным данным."
                 })?;
             }
-            if !state.accepted.swap(true, Ordering::AcqRel) {
-                crate::reporting::start()
-            }
+            state.accepted.store(true, Ordering::Release);
         }
         _ => return Err("Сначала откройте условия".into()),
     }
@@ -96,7 +90,7 @@ fn handle_agreement(window: Window, action: String) -> Result<bool, String> {
 mod tests {
     use super::*;
     #[test]
-    fn versioned_decisions_are_independent() -> Result<()> {
+    fn terms_receipt_tracks_version() -> Result<()> {
         let path =
             std::env::temp_dir().join(format!("launcher-terms-{}.json", uuid::Uuid::new_v4()));
         assert!(!recorded(&path, TERMS));
@@ -104,7 +98,6 @@ mod tests {
         assert!(!recorded(&path, TERMS));
         record(&path, TERMS)?;
         assert!(recorded(&path, &TERMS.replace('\n', "\r\n")));
-        assert!(!recorded(&path, REPORTS));
         assert!(!recorded(&path, &format!("{TERMS}changed")));
         fs::remove_file(path)?;
         Ok(())
@@ -115,7 +108,6 @@ mod tests {
         for cmd in [
             "ready",
             "refresh",
-            "reportsOn",
             "server2:Legacy",
             "download",
             "history",

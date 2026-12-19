@@ -1,7 +1,7 @@
 import { checkPaths, confirmRepair } from './maintenance.js'
-import { askReporting, documentsButton } from './legal.js'
+import { documentsButton } from './legal.js'
 import { card, settingsView, hideDeveloperSettings } from './settingsView.js'
-import { afterLaunch, setAfterLaunch, settingKeys, importedSettings } from '../domain/preferences.js'
+import { applyPreferences, afterLaunch, setAfterLaunch, settingKeys, importedSettings } from '../domain/preferences.js'
 import { $, button, dialog, icon, node, popup, segments, toast } from '../core/dom.js'
 import { diagnostics, showJournal, showServices, versionHistory } from './diagnostics.js'
 import { appearance, themePanel } from './appearance.js'
@@ -47,7 +47,8 @@ function rows(block) {
 
 function togglePref(name, def = false) {
   return customSwitch((localStorage[name] ?? String(def)) === 'true', on => {
-    localStorage[name] = on
+    const error = applyPreferences(localStorage, { [name]: String(on) })
+    if (error) { render(); return toast(error) }
     if (name === 'check') syncReleaseMonitor()
     if (name === 'alerts') noticeCount()
     if (name === 'ping') {
@@ -114,7 +115,6 @@ function inspect(command) {
 }
 
 function launcherSettings(pane) {
-  inspect('cacheSize')
   const launcher = rows(card(pane))
   launcher(
     'Автозапуск с Windows',
@@ -132,7 +132,8 @@ function launcherSettings(pane) {
     'После запуска игры',
     'Что делать с окном лаунчера, когда откроется GTA V',
     segments({ open: 'Оставить открытым', min: 'Свернуть', tray: 'В трей' }, afterLaunch(localStorage), mode => {
-      setAfterLaunch(localStorage, mode)
+      const error = setAfterLaunch(localStorage, mode)
+      if (error) toast(error)
       render()
     }),
     'gamepad-2',
@@ -149,19 +150,6 @@ function launcherSettings(pane) {
   const repair = button('Проверить и восстановить', confirmRepair)
   repair.disabled = state.updateProgress !== null
   privacy('Восстановление лаунчера', state.integrity || 'Проверка файла и замена при повреждении', repair, 'package-check')
-  const sharing = customSwitch(!!state.reporting, on => {
-    sharing.checked = !!state.reporting
-    if (!on) return post('reportsOff')
-    askReporting()
-  })
-  privacy(
-    'Отчёты об ошибках · Sentry',
-    state.reporting
-      ? 'Отправка включена. При отключении очередь очистится.'
-      : 'Отправка отключена. Для включения нужно отдельное согласие.',
-    sharing,
-    'shield-check',
-  )
   const data = rows(card(pane, 'Данные и настройки', 'hard-drive', 'launcherData'))
   data(
     'Перенос настроек',
@@ -253,7 +241,8 @@ function interfaceSettings(pane) {
       { system: 'Как в системе', true: 'Все', false: 'Минимум' },
       localStorage.motion || 'system',
       (value) => {
-        localStorage.motion = value
+        const error = applyPreferences(localStorage, { motion: value })
+        if (error) { render(); return toast(error) }
         appearance()
         render()
       },
@@ -274,20 +263,22 @@ function aboutSettings(pane) {
   )
   about(
     'Документы и права',
-    'Соглашение, конфиденциальность, отчёты, лицензии и контакты разработчика',
+    'Соглашение, конфиденциальность, лицензии и контакты разработчика',
     documentsButton('terms', 'Документы'),
     'shield-check',
   )
 }
 
 function showSettings() {
-  const { group, filter } = settingsView()
+  const { group, filter } = settingsView(id => {
+    if (id === 'computer') inspect('system')
+    if (id === 'launcher') inspect('cacheSize')
+  })
   group('game', 'Игра', 'gamepad-2', gameSettings)
   group('launcher', 'Лаунчер', 'rocket', launcherSettings)
   group('appearance', 'Оформление', 'paintbrush', appearanceSettings)
   group('interface', 'Интерфейс', 'sliders-horizontal', interfaceSettings)
   group('computer', 'Компьютер', 'monitor', pane => {
-    inspect('system')
     card(pane).append(diagnostics())
   })
   group('about', 'О лаунчере', 'info', aboutSettings)
@@ -306,13 +297,13 @@ function resetPreferences() {
       'Вернутся стандартное оформление, режим запуска и уведомления. Автозапуск отключится. Пути и избранное сохранятся.',
     ),
     button('Восстановить', () => {
-      for (const k of settingKeys) localStorage.removeItem(k)
+      if (state.pendingServer) return toast('Дождитесь запуска игры')
+      const keys = [...settingKeys, 'developerSettings', ...Object.keys(localStorage).filter(k => /^gameFor\.server\d+$/.test(k))]
+      const error = applyPreferences(localStorage, { ...Object.fromEntries(keys.map(k => [k, null])), skin: 'original' })
+      if (error) return toast(error)
       forgetTemporaryPreferences(settingKeys)
-      for (const k of Object.keys(localStorage)) if (/^gameFor\.server\d+$/.test(k)) localStorage.removeItem(k)
       if (state.desktop.startup) post('autoOff')
-      localStorage.skin = 'original'
       state.settingsQuery = ''
-      localStorage.removeItem('developerSettings')
       state.settingsPane = 'launcher'
       dialog.close()
       appearance()
@@ -331,7 +322,8 @@ function customSwitch(checked, onChange) {
 }
 function options(key, choices, def) {
   return segments(choices, localStorage[key] || def, (value) => {
-    localStorage[key] = value
+    const error = applyPreferences(localStorage, { [key]: value })
+    if (error) { render(); return toast(error) }
     appearance()
     render()
   })
@@ -354,35 +346,44 @@ function transfer() {
   const field = node('textarea')
   field.placeholder = 'Вставьте код настроек'
   field.maxLength = 8192
+  field.id = 'settingsCode'
+  field.setAttribute('aria-describedby', 'settingsNote')
+  const label = node('label', 'Код настроек')
+  label.htmlFor = field.id
   const note = node('small', 'Импорт заменит текущие настройки.')
 
+  note.id = 'settingsNote'
+  note.setAttribute('role','status')
   popup('Перенос настроек', [
     button('Скопировать настройки', () => copy(JSON.stringify({ format: 'GTA5RP-1', values }))),
+    label,
     field,
     note,
     button('Импортировать', () => {
-      try {
-        if (state.pendingServer) throw Error()
-        const data = JSON.parse(field.value)
-        if (
-          data.format !== 'GTA5RP-1' ||
-          !data.values ||
-          typeof data.values !== 'object' ||
-          Array.isArray(data.values)
-        )
-          throw Error()
-        const values = importedSettings(data.values, matchMedia('(prefers-color-scheme:light)').matches)
-        for (const k of settingKeys)
-          if (k in values) localStorage[k] = values[k]
-          else localStorage.removeItem(k)
-        dialog.close()
-        appearance()
-        syncReleaseMonitor()
-        render()
-        toast('Настройки применены')
-      } catch {
-        note.textContent = 'Проверьте код и дождитесь завершения запуска игры.'
+      if (state.pendingServer) {
+        note.textContent = 'Дождитесь завершения запуска игры.'
+        return
       }
+      let values
+      try {
+        const data = JSON.parse(field.value)
+        if (data.format !== 'GTA5RP-1') throw Error()
+        values = importedSettings(data.values, matchMedia('(prefers-color-scheme:light)').matches)
+      } catch {
+        note.textContent = 'Проверьте код настроек.'
+        return
+      }
+      const error = applyPreferences(localStorage, Object.fromEntries(settingKeys.map(k => [k, values[k] ?? null])))
+      if (error) {
+        note.textContent = error
+        return
+      }
+      forgetTemporaryPreferences(settingKeys)
+      dialog.close()
+      appearance()
+      syncReleaseMonitor()
+      render()
+      toast('Настройки применены')
     }),
   ])
 }

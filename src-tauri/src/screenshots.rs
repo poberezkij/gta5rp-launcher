@@ -12,7 +12,6 @@ pub(crate) fn capture(window: Window, name: String) {
                 | "scaled"
                 | "welcome"
                 | "legal"
-                | "reports"
                 | "direct"
                 | "rageSetup"
                 | "rageRepair"

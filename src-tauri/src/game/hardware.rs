@@ -1,5 +1,5 @@
 //! Windows hardware snapshot for the settings page.
-use super::library::{rage, scan};
+use super::library::scan;
 use crate::{
     folder,
     platform::{reg, wide, Handle},
@@ -165,8 +165,7 @@ pub fn system() -> Value {
         let busy = delta.checked_sub(idle.checked_sub(i)?)?;
         (busy * 100).checked_div(delta)
     });
-    let client = rage();
-    json!({"system":{"games":games,"cpu":cpu,"usage":usage,"build":build,"ram":(ram+524288)>>20,
+    json!({"system":{"cpu":cpu,"usage":usage,"build":build,"ram":(ram+524288)>>20,
         "usable":memory.ullTotalPhys as f64/1073741824.0,"available":memory.ullAvailPhys as f64/1073741824.0,
-        "gpu":cards,"volumes":volumes,"ragePath":client.path(),"rageRepair":client.needs_repair()}})
+        "gpu":cards,"volumes":volumes}})
 }

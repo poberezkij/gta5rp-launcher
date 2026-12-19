@@ -60,7 +60,7 @@ function finishTransfer(d) {
   } else {
     if (!window.orbitPreview) recordUpdate(localStorage, '', d.downloadCancelled ? 'cancelled' : 'failed')
     if (d.downloadCancelled) toast('Загрузка отменена')
-    else failure(d.installError || d.error, 'install', d.eventId)
+    else failure(d.installError || d.error, 'install')
   }
   launchStatus()
   updateBar()

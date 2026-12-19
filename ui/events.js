@@ -7,7 +7,7 @@ import { recordPing } from './domain/serverInsights.js'
 import { refreshHistory } from './screens/serverHistory.js'
 import { collect, displayLatency } from './screens/servers.js'
 import { state } from './core/state.js'
-import { resumeBanner, stopPlayback } from './screens/news.js'
+import { resumeBanner, stopPlayback, invalidateArticles } from './screens/news.js'
 import { render } from './core/navigation.js'
 import { $, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
@@ -31,18 +31,7 @@ function receive(d) {
     state.duplicate = document.querySelector('output').textContent.includes('Лаунчер уже запущен')
     return
   }
-  if ('reporting' in d) {
-    state.reporting = d.reporting
-    if (!d.version) {
-      if (!state.version) return
-      if (state.page === 'settings') render()
-      toast(d.reporting ? 'Диагностика Sentry включена' : 'Отправка отключена. Очередь очищена.')
-      return
-    }
-  }
-  if (d.command === 'reportsOn' || d.command === 'reportsOff') {
-    if (state.page === 'settings') render()
-  }
+  if (d.shellReady) return post('rendered')
   if ('inTray' in d) {
     state.inTray = d.inTray
     if (d.inTray) stopPlayback()
@@ -73,7 +62,6 @@ function receive(d) {
   if (d.desktop) {
     state.desktop = d.desktop
     if (state.page === 'settings') render()
-    if (state.version) post('rendered')
     return
   }
   if (d.ping) {
@@ -117,21 +105,25 @@ function receive(d) {
   if ('cacheBytes' in d || 'cacheSize' in d) {
     const cleared = 'cacheBytes' in d
     state.cacheBytes = cleared ? d.cacheBytes : d.cacheSize
-    if (cleared) toast('Кэш очищен')
+    if (cleared) {
+      invalidateArticles()
+      toast('Кэш очищен')
+    }
     if (state.page === 'settings' && $('launcherData')) render()
     return
   }
   if ('system' in d) {
-    state.hardware = d.system
-    state.games = state.hardware.games
-    state.rage = !!state.hardware.ragePath
-    state.rageRepair = !!state.hardware.rageRepair
+    state.hardware = { ...state.hardware, ...d.system, games: state.games, ragePath: state.hardware.ragePath }
     if (state.page === 'settings') render()
     return
   }
   if (d.diagnosticSaved) return toast('Сводка сохранена')
   if (receiveGame(d)) return
   if (d.error) {
+    if (d.command?.startsWith('excerpt:')) {
+      const [, articleId, articleRequest] = d.command.split(':')
+      return receiveNews({ articleId, articleRequest, lines: [] })
+    }
     if (d.command === 'checkPaths') return pathResults(d.error)
     if (d.command === 'focusRage' || d.command?.startsWith('revealLaunch:')) return toast(d.error)
     if (d.command?.startsWith('server')) {
@@ -150,11 +142,11 @@ function receive(d) {
     return failure(
       d.error,
       d.command?.startsWith('server') ? 'launch' : '',
-      d.eventId,
     )
   }
   if (d.started) return toast(d.started)
   if (d.list || d.offline) {
+    if (d.list && !state.projectNews?.length) invalidateArticles(d.news)
     if (!serverStatus(state, d)) {
       $('refresh').title = 'Повторить запрос списка серверов'
       state.timings = {}

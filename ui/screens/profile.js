@@ -1,4 +1,3 @@
-import { accountPanel } from './account.js'
 import { savePreference } from '../core/storage.js'
 import { documentsButton } from './legal.js'
 import { byFavorite, moveFavorite } from '../domain/population.js'
@@ -110,6 +109,6 @@ export function showProfile() {
   head.insertBefore(documentsButton('privacy', 'Документы'), head.lastChild)
   const main = node('div', '', 'profileGrid')
   main.append(gamePanel(), favorites())
-  root.append(head, accountPanel(), main)
+  root.append(head, main)
   content.append(root)
 }

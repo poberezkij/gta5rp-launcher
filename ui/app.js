@@ -46,6 +46,7 @@ export async function start() {
   if (!window.safeMode) migrateTheme(localStorage,matchMedia('(prefers-color-scheme:light)').matches)
   if (localStorage.launchMode === 'official') localStorage.removeItem('directNoticeV1')
   localStorage.removeItem('launchMode')
+  localStorage.removeItem('reportOfferV3')
   onStorageFailure(message => queueMicrotask(() => toast(message)))
   const repaired = repairPreferences(localStorage, savePreference)
   migrateServer(localStorage, savePreference)

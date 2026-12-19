@@ -1,3 +1,4 @@
+import { launchStatus } from '../shell/launch.js'
 import { previousResult } from '../screens/maintenance.js'
 import { state } from '../core/state.js'
 import { $, content, dialog } from '../core/dom.js'
@@ -8,6 +9,8 @@ import { report, pause } from './common.js'
 export async function smoke(receive) {
   try {
     const screens = {}
+    launchStatus()
+    if (!$('play').disabled || $('play').dataset.phase !== 'scanning') throw Error('Play enabled before scan')
     receive({ games: [], rage: false })
     if ($('play').dataset.phase !== 'setup' || !$('editions').querySelector('.setupScan'))
       throw Error('Missing first-launch directory and scan actions')
@@ -31,6 +34,21 @@ export async function smoke(receive) {
       if (page === 'settings') {
         if (content.querySelector('.settingsPane[hidden] .block')) throw Error('Inactive tabs initialized')
         const search = content.querySelector('.subnav input')
+        search.value = 'Перенос'
+        search.dispatchEvent(new Event('input'))
+        const transfer = [...content.querySelectorAll('#launcherData button')].find(el => el.textContent === 'Перенести')
+        transfer.focus()
+        transfer.click()
+        const field = dialog.querySelector('textarea')
+        if (!dialog.open || dialog.getAttribute('aria-labelledby') !== 'title' ||
+            !field?.labels?.length || field.getAttribute('aria-describedby') !== 'settingsNote')
+          throw Error('Missing settings labels')
+        field.value = '{'
+        const apply = [...dialog.querySelectorAll('button')].find(el => el.textContent === 'Импортировать')
+        apply.click()
+        if (!$('settingsNote').textContent.includes('Проверьте код')) throw Error('Invalid settings error')
+        dialog.close()
+        if (document.activeElement !== transfer) throw Error('Transfer dialog focus')
         search.value = 'кэш'
         search.dispatchEvent(new Event('input'))
         if (!document.getElementById('launcherData')?.open) throw Error('Missing lazy settings')

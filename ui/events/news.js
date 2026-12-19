@@ -3,7 +3,7 @@ import { $, toast } from '../core/dom.js'
 import { render } from '../core/navigation.js'
 import { portalMessage } from '../domain/portalStatus.js'
 import { journal } from '../screens/diagnostics.js'
-import { receiveArticle } from '../screens/news.js'
+import { receiveArticle, invalidateArticles, acceptsArticle } from '../screens/news.js'
 import { fillGame } from '../screens/updates.js'
 import { noticeCount } from '../shell/notifications.js'
 
@@ -24,6 +24,7 @@ export function receiveNews(d) {
   }
   if ('project' in d) {
     state.newsIssue = d.unavailable ? d.portalIssue : ''
+    if (d.project.length) invalidateArticles(d.project)
     if (d.project.length) state.cacheNews = d.cached || ''
     if (d.project.length || !state.projectNews?.length) state.projectNews = d.project
     if (
@@ -36,6 +37,7 @@ export function receiveNews(d) {
     return true
   }
   if ('articleId' in d) {
+    if (!acceptsArticle(d.articleId, d.articleRequest)) return true
     state.excerpts[d.articleId] = d.lines
     receiveArticle(d.articleId, d.video, d.savedStory)
     const p = $('excerpt' + d.articleId)

@@ -61,7 +61,7 @@ const requests = () => commands.filter(c => c.startsWith('server'))
 const play = () => get('play').onclick()
 const option = label => get('body').children.find(b => b.textContent === label).onclick()
 function ready() {
-  Object.assign(state, { servers: list, games, rage: true, rageRepair: false,
+  Object.assign(state, { servers: list, games, scanned:true, rage: true, rageRepair: false,
     pendingServer: '', launchChecking: false, offline: false })
   full = false
   disk.clear()
@@ -206,28 +206,6 @@ test('saved tray subscription is armed before the first free slot and delivered 
   state.inTray = false
 })
 
-test('hidden Discord identity remains hidden in profile and account dialog across toggles', async t => {
-  ready()
-  const { accountPanel } = await import('../ui/screens/account.js')
-  const name = 'P2_PRIVATE'
-  const avatar = 'https://cdn.discordapp.com/avatars/1/0123456789abcdef0123456789abcdef.png?size=128'
-  t.mock.method(window.__TAURI__.core, 'invoke', async () => ({name,avatar,created:1,lastLogin:2,sessions:[{current:true,since:2}]}))
-  const flatten = root => [root, ...root.children.flatMap(flatten)]
-  const showsName = nodes => nodes.some(el => el.textContent?.includes(name))
-  localStorage.hideStats = 'true'
-  accountPanel()
-  await new Promise(resolve => setImmediate(resolve))
-  for (const hidden of [true,false,true]) {
-    const panel = flatten(accountPanel())
-    assert.equal(showsName(panel), !hidden)
-    assert.equal(panel.some(el => el.src === avatar), !hidden)
-    panel.find(el => el.textContent === 'Аккаунт').onclick()
-    const body = flatten(get('body'))
-    assert.equal(showsName(body), !hidden)
-    body.find(el => el.textContent === (hidden ? 'Показывать имя и аватар' : 'Скрыть имя и аватар')).onclick()
-  }
-})
-
 test('a deferred package waits for another game, resumes once and can be cancelled', async t => {
   ready()
   const {checkDeferred, cancelDeferred} = await import('../ui/screens/releases.js')
@@ -274,8 +252,7 @@ test('a combined startup snapshot and repeated game polls never hide the launche
     lastLaunchTarget:null, cancelledWait:'', afterGame:''})
   disk.set('minimize', 'true')
   disk.set('tray', 'true')
-  receive({version:'0.8.72', game:'Legacy', pid:7, reporting:true})
-  assert.equal(state.reporting, true)
+  receive({version:'0.8.72', game:'Legacy', pid:7})
   assert.equal(state.runningEdition, 'Legacy')
   assert.deepEqual(commands, [])
   receive({game:''})
@@ -410,4 +387,46 @@ test('a failed install restores Play for native errors and rejected commands', t
   } finally {
     state.inTray = false
   }
+})
+
+test('ready acknowledges the UI while Play waits for the scan', () => {
+  ready()
+  Object.assign(state,{ scanned:false, runningEdition:'', gameStarting:false, updatePhase:'', updateProgress:null })
+  receive({shellReady:true})
+  launchStatus()
+  assert.deepEqual(commands,['rendered'])
+  play()
+  assert.equal(get('play').disabled,true)
+  assert.equal(requests().length,0)
+  receive({games:[games[1]],rage:true,paths:{ragePath:'new'}})
+  receive({system:{games:[games[0]],ragePath:null,rageRepair:true,volumes:{}}})
+  assert.equal(state.scanned,true)
+  assert.equal(state.games[0].edition,'Enhanced')
+  assert.equal(state.hardware.games,state.games)
+  assert.equal(state.rage,true)
+  assert.equal(state.hardware.ragePath,'new')
+  assert.equal(state.rageRepair,false)
+})
+
+test('same id edits and cache clearing discard stale articles and pending replies', async () => {
+  ready()
+  const {requestArticle,feedKey} = await import('../ui/screens/news.js')
+  const id = 'article9'
+  const first = {id,title:'before',date:'2026-01-01'}
+  Object.assign(state,{page:'settings',projectNews:[first],excerpts:{[id]:['old'],blog:['keep']}})
+  const before = feedKey()
+  requestArticle(id)
+  const articleRequest = commands.at(-1).split(':').at(-1)
+  receive({project:[{...first,title:'after'}]})
+  assert.notEqual(feedKey(),before)
+  assert.equal(state.excerpts[id],undefined)
+  requestArticle(id)
+  const current = commands.at(-1).split(':').at(-1)
+  assert.notEqual(current,articleRequest)
+  receive({articleId:id,lines:['stale'],articleRequest})
+  assert.equal(state.excerpts[id],undefined)
+  receive({cacheBytes:0})
+  receive({articleId:id,lines:['late'],articleRequest:current})
+  assert.equal(state.excerpts[id],undefined)
+  assert.deepEqual(state.excerpts.blog,['keep'])
 })

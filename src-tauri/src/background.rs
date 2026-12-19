@@ -1,6 +1,6 @@
 //! A single poller tracks game transitions even when WebView2 is suspended.
-use crate::{game, preview, reporting, send, startup, suspend, State, Window};
-use serde_json::{json, Value};
+use crate::{game, preview, send, startup, suspend, State, Window};
+use serde_json::Value;
 use std::{sync::atomic::Ordering, thread, time::Duration};
 use tauri::Manager;
 
@@ -57,7 +57,7 @@ pub(crate) fn monitor(window: Window) {
             && !s.installing.load(Ordering::Acquire)
             && (!playing || s.focused.load(Ordering::Acquire));
         probe.check(&window, active);
-        if let Ok(mut status) = game::game_status(&s) {
+        if let Ok(status) = game::game_status(&s) {
             // Deliver transitions (especially game exit and deferred updates)
             // before suspending a stable, hidden view on the next poll.
             let changed = previous.as_ref() != Some(&status);
@@ -66,9 +66,6 @@ pub(crate) fn monitor(window: Window) {
                 && !s.slots.load(Ordering::Acquire)
                 && !s.installing.load(Ordering::Acquire)
                 && suspendable(&status);
-            if status["timedOut"] == true {
-                status["eventId"] = json!(reporting::capture_id(reporting::Kind::LaunchTimeout));
-            }
             if !idle && s.suspended.swap(false, Ordering::AcqRel) {
                 suspend(&window, false);
             }
@@ -86,6 +83,7 @@ pub(crate) fn monitor(window: Window) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     #[test]
     fn only_a_settled_session_can_sleep() {
         let mut status =

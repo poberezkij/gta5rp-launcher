@@ -1,8 +1,8 @@
+import { temporaryStorage } from './storage.js'
 import { migratedEntries } from '../domain/preferences.js'
 
 const tauri = window.__TAURI__
 export const loadPopulation = (server, range) => tauri.core.invoke('population', { server, range })
-export const account = (op, data = {}) => tauri.core.invoke('account', { op, data })
 let receive
 function post(message) {
   return tauri.core
@@ -21,7 +21,7 @@ async function connect(handler) {
       localStorage.setItem('orbitImported', '1')
     } catch {}
     history.replaceState(null, '', location.pathname)
-  } else if (!localStorage.orbitImported && !location.hash) {
+  } else if (!temporaryStorage() && !localStorage.orbitImported && !location.hash) {
     if (await tauri.core.invoke('legacy').catch(() => false)) return
   }
   await tauri.event.listen('orbit', (event) => receive(event.payload))
