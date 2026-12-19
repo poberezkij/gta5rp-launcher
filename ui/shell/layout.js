@@ -61,7 +61,10 @@ function render(chromeOnly = false) {
   const search = document.activeElement.matches('.tools input[type=search]') ? document.activeElement : null
   const range = search && [search.selectionStart, search.selectionEnd]
   const restoreFocus = document.activeElement.matches('.subnav input')
-  const cursor = restoreFocus ? document.activeElement.selectionStart : 0
+  const cursor = restoreFocus && [document.activeElement.selectionStart, document.activeElement.selectionEnd]
+  const focused = document.activeElement.closest('.settingsPane .pref')
+  const rowKey = focused?.querySelector('.prefText b')?.textContent
+  const control = focused && [...focused.querySelectorAll('button,input')].indexOf(document.activeElement)
   noticeCount()
   const s = current()
   $('name').textContent = s?.name || (localStorage.server && state.servers.length ? 'Недоступен' : '—')
@@ -99,7 +102,6 @@ function render(chromeOnly = false) {
   if (chromeOnly === true) return
   const scroll = content.scrollTop
   rememberStrip()
-  content.onscroll = null
   document
     .querySelector('main')
     .classList.toggle('wide', ['updates', 'settings', 'profile', 'news', 'servers'].includes(state.page))
@@ -114,7 +116,11 @@ function render(chromeOnly = false) {
     if (restoreFocus) {
       const input = content.querySelector('.subnav input')
       input.focus({ preventScroll: true })
-      input.setSelectionRange(cursor, cursor)
+      input.setSelectionRange(...cursor)
+    } else if (rowKey && control >= 0) {
+      const row = [...content.querySelectorAll('.settingsPane:not([hidden]) .pref:not([hidden])')]
+        .find(item => item.querySelector('.prefText b')?.textContent === rowKey)
+      row?.querySelectorAll('button,input')[control]?.focus({ preventScroll: true })
     }
     return
   }

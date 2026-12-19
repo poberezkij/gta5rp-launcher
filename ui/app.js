@@ -11,6 +11,7 @@ import { bindLaunch } from './shell/launch.js'
 import { initDesktop } from './shell/desktop.js'
 import { appearance } from './screens/appearance.js'
 import { opening } from './shell/intro.js'
+import { findPrevious } from './screens/maintenance.js'
 import { syncReleaseMonitor, updateBar } from './screens/releases.js'
 import { navigate, render } from './shell/layout.js'
 import { receive } from './events.js'
@@ -24,33 +25,14 @@ function recoveryNotice(repaired) {
     if (!$('intro').hidden || dialog.open || state.inTray) return setTimeout(notify, 500)
     if (!window.safeMode) return toast('Повреждённые настройки восстановлены · ' + repaired.length)
     if (!state.version) return setTimeout(notify, 500)
-    const previous = state.previousPatch
-    const rollback = () =>
-      popup('Вернуться к версии ' + previous + '?', [
-        node(
-          'p',
-          'Лаунчер загрузит предыдущий выпуск, проверит подпись и перезапустится. История и настройки сохранятся.',
-        ),
-        button(
-          'Вернуться к ' + previous,
-          () => {
-            dialog.close()
-            post('recover')
-          },
-          'installRelease',
-        ),
-        button('Отмена', () => dialog.close()),
-      ])
     popup('Безопасный запуск', [
       node(
         'p',
-        'Временно включена стандартная тема без анимаций. Ваши цвета, история и избранное сохранены.',
+        'Временно включена стандартная тема без анимаций. Настройки и избранное сохранены.',
       ),
       node('p', 'Если проблема повторяется, можно вернуться к предыдущему выпуску.'),
       button('Продолжить', () => dialog.close(), 'installRelease'),
-      previous
-        ? button('Предыдущая версия · ' + previous, rollback)
-        : button('Открыть архив версий', () => post('releaseArchive')),
+      button('Найти предыдущую версию', findPrevious),
     ])
   }
   setTimeout(notify, 500)
@@ -93,6 +75,9 @@ export async function start() {
     }
   })
   initDesktop()
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+    if ((localStorage.motion ?? 'system') === 'system') appearance()
+  })
   appearance()
   opening()
   recoveryNotice(repaired)

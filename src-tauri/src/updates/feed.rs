@@ -103,6 +103,17 @@ fn retry_time(status: StatusCode, headers: &HeaderMap, current: u64) -> Option<u
     Some(deadline.min(current + 86400))
 }
 
+// The same signed catalog is a public release asset. No GitHub API quota is needed.
+fn github_catalog() -> Result<Vec<Value>> {
+    let response = client()
+        .get(format!(
+            "https://github.com/{REPO}/releases/latest/download/index.json"
+        ))
+        .timeout(Duration::from_secs(5))
+        .send()?;
+    ensure!(response.status() == StatusCode::OK);
+    decode(&cache::bounded(response, 1024 * 1024)?).context("Не удалось проверить каталог GitHub")
+}
 fn github(tag: Option<&str>) -> Result<Vec<Value>> {
     ensure!(retry_at() == 0, "Лимит запросов GitHub");
     let api = format!("https://api.github.com/repos/{REPO}/releases");
@@ -180,7 +191,42 @@ pub(super) fn load(tag: Option<&str>, floor: Version) -> Result<Feed> {
         tag.is_none_or(|s| super::version(s).is_some()),
         "Неверная версия"
     );
-    select(root(), tag, floor, mirror, github)
+    select(root(), tag, floor, mirror, |tag| {
+        if let Ok(rows) = github_catalog() {
+            if rows
+                .first()
+                .and_then(|r| super::version(r["tag_name"].as_str()?))
+                .is_some_and(|v| v >= floor)
+                && tag.is_none_or(|t| rows.iter().any(|r| r["tag_name"] == t))
+            {
+                return Ok(rows);
+            }
+        }
+        github(tag)
+    })
+}
+
+fn freshest(local: Feed, remote: Result<Vec<Value>>) -> Feed {
+    let latest = |rows: &[Value]| {
+        rows.first()
+            .and_then(|r| super::version(r["tag_name"].as_str()?))
+    };
+    if let Ok(rows) = remote {
+        if latest(&rows) > latest(&local.rows) {
+            return Feed { rows, base: None };
+        }
+    }
+    local
+}
+
+pub(super) fn history(floor: Version, manual: bool) -> Result<Feed> {
+    let local = load(None, floor)?;
+    // Only explicit checks compare both catalogs. Automatic polling stays on the mirror.
+    if manual && local.base.is_some() {
+        Ok(freshest(local, github_catalog()))
+    } else {
+        Ok(local)
+    }
 }
 
 #[cfg(test)]
@@ -267,6 +313,23 @@ mod tests {
             "github"
         );
         Ok(())
+    }
+
+    #[test]
+    fn manual_check_prefers_newer_catalog_only() {
+        let rows = |tag: &str| vec![json!({"tag_name":tag})];
+        let local = || Feed {
+            rows: rows("v0.8.57"),
+            base: Some("https://updates.example".into()),
+        };
+        for other in [
+            Ok(rows("v0.8.56")),
+            Ok(rows("v0.8.57")),
+            Err(anyhow::anyhow!("timeout")),
+        ] {
+            assert_eq!(freshest(local(), other).source(), "mirror");
+        }
+        assert_eq!(freshest(local(), Ok(rows("v0.8.59"))).source(), "github");
     }
 
     #[test]

@@ -72,3 +72,66 @@ body #body .releaseActions:has(.afterGame){display:grid;grid-template-columns:1f
 body #body .releaseActions:has(.afterGame) .installRelease{grid-column:span 2}
 body #body .releaseActions button{min-width:0}
 body #body .releaseActions .installRelease{white-space:nowrap}
+
+/* Keep progress and the cancel control in the title bar at every supported zoom. */
+body header #updateNow.downloading {
+  display:flex;
+  gap:8px;
+  min-width:0;
+  padding:0 12px;
+  background:var(--tile);
+  color:var(--text);
+  font-variant-numeric:tabular-nums;
+  cursor:progress;
+}
+body header #updateNow.downloading::after {height:3px;background:var(--accent)}
+body header #updateNow.downloading i {color:var(--accentText)}
+.transferDetail {
+  border-inline-start:1px solid var(--line);
+  padding-inline-start:9px;
+  font-weight:550;
+  color:var(--hint);
+}
+@media (max-width:1180px) {
+  header:has(#updateNow.downloading) .caption {visibility:hidden;font-size:0;margin-inline-start:0}
+  header:has(#updateNow.downloading) .caption small {display:none}
+}
+@media (max-width:1000px) {
+  header:has(#updateNow.downloading) #status {display:none}
+  header #updateNow.downloading {margin-left:auto}
+}
+@media (max-width:805px) {
+  body header #updateNow.downloading {font-size:11px;padding-inline:8px;gap:6px}
+  body header #updateNow.downloading i {display:none}
+}
+@media (max-width:730px) {
+  .transferDetail {display:none}
+}
+#body .pathChecks {width:100%;max-height:none;gap:8px}
+.pathChecks p {margin:0 0 8px;line-height:1.55}
+.pathChecks .serviceRow {justify-content:start;flex-wrap:wrap;gap:12px}
+.pathChecks .serviceRow div {flex:1 1 155px;min-width:0;overflow-wrap:anywhere}
+.pathChecks .serviceRow small {display:block;margin-top:3px}
+.pathChecks .serviceRow i {color:var(--hint)}
+.pathChecks .serviceRow[data-ok=true] i {color:var(--good)}
+.pathChecks .serviceRow[data-ok=false] i {color:var(--bad)}
+#body .pathChecks button {padding:8px 14px;background:var(--tile);border:1px solid var(--line)}
+#body .pathChecks button:hover {background:var(--hover-fill)}
+#body .pathChecks>button {justify-self:end;margin-top:6px}
+body #content :is(.settingsPane,.profilePanel,.hubAccount,.tools,.archiveBar) button:not(:disabled) {
+  transition:background-color var(--quick),color var(--quick),border-color var(--quick);
+}
+body #content :is(.settingsPane,.profilePanel,.hubAccount,.tools) button:disabled {
+  color:var(--hint);cursor:default
+}
+body :is(.serverCount,.gameFact,.serviceRow,.archiveBar,.entry time,.article small,#mode small,.favoriteEntry small) {
+  font-variant-numeric:tabular-nums;
+}
+body #content :is(.pref,.gameFact,.profileHead,.hubAccount,.newsStory,.entry,.notice) {line-height:1.45}
+body #content :is(.pref,.gameFact,.profileHead,.favoriteEntry,.entry,.article) small {line-height:1.5}
+body :is(.settingsPane,.profilePanel,.newsStory,.entry,.serviceList) :is(button,input,summary) {
+  scroll-margin-block:12px;
+}
+body:is(.asleep,.backgrounded) :is(.waiting,.movingMark,.dots .current)::after,
+body:is(.asleep,.backgrounded) .waiting {animation-play-state:paused}
+body.still #content :is(button,input,summary),body.still #updateNow.downloading::after {transition:none}

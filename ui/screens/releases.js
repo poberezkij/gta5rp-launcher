@@ -1,4 +1,4 @@
-import { canDefer, deferredReady, recordUpdate } from '../domain/updateHistory.js'
+import { canDefer, deferredReady, recordUpdate, transferLabel } from '../domain/updateHistory.js'
 import { changes } from '../domain/changelog.js'
 import { post } from '../core/bridge.js'
 import { state } from '../core/state.js'
@@ -14,7 +14,7 @@ function checkUpdates(manual = false) {
   if (state.updateProgress !== null || state.checkingRelease) return
   state.manualUpdateCheck = manual
   state.checkingRelease = true
-  post('history')
+  post(manual ? 'manualHistory' : 'history')
   if (state.page === 'settings') render()
 }
 function beginUpdate(offered, deferred = false) {
@@ -22,13 +22,20 @@ function beginUpdate(offered, deferred = false) {
     toast('Список обновлений изменился. Проверьте доступную версию.')
     return
   }
-  state.afterGame = ''
-  state.updatePhase = 'check'
-  state.updateSpeed = 0
-  state.updateProgress = 0
   if (!window.orbitPreview) recordUpdate(localStorage, offered, 'pending')
+  startMaintenance((deferred ? 'installAfter:' : 'install:') + offered)
+}
+
+export function startMaintenance(command) {
+  if (state.updateProgress !== null) return toast('Дождитесь завершения обновления')
+  state.afterGame = ''
+  state.integrity = ''
+  state.updatePhase = command === 'repair' ? 'repair' : 'check'
+  state.updateSpeed = state.updateBytes = state.downloadSize = 0
+  state.updateProgress = 0
   updateBar()
-  post((deferred ? 'installAfter:' : 'install:') + offered)
+  if (state.page === 'settings') render()
+  post(command)
 }
 
 export function checkDeferred() {
@@ -56,33 +63,22 @@ function updateBar() {
   btn.hidden = !state.availableVersion && state.updateProgress === null
   btn.disabled = state.updateProgress !== null
   btn.classList.toggle('available', !!state.availableVersion)
-  btn.textContent =
-    state.updateProgress === null
-      ? state.availableVersion
-        ? 'Обновить до ' + state.availableVersion
-        : ''
-      : state.updateProgress < 100
-        ? 'Загрузка  ' + state.updateProgress + '%'
-        : 'Перезапуск…'
-  if (state.updateProgress !== null) {
-    const phases = { check: 'Проверяем выпуск…', retry: 'Повтор загрузки…', verify: 'Проверяем файл…', install: 'Установка…', restart: 'Перезапуск…' }
-    btn.textContent = phases[state.updatePhase] || btn.textContent
-  }
+  btn.textContent = state.availableVersion ? 'Обновить до ' + state.availableVersion : ''
   delete btn.dataset.tip
-  if (state.updateProgress !== null && state.updateProgress < 100 && state.updateSpeed) {
-    const speed =
-      state.updateSpeed < 1048576
-        ? Math.ceil(state.updateSpeed / 1024) + ' КБ/с'
-        : (state.updateSpeed / 1048576).toFixed(1) + ' МБ/с'
-    const eta = state.updateEta >= 60 ? Math.ceil(state.updateEta / 60) + ' мин' : state.updateEta + ' с'
-    btn.textContent = state.updateProgress + '% · ' + speed + ' · ~' + eta
-    btn.dataset.tip = 'Загрузка обновления · ' + speed + ' · осталось около ' + eta
+  btn.removeAttribute('aria-label')
+  if (state.updateProgress !== null) {
+    const { text, detail } = transferLabel(state)
+    btn.textContent = text
+    if (detail) {
+      btn.append(node('span', detail, 'transferDetail'))
+      btn.dataset.tip = [state.downloadSource, detail].filter(Boolean).join(' · ')
+      btn.setAttribute('aria-label', text + ' · ' + detail)
+    }
   }
   if (state.afterGame) {
     btn.textContent = 'После игры · ' + state.afterGame
     btn.dataset.tip = 'Изменить время установки'
   }
-  if (state.cancelling && state.updateProgress < 100) btn.textContent = 'Отменяем…'
   if (btn.hidden) return
   btn.prepend(icon('download'))
   const offered = state.availableVersion

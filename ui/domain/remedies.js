@@ -2,6 +2,10 @@
 export function remedy(message, source = '') {
   if (source === 'install' && message.includes('Восстановлена'))
     return ['UPD-03', 'Откат выполнен', 'Можно продолжать пользоваться лаунчером. Повторите обновление позже.', 'Понятно', 'close']
+  if (source === 'install' && /подпис|целостност|SHA-256|размер обновления/i.test(message))
+    return ['UPD-04', 'Файл не прошёл проверку', 'Повторно запросите выпуск. Установка доступна только для проверенного файла.', 'Проверить обновления', 'history']
+  if (source === 'install' && /записать|доступ к папке|заменить файл/i.test(message))
+    return ['UPD-05', 'Нет доступа к файлу', 'Закройте другие копии лаунчера и проверьте права на запись в его папку.', 'Понятно', 'close']
   if (source === 'install' && message.includes('места'))
     return ['UPD-02', 'Недостаточно места', 'Освободите место на диске с лаунчером и повторите попытку.', 'Проверить обновления', 'history']
   if (source === 'install' || /обновлени[ея] лаунчера|установленного файла/i.test(message))
@@ -30,7 +34,7 @@ export function remedy(message, source = '') {
       'Понятно',
       'close',
     ]
-  if (/уже запущен|Идёт запуск RAGE/i.test(message))
+  if (/уже запущен|Идёт запуск (RAGE|клиента)/i.test(message))
     return [
       'RAGE-02',
       'Клиент уже запущен',
@@ -38,6 +42,8 @@ export function remedy(message, source = '') {
       'Понятно',
       'close',
     ]
+  if (/GTA5RPLauncher\.exe/i.test(message))
+    return ['CLIENT-01', 'Проверьте клиент GTA5RP', 'Выберите GTA5RPLauncher.exe в папке официального клиента.', 'Выбрать клиент', 'choose']
   if (/сервер|соединение/i.test(message))
     return [
       'NET-01',

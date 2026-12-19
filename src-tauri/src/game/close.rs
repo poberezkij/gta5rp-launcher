@@ -31,7 +31,7 @@ unsafe extern "system" fn visit(hwnd: HWND, param: LPARAM) -> i32 {
 }
 pub fn focus_rage() -> Result<()> {
     ensure!(!preview(), "Предпросмотр");
-    let (_, pid, _) = processes()?;
+    let pid = processes()?.rage;
     ensure!(pid != 0, "RAGE MP уже закрыт");
     let expected = super::library::rage().context("Укажите ragemp_v.exe в настройках")?;
     let process = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) });
@@ -63,7 +63,8 @@ pub fn focus_rage() -> Result<()> {
 pub fn request(id: &str) -> Result<()> {
     ensure!(!preview(), "Предпросмотр");
     let pid = id.parse::<u32>()?;
-    let (edition, _, active) = processes()?;
+    let running = processes()?;
+    let (edition, active) = (running.edition, running.game);
     ensure!(
         pid != 0 && active == pid,
         "Состояние игры изменилось. Проверьте окно GTA V."

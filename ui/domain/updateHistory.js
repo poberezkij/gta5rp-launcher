@@ -39,3 +39,27 @@ export function deferredReady(s) {
   return !!s.afterGame && s.availableVersion === s.afterGame &&
     !s.runningEdition && !s.pendingServer && !s.launchChecking && s.updateProgress === null
 }
+
+export function transferLabel(s) {
+  const phase = {
+    check: 'Проверяем выпуск…',
+    repair: 'Проверяем лаунчер…',
+    retry: 'Повтор загрузки…',
+    verify: 'Проверяем файл…',
+    install: 'Установка…',
+    restart: 'Перезапуск…',
+  }[s.updatePhase]
+  if (s.cancelling) return { text: 'Отменяем…' }
+  if (phase) return { text: phase, detail: s.updatePhase === 'retry' ? s.downloadSource : '' }
+  const text = 'Загрузка ' + s.updateProgress + '%'
+  if (!(s.downloadSize > 0)) return { text }
+  const mb = bytes => (bytes / 1048576).toFixed(1).replace('.', ',')
+  const size = mb(s.updateBytes) + ' из ' + mb(s.downloadSize) + ' МБ'
+  const speed = s.updateSpeed > 0
+    ? s.updateSpeed < 1048576 ? Math.ceil(s.updateSpeed / 1024) + ' КБ/с' : mb(s.updateSpeed) + ' МБ/с'
+    : ''
+  const eta = s.updateEta > 0
+    ? '~' + (s.updateEta >= 60 ? Math.ceil(s.updateEta / 60) + ' мин' : s.updateEta + ' с')
+    : ''
+  return { text, detail: [size, speed, eta].filter(Boolean).join(' · ') }
+}

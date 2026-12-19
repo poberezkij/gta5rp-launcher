@@ -31,6 +31,14 @@ export function launchView(s, direct, choice, ready, missing = false) {
       phase: 'pending',
       disabled: true,
     }
+  if (!direct && (s.officialStarting || s.officialRunning || s.rageRunning))
+    return {
+      label: s.officialStarting ? 'Запускаем клиент…' : s.rageRunning ? 'RAGE MP открыт' : 'GTA5RP открыт',
+      hint: s.officialStarting ? 'Дождитесь открытия окна' : 'Переключитесь в окно клиента',
+      action: s.rageRunning ? 'Открыть RAGE MP' : s.officialStarting ? 'Запуск…' : 'Запущен',
+      phase: 'waiting',
+      disabled: !s.rageRunning,
+    }
   if (!direct)
     return {
       label: 'Официальный клиент',
@@ -72,4 +80,14 @@ export function launchView(s, direct, choice, ready, missing = false) {
     action: s.retry ? 'Повторить' : 'Играть',
     phase: 'ready',
   }
+}
+
+export function launchChecks(s, direct, game) {
+  return [
+    { name: 'GTA V', file: game ? game.edition : 'GTA5.exe или GTA5_Enhanced.exe',
+      ok: !!game, required: direct, command: 'pickGame' },
+    { name: 'RAGE MP', file: 'ragemp_v.exe', ok: s.rage, required: direct, command: 'pickRage' },
+    { name: 'Официальный клиент', file: 'GTA5RPLauncher.exe',
+      ok: s.official, required: !direct, command: 'choose' },
+  ]
 }

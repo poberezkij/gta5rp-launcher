@@ -7,12 +7,13 @@ mod library;
 use crate::{executable, folder, platform::reg, preview, send, theme, Window, VERSION};
 use anyhow::{ensure, Result};
 pub use hardware::system;
+use launch::processes;
 pub use launch::{connect, game_status, stop_waiting};
-use launch::{processes, spawn};
 use library::{edition, local, rage, valid, Game};
 pub use library::{official, scan};
 use serde_json::{json, Value};
 use std::fs;
+use tauri::Manager;
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const ENTRY: &str = "GTA5RP-Community-Launcher";
@@ -32,9 +33,18 @@ pub fn initial(games: &[Game]) -> Value {
         .find(|g| g.active)
         .map(|g| g.edition)
         .unwrap_or_default();
-    let (game, client, pid) = processes().unwrap_or_default();
-    json!({"pid":pid,"rageRunning":client != 0,"official":official().is_file(),"rage":rage().is_some(),"edition":active,"game":game,"version":VERSION})
+    let p = processes().unwrap_or_default();
+    json!({"pid":p.game,"rageRunning":p.rage != 0,"officialRunning":p.official,"official":valid(&official(),"GTA5RPLauncher.exe"),"rage":rage().is_some(),"edition":active,"game":p.edition,"version":VERSION})
 }
+
+pub fn paths() -> Value {
+    let client = official();
+    let rage_path = rage();
+    let found = valid(&client, "GTA5RPLauncher.exe");
+    json!({"games":scan(),"rage":rage_path.is_some(),"official":found,
+        "paths":{"ragePath":rage_path,"official":found.then_some(client)}})
+}
+
 pub fn action(w: &Window, cmd: &str) -> Result<()> {
     ensure!(!preview(), "Предпросмотр");
     match cmd {
@@ -48,12 +58,7 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
             send(w, desktop()?);
         }
         "official" => {
-            let exe = official();
-            ensure!(
-                valid(&exe, "GTA5RPLauncher.exe"),
-                "Укажите GTA5RPLauncher.exe"
-            );
-            spawn(&exe)?;
+            launch::launch_official(&w.state::<crate::State>(), &official())?;
             send(
                 w,
                 json!({"started":"Выберите сервер в официальном клиенте."}),
@@ -72,7 +77,7 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
                     folder().join("game-directory.txt"),
                     dir.display().to_string(),
                 )?;
-                send(w, json!({"games":scan()}));
+                send(w, paths());
             }
         }
         "pickRage" | "choose" => {

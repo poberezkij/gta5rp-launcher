@@ -12,7 +12,37 @@ use windows_sys::Win32::{
     System::{Diagnostics::ToolHelp::*, Threading::*},
 };
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
-pub fn processes() -> Result<(&'static str, u32, u32)> {
+#[derive(Default)]
+pub(super) struct Processes {
+    pub edition: &'static str,
+    pub rage: u32,
+    pub game: u32,
+    pub official: bool,
+}
+
+impl Processes {
+    fn ready(&self, pending: bool, official: bool) -> Result<()> {
+        ensure!(
+            !pending,
+            "Идёт запуск RAGE MP. Дождитесь открытия окна игры."
+        );
+        ensure!(
+            self.game == 0,
+            "GTA V уже запущена. Переключитесь в окно игры."
+        );
+        ensure!(
+            self.rage == 0,
+            "RAGE MP уже запущен. Переключитесь в окно клиента."
+        );
+        ensure!(
+            !official || !self.official,
+            "Официальный клиент уже запущен. Проверьте окно GTA5RP или значок в трее."
+        );
+        Ok(())
+    }
+}
+
+pub(super) fn processes() -> Result<Processes> {
     unsafe {
         let raw = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         ensure!(
@@ -24,6 +54,7 @@ pub fn processes() -> Result<(&'static str, u32, u32)> {
         info.dwSize = std::mem::size_of_val(&info) as _;
         let mut more = Process32FirstW(handle.0, &mut info);
         ensure!(more != 0, "Не удалось прочитать список процессов");
+        let mut official = false;
         let mut game = "";
         let mut running = 0;
         let mut pid = 0;
@@ -48,6 +79,8 @@ pub fn processes() -> Result<(&'static str, u32, u32)> {
                 pid = info.th32ProcessID;
             } else if is(b"ragemp_v.exe") {
                 running = info.th32ProcessID;
+            } else if is(b"GTA5RPLauncher.exe") && info.th32ProcessID != std::process::id() {
+                official = true;
             }
             more = Process32NextW(handle.0, &mut info);
         }
@@ -55,7 +88,12 @@ pub fn processes() -> Result<(&'static str, u32, u32)> {
             GetLastError() == ERROR_NO_MORE_FILES,
             "Неполный список процессов"
         );
-        Ok((game, running, pid))
+        Ok(Processes {
+            edition: game,
+            rage: running,
+            game: pid,
+            official,
+        })
     }
 }
 fn cancel(pending: &mut Option<(String, Instant, String)>, token: &str) -> bool {
@@ -76,7 +114,12 @@ pub fn stop_waiting(state: &State, token: &str) -> Result<Value> {
 }
 pub fn game_status(state: &State) -> Result<Value> {
     let mut pending = state.pending.lock().unwrap();
-    let (game, rage, pid) = processes()?;
+    let Processes {
+        edition: game,
+        rage,
+        game: pid,
+        official,
+    } = processes()?;
     let elapsed = pending
         .as_ref()
         .map(|(_, time, _)| time.elapsed().as_secs())
@@ -86,7 +129,7 @@ pub fn game_status(state: &State) -> Result<Value> {
         *pending = None
     }
     Ok(
-        json!({"game":game,"pid":pid,"rageRunning":rage != 0,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.0),"waitId":pending.as_ref().map(|p| &p.2),"timedOut":timeout}),
+        json!({"game":game,"pid":pid,"officialRunning":official,"rageRunning":rage != 0,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.0),"waitId":pending.as_ref().map(|p| &p.2),"timedOut":timeout}),
     )
 }
 
@@ -168,27 +211,8 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
     ensure!(!preview(), "Запуск отключён в предпросмотре");
     let (id, choice) = cmd.split_once(':').context("Выберите версию")?;
     let mut pending = state.pending.lock().unwrap();
-    let gate = Handle(unsafe {
-        CreateMutexW(
-            std::ptr::null(),
-            0,
-            wide(r"Local\GTA5RP-Launcher-Connect").as_ptr(),
-        )
-    });
-    ensure!(
-        !gate.0.is_null()
-            && matches!(
-                unsafe { WaitForSingleObject(gate.0, 0) },
-                WAIT_OBJECT_0 | WAIT_ABANDONED
-            ),
-        "Идёт запуск RAGE MP"
-    );
-    let result = (|| {
-        let (playing, running, _) = processes()?;
-        ensure!(
-            playing.is_empty() && running == 0 && pending.is_none(),
-            "GTA V или RAGE MP уже запущены. Проверьте окно клиента и завершите предыдущий запуск."
-        );
+    exclusive_launch(|| {
+        processes()?.ready(pending.is_some(), false)?;
         let game = scan()
             .into_iter()
             .find(|g| g.edition == choice)
@@ -210,7 +234,38 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
         let id = uuid::Uuid::new_v4().simple().to_string();
         *pending = Some((server.name.clone(), Instant::now(), id.clone()));
         Ok(json!({"game":"","pending":server.name,"waitId":id,"rageRunning":true,"elapsed":0}))
-    })();
+    })
+}
+
+pub(super) fn launch_official(state: &State, exe: &Path) -> Result<()> {
+    let pending = state.pending.lock().unwrap();
+    exclusive_launch(|| {
+        processes()?.ready(pending.is_some(), true)?;
+        ensure!(
+            super::library::valid(exe, "GTA5RPLauncher.exe"),
+            "Укажите GTA5RPLauncher.exe"
+        );
+        spawn(exe).context("Не удалось запустить GTA5RPLauncher.exe. Проверьте доступ к файлу.")
+    })
+}
+
+fn exclusive_launch<T>(run: impl FnOnce() -> Result<T>) -> Result<T> {
+    let gate = Handle(unsafe {
+        CreateMutexW(
+            std::ptr::null(),
+            0,
+            wide(r"Local\GTA5RP-Launcher-Connect").as_ptr(),
+        )
+    });
+    ensure!(
+        !gate.0.is_null()
+            && matches!(
+                unsafe { WaitForSingleObject(gate.0, 0) },
+                WAIT_OBJECT_0 | WAIT_ABANDONED
+            ),
+        "Идёт запуск клиента"
+    );
+    let result = run();
     unsafe {
         ReleaseMutex(gate.0);
     }
@@ -220,6 +275,20 @@ pub fn connect(state: &State, cmd: &str) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn refuses_competing_clients_and_pending_launch() {
+        let mut p = Processes::default();
+        assert!(p.ready(false, true).is_ok());
+        assert!(p.ready(true, false).is_err());
+        assert!(p.ready(true, true).is_err());
+        p.official = true;
+        assert!(p.ready(false, true).is_err());
+        p.rage = 12;
+        assert!(p.ready(false, false).is_err());
+        p.rage = 0;
+        p.game = 34;
+        assert!(p.ready(false, false).is_err());
+    }
     use std::{path::PathBuf, time::Duration};
     #[test]
     fn stop_only_matching_attempt() {

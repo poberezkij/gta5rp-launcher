@@ -149,7 +149,14 @@ export function bindLaunch() {
       state.pendingServer = target.name
       launchStatus()
       post(target.id + ':' + edition)
-    } else if (state.official) post('official')
-    else settings()
+    } else if (state.official) {
+      if (state.officialStarting || state.officialRunning) return
+      state.officialStarting = true
+      launchStatus()
+      post('official').finally(() => {
+        state.officialStarting = false
+        launchStatus()
+      })
+    } else settings()
   }
 }

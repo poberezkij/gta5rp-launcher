@@ -128,9 +128,6 @@ fn start(w: &Window) -> Result<()> {
     let state = w.state::<State>();
     let games = game::scan();
     let mut initial = game::initial(&games);
-    if state.recovery {
-        initial["previousPatch"] = json!(updates::previous_patch());
-    }
     initial["reporting"] = json!(reporting::enabled());
     if state.upgraded {
         initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
@@ -189,9 +186,7 @@ fn start(w: &Window) -> Result<()> {
                     if !idle && s.suspended.swap(false, Ordering::AcqRel) {
                         suspend(&window, false);
                     }
-                    if status["game"].as_str().is_some_and(|v| !v.is_empty())
-                        || previous.as_ref() != Some(&status)
-                    {
+                    if previous.as_ref() != Some(&status) {
                         send(&window, status.clone());
                         previous = Some(status);
                     }

@@ -1,3 +1,4 @@
+import { checkPaths, confirmRepair } from './maintenance.js'
 import { askReporting, documentsButton } from './legal.js'
 import { card, settingsView, hideDeveloperSettings } from './settingsView.js'
 import { afterLaunch, setAfterLaunch, settingKeys, importedSettings } from '../domain/preferences.js'
@@ -38,6 +39,8 @@ function rows(block) {
       sw.setAttribute('aria-label', key)
     }
     if (control?.classList.contains('segments')) control.setAttribute('aria-label', key)
+    if (control?.tagName === 'BUTTON' && !control.hasAttribute('aria-label'))
+      control.setAttribute('aria-label', control.textContent.trim() + ' · ' + key)
     block.append(row)
   }
 }
@@ -82,6 +85,8 @@ function gameSettings(pane) {
       'gamepad-2',
     )
   }
+  game('Проверка запуска', 'Проверить файлы GTA V, RAGE MP и официального клиента',
+    button('Проверить', checkPaths), 'package-check')
   game('Пинг сервера', 'Показывать время ответа сервера в миллисекундах', togglePref('ping'), 'activity')
 
   const paths = rows(card(pane, 'Пути к файлам', 'folder', 'gamePaths'))
@@ -93,7 +98,7 @@ function gameSettings(pane) {
   rage('RAGE Multiplayer', state.hardware.ragePath || 'Укажите ragemp_v.exe',
     button(state.rage ? 'Изменить' : 'Выбрать', () => post('pickRage')), 'folder')
   const official = !direct() && !state.official ? game : paths
-  official('Официальный клиент', state.hardware.official || 'Укажите GTA5RPLauncher.exe',
+  official('Официальный клиент', (state.official && state.hardware.official) || 'Укажите GTA5RPLauncher.exe',
     button(state.official ? 'Изменить' : 'Выбрать', () => post('choose')), 'folder')
 }
 
@@ -129,6 +134,9 @@ function launcherSettings(pane) {
   check.disabled = state.checkingRelease || state.updateProgress !== null
   updates.append(check, togglePref('check', true))
   privacy('Проверять обновления автоматически', updateNote(), updates, 'clock')
+  const repair = button('Проверить и восстановить', confirmRepair)
+  repair.disabled = state.updateProgress !== null
+  privacy('Восстановление лаунчера', state.integrity || 'Проверка файла и замена при повреждении', repair, 'package-check')
   const sharing = customSwitch(!!state.reporting, on => {
     sharing.checked = !!state.reporting
     if (!on) return post('reportsOff')
@@ -169,19 +177,6 @@ function developerSettings(pane) {
   const dev = rows(card(pane))
   dev('Предпросмотр заставки', 'Нажмите Esc, чтобы пропустить', button('Показать', () => opening(true)), 'eye')
   dev('Связь с сервисами', 'Серверы GTA5RP, новости, Dev Blog и обновления', button('Проверить', showServices), 'globe')
-  const verify = button('Проверить', () => {
-    if (state.verifying) return
-    state.verifying = true
-    render()
-    post('integrity')
-  })
-  verify.disabled = !!state.verifying
-  dev(
-    'Целостность лаунчера',
-    state.verifying ? 'Сверяем файл с подписанным релизом…' : state.integrity || 'Сравнить установленный EXE с подписанным выпуском',
-    verify,
-    'package-check',
-  )
   const logs = rows(card(pane))
   logs('История версий', 'Установленные версии и результаты обновлений', button('Открыть', versionHistory), 'clock')
   logs('Журнал диагностики', 'Последние 40 ошибок на этом компьютере', button('Открыть', showJournal), 'scroll-text')
@@ -246,7 +241,7 @@ function interfaceSettings(pane) {
     'Движение логотипа и переходы между разделами',
     segments(
       { system: 'Как в системе', true: 'Все', false: 'Минимум' },
-      localStorage.motion || 'true',
+      localStorage.motion || 'system',
       (value) => {
         localStorage.motion = value
         appearance()

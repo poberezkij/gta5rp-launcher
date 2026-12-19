@@ -129,7 +129,7 @@ function homepage() {
   fresh.scrollLeft = stripLeft
 }
 function switchSlide(i, step) {
-  if (state.inTray || (state.runningEdition && document.hidden)) return
+  if (state.inTray || document.hidden) return
   content.querySelector('.headline')?.goToSlide?.(i, step)
 }
 let selected

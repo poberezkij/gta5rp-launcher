@@ -1,3 +1,4 @@
+import { checkPaths, confirmRepair } from './screens/maintenance.js'
 import { askReporting, confirmDirect } from './screens/legal.js'
 import { glyphs } from './icons.js'
 import { brands } from './brands.js'
@@ -271,6 +272,21 @@ function runPreview() {
     search.dispatchEvent(new Event('input'))
     if (activeSettingsPane()?.id !== 'settings-game' || content.querySelector('#launcherData').open)
       throw Error('Settings search did not restore the current pane')
+    const method = activeSettingsPane().querySelector('.segments button')
+    method.focus()
+    method.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    if (document.activeElement !== method.nextElementSibling) throw Error('Segment keyboard focus')
+    checkPaths()
+    for (let i=0; i<40 && !dialog.querySelector('.pathChecks .serviceRow'); i++)
+      await new Promise(resolve => setTimeout(resolve, 75))
+    if (dialog.querySelectorAll('.pathChecks .serviceRow').length !== 3 ||
+        dialog.scrollWidth > dialog.clientWidth + 2) throw Error('Path check layout')
+    await capturePreview('paths')
+    dialog.close()
+    confirmRepair()
+    if (!dialog.querySelector('.installRelease') || !dialog.textContent.includes(state.version))
+      throw Error('Repair confirmation')
+    dialog.close()
     openSettingsPane('about')
     if (activeSettingsPane().querySelectorAll('.pref').length !== 2 ||
         !activeSettingsPane().textContent.includes('Документы и права'))
@@ -487,6 +503,14 @@ function runPreview() {
       )
     )
       throw Error('Sidebar icons missing')
+    const sample = {updateProgress: 67, updateBytes: 18184576, downloadSize: 27193344,
+      updateSpeed: 901120, updateEta: 10, updatePhase: 'download', downloadId:'preview'}
+    const savedTransfer = Object.fromEntries(Object.keys(sample).map(key => [key, state[key]]))
+    Object.assign(state, sample)
+    updateBar()
+    if (!$('updateNow').textContent.includes('МБ') || $('cancelDownload').hidden)
+      throw Error('Missing download details')
+    await capturePreview('transfer')
     for (const scale of [90, 100, 110, 120, 125, 150]) {
       await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + scale })
       await new Promise((resolve) => setTimeout(resolve, 140))
@@ -504,7 +528,7 @@ function runPreview() {
       if (scale === 150) await capture('scaled')
       if (links.some((b) => b.scrollWidth > b.clientWidth + 1))
         throw Error('Sidebar link overflow at ' + scale)
-      for (const id of ['play', 'select', 'notices']) {
+      for (const id of ['play', 'select', 'notices', 'updateNow', 'cancelDownload']) {
         const rect = $(id).getBoundingClientRect()
         if (
           !rect.width ||
@@ -515,6 +539,8 @@ function runPreview() {
           throw Error('Control out of bounds: ' + id + ' at ' + scale)
       }
     }
+    Object.assign(state, savedTransfer)
+    updateBar()
     await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + (localStorage.scale || 100) })
     await new Promise((resolve) => setTimeout(resolve, 250))
     const beforeSnow = heroY()

@@ -83,7 +83,7 @@ function initDesktop() {
       lastPoll = now
       post('refresh')
     }
-    if (state.inTray || document.hidden) return
+    if (state.inTray || document.hidden || state.runningEdition && state.page !== 'servers') return
     if (state.page === 'servers') probe()
     else refreshPing()
   }, 30000)

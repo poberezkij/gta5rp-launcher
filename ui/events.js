@@ -1,3 +1,4 @@
+import { pathResults, previousResult } from './screens/maintenance.js'
 import { recordPing } from './domain/serverInsights.js'
 import { afterLaunch } from './domain/preferences.js'
 import { recordUpdate } from './domain/updateHistory.js'
@@ -18,10 +19,11 @@ import { storedArray } from './core/storage.js'
 
 function receive(d) {
   observeService(d)
-  if ('previousPatch' in d) state.previousPatch = d.previousPatch
+  if (d.previousPatch || d.previousError) return previousResult(d.previousPatch, d.previousError)
   if ('integrity' in d) {
-    state.verifying = false
-    state.integrity = d.integrity || 'Подпись релиза и SHA-256 файла проверены'
+    state.updateProgress = null
+    updateBar()
+    state.integrity = 'Файл проверен. Восстановление не требуется.'
     if (state.page === 'settings') render()
     return toast(state.integrity)
   }
@@ -106,6 +108,8 @@ function receive(d) {
     if ('official' in d) state.official = d.official
     state.games = d.games
     state.hardware.games = state.games
+    if (d.paths) Object.assign(state.hardware, d.paths)
+    if (d.checkedPaths) pathResults()
     if (state.page === 'settings') render()
     else launchStatus()
     return
@@ -153,6 +157,9 @@ function receive(d) {
       state.cancelling = false
     }
     state.updatePhase = d.phase || 'download'
+    if (d.total) state.downloadSize = d.total
+    if ('bytes' in d) state.updateBytes = d.bytes
+    state.downloadSource = d.source || ''
     state.updateSpeed = d.speed
     state.updateEta = d.eta
     state.updateProgress = d.progress
@@ -165,6 +172,7 @@ function receive(d) {
     state.updateProgress = null
     if (!window.orbitPreview) recordUpdate(localStorage, '', d.downloadCancelled ? 'cancelled' : 'failed')
     updateBar()
+    if (state.page === 'settings') render()
     if (d.downloadCancelled) return toast('Загрузка отменена')
     failure(d.installError, 'install', d.eventId)
     return
@@ -220,10 +228,12 @@ function receive(d) {
     const changed = state.runningEdition !== d.game || state.pendingServer !== (d.pending || '')
     const stageChanged =
       state.launchChecking ||
+      ('officialRunning' in d && state.officialRunning !== d.officialRunning) ||
       state.rageRunning !== !!d.rageRunning ||
       state.gamePid !== (d.pid || 0) ||
       state.launchElapsed !== (d.elapsed || 0)
     state.launchChecking = false
+    if ('officialRunning' in d) state.officialRunning = !!d.officialRunning
     state.rageRunning = !!d.rageRunning
     state.gamePid = d.pid || 0
     state.launchElapsed = d.elapsed || 0
@@ -266,6 +276,9 @@ function receive(d) {
     }
   }
   if (d.error) {
+    if (d.command === 'checkPaths') return pathResults(d.error)
+    if (d.command === 'previousRelease') return previousResult(null, d.error)
+    if (/^(repair$|recover:|install:|installAfter:)/.test(d.command)) return receive({ installError: d.error })
     if (d.command === 'focusRage') return toast(d.error)
     if (d.command?.startsWith('closeGame:')) state.requestedExit = false
     if (d.command?.startsWith('server')) {
@@ -277,7 +290,7 @@ function receive(d) {
     launchStatus()
     return failure(
       d.error,
-      d.command?.startsWith('server') ? 'launch' : d.command?.startsWith('closeGame:') ? 'close' : '',
+      d.command === 'official' || d.command?.startsWith('server') ? 'launch' : d.command?.startsWith('closeGame:') ? 'close' : '',
       d.eventId,
     )
   }

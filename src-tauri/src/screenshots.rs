@@ -16,6 +16,8 @@ pub(crate) fn capture(window: Window, name: String) {
                 | "direct"
                 | "settings"
                 | "launcher"
+                | "paths"
+                | "transfer"
                 | "developer"
                 | "appearance"
                 | "community"

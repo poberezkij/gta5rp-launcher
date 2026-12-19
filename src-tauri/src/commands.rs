@@ -79,12 +79,17 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             send(w, json!({"reporting":crate::reporting::enabled()}));
         }
         s if s.starts_with("jsFault:") => crate::reporting::javascript(&s[8..]),
-        "integrity" => {
-            let result = crate::updates::integrity();
-            send(w, json!({"integrity":result.err().map(|e|e.to_string())}));
+        "repair" => {
+            if let Err(e) = updates::repair(w) {
+                send(w, json!({"installError":e.to_string()}));
+            }
         }
-        "recover" => {
-            if let Err(e) = updates::recover(w) {
+        "previousRelease" => match updates::previous_patch(w) {
+            Ok(v) => send(w, json!({"previousPatch":v})),
+            Err(e) => send(w, json!({"previousError":e.to_string()})),
+        },
+        s if s.starts_with("recover:") => {
+            if let Err(e) = updates::recover(w, &s["recover:".len()..]) {
                 send(w, json!({"installError":e.to_string()}));
             }
         }
@@ -96,13 +101,10 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         }
         "focusRage" => game::focus_rage()?,
         s if s.starts_with("stopWait:") => send(w, game::stop_waiting(&state, &s[9..])?),
-        "scan" => {
-            let games = game::scan();
-            let info = game::initial(&games);
-            send(
-                w,
-                json!({"games":games,"rage":info["rage"],"official":info["official"]}),
-            );
+        "scan" | "checkPaths" => {
+            let mut paths = game::paths();
+            paths["checkedPaths"] = json!(cmd == "checkPaths");
+            send(w, paths);
         }
         s if s.starts_with("closeGame:") => {
             game::request_close(&s[10..])?;
@@ -143,8 +145,8 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         "watchReleases" | "stopReleases" => {
             state.watch.store(cmd == "watchReleases", Ordering::Release)
         }
-        "history" => {
-            if updates::history(w).is_err() {
+        "history" | "manualHistory" => {
+            if updates::history(w, cmd == "manualHistory").is_err() {
                 crate::reporting::capture(crate::reporting::Kind::ReleaseCheck);
                 updates::report_failure(w)
             }

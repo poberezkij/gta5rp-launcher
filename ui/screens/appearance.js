@@ -132,7 +132,7 @@ function appearance() {
     'still',
     window.safeMode ||
       localStorage.motion === 'false' ||
-      (localStorage.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches),
+      ((localStorage.motion ?? 'system') === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches),
   )
   document.body.classList.toggle('plain', localStorage.covers === 'false')
 }

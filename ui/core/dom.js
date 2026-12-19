@@ -18,6 +18,17 @@ function icon(name) {
 function segments(values, active, select) {
   const group = node('div', '', 'segments')
   group.setAttribute('role', 'group')
+  group.onkeydown = e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    const buttons = [...group.querySelectorAll('button:enabled')]
+    const i = buttons.indexOf(e.target)
+    if (i < 0) return
+    const next = { ArrowRight: (i + 1) % buttons.length, ArrowLeft: (i + buttons.length - 1) % buttons.length,
+      Home: 0, End: buttons.length - 1 }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    buttons[next].focus()
+  }
   for (const [id, label] of Object.entries(values)) {
     const option = button(label, () => {
       select(id)
