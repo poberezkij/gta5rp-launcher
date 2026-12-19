@@ -35,6 +35,7 @@ function navigate(value) {
   if (state.page === 'updates' && (!state.releases || state.releaseFailed)) checkUpdates()
   if (state.page === 'settings') post('system')
   state.choosing = value === 'servers'
+  state.serverLife = false
   state.serverFilter = ''
   state.favoritesOnly = false
   state.slotsOnly = false
@@ -165,6 +166,11 @@ function render(chromeOnly = false) {
   }
   if (state.page === 'home' && content.querySelector('.headline')?.dataset.feed === feedKey()) return
   if (state.page === 'news' && sameReader()) return
+  const life = content.querySelector('.lifePage')
+  if (life) {
+    if (state.choosing && state.serverLife) return life.updateSelection()
+    life.dispose()
+  }
   content.onscroll = null
   content.replaceChildren()
   if (state.page === 'settings') {
@@ -189,7 +195,7 @@ function render(chromeOnly = false) {
   }
   if (state.choosing) {
     showServers()
-    if (search) {
+    if (search && !state.serverLife) {
       const field = content.querySelector('.tools input')
       field.focus({ preventScroll: true })
       field.setSelectionRange(...range)

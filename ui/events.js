@@ -31,6 +31,7 @@ function receive(d) {
     state.duplicate = document.querySelector('output').textContent.includes('Лаунчер уже запущен')
     return
   }
+  if ('ownerInbox' in d) state.ownerInbox = d.ownerInbox === true
   if ('reporting' in d) {
     state.reporting = d.reporting
     if (!d.reporting) state.reportsPending = 0

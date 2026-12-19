@@ -3,6 +3,8 @@ export const state = {
   // Navigation and preferences
   page: 'home',
   choosing: false,
+  serverLife: false,
+  ownerInbox: false,
   settingsQuery: '',
   settingsPane: 'game',
   serverFilter: '',

@@ -1,4 +1,6 @@
 const tauri = window.__TAURI__
+export const rosterPage = (server, section, offset) =>
+  tauri.core.invoke('roster_page', { server, section, offset })
 export const loadPopulation = (server, range) => tauri.core.invoke('population', { server, range })
 let receive
 function post(message) {

@@ -89,6 +89,14 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
         }
         "ready" => start(w)?,
+        "ownerInbox" => {
+            ensure!(!preview() && !state.recovery);
+            let folder = crate::hub::inbox().context("Папка сбора недоступна")?;
+            let windows = std::env::var_os("SystemRoot").context("Папка Windows недоступна")?;
+            std::process::Command::new(PathBuf::from(windows).join("explorer.exe"))
+                .arg(folder)
+                .status()?;
+        }
         "rendered" if state.started.load(Ordering::Acquire) => {
             crate::startup::ready();
             state.rendered.store(true, Ordering::Release);
@@ -182,6 +190,13 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
         }
         s if s.starts_with("ping:") => send(w, json!({"ping":&s[5..],"ms":ping(&state,&s[5..])})),
+        s if s.starts_with("source:") => {
+            let url = &s[7..];
+            ensure!(crate::hub::valid_source(url), "Неизвестный источник");
+            if !preview() {
+                open_link(url)?;
+            }
+        }
         s if s.starts_with("excerpt:") => send(
             w,
             portal::excerpt(&state, &s[8..])

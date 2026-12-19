@@ -256,6 +256,41 @@ function runPreview() {
       .filter(Number.isFinite)
     if (online.some((n, i) => i && online[i - 1] < n)) throw Error('Server sort')
     content.querySelector('.tools .segments button').click()
+    const gameTarget = localStorage.server
+    content.querySelector('.worldTabs button:last-child').click()
+    const life = content.querySelector('.lifePage')
+    life.querySelector('[data-world="mirror"]').click()
+    life.querySelector('[data-world="eclipse"]').click()
+    const query = life.querySelector('input')
+    query.value = 'fib'
+    query.dispatchEvent(new Event('input'))
+    query.focus()
+    render()
+    if (document.activeElement !== query || query.value !== 'fib' || localStorage.server !== gameTarget)
+      throw Error('Roster browsing changed focus, search or game selection')
+    for (let attempt=0;attempt<95 && life.querySelector('.serverHead>button').disabled;attempt++)
+      await new Promise(resolve => setTimeout(resolve,100))
+    if (life.querySelector('.lifeRow') && life.querySelectorAll('.lifeRow').length !== 1)
+      throw Error('Roster filter')
+    query.value = ''
+    query.dispatchEvent(new Event('input'))
+    const line = life.querySelector('.lifeRow')
+    if (line) {
+      for (const width of ['100%', '616px','520px']) {
+        life.style.width = width
+        if (life.scrollWidth > life.clientWidth + 2) throw Error('Roster width ' + width)
+      }
+      life.style.width = ''
+      await capturePreview('roster')
+      line.click()
+      if (!dialog.open || !dialog.querySelector('.faction')) throw Error('Faction card')
+      await capturePreview('faction')
+      dialog.close()
+      life.querySelector('.lifeControls button:nth-child(2)').click()
+      await capturePreview('rosterHistory')
+    }
+    if (localStorage.server !== gameTarget) throw Error('Browsing changed launch target')
+    life.querySelector('.worldTabs button').click()
     navigate('settings')
     const openSettingsPane = id => content.querySelector('[data-pane="' + id + '"]').click()
     const activeSettingsPane = () => content.querySelector('.settingsPane:not([hidden])')
@@ -287,6 +322,8 @@ function runPreview() {
     if (activeSettingsPane()?.id !== 'settings-developer') throw Error('Developer shortcut')
     render()
     if (!activeSettingsPane().textContent.includes('Предпросмотр заставки')) throw Error('Developer tab lost')
+    if (!activeSettingsPane().querySelector('#forumLogin')) throw Error('Forum login missing')
+    $('forumLogin').click()
     document.querySelector('output').hidden = true
     await capturePreview('developer')
     activeSettingsPane().querySelector('.paneTitle button').click()

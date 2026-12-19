@@ -166,6 +166,18 @@ function launcherSettings(pane) {
 }
 
 function developerSettings(pane) {
+  const forum = rows(card(pane))
+  const login = button('Войти на форум ↗', () => post('forumLogin'))
+  login.id = 'forumLogin'
+  forum('Вход на форум GTA5RP',
+    'Вход откроется на gta5rp.com в браузере. Лаунчер не получает пароль и файлы cookie.',
+    login, 'shield-check')
+  forum('Проверить вход',
+    'Статус входа виден на форуме. Раздел «Жизнь сервера» доступен без авторизации.',
+    button('Открыть форум ↗', () => post('forum')), 'messages-square')
+  if (state.ownerInbox) forum('Сверка составов на этом ПК',
+    'Сохраните свежую страницу списка в формате «Только HTML» с именем сервера, например mirror.html. Пока открыт лаунчер, на VPS отправляются только данные состава.',
+    button('Открыть папку', () => post('ownerInbox')), 'folder')
   const dev = rows(card(pane))
   dev('Предпросмотр заставки', 'Нажмите Esc, чтобы пропустить', button('Показать', () => opening(true)), 'eye')
   dev('Связь с сервисами', 'Серверы GTA5RP, новости, Dev Blog и обновления', button('Проверить', showServices), 'globe')
