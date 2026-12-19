@@ -41,7 +41,8 @@ function recoveryNotice(repaired) {
 export async function start() {
   bindNavigation({ navigate, render })
   if (!(await connect(receive))) return
-  await welcome(window.orbitPreview ? await import('./preview.js') : null)
+  const preview = window.orbitPreview ? await import('./preview.js') : null
+  await welcome(preview)
   if (!window.safeMode) migrateTheme(localStorage,matchMedia('(prefers-color-scheme:light)').matches)
   if (localStorage.launchMode === 'official') localStorage.removeItem('directNoticeV1')
   localStorage.removeItem('launchMode')
@@ -84,9 +85,9 @@ export async function start() {
     if ((localStorage.motion ?? 'system') === 'system') appearance()
   })
   appearance()
-  if (window.orbitPreview && window.uiSmoke) {
+  if (preview && window.uiSmoke) {
     $('intro').hidden = true
-    return (await import('./preview.js')).smoke(receive)
+    return preview.smoke(receive)
   }
   opening()
   recoveryNotice(repaired)
@@ -103,5 +104,5 @@ export async function start() {
     })
     .catch(() => {})
 
-  if (window.orbitPreview) (await import('./preview.js')).runPreview()
+  if (preview) await preview.runPreview()
 }

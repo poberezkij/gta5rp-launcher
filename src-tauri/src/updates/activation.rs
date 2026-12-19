@@ -1,0 +1,160 @@
+//! Windows restart handshake and replacement. The backup rotates only after
+//! the child confirms that its UI is ready.
+use super::{
+    backup, digest, platform, replace::replace_and_confirm, send, Package, State, Window, VERSION,
+};
+use anyhow::{ensure, Result};
+use serde_json::json;
+use std::{fs, os::windows::fs::OpenOptionsExt, path::Path};
+use tauri::Manager;
+use uuid::Uuid;
+use windows_sys::Win32::{Foundation::*, System::Threading::*};
+
+pub fn restarting() -> bool {
+    restart_event(false)
+}
+pub fn signal() {
+    restart_event(true);
+}
+fn restart_event(signal: bool) -> bool {
+    for arg in std::env::args() {
+        if let Some(id) = arg
+            .strip_prefix("--restart=")
+            .and_then(|s| Uuid::parse_str(s).ok())
+        {
+            let name = platform::wide(format!("GTA5RP-{}", id.simple()));
+            unsafe {
+                let h = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
+                if !h.is_null() {
+                    if signal {
+                        SetEvent(h);
+                    }
+                    CloseHandle(h);
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+pub(super) fn activate(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<()> {
+    let id = Uuid::new_v4().simple().to_string();
+    let handle = platform::Handle(unsafe {
+        CreateEventW(
+            std::ptr::null(),
+            1,
+            0,
+            platform::wide(format!("GTA5RP-{id}")).as_ptr(),
+        )
+    });
+    ensure!(!handle.0.is_null(), "Не удалось подготовить перезапуск");
+    let backup = target.with_extension(format!("exe.{VERSION}.{id}.bak"));
+    send(w, json!({"progress":100,"phase":"install"}));
+    replace_and_confirm(target, temp, &backup, || {
+        let mut lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(target)?;
+        ensure!(
+            digest(&mut lock)? == p.hash,
+            "Ошибка проверки установленного файла"
+        );
+        send(w, json!({"progress":100,"phase":"restart"}));
+        let mut child = std::process::Command::new(target)
+            .current_dir(target.parent().unwrap())
+            .arg(format!("--restart={id}"))
+            .spawn()?;
+        for _ in 0..90 {
+            if unsafe { WaitForSingleObject(handle.0, 500) } == WAIT_OBJECT_0 {
+                return Ok(());
+            }
+            if child.try_wait()?.is_some() {
+                break;
+            }
+        }
+        // Only the child spawned here can be stopped on failed startup.
+        if child.try_wait()?.is_none() {
+            child.kill()?;
+            child.wait()?;
+        }
+        anyhow::bail!("Новая версия не ответила.")
+    })?;
+    // The parent still runs from this file. Rotate it only after the new UI responds.
+    // If Windows refuses a move, keep the original backup available for recovery.
+    let dir = backup::dir();
+    if archive_previous(&backup, &dir).is_ok() {
+        let receipt = w.state::<State>().rollback_receipt.lock().unwrap().clone();
+        let _ = backup::store(&dir, receipt.as_ref());
+    }
+    Ok(())
+}
+fn archive_previous(backup: &Path, dir: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    fs::rename(backup, dir.join("previous.exe.bak"))
+}
+// Temporary file locks are common just after process exit. Wait only on the
+// installer worker, and only for transient Windows access/sharing errors.
+pub(super) fn retry_move(mut action: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    for delay in [40, 80, 160, 320] {
+        match action() {
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
+                std::thread::sleep(std::time::Duration::from_millis(delay))
+            }
+            result => return result,
+        }
+    }
+    action()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn temporary_locks_retry_but_missing_files_do_not() {
+        let mut calls = 0;
+        retry_move(|| {
+            calls += 1;
+            if calls == 1 {
+                return Err(std::io::Error::from_raw_os_error(32));
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(calls, 2);
+        let err = retry_move(|| {
+            calls += 1;
+            Err(std::io::Error::from_raw_os_error(2))
+        })
+        .unwrap_err();
+        assert_eq!(err.raw_os_error(), Some(2));
+        assert_eq!(calls, 3);
+    }
+    #[test]
+    fn file_rollback() -> Result<()> {
+        let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir(&dir)?;
+        let target = dir.join("launcher");
+        let temp = dir.join("next");
+        let backup = dir.join("backup");
+        fs::write(&target, b"previous")?;
+        assert!(replace_and_confirm(&target, &temp, &backup, || Ok(())).is_err());
+        assert_eq!(fs::read(&target)?, b"previous");
+        fs::write(&temp, b"new")?;
+        assert!(replace_and_confirm(&target, &temp, &backup, || anyhow::bail!("timeout")).is_err());
+        assert_eq!(fs::read(&target)?, b"previous");
+        assert_eq!(fs::read(&temp)?, b"new");
+        replace_and_confirm(&target, &temp, &backup, || Ok(()))?;
+        assert_eq!(fs::read(&backup)?, b"previous");
+        assert_eq!(fs::read(&target)?, b"new");
+        let archive = dir.join("Backups");
+        archive_previous(&backup, &archive)?;
+        assert!(!backup.exists());
+        fs::write(&backup, b"second")?;
+        archive_previous(&backup, &archive)?;
+        assert_eq!(fs::read(archive.join("previous.exe.bak"))?, b"second");
+        assert_eq!(fs::read_dir(archive)?.count(), 1);
+        fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+}

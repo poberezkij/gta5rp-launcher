@@ -1,0 +1,188 @@
+import { updateBar } from '../screens/releases.js'
+import { state } from '../core/state.js'
+import { $, content } from '../core/dom.js'
+import { navigate, render } from '../core/navigation.js'
+import { switchSlide } from '../screens/news.js'
+import { pause, capture, capturePreview } from './common.js'
+import { checkThumbnails } from './news.js'
+
+async function checkRotation(hero, count) {
+  const current = hero.querySelector('.dots .current')
+  const timer = current.getAnimations({subtree:true}).find(a => a.animationName === 'bannerTime')
+  if (timer?.effect.getTiming().duration !== 11000) throw Error('Missing 11s banner timer')
+  const expected = (state.slide + 1) % count
+  timer.finish()
+  for (let n = 0; n < 30 && state.slide !== expected; n++)
+    await pause(40)
+  if (state.slide !== expected || current.classList.contains('current'))
+    throw Error('Timer did not advance the carousel')
+}
+
+export async function checkHome() {
+  localStorage.covers = localStorage.rotate = 'false'
+  navigate('home')
+  if (!content.querySelector('.bannerArt') || !content.querySelector('.fresh .newsThumb'))
+    throw Error('Old preferences suppressed covers')
+  for (let n = 0; n < 30 && content.querySelector('.bannerArt:empty'); n++)
+    await pause(100)
+  const strip = content.querySelector('.fresh')
+  const stripOffset = strip && Math.min(37, strip.scrollWidth - strip.clientWidth)
+  if (strip) {
+    if (getComputedStyle(strip).scrollSnapType !== 'none') throw Error('Fresh strip snaps')
+    strip.scrollLeft = stripOffset
+  }
+  if (content.querySelector('.headline[tabindex]')) {
+    const banner = content.querySelector('.headline')
+    const count = banner.querySelectorAll('.dots button').length
+    const start = state.slide
+    for (const [key, expected] of [['ArrowLeft', (start + count - 1) % count], ['ArrowRight', start]]) {
+      banner.dispatchEvent(new KeyboardEvent('keydown', { key }))
+      if (Number(banner.dataset.requested ?? state.slide) !== expected)
+        throw Error('Wrong banner after rapid keyboard navigation')
+    }
+    switchSlide(1)
+  }
+  await pause(700)
+  let serverSwitches = 0
+  const hero = content.querySelector('.headline')
+  const stories = state.projectNews?.length ? state.projectNews : state.news
+  const dots = hero.querySelectorAll('.dots button')
+  if (dots.length !== Math.min(stories.length, 4)) throw Error('Missing news slides')
+  for (const [index, page] of [...hero.querySelectorAll('.bannerPage')].entries()) {
+    const image = page.querySelector('img')
+    if (!image) continue
+    const art = image.parentElement
+    const source = new URL(image.src).searchParams.get('src') || image.src
+    const story = stories[index % dots.length]
+    if ((!source.startsWith('https://i.ytimg.com/vi/') && source !== story.large && source !== story.image) ||
+        image.offsetHeight > art.parentElement.clientHeight + 1 ||
+        Math.abs(image.clientWidth * 9 / 16 - image.clientHeight) > 1 ||
+        art.offsetTop !== 0 || getComputedStyle(art).filter !== 'none' || art.querySelector('canvas'))
+      throw Error('Expected a wide news banner without blur')
+  }
+  if (hero.hasAttribute('tabindex')) {
+    const bounds = hero.getBoundingClientRect()
+    const visible = [...hero.querySelectorAll('.bannerPage')]
+      .map(page => page.getBoundingClientRect())
+      .filter(box => box.right > bounds.left && box.left < bounds.right)
+      .sort((a, b) => a.left - b.left)
+    if (visible.length !== 3 || visible[1].left - visible[0].right < 5 ||
+        visible[2].left - visible[1].right < 5 || hero.querySelectorAll('.bannerPage:not([inert])').length !== 1)
+      throw Error('Carousel edges or spacing')
+  }
+  const quick = [...$('short').children]
+  const start = quick.find((el) => el.classList.contains('selected'))
+  function checkServerSwitches() {
+    if (!start || quick.length < 2 || state.pendingServer) return
+    const before = hero.getBoundingClientRect()
+    const slide = hero.querySelector('.current')
+    const timer = slide?.getAnimations({ subtree: true })[0]
+    for (const row of [quick.find((el) => el !== start), start]) {
+      row.click()
+      const after = hero.getBoundingClientRect()
+      if (
+        !row.isConnected ||
+        !row.classList.contains('selected') ||
+        !hero.isConnected ||
+        content.getAnimations().length ||
+        before.x !== after.x ||
+        before.y !== after.y ||
+        before.width !== after.width ||
+        before.height !== after.height ||
+        slide !== hero.querySelector('.current') ||
+        timer !== slide?.getAnimations({ subtree: true })[0]
+      )
+        throw Error('Quick server selection restarted home')
+      serverSwitches++
+    }
+  }
+  const quickBefore = [...$('short').children]
+  const playBefore = $('play').getBoundingClientRect()
+  const beforeRefresh = state.servers
+  state.servers = beforeRefresh.map(item => ({...item, players:item.players + 1}))
+  render()
+  state.servers = beforeRefresh
+  render()
+  const playAfter = $('play').getBoundingClientRect()
+  if (!hero.isConnected || playAfter.x !== playBefore.x || playAfter.y !== playBefore.y ||
+      quickBefore.some((item,index) => item !== $('short').children[index]))
+    throw Error('Server refresh replaced controls or moved the launch button')
+  const pictures = [...content.querySelectorAll('img')].filter(
+    (el) => el.naturalWidth && el.src.startsWith('http://covers.localhost/'),
+  ).length
+
+  if (strip) {
+    if (!strip.isConnected || strip.querySelector('button[hidden]') ||
+        Math.abs(strip.scrollLeft - stripOffset) > 1) throw Error('Banner changed the fresh strip')
+    strip.scrollLeft = 0
+  }
+  const thumbs = checkThumbnails()
+  const socialIcons = document.querySelectorAll('.social button > i:first-child svg path').length
+  if (socialIcons !== 2) throw Error('Missing brand SVG')
+  const widths = await checkScales(hero, checkServerSwitches)
+  if (dots.length > 1) {
+    await checkRotation(hero, dots.length)
+    const minimal = document.body.classList.contains('still')
+    document.body.classList.add('still')
+    await checkRotation(hero, dots.length)
+    document.body.classList.toggle('still', minimal)
+  }
+  delete localStorage.covers
+  delete localStorage.rotate
+  return { widths, pictures, serverSwitches, socialIcons, thumbnails: thumbs.length }
+}
+
+async function checkScales(hero, checkServerSwitches) {
+  const widths = []
+  const links = [...document.querySelectorAll('aside .links button')]
+  if (
+    links.length !== 4 ||
+    links.some(
+      (b) =>
+        !b.querySelector('i:first-child svg path') ||
+        !b.querySelector('i:last-child[data-glyph="external-link"]'),
+    )
+  )
+    throw Error('Sidebar icons missing')
+  const sample = {updateProgress: 67, updateBytes: 18184576, downloadSize: 27193344,
+    updateSpeed: 901120, updateEta: 10, updatePhase: 'download', downloadId:'preview'}
+  const savedTransfer = Object.fromEntries(Object.keys(sample).map(key => [key, state[key]]))
+  Object.assign(state, sample)
+  updateBar()
+  if (!$('updateNow').textContent.includes('МБ') || $('cancelDownload').hidden)
+    throw Error('Missing download details')
+  await capturePreview('transfer')
+  for (const scale of [90, 100, 110, 120, 125, 150]) {
+    await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + scale })
+    await pause(140)
+    widths.push(innerWidth)
+    const selectedDot = hero.querySelector('.current')
+    const progress = selectedDot?.getAnimations({ subtree:true })[0]
+    const box = hero.getBoundingClientRect()
+    $('home').click()
+    if (!hero.isConnected || hero.getBoundingClientRect().top !== box.top || content.getAnimations().length ||
+        hero.querySelector('.current') !== selectedDot || selectedDot?.getAnimations({ subtree:true })[0] !== progress)
+      throw Error('Home restarted at ' + scale)
+    checkServerSwitches()
+    if (innerWidth - document.querySelector('header [data-go="close"]').getBoundingClientRect().right > 18)
+      throw Error('Window controls moved at ' + scale)
+    if (scale === 150) await capture('scaled')
+    if (links.some((b) => b.scrollWidth > b.clientWidth + 1))
+      throw Error('Sidebar link overflow at ' + scale)
+    for (const id of ['play', 'select', 'notices', 'updateNow', 'cancelDownload']) {
+      const rect = $(id).getBoundingClientRect()
+      if (
+        !rect.width ||
+        rect.left < -1 ||
+        rect.right > innerWidth + 1 ||
+        rect.bottom > innerHeight + 1
+      )
+        throw Error('Control out of bounds: ' + id + ' at ' + scale)
+    }
+  }
+  Object.assign(state, savedTransfer)
+  updateBar()
+  await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + (localStorage.scale || 100) })
+  await pause(250)
+  return widths
+}
