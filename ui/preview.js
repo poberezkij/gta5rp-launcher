@@ -1,4 +1,4 @@
-import { checkPaths, confirmRepair } from './screens/maintenance.js'
+import { checkPaths, confirmRepair, previousResult } from './screens/maintenance.js'
 import { askReporting, confirmDirect } from './screens/legal.js'
 import { glyphs } from './icons.js'
 import { brands } from './brands.js'
@@ -49,6 +49,7 @@ function checkThumbnails() {
 }
 
 async function capturePreview(name) {
+  if (window.uiSmoke) return
   await new Promise((resolve) => setTimeout(resolve, 290))
   await window.__TAURI__.core.invoke('capture', { name })
   await new Promise((resolve) => setTimeout(resolve, 150))
@@ -64,6 +65,7 @@ function consentCheckbox(panel) {
 }
 
 export async function checkWelcome(panel) {
+  window.agreementReadyMs = Date.now() - Number(window.previewStarted)
   const check = consentCheckbox(panel)
   const go = panel.querySelector('.legalPrimary')
   if (!check.checked || go.disabled || !panel.open) throw Error('Default agreement controls')
@@ -148,6 +150,50 @@ function checkStoryLayout() {
     return shifts
   } finally {
     pane.remove()
+  }
+}
+
+// A short, repeatable WebView2 run for CI. Never starts the game or an update.
+export async function smoke(receive) {
+  const report = data => window.__TAURI__.core.invoke('report', {data})
+  try {
+    const screens = {}
+    const server = {id:'server26', name:'Mirror', players:321, max:2000, online:true}
+    Object.assign(state, {games:[{edition:'Legacy',active:true}], rage:true, releases:[], patches:[]})
+    receive({offline:true, portalIssue:'format', snapshot:{time:Date.now()-60000, rows:[server]}})
+    if (!$('status').textContent.includes('Формат') || !$('play').textContent.includes('Обновить'))
+      throw Error('Stale address offered for play')
+    for (const page of pages) {
+      navigate(page)
+      const start = performance.now()
+      const first = content.firstElementChild
+      $(page).click()
+      if (!first || first !== content.firstElementChild || state.page !== page || !content.clientWidth)
+        throw Error('Unstable page ' + page)
+      if (page === 'servers' && !content.querySelector('.serverCount')?.textContent.includes('копия'))
+        throw Error('Missing saved count')
+      screens[page] = Math.round(performance.now()-start)
+    }
+    navigate('home')
+    receive({list:[server],news:[]})
+    if (state.offline || state.savedAt || !$('play').textContent.includes('Играть'))
+      throw Error('Refresh did not restore play')
+    for (const local of [true,false]) {
+      const lookup = document.createElement('p')
+      lookup.id = 'previousLookup'
+      $('body').replaceChildren(lookup)
+      dialog.showModal()
+      previousResult('0.8.70', null, local)
+      if (!dialog.textContent.includes(local ? 'Восстановить с компьютера' : 'Скачать и восстановить'))
+        throw Error('Recovery source not shown')
+      dialog.close()
+    }
+    const start = performance.now()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await report({screens, readyMs:window.agreementReadyMs, eventMs:Math.round(performance.now()-start),
+      offlineRecovery:true, staleServers:true})
+  } catch (error) {
+    await report({error:String(error)})
   }
 }
 

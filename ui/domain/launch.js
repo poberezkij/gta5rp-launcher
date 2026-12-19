@@ -1,3 +1,5 @@
+import { portalMessage } from './portalStatus.js'
+
 export function resolveServer(servers, id) {
   if (id) return servers.find((item) => item.id === id)
   return servers.find((item) => item.name === 'Mirror') || servers.find((item) => item.online) || servers[0]
@@ -66,8 +68,8 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
     }
   if (!ready)
     return {
-      label: 'Сервер недоступен',
-      hint: 'Обновите список серверов',
+      label: s.offline ? portalMessage(s.serverIssue) : 'Сервер недоступен',
+      hint: s.offline ? 'Для входа нужен свежий список серверов' : 'Обновите список серверов',
       action: 'Обновить',
       phase: 'refresh',
     }

@@ -1,3 +1,4 @@
+import { portalMessage } from '../domain/portalStatus.js'
 import { attempts, recordUpdate, resultNames } from '../domain/updateHistory.js'
 import { button, dialog, icon, node, popup } from '../core/dom.js'
 import { preferredEdition, selectedGame } from '../core/select.js'
@@ -118,7 +119,7 @@ function showJournal() {
     'GTA5RP Launcher ' + state.version + ' · Windows x64',
     'GTA V · ' + (state.games.map((g) => g.edition).join(', ') || 'не найдена'),
     'RAGE MP · ' + (state.rage ? 'найден' : 'не найден'),
-    'Серверы · ' + (state.offline ? 'нет связи' : state.servers.length),
+    'Серверы · ' + (state.offline ? portalMessage(state.serverIssue) : state.servers.length),
     (state.releaseSource || 'Обновления') + ' · ' + updateNote(),
     '',
     ...storedArray('journal')

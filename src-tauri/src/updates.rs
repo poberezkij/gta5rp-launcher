@@ -15,6 +15,7 @@ use tauri::Manager;
 use uuid::Uuid;
 use windows_sys::Win32::{Foundation::*, System::Threading::*};
 
+mod backup;
 mod feed;
 mod replace;
 mod space;
@@ -101,6 +102,9 @@ pub fn history(w: &Window, manual: bool) -> Result<()> {
         .map_or(current, |pkg| pkg.v);
     let feed = feed::history(floor, manual)?;
     let data = &feed.rows;
+    if let Some(proof) = backup::receipt(data, current) {
+        *state.rollback_receipt.lock().unwrap() = Some(proof);
+    }
     let package = data
         .iter()
         .filter_map(|r| feed.package(r, current))
@@ -285,7 +289,11 @@ fn activate(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<()> {
     })?;
     // The parent still runs from this file. Rotate it only after the new UI responds.
     // If Windows refuses a move, keep the original backup available for recovery.
-    let _ = archive_previous(&backup, &crate::folder().join("Backups"));
+    let dir = backup::dir();
+    if archive_previous(&backup, &dir).is_ok() {
+        let receipt = w.state::<State>().rollback_receipt.lock().unwrap().clone();
+        let _ = backup::store(&dir, receipt.as_ref());
+    }
     Ok(())
 }
 fn archive_previous(backup: &Path, dir: &Path) -> std::io::Result<()> {
@@ -332,20 +340,36 @@ fn rollback_package(w: &Window) -> Result<Package> {
     .context("Предыдущий подписанный выпуск не найден")
 }
 
-pub fn previous_patch(w: &Window) -> Result<String> {
-    let [a, b, c] = rollback_package(w)?.v;
-    Ok(format!("{a}.{b}.{c}"))
+fn checked_backup(w: &Window) -> Result<Package> {
+    ensure!(
+        w.state::<State>().recovery && !preview(),
+        "Доступно только при безопасном запуске"
+    );
+    backup::lookup(&backup::dir(), installed()).context("Нет проверенной локальной копии.")
+}
+
+pub fn previous_patch(w: &Window) -> Result<(String, bool)> {
+    let (pkg,local) = match checked_backup(w) {
+        Ok(pkg) => (pkg,true),
+        Err(_) => (rollback_package(w).context("Нет проверенной копии на этом ПК. Для загрузки предыдущего выпуска подключитесь к интернету.")?,false),
+    };
+    let [a, b, c] = pkg.v;
+    Ok((format!("{a}.{b}.{c}"), local))
 }
 
 pub fn recover(w: &Window, expected: &str) -> Result<()> {
     let state = w.state::<State>();
     let _guard = state.release_lock.lock().unwrap();
-    let pkg = rollback_package(w)?;
+    let (expected, pkg, mode) = if let Some(tag) = expected.strip_prefix("local:") {
+        (tag, checked_backup(w)?, Install::Offline)
+    } else {
+        (expected, rollback_package(w)?, Install::Now)
+    };
     ensure!(
         version(&format!("v{expected}")) == Some(pkg.v),
         "Предыдущий выпуск изменился. Повторите проверку."
     );
-    apply(w, &state, &pkg, false)
+    apply(w, &state, &pkg, mode)
 }
 
 fn matches_package(path: &Path, p: &Package) -> Result<bool> {
@@ -363,7 +387,7 @@ pub fn repair(w: &Window) -> Result<()> {
         send(w, json!({"integrity":null}));
         return Ok(());
     }
-    apply(w, &state, &pkg, false)
+    apply(w, &state, &pkg, Install::Now)
 }
 
 #[derive(Debug)]
@@ -400,7 +424,16 @@ pub fn install(w: &Window, expected: &str, deferred: bool) -> Result<()> {
             return Ok(());
         }
     }
-    apply(w, &s, &pkg, deferred)
+    apply(
+        w,
+        &s,
+        &pkg,
+        if deferred {
+            Install::Deferred
+        } else {
+            Install::Now
+        },
+    )
 }
 
 // The launcher may start another game while the download is running. Serialize
@@ -431,12 +464,34 @@ fn reusable(held: &HeldPackage, pkg: &Package) -> bool {
         && matches_package(&held.path, pkg).unwrap_or(false)
 }
 
-fn apply(w: &Window, s: &State, pkg: &Package, deferred: bool) -> Result<()> {
+enum Install {
+    Now,
+    Deferred,
+    Offline,
+}
+
+fn apply(w: &Window, s: &State, pkg: &Package, mode: Install) -> Result<()> {
     let target = executable()?;
     s.installing.store(true, Ordering::Release);
     let result = (|| {
         let saved = s.held_update.lock().unwrap().take();
-        let package = if let Some(held) = saved.filter(|h| reusable(h, pkg)) {
+        let package = if matches!(mode, Install::Offline) {
+            ensure!(
+                target
+                    .extension()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("exe"))
+                    && target.symlink_metadata()?.file_attributes() & 0x400 == 0,
+                "Нужен локальный EXE"
+            );
+            space::check(&target, pkg.size, pkg.size)?;
+            send(w, json!({"progress":0,"phase":"verify"}));
+            let fresh = HeldPackage {
+                path: target.with_extension(format!("exe.{}.download", Uuid::new_v4())),
+                hash: pkg.hash.clone(),
+            };
+            backup::stage(&backup::dir(), pkg, &fresh.path)?;
+            fresh
+        } else if let Some(held) = saved.filter(|h| reusable(h, pkg)) {
             held
         } else {
             transfer::cleanup_downloads(&target);
@@ -456,7 +511,7 @@ fn apply(w: &Window, s: &State, pkg: &Package, deferred: bool) -> Result<()> {
         space::check(&target, 0, pkg.size)?;
         commit_when_ready(
             s,
-            deferred,
+            matches!(mode, Install::Deferred),
             || crate::game::busy(s),
             package,
             |file| activate(w, pkg, &target, file),

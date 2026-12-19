@@ -85,7 +85,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
         }
         "previousRelease" => match updates::previous_patch(w) {
-            Ok(v) => send(w, json!({"previousPatch":v})),
+            Ok((v, local)) => send(w, json!({"previousPatch":v,"localBackup":local})),
             Err(e) => send(w, json!({"previousError":e.to_string()})),
         },
         s if s.starts_with("recover:") => {

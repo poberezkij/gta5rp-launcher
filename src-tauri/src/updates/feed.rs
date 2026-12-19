@@ -43,7 +43,7 @@ pub(super) fn mirror_client() -> Result<Client> {
         .build()?)
 }
 
-fn decode(bytes: &[u8]) -> Option<Vec<Value>> {
+pub(super) fn decode(bytes: &[u8]) -> Option<Vec<Value>> {
     let envelope: Value = serde_json::from_slice(bytes).ok()?;
     let payload = envelope["payload"].as_str()?;
     verify_signature(
@@ -371,10 +371,9 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Requires GTA5RP_TEST_INDEX pointing to a staged release index"]
     fn verify_local_mirror_when_staged() -> Result<()> {
-        let Some(path) = std::env::var_os("GTA5RP_TEST_INDEX") else {
-            return Ok(());
-        };
+        let path = std::env::var_os("GTA5RP_TEST_INDEX").context("GTA5RP_TEST_INDEX")?;
         let path = std::path::PathBuf::from(path);
         let bytes = std::fs::read(&path)?;
         let rows = decode(&bytes).context("bad mirror")?;

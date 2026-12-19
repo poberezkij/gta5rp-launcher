@@ -1,3 +1,5 @@
+import { portalMessage } from '../domain/portalStatus.js'
+import { lastSuccess } from '../screens/serverHistory.js'
 import { updateSidebar } from '../screens/homeSidebar.js'
 import { $, content } from '../core/dom.js'
 import { state } from '../core/state.js'
@@ -80,13 +82,14 @@ function render(chromeOnly = false) {
   $('status').classList.toggle('on', hasData)
   const time = $('serverTime')
   const checkedAt = state.lastRefresh && new Date(state.lastRefresh).toLocaleTimeString('ru')
-  time.textContent = state.offline ? 'Нет связи' : checkedAt || ''
+  time.textContent = state.offline ? 'Копия' : checkedAt || ''
+  if (state.offline && !state.servers.length) time.textContent = 'Нет данных'
   time.classList.toggle('lost', state.offline)
-  time.dataset.tip = checkedAt ? 'Последние данные в ' + checkedAt : 'Ожидание данных'
+  time.dataset.tip = lastSuccess()
   const total = hasData ? state.servers.reduce((sum, item) => sum + item.players, 0) : 0
   const oldCount = $('status').textContent
   $('status').textContent = state.offline
-    ? 'Данные недоступны'
+    ? portalMessage(state.serverIssue)
     : hasData
       ? num(total) + ' онлайн'
       : 'Получаем данные…'

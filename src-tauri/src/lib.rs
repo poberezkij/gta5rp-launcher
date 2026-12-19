@@ -42,6 +42,7 @@ struct State {
     pending: Mutex<Option<game::Pending>>,
     rage_installer: Mutex<Option<std::os::windows::io::OwnedHandle>>,
     package: Mutex<Option<updates::Package>>,
+    rollback_receipt: Mutex<Option<Value>>,
     release_lock: Mutex<()>,
     launch_gate: Mutex<()>,
     held_update: Mutex<Option<updates::HeldPackage>>,
@@ -107,12 +108,15 @@ fn refresh(w: &Window, cmd: &str) {
     };
     match result {
         Ok(value) => {
-            if index != 0 {
+            if index == 0 {
+                cache::save_servers(&value["list"]);
+            } else {
                 cache::save(key, &value, &state)
             }
             send(w, value);
         }
-        Err(_) => {
+        Err(error) => {
+            let issue = portal::issue(&error);
             reporting::capture(match index {
                 0 => reporting::Kind::ServerList,
                 1 => reporting::Kind::News,
@@ -120,10 +124,14 @@ fn refresh(w: &Window, cmd: &str) {
             });
             if index == 0 {
                 state.servers.lock().unwrap().clear();
-                send(w, json!({"offline":true}));
+                send(
+                    w,
+                    json!({"offline":true,"portalIssue":issue,"snapshot":cache::saved_servers()}),
+                );
             } else {
                 let mut data = cache::load(key, &state).unwrap_or_else(|| json!({(key):[]}));
                 data["unavailable"] = json!(key);
+                data["portalIssue"] = json!(issue);
                 send(w, data);
             }
         }
@@ -427,8 +435,9 @@ fn run() {
                 .background_color(tauri::window::Color(16, 16, 18, 255))
                 .data_directory(migration::profile()?)
                 .initialization_script(format!(
-                    "window.orbitPreview={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.safeMode={recovery};",
+                    "window.orbitPreview={};window.uiSmoke={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.safeMode={recovery};",
                     preview(),
+                    preview() && std::env::args().any(|a| a == "--ui-smoke"),
                     std::env::var("GTA5RP_PREVIEW_START")
                         .unwrap_or_default()
                         .parse::<u64>()

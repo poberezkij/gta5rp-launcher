@@ -128,7 +128,7 @@ export function probe() {
 function occupancyCell(item, live, load) {
   const cell = node('span', '', 'serverCount')
   if (!live) {
-    cell.textContent = state.offline ? '—' : 'Недоступен'
+    cell.textContent = state.offline ? num(item.players) + ' / ' + num(item.max) + ' · копия' : 'Недоступен'
     return cell
   }
   const count = node('span')

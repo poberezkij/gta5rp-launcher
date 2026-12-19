@@ -1,3 +1,4 @@
+import { portalMessage, serverStatus } from './domain/portalStatus.js'
 import { pathResults, previousResult } from './screens/maintenance.js'
 import { recordPing } from './domain/serverInsights.js'
 import { afterLaunch } from './domain/preferences.js'
@@ -19,7 +20,7 @@ import { storedArray } from './core/storage.js'
 
 function receive(d) {
   observeService(d)
-  if (d.previousPatch || d.previousError) return previousResult(d.previousPatch, d.previousError)
+  if (d.previousPatch || d.previousError) return previousResult(d.previousPatch, d.previousError, d.localBackup)
   if ('integrity' in d) {
     state.updateProgress = null
     updateBar()
@@ -66,7 +67,7 @@ function receive(d) {
   if (d.unavailable)
     journal(
       'Сеть',
-      d.unavailable === 'project' ? 'Не удалось загрузить новости' : 'Не удалось получить Dev Blog',
+      (d.unavailable === 'project' ? 'Новости · ' : 'Dev Blog · ') + portalMessage(d.portalIssue),
     )
   if (d.desktop) {
     state.desktop = d.desktop
@@ -84,6 +85,7 @@ function receive(d) {
     return
   }
   if ('patches' in d) {
+    state.blogIssue = d.unavailable ? d.portalIssue : ''
     if (d.patches.length) state.cacheBlog = d.cached || ''
     if (d.patches.length || !state.patches?.length) state.patches = d.patches
     else toast('Не удалось обновить Dev Blog. Показаны предыдущие записи.')
@@ -138,6 +140,7 @@ function receive(d) {
     return
   }
   if ('project' in d) {
+    state.newsIssue = d.unavailable ? d.portalIssue : ''
     if (d.project.length) state.cacheNews = d.cached || ''
     if (d.project.length || !state.projectNews?.length) state.projectNews = d.project
     if (
@@ -331,19 +334,14 @@ function receive(d) {
   }
   if (d.started) return toast(d.started)
   if (d.list || d.offline) {
-    state.offline = !!d.offline
-    if (state.offline) {
+    if (!serverStatus(state, d)) {
       $('refresh').dataset.tip = 'Повторить запрос списка серверов'
       state.timings = {}
       state.measuredAt = {}
-      journal('Сеть', 'Список серверов недоступен')
-    }
-    if (d.list) {
-      state.lastRefresh = Date.now()
+      journal('Серверы', portalMessage(state.serverIssue))
+    } else {
       $('refresh').dataset.tip =
         'Обновить серверы · данные на ' + new Date(state.lastRefresh).toLocaleTimeString('ru')
-      state.servers = d.list
-      state.news = d.news
       collect(d.list)
       refreshPing()
     }

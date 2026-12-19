@@ -31,9 +31,9 @@ function recoveryNotice(repaired) {
         'p',
         'Временно включена стандартная тема без анимаций. Настройки и избранное сохранены.',
       ),
-      node('p', 'Если проблема повторяется, можно вернуться к предыдущему выпуску.'),
+      node('p', 'Если проблема повторяется, проверьте резервную копию. При её отсутствии поищем выпуск в сети.'),
       button('Продолжить', () => dialog.close(), 'installRelease'),
-      button('Найти предыдущую версию', findPrevious),
+      button('Восстановить предыдущую версию', findPrevious),
     ])
   }
   setTimeout(notify, 500)
@@ -84,6 +84,10 @@ export async function start() {
     if ((localStorage.motion ?? 'system') === 'system') appearance()
   })
   appearance()
+  if (window.orbitPreview && window.uiSmoke) {
+    $('intro').hidden = true
+    return (await import('./preview.js')).smoke(receive)
+  }
   opening()
   recoveryNotice(repaired)
   updateBar()

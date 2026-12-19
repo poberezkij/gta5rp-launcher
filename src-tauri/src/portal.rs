@@ -4,6 +4,8 @@ use regex::Regex;
 use serde_json::{json, Value};
 use std::{collections::HashMap, time::Instant};
 const BLOG: &str = "https://wiki.gta5rp.com/dev-blog";
+#[cfg(test)]
+mod tests;
 pub fn link(k: &str) -> Option<&'static str> {
     Some(match k {
         "donate" => "https://gta5rp.com/donate",
@@ -44,8 +46,24 @@ pub fn valid_host(s: &str) -> bool {
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
     })
 }
-fn page(url: &str) -> Result<Value> {
-    let html = cache::text(url)?;
+// Keep transport errors distinguishable even if the request itself succeeded
+// and it was the body (HTML/JSON or required fields) that changed.
+pub fn issue(error: &anyhow::Error) -> &'static str {
+    if let Some(http) = error.downcast_ref::<reqwest::Error>() {
+        return if http.is_status() || http.is_redirect() {
+            "site"
+        } else {
+            "network"
+        };
+    }
+    if error.is::<std::io::Error>() {
+        "network"
+    } else {
+        "format"
+    }
+}
+
+fn page(html: &str) -> Result<Value> {
     let json = html
         .split_once("<script id=\"__NEXT_DATA__\"")
         .and_then(|(_, s)| s.split_once('>'))
@@ -59,11 +77,16 @@ fn page(url: &str) -> Result<Value> {
         .take())
 }
 pub fn fetch(state: &State, project: bool) -> Result<Value> {
-    let values = page(if project {
+    let html = cache::text(if project {
         "https://gta5rp.com/news"
     } else {
         "https://gta5rp.com"
     })?;
+    parse_page(state, project, &html)
+}
+
+fn parse_page(state: &State, project: bool, html: &str) -> Result<Value> {
+    let values = page(html)?;
     let mut list = vec![];
     let mut articles = serde_json::Map::new();
     let mut servers = HashMap::new();
@@ -78,10 +101,17 @@ pub fn fetch(state: &State, project: bool) -> Result<Value> {
                 ) else {
                     continue;
                 };
-                if !valid_host(host) || !(1..=65535).contains(&port) {
+                if !valid_host(host)
+                    || !(1..=65535).contains(&port)
+                    || name.trim().is_empty()
+                    || !item["status"].is_boolean()
+                    || !item["players"].is_u64()
+                    || !item["max_players"].is_u64()
+                {
                     continue;
                 }
                 let id = format!("server{id}");
+                ensure!(!servers.contains_key(&id), "Повторный ID сервера");
                 let online = item["status"].as_bool().unwrap_or(false);
                 list.push(json!({"id":id,"name":name,"icon":item["ico"].as_str(),"players":item["players"].as_u64().unwrap_or(0),"max":item["max_players"].as_u64().unwrap_or(0),"online":online}));
                 servers.insert(

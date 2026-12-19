@@ -57,22 +57,25 @@ export function confirmRepair() {
 }
 
 export function findPrevious() {
-  const note = node('p', 'Ищем предыдущий подписанный выпуск…')
+  const note = node('p', 'Проверяем резервную копию. Если она недоступна, поищем выпуск в сети…')
   note.id = 'previousLookup'
   popup('Восстановление лаунчера', [note, button('Отмена', () => dialog.close())])
   post('previousRelease')
 }
 
-export function previousResult(version, error) {
+export function previousResult(version, error, local = false) {
   if (!dialog.open || !$('previousLookup')) return
   if (error) return popup('Не удалось подобрать версию', [
     node('p', error), button('Повторить', findPrevious), button('Архив версий', () => post('releaseArchive')),
   ])
   popup('Вернуться к версии ' + version + '?', [
-    node('p', 'Лаунчер проверит файл и перезапустится. Настройки и избранное сохранятся.'),
-    button('Вернуться к ' + version, () => {
+    node('p', local
+      ? 'Подпись и файл резервной копии проверены. Восстановление пройдёт без интернета.'
+      : 'Проверенной копии на этом ПК нет. Лаунчер скачает предыдущий подписанный выпуск.'),
+    node('small', 'Лаунчер перезапустится. Настройки, аккаунт и избранное сохранятся.'),
+    button(local ? 'Восстановить с компьютера' : 'Скачать и восстановить', () => {
       dialog.close()
-      startMaintenance('recover:' + version)
+      startMaintenance((local ? 'recover:local:' : 'recover:') + version)
     }, 'installRelease'),
     button('Отмена', () => dialog.close()),
   ])

@@ -12,7 +12,7 @@ body:
     attributes:
       label: Версия лаунчера
       description: Посмотрите в «Настройки → О лаунчере». Если окно не открывается, укажите имя скачанного файла или ссылку на выпуск.
-      placeholder: "0.8.70"
+      placeholder: "0.8.71"
     validations:
       required: true
   - type: dropdown

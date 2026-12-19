@@ -1,3 +1,4 @@
+import { portalMessage } from '../domain/portalStatus.js'
 import { button, content, heading, node, icon } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
@@ -18,7 +19,7 @@ export function rememberStrip() {
 }
 
 function feedKey() {
-  return JSON.stringify([articles(), !!state.cacheNews])
+  return JSON.stringify([articles(), !!state.cacheNews, state.newsIssue, state.serverIssue])
 }
 function bannerPage(pick) {
   const page = node('div', '', 'bannerPage')
@@ -103,11 +104,11 @@ function homepage() {
   const hero = node('div', '', 'headline')
   content.append(hero)
   if (!items.length) {
-    if (!state.offline) hero.classList.add('waiting')
-    if (state.offline) hero.classList.add('offlineHero')
+    const issue = state.newsIssue || state.serverIssue
+    hero.classList.add(issue || state.offline ? 'offlineHero' : 'waiting')
     hero.append(
-      node('h2', state.offline ? 'Не удалось получить новости' : 'Загружаем новости…'),
-      button('Обновить', () => post('refresh')),
+      node('h2', issue || state.offline ? portalMessage(issue) : 'Загружаем новости…'),
+      button('Обновить', () => post('projects')),
     )
     return
   }
@@ -155,6 +156,7 @@ function sameReader() {
   const view = content.querySelector('.newsReader')
   return (
     view &&
+    view.dataset.issue === state.newsIssue &&
     view.dataset.selected === selected &&
     view.dataset.ids ===
       articles()
@@ -273,19 +275,22 @@ function markRead(row) {
 }
 function showNews() {
   const items = articles()
-  content.append(heading('Новости проекта', 'Все новости ↗', () => post('news')))
+  const issue = state.newsIssue || (!items.length && state.serverIssue)
+  const saved = state.cacheNews ? ' · копия от ' + stamp(state.cacheNews) : ''
+  content.append(heading('Новости проекта' + (issue ? ' · ' + portalMessage(issue) : '') + saved, 'Все новости ↗', () => post('news')))
   if (!items.length) {
     content.append(
       node(
         'p',
-        state.offline ? 'Нет связи с сайтом GTA5RP' : 'Загрузка…',
-        state.offline ? '' : 'waiting',
+        issue || state.offline ? 'Не удалось загрузить новости' : 'Загрузка…',
+        issue || state.offline ? '' : 'waiting',
       ),
     )
     return
   }
   const view = node('div', '', 'newsReader')
   view.dataset.ids = items.map((a) => a.id).join(',')
+  view.dataset.issue = state.newsIssue
   const list = node('div', '', 'newsList')
   const pane = node('article', '', 'newsStory')
   const index = node('div', '', 'newsIndex')

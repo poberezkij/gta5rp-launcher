@@ -1,3 +1,4 @@
+import { portalMessage } from '../domain/portalStatus.js'
 import { state } from '../core/state.js'
 import { $, button, content, icon, node, segments } from '../core/dom.js'
 import { render } from '../core/navigation.js'
@@ -75,6 +76,7 @@ function showUpdates() {
         : 'Выпуски лаунчера' + (state.releaseSource ? ' · ' + state.releaseSource : ''),
     ),
   )
+  if (gameTab && state.blogIssue) title.lastChild.textContent = 'Dev Blog · ' + portalMessage(state.blogIssue)
   if (gameTab && state.cacheBlog) title.lastChild.textContent += ' · копия от ' + stamp(state.cacheBlog)
   if (gameTab) {
     const tools = node('div', '', 'blogTools')

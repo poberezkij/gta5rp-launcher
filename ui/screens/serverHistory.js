@@ -1,3 +1,4 @@
+import { portalMessage } from '../domain/portalStatus.js'
 import { pingSummary, weekdays } from '../domain/serverInsights.js'
 import { button, dialog, icon, node, popup, segments } from '../core/dom.js'
 import { loadPopulation } from '../core/bridge.js'
@@ -8,11 +9,11 @@ import { apiRange, chartSeries, periods } from '../domain/populationChart.js'
 import { populationPlot } from './populationPlot.js'
 
 export function lastSuccess() {
-  const time = state.lastRefresh || storedArray('population').at(-1)?.time
-  if (!Number.isFinite(time)) return state.offline ? 'Нет связи' : 'Обновляем…'
+  const time = state.lastRefresh || state.savedAt || storedArray('population').at(-1)?.time
+  if (!Number.isFinite(time)) return state.offline ? portalMessage(state.serverIssue) : 'Обновляем…'
   const stamp = new Date(time).toLocaleTimeString('ru')
   const date = time < new Date().setHours(0, 0, 0, 0) ? new Date(time).toLocaleDateString('ru') + ' ' : ''
-  return (state.offline ? 'Нет связи · данные на ' : 'Обновлено в ') + date + stamp
+  return (state.offline ? 'Сохранено · ' : 'Обновлено в ') + date + stamp
 }
 
 export function historyButton(item) {
