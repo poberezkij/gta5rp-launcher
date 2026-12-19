@@ -75,20 +75,21 @@ function gameSettings(pane) {
       'gamepad-2',
     )
   }
-  game('Проверка запуска', 'Проверить файлы GTA V, RAGE MP и официального клиента',
+  game('Проверка запуска', 'Проверить файлы GTA V и RAGE MP',
     button('Проверить', checkPaths), 'package-check')
   game('Пинг сервера', 'Показывать время ответа сервера в миллисекундах', togglePref('ping'), 'activity')
 
-  const paths = rows(card(pane, 'Пути к файлам', 'folder', 'gamePaths'))
+  const paths = state.games.length || state.rage
+    ? rows(card(pane, 'Пути к файлам', 'folder', 'gamePaths'))
+    : game
   for (const g of state.games) {
     const platform = { steam: 'Steam', egs: 'Epic Games', rgl: 'Rockstar' }[g.platform]
     paths('GTA V ' + g.edition + (platform ? ' · ' + platform : ''), g.dir)
   }
-  const rage = !state.rage ? game : paths
-  rage('RAGE Multiplayer', state.hardware.ragePath || 'Установится по кнопке «Играть». Можно выбрать готовый клиент.',
+  const rage = state.rage ? paths : game
+  const hint = state.rage ? state.hardware.ragePath || 'Установлен' : 'Установится по кнопке «Играть». Можно выбрать готовый клиент.'
+  rage('RAGE Multiplayer', hint,
     button(state.rage ? 'Изменить' : 'Выбрать', () => post('pickRage')), 'folder')
-  paths('Клиент GTA5RP · оформление', (state.official && state.hardware.official) || 'Необязательно · GTA5RPLauncher.exe',
-    button(state.official ? 'Изменить' : 'Выбрать', () => post('choose')), 'folder')
 }
 
 function launcherSettings(pane) {
@@ -178,7 +179,6 @@ function developerSettings(pane) {
             version: state.version,
             editions: state.games.map((g) => g.edition),
             rage: !!state.rage,
-            official: !!state.official,
             offline: state.offline,
             cacheBytes: state.cacheBytes,
             updateFailed: !!state.releaseFailed,

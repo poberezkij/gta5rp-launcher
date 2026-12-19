@@ -92,7 +92,7 @@ export function showDocuments(key = 'terms') {
     tabs.append(tab)
   }
   const bar = node('div', '', 'legalActions')
-  bar.append(button('Официальный клиент ↗', () => post('download'), 'legalLink'), button('Назад', close, 'legalPlain'))
+  bar.append(button('Назад', close, 'legalPlain'))
   panel.append(tabs, page, bar)
   panel.showModal()
   read(key)
@@ -157,7 +157,6 @@ async function showTerms(preview) {
     'Лаунчер не запрашивает и не хранит пароль. Вход в личный кабинет открывается на gta5rp.com в браузере.')
   const links = node('div', '', 'legalLinks')
   links.append(documentsButton('terms'), documentsButton('privacy'), documentsButton('rights', 'Права и лицензии'))
-  const official = button('Официальный лаунчер ↗', () => post('download'), 'legalLink')
   panel.append(links)
   const result = new Promise((resolve) => {
     decision(panel, 'Я принимаю пользовательское соглашение', 'Выйти', exit,
@@ -166,7 +165,6 @@ async function showTerms(preview) {
         resolve()
       })
   })
-  panel.lastChild.prepend(official)
   panel.showModal()
   await invoke('shown')
   if (preview) await preview.checkWelcome(panel)
@@ -208,7 +206,7 @@ export function confirmDirect(proceed, install = null) {
   summary(panel, 'shield-check', 'Подтверждение Windows', 'RAGE MP запускает updater.exe с правами администратора. Windows может показать неизвестного издателя.')
   panel.append(node('p', 'Лаунчер передаст RAGE MP адрес и порт выбранного сервера, пути к игре и клиенту. Настройки могут сохраниться после игры. Пароли не меняются.', 'legalLead'))
   summary(panel, 'triangle-alert', 'Проверьте правила сервера',
-    'Разрешение на такой способ входа не подтверждено. Возможны ограничения аккаунта. Официальный клиент можно запустить отдельно.')
+    'Разрешение на такой способ входа не подтверждено. Возможны ограничения аккаунта.')
   const bar = node('div', '', 'legalActions')
   bar.append(button('Отмена', cancel, 'legalPlain'))
   if (install) bar.append(button('Уже установлен', () => {

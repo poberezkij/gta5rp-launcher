@@ -11,7 +11,6 @@ pub fn link(k: &str) -> Option<&'static str> {
         "news" => "https://gta5rp.com/news",
         "support" => "https://gta5rp.com/user/report",
         "music" => "https://gta5rp.com/user/boombox",
-        "download" => "https://gta5rp.com/download",
         "wiki" => "https://wiki.gta5rp.com",
         "forum" => "https://forum.gta5rp.com",
         "discord" => "https://discord.gg/gta5roleplay",

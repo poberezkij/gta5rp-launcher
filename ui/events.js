@@ -6,8 +6,8 @@ import { refreshHistory } from './screens/serverHistory.js'
 import { collect, displayLatency } from './screens/servers.js'
 import { state } from './core/state.js'
 import { receiveArticle, resumeBanner, stopPlayback } from './screens/news.js'
-import { render, settings } from './core/navigation.js'
-import { $, dialog, toast } from './core/dom.js'
+import { render } from './core/navigation.js'
+import { $, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
 import { startupProgress } from './shell/intro.js'
 import { journal, observeService, rememberVersion } from './screens/diagnostics.js'
@@ -92,6 +92,7 @@ function receive(d) {
     else if (state.page === 'servers') render()
     return
   }
+  if ('rage' in d) state.rage = d.rage
   if (d.version) {
     state.version = d.version
     rememberVersion(d.version)
@@ -108,13 +109,11 @@ function receive(d) {
     whatsNew(d.releaseNotes)
   }
   if ('games' in d) {
-    if ('rage' in d) state.rage = d.rage
-    if ('official' in d) state.official = d.official
     state.games = d.games
     state.hardware.games = state.games
     if (d.paths) Object.assign(state.hardware, d.paths)
     if (d.checkedPaths) pathResults()
-    if (state.page === 'settings') render()
+    if (state.page === 'settings' || state.page === 'profile') render()
     else launchStatus()
     return
   }
@@ -276,7 +275,8 @@ function receive(d) {
     state.runningEdition = d.game
     if (changed || stageChanged) checkDeferred()
     if (changed) document.body.classList.toggle('playing', !!d.game)
-    if (!('official' in d)) {
+    // Only react to live changes. The first snapshot may already have GTA V running.
+    if (!d.version) {
       if (changed && state.runningEdition) {
         const action = afterLaunch(localStorage)
         if (action !== 'open') post(action)
@@ -311,11 +311,6 @@ function receive(d) {
     )
   }
   if (d.started) return toast(d.started)
-  if ('official' in d) {
-    state.official = d.official
-    state.rage = d.rage
-    if (dialog.open && $('title').textContent === 'Настройки') settings()
-  }
   if (d.list || d.offline) {
     state.offline = !!d.offline
     if (state.offline) {

@@ -45,8 +45,7 @@ function gamePanel() {
   for (const [label, value] of [
     ['GTA V', status],
     ['Издание для запуска', selectedGame()?.edition || 'Не найдена'],
-    ['Способ запуска', 'RAGE MP'],
-    ['Клиент GTA5RP', state.official ? 'Найден' : 'Не найден'],
+    ['RAGE MP', state.rage ? 'Установлен' : 'Установка при запуске'],
   ]) {
     const row = node('div', '', 'gameFact')
     row.append(node('small', label), node('b', value))

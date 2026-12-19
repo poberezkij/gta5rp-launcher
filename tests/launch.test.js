@@ -10,7 +10,6 @@ test('Game, client and server checks lead to the relevant action', () => {
   assert.equal(view({ rage: false }).action, 'Играть')
   assert.equal(view({}, game, false).phase, 'refresh')
   assert.equal(view({}).phase, 'ready')
-  assert.equal(launchView({ official: true }, null, false).action, 'Указать папку')
 })
 test('Launching never reports a server connection based on process state alone', () => {
   const s = { pendingServer: 'Mirror', launchChecking: true }
@@ -28,7 +27,7 @@ test('Launching never reports a server connection based on process state alone',
   assert.doesNotMatch(running.label + running.hint, /Mirror|\d+:\d+/)
 })
 test('Installation requires the game and an online server, and never enables a second launch', () => {
-  const clean = { rage: false, official: false }
+  const clean = { rage: false }
   assert.equal(view(clean, null).phase, 'setup')
   assert.equal(view(clean, game, false).phase, 'refresh')
   assert.equal(launchView(clean, game, false, true).phase, 'choose')

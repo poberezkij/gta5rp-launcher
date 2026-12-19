@@ -189,6 +189,17 @@ function runPreview() {
     if (startupSteps.size < 4 || !state.releases || !$('intro').hidden) return
     if (state.previewUpdate && !document.querySelector('dialog[open]')) return
     clearInterval(timer)
+    if (brand.hidden || !brand.naturalWidth) throw Error('Missing bundled logo')
+    for (const file of ['logo-light', 'star', 'letters', 'letters-light']) {
+      const image = new Image()
+      image.src = file + '.svg'
+      await image.decode()
+      if (image.naturalWidth !== brand.naturalWidth) throw Error('Brand asset size ' + file)
+    }
+    for (const weight of [500, 700, 900]) {
+      const faces = await document.fonts.load(weight + ' 20px Gotham', 'GTA5RP')
+      if (!faces.length) throw Error('Missing bundled font ' + weight)
+    }
     if (state.previewUpdate) {
       if (
         !$('title').textContent.includes(state.version) ||
@@ -326,10 +337,13 @@ function runPreview() {
     method.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     if (document.activeElement !== method.nextElementSibling) throw Error('Segment keyboard focus')
     openSettingsPane('game')
+    const pathRows = activeSettingsPane().querySelectorAll('#gamePaths .pref')
+    if (pathRows.length !== state.games.length + Number(!!state.rage)) throw Error('Unexpected game paths')
     checkPaths()
     for (let i=0; i<40 && !dialog.querySelector('.pathChecks .serviceRow'); i++)
       await new Promise(resolve => setTimeout(resolve, 75))
-    if (dialog.querySelectorAll('.pathChecks .serviceRow').length !== 3 ||
+    const checkedFiles = [...dialog.querySelectorAll('.pathChecks .serviceRow b')].map(el => el.textContent)
+    if (checkedFiles.join(',') !== 'GTA V,RAGE MP' ||
         dialog.scrollWidth > dialog.clientWidth + 2) throw Error('Path check layout')
     await capturePreview('paths')
     dialog.close()
@@ -410,6 +424,8 @@ function runPreview() {
     if (!content.querySelector('.hubAccount') || !content.querySelector('.gamePanel') ||
         !content.querySelector('.favoritePanel') || content.querySelectorAll('.profilePanel').length !== 2)
       throw Error('Profile must show account, launch settings and favorites')
+    const gameFacts = [...content.querySelectorAll('.gamePanel .gameFact small')].map(el => el.textContent)
+    if (gameFacts.join(',') !== 'GTA V,Издание для запуска,RAGE MP') throw Error('Profile game details')
     if (content.querySelector('.profileStats, .sessionLine, .heat, .personalEdit, .openBackup'))
       throw Error('Unverified play statistics are still shown')
     if (content.querySelectorAll('.favoriteEntry').length !== sampleFavorites.length)
@@ -946,7 +962,6 @@ function runPreview() {
       last,
       games: state.games.map((g) => g.edition),
       rage: state.rage,
-      official: state.official,
       releases: state.releases.length,
       screens,
       imported: localStorage.orbitImported,

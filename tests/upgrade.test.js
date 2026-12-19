@@ -83,7 +83,7 @@ test('Custom colours use a standard theme and their original values stay local',
 })
 
 test('News and Hub outages do not block an available game client', () => {
-  const state = {news:[],projectNews:null,patches:null,releaseFailed:true,official:true,rage:true}
+  const state = {news:[],projectNews:null,patches:null,releaseFailed:true,rage:true}
   assert.equal(launchView(state,{edition:'Enhanced'},true).phase,'ready')
   assert.equal(launchView({...state,offline:true},null,false).phase,'setup')
   assert.equal(launchView({...state,offline:true},{edition:'Legacy'},false).phase,'refresh')

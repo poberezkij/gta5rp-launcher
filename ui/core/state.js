@@ -14,7 +14,6 @@ export const state = {
   games: [],
   desktop: {},
   hardware: {},
-  official: false,
   rage: false,
   pendingServer: '',
   launchChecking: false,

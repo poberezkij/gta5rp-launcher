@@ -39,7 +39,6 @@ body .legalPanel .legalChoice input:checked:after{content:"";width:9px;height:5p
 .legalChoice input:focus-visible{outline:2px solid var(--mark);outline-offset:3px}
 .legalActions{margin-top:22px;gap:9px;justify-content:flex-end;flex-wrap:wrap}
 body .legalReports:has(.legalChoice input:not(:checked)) .legalPlain{background:var(--action);color:var(--ink,#1d1209);border-color:transparent}
-body .legalActions .legalLink{margin-right:auto}
 body .legalPanel button.legalPrimary,body .legalPanel button.legalPlain{font-size:13px;font-weight:700;min-height:41px;padding:0 17px}
 body .legalPanel .legalPrimary{color:var(--ink,#1d1209);background:var(--action)}
 body .legalPanel .legalPrimary:disabled{background:var(--tile);color:var(--note);opacity:.56;cursor:not-allowed}

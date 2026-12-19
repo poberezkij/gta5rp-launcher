@@ -1,5 +1,5 @@
 //! Windows hardware snapshot for the settings page.
-use super::library::{official, rage, scan};
+use super::library::{rage, scan};
 use crate::{
     folder,
     platform::{reg, wide, Handle},
@@ -167,5 +167,5 @@ pub fn system() -> Value {
     });
     json!({"system":{"games":games,"cpu":cpu,"usage":usage,"build":build,"ram":(ram+524288)>>20,
         "usable":memory.ullTotalPhys as f64/1073741824.0,"available":memory.ullAvailPhys as f64/1073741824.0,
-        "gpu":cards,"volumes":volumes,"ragePath":rage(),"official":official()}})
+        "gpu":cards,"volumes":volumes,"ragePath":rage()}})
 }

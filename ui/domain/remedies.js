@@ -3,7 +3,7 @@ export function remedy(message, source = '') {
   if (message.includes('Не удалось сохранить установщик RAGE MP'))
     return ['RAGE-06', 'Не удалось сохранить RAGE MP', 'Проверьте свободное место и доступ к папке приложений.', 'Понятно', 'close']
   if (message.includes('Изменился установщик RAGE MP'))
-    return ['RAGE-03', 'Версия RAGE MP не прошла проверку', 'Запуск остановлен. Проверьте обновления лаунчера. Можно отдельно открыть официальный клиент GTA5RP.', 'Проверить обновления', 'history']
+    return ['RAGE-03', 'Версия RAGE MP не прошла проверку', 'Запуск остановлен. Проверьте обновления лаунчера.', 'Проверить обновления', 'history']
   if (message.includes('Сервер загрузки RAGE MP'))
     return ['RAGE-04', 'Загрузка RAGE MP недоступна', 'Проверьте соединение и снова нажмите «Играть».', 'Понятно', 'close']
   if (message.includes('Windows не запустила установщик'))
@@ -50,8 +50,6 @@ export function remedy(message, source = '') {
       'Понятно',
       'close',
     ]
-  if (/GTA5RPLauncher\.exe/i.test(message))
-    return ['CLIENT-01', 'Проверьте клиент GTA5RP', 'Выберите GTA5RPLauncher.exe в папке официального клиента.', 'Выбрать клиент', 'choose']
   if (/сервер|соединение/i.test(message))
     return [
       'NET-01',

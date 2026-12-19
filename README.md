@@ -27,7 +27,7 @@
 
 ## Установка
 
-Понадобятся **Windows 10 или 11 x64**, установленная GTA V и [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). [Официальный клиент GTA5RP](https://gta5rp.com/download) можно использовать отдельно.
+Понадобятся **Windows 10 или 11 x64**, установленная GTA V и [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Лаунчер работает самостоятельно и при первом запуске игры предложит установить RAGE MP, если его ещё нет.
 
 1. **[Скачайте GTA5RP-Launcher.exe](https://5rphub.ru/launcher/v1/GTA5RP-Launcher.exe)** и откройте файл. [Запасная ссылка на GitHub](https://github.com/poberezkij/gta5rp-launcher/releases/latest/download/GTA5RP-Launcher.exe). Файл `index.json` и архивы исходного кода для установки не нужны.
 2. **Установите лаунчер.** Прочитайте [соглашение](ui/legal/terms.txt) и, если согласны, нажмите «Установить и запустить». При первом запуске можно выбрать «Продолжить без отчётов». Все функции останутся доступны.
@@ -65,7 +65,7 @@
 <details>
 <summary><strong>Лаунчер не нашёл GTA V</strong></summary>
 
-Откройте «Настройки → Игра → Указать папку». Выберите папку с `GTA5.exe` для Legacy или `GTA5_Enhanced.exe` для Enhanced. Пути к клиентам проверяются в разделе «Пути к файлам».
+Откройте «Настройки → Игра → Указать папку». Выберите папку с `GTA5.exe` для Legacy или `GTA5_Enhanced.exe` для Enhanced. Для проверки GTA V и RAGE MP нажмите «Проверка запуска → Проверить».
 
 </details>
 

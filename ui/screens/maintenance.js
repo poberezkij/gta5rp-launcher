@@ -20,16 +20,16 @@ export function pathResults(error) {
   panel.replaceChildren()
   if (error) return panel.append(node('p', error), button('Повторить', checkPaths))
   const checks = launchChecks(state, selectedGame())
-  const missing = checks.some(item => item.required && !item.ok)
+  const missing = checks.some(item => !item.ok)
   panel.append(node('p', missing
     ? !selectedGame() ? 'Укажите папку GTA V.' : 'Нажмите «Играть», чтобы установить RAGE MP, или укажите готовый клиент.'
     : 'Файлы для запуска через RAGE MP найдены.'))
-  for (const { name, ok, required, file, command } of checks) {
+  for (const { name, ok, file, command } of checks) {
     const row = node('div', '', 'serviceRow')
-    if (ok || required) row.dataset.ok = String(ok)
+    row.dataset.ok = String(ok)
     const copy = node('div')
-    copy.append(node('b', name), node('small', ok ? file : (required ? 'Не найден · ' : 'Необязательно · ') + file))
-    row.append(icon(ok ? 'check' : required ? 'circle-alert' : 'folder'), copy)
+    copy.append(node('b', name), node('small', ok ? file : 'Не найден · ' + file))
+    row.append(icon(ok ? 'check' : 'circle-alert'), copy)
     if (!ok) {
       const choose = button('Указать', () => {
         dialog.close()

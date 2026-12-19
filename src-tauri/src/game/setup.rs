@@ -23,7 +23,7 @@ const SOURCES: [&str; 2] = [
     "https://cdn.rgsvc.io/updater/prerelease/updater.exe",
     "https://cdn-r2.rgsvc.io/updater/prerelease/updater.exe",
 ];
-// Matched against the bootstrapper installed by GTA5RP Launcher. Review every upstream change.
+// Pinned RAGE MP bootstrapper from SOURCES. Review every upstream change.
 const SHA256: &str = "e99dc30f5e776d61857e555cc9f2b003f671a8ec4a193faa521219fe8a5c7a6a";
 const LENGTH: u64 = 967680;
 
@@ -225,7 +225,7 @@ mod tests {
     }
     #[test]
     #[ignore]
-    fn official_bootstrapper_download_and_readback() -> Result<()> {
+    fn rage_bootstrapper_download_and_readback() -> Result<()> {
         let bytes = download()?;
         let setup = Setup::stage(&std::env::temp_dir(), &bytes)?;
         setup.lock()?;

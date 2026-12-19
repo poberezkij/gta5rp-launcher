@@ -1,18 +1,18 @@
-//! Client selection, startup settings and desktop actions.
+//! Game and RAGE MP selection, startup settings and desktop actions.
 mod close;
 mod hardware;
 pub use close::{focus_rage, request as request_close};
 mod launch;
 mod library;
 mod setup;
-use crate::{executable, folder, platform::reg, preview, send, theme, Window, VERSION};
+use crate::{executable, folder, platform::reg, preview, send, Window, VERSION};
 use anyhow::{ensure, Result};
 pub use hardware::system;
 use launch::processes;
 pub(crate) use launch::Pending;
 pub use launch::{connect, game_status, stop_waiting};
+pub use library::scan;
 use library::{edition, local, rage, valid, Game};
-pub use library::{official, scan};
 use serde_json::{json, Value};
 use std::fs;
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
@@ -35,15 +35,12 @@ pub fn initial(games: &[Game]) -> Value {
         .map(|g| g.edition)
         .unwrap_or_default();
     let p = processes().unwrap_or_default();
-    json!({"pid":p.game,"rageRunning":p.rage != 0,"official":valid(&official(),"GTA5RPLauncher.exe"),"rage":rage().is_some(),"edition":active,"game":p.edition,"version":VERSION})
+    json!({"pid":p.game,"rageRunning":p.rage != 0,"rage":rage().is_some(),"edition":active,"game":p.edition,"version":VERSION})
 }
 
 pub fn paths() -> Value {
-    let client = official();
     let rage_path = rage();
-    let found = valid(&client, "GTA5RPLauncher.exe");
-    json!({"games":scan(),"rage":rage_path.is_some(),"official":found,
-        "paths":{"ragePath":rage_path,"official":found.then_some(client)}})
+    json!({"games":scan(),"rage":rage_path.is_some(),"paths":{"ragePath":rage_path}})
 }
 
 pub fn action(w: &Window, cmd: &str) -> Result<()> {
@@ -74,29 +71,17 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
                 send(w, paths());
             }
         }
-        "pickRage" | "choose" => {
-            let (file, name) = if cmd == "pickRage" {
-                ("rage-client.txt", "ragemp_v.exe")
-            } else {
-                ("client.txt", "GTA5RPLauncher.exe")
-            };
+        "pickRage" => {
+            let name = "ragemp_v.exe";
             if let Some(p) = rfd::FileDialog::new()
                 .set_title(format!("Выберите {name}"))
                 .add_filter(name, &["exe"])
                 .pick_file()
             {
                 ensure!(valid(&p, name), "Выберите локальный {name}");
-                if cmd == "pickRage" {
-                    setup::Setup::existing(&p)?.lock()?;
-                }
-                fs::write(folder().join(file), p.display().to_string())?;
-                if cmd == "choose" {
-                    theme::reload(w);
-                    w.reload()?
-                } else {
-                    send(w, initial(&scan()));
-                    send(w, system());
-                }
+                setup::Setup::existing(&p)?.lock()?;
+                fs::write(folder().join("rage-client.txt"), p.display().to_string())?;
+                send(w, paths());
             }
         }
         _ => anyhow::bail!("Неизвестная команда"),

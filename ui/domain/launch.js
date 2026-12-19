@@ -79,9 +79,7 @@ export function launchView(s, choice, ready, missing = false) {
 export function launchChecks(s, game) {
   return [
     { name: 'GTA V', file: game ? game.edition : 'GTA5.exe или GTA5_Enhanced.exe',
-      ok: !!game, required: true, command: 'pickGame' },
-    { name: 'RAGE MP', file: 'ragemp_v.exe и updater.exe', ok: s.rage, required: true, command: 'pickRage' },
-    { name: 'Официальный клиент', file: 'GTA5RPLauncher.exe',
-      ok: s.official, required: false, command: 'choose' },
+      ok: !!game, command: 'pickGame' },
+    { name: 'RAGE MP', file: 'ragemp_v.exe и updater.exe', ok: !!s.rage, command: 'pickRage' },
   ]
 }

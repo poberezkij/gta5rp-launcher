@@ -27,7 +27,7 @@ static INTERRUPTED: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
 fn category(command: &str) -> Option<usize> {
     Some(match command.split(':').next()? {
         key if key.starts_with("server") => 1,
-        "pickGame" | "pickRage" | "choose" | "scan" | "checkPaths" => 2,
+        "pickGame" | "pickRage" | "scan" | "checkPaths" => 2,
         "history" | "manualHistory" | "previousRelease" | "repair" | "recover" | "install"
         | "installAfter" => 3,
         "refresh" => 4,

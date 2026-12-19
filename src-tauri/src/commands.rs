@@ -56,7 +56,7 @@ fn save_diagnostic(w: &Window, flags: &str) -> Result<()> {
     let data = game::initial(&games);
     let summary = json!({
         "version":crate::VERSION, "editions":game::editions(&games),
-        "rage":data["rage"],"official":data["official"],
+        "rage":data["rage"],
         "offline":flags.starts_with('1'), "updateFailed":flags.ends_with('1'),
         "cacheBytes":crate::cache::manage(false).ok()
     });
@@ -166,7 +166,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
         }
         "min" => w.minimize()?,
-        "autoOn" | "autoOff" | "pickGame" | "pickRage" | "choose" => game::action(w, cmd)?,
+        "autoOn" | "autoOff" | "pickGame" | "pickRage" => game::action(w, cmd)?,
         s if s.starts_with("scale:") => {
             let max = if preview() { 150 } else { 120 };
             w.set_zoom(s[6..].parse::<u32>()?.clamp(85, max) as f64 / 100.)?

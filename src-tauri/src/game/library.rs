@@ -1,4 +1,4 @@
-//! Discover local clients and installed editions without starting any process.
+//! Discover RAGE MP and installed GTA V editions without starting any process.
 use crate::{folder, platform::reg};
 use serde_json::Value;
 use std::{
@@ -19,11 +19,6 @@ fn config(file: &str) -> Option<PathBuf> {
 }
 pub(super) fn valid(p: &Path, name: &str) -> bool {
     local(p) && p.file_name().is_some_and(|s| s.eq_ignore_ascii_case(name)) && p.is_file()
-}
-pub fn official() -> PathBuf {
-    config("client.txt")
-        .filter(|p| valid(p, "GTA5RPLauncher.exe"))
-        .unwrap_or_else(|| PathBuf::from(r"C:\Program Files (x86)\GTA5RP\GTA5RPLauncher.exe"))
 }
 fn protocol_path(s: &str) -> Option<PathBuf> {
     let s = s.trim();

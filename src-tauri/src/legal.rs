@@ -44,7 +44,7 @@ pub fn accepted() -> bool {
 }
 
 pub fn permitted(state: &State, cmd: &str) -> bool {
-    state.accepted.load(Ordering::Acquire) || matches!(cmd, "close" | "min" | "max" | "download")
+    state.accepted.load(Ordering::Acquire) || matches!(cmd, "close" | "min" | "max")
 }
 
 // The visible consent screen is a usable UI. Never wait for a human on the updater timeout.
@@ -117,7 +117,7 @@ mod tests {
             "refresh",
             "reportsOn",
             "server2:Legacy",
-            "official",
+            "download",
             "history",
             "autoOn",
             "ping:server1",
@@ -125,7 +125,7 @@ mod tests {
         ] {
             assert!(!permitted(&s, cmd));
         }
-        assert!(permitted(&s, "close") && permitted(&s, "download"));
+        assert!(permitted(&s, "close") && permitted(&s, "min") && permitted(&s, "max"));
         s.accepted.store(true, Ordering::Release);
         assert!(permitted(&s, "ready"));
     }

@@ -5,11 +5,14 @@ import { transferLabel } from '../ui/domain/updateHistory.js'
 import { remedy } from '../ui/domain/remedies.js'
 
 test('Direct launch requires both game and RAGE MP, never the official launcher', () => {
-  const local = { rage: true, official: false }
+  const local = { rage: true }
   const game = { edition: 'Enhanced' }
-  assert.equal(launchChecks(local, game)[0].file, 'Enhanced')
+  const checks = launchChecks(local, game)
+  assert.deepEqual(checks.map(x => x.name), ['GTA V', 'RAGE MP'])
+  assert.equal(checks[0].file, 'Enhanced')
+  assert.deepEqual(launchChecks({ ...local, official: true }, game), checks)
   const missing = (s, g) => launchChecks(s, g)
-    .filter(x => x.required && !x.ok).map(x => x.command)
+    .filter(x => !x.ok).map(x => x.command)
   assert.deepEqual(missing(local, game), [])
   assert.deepEqual(missing({ official: true }), ['pickGame', 'pickRage'])
   assert.deepEqual(missing({}, game), ['pickRage'])
@@ -33,6 +36,6 @@ test('Recovery guidance distinguishes signature, file, client and disk errors', 
   assert.equal(remedy('Не совпадает SHA-256', 'install')[0], 'UPD-04')
   assert.equal(remedy('Не удалось заменить файл лаунчера', 'install')[0], 'UPD-05')
   assert.equal(remedy('Недостаточно места', 'install')[0], 'UPD-02')
-  assert.equal(remedy('Укажите GTA5RPLauncher.exe', 'launch').at(-1), 'choose')
+  assert.equal(remedy('Укажите ragemp_v.exe', 'launch').at(-1), 'pickRage')
   assert.equal(remedy('GTA V уже запущена', 'launch').at(-1), 'close')
 })

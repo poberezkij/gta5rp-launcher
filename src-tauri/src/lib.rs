@@ -29,7 +29,6 @@ mod portal;
 mod reporting;
 mod screenshots;
 mod startup;
-mod theme;
 mod updates;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -354,9 +353,7 @@ fn run() {
         reporting::start()
     }
     let recovery = startup::begin();
-    theme::preload();
-    let mut context = tauri::generate_context!();
-    context.assets = Box::new(theme::Theme(context.assets));
+    let context = tauri::generate_context!();
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("covers", |_, request, responder| {
             tauri::async_runtime::spawn_blocking(move || {

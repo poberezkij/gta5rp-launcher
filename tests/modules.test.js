@@ -52,3 +52,10 @@ test('Release notes keep the intro separate from change groups', () => {
     groups: { Добавлено: ['Серверы'], Исправлено: ['Запуск'] },
   })
 })
+
+test('Current release notes render all bullets in the restart dialog', () => {
+  const notes = read(resolve(ui, '../release-notes.md')).replaceAll('\r', '')
+  const bullets = notes.split('\n').filter(line => line.startsWith('- ')).map(line => line.slice(2))
+  assert.ok(bullets.length)
+  assert.deepEqual(Object.values(changes(notes).groups).flat(), bullets)
+})
