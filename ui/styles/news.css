@@ -55,5 +55,11 @@ body:not(.still) .headline .bannerArt img.loaded,body:not(.still) :is(.articleCo
 .newsThumb:has(.failed):before{content:'—';display:grid;place-items:center;height:100%;color:var(--hint)}
 .articleCover:has(.failed){cursor:default}
 
-.bannerArt img.lowRes,.newsMovie img.lowRes,.articleCover img.lowRes{object-fit:scale-down;background:#101115}
+/* Keep small archive images at their real size, with text alongside where it fits. */
+.newsColumn{container-type:inline-size}
+.articleCover:has(img.lowRes){width:fit-content;max-width:100%;margin-inline:auto;aspect-ratio:auto}
+.articleCover img.lowRes{display:block;width:auto;max-width:100%;height:auto}
+@container (min-width:640px){
+  .articleCover:has(img.lowRes){float:right;max-width:43%;margin:4px 0 16px 24px}
+}
 .newsColumn img.bundledCover,.headline .bannerArt img.bundledCover{object-fit:contain;object-position:center}

@@ -18,20 +18,14 @@ export function rememberStrip() {
 }
 
 function feedKey() {
-  return JSON.stringify([
-    articles(),
-    !!state.cacheNews,
-    localStorage.covers,
-  ])
+  return JSON.stringify([articles(), !!state.cacheNews])
 }
 function bannerPage(pick) {
   const page = node('div', '', 'bannerPage')
-  if (localStorage.covers !== 'false') {
-    const art = node('div', '', 'bannerArt')
-    art.dataset.article = pick.id
-    art.dataset.pending = pick.id
-    page.append(art)
-  }
+  const art = node('div', '', 'bannerArt')
+  art.dataset.article = pick.id
+  art.dataset.pending = pick.id
+  page.append(art)
   page.append(node('b', (state.cacheNews ? 'Сохранено · ' : 'Новости, ') + stamp(pick.date)),
     node('h1', clean(pick.title)), button('Читать новость', () => openArticle(pick), 'read'))
   return page
@@ -53,7 +47,15 @@ function populateBanner(hero, items) {
     }
     if (dots.contains(document.activeElement)) dots.children[i].focus({ preventScroll: true })
   })
-  dots.classList.toggle('timed', count > 1 && localStorage.rotate !== 'false')
+  if (count > 1) {
+    dots.classList.add('timed')
+    // Use the indicator's own clock so hover, focus and tray pauses stay in sync.
+    dots.addEventListener('animationend', event => {
+      if (event.animationName !== 'bannerTime' || !hero.isConnected ||
+          event.target !== dots.children[state.slide] || hero.classList.contains('sliding')) return
+      switchSlide((state.slide + 1) % count, 1)
+    })
+  }
   slides.forEach((article, i) => {
     const dot = button('', () => switchSlide(i), i === state.slide ? 'current' : '')
     dot.setAttribute('aria-label', clean(article.title))
@@ -65,14 +67,14 @@ function populateBanner(hero, items) {
 }
 
 export function resumeBanner() {
-  if (state.inTray || localStorage.covers === 'false') return
+  if (state.inTray) return
   const slots = content.querySelectorAll('.bannerArt')
   if (!slots.length) return
   // One fallback for the whole carousel, cancelled on navigation and in the tray.
   if (!coverTimer && [...slots].some(slot => !slot.childElementCount)) {
     coverTimer = setTimeout(() => {
       coverTimer = undefined
-      if (state.inTray || localStorage.covers === 'false') return
+      if (state.inTray) return
       for (const art of slots) {
         if (!art.isConnected || art.childElementCount) continue
         const pick = articles().find(item => item.id === art.dataset.article)
@@ -120,8 +122,7 @@ function homepage() {
     const card = button('', () => openArticle(a))
     const text = node('div', clean(a.title))
     text.append(node('small', stamp(a.date)))
-    if (localStorage.covers !== 'false') card.append(thumbnail(a))
-    card.append(text)
+    card.append(thumbnail(a), text)
     fresh.append(card)
   }
   bindFreshStrip(fresh)
@@ -179,7 +180,6 @@ function fillReader(article) {
   const { id } = article
   const lines = state.excerpts[id]
   const video = videos.get(id)
-  const showCover = localStorage.covers !== 'false'
   let column = pane.firstElementChild
   if (column?.dataset.id !== id) {
     column = node('div', '', 'newsColumn')
@@ -188,7 +188,7 @@ function fillReader(article) {
       heading(stamp(article.date), 'На сайте ↗', () => post(id)),
       node('h1', clean(article.title)),
     )
-    if (showCover && !lines && !video) column.append(node('div', '', 'waiting'))
+    if (!lines && !video) column.append(node('div', '', 'waiting'))
     column.append(node('div', '', 'newsText'))
     pane.replaceChildren(column)
     pane.scrollTop = 0
@@ -203,8 +203,8 @@ function fillReader(article) {
   }
   const text = column.querySelector('.newsText')
   if (lines || video) column.querySelector(':scope > .waiting')?.remove()
-  if (showCover && !column.querySelector('.zoomCover')) zoomCover(column)
-  if (showCover && lines && !video && hasCover(article) &&
+  if (!column.querySelector('.zoomCover')) zoomCover(column)
+  if (lines && !video && hasCover(article) &&
       !column.querySelector('.articleCover, .newsMovie, iframe')) {
     const photo = button('', () => column.querySelector('.zoomCover').click(), 'articleCover')
     photo.setAttribute('aria-label', 'Открыть изображение')
@@ -233,9 +233,7 @@ function fillReader(article) {
     const caption = node('span')
     caption.append(icon('youtube'))
     column.querySelector('.articleCover')?.remove()
-    if (showCover) play.append(videoPoster(video, article))
-    else caption.append('Смотреть видео')
-    play.append(caption)
+    play.append(videoPoster(video, article), caption)
     text.before(play)
   }
   const body = document.createDocumentFragment()
@@ -329,8 +327,7 @@ function showNews() {
     row.dataset.id = article.id
     const text = node('div')
     text.append(node('b', clean(article.title)), node('small', stamp(article.date)))
-    if (localStorage.covers !== 'false') row.append(thumbnail(article))
-    row.append(text)
+    row.append(thumbnail(article), text)
     if (read.has(article.id)) markRead(row)
     list.append(row)
   }

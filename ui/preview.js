@@ -2,9 +2,8 @@ import { checkPaths, confirmRepair } from './screens/maintenance.js'
 import { askReporting, confirmDirect } from './screens/legal.js'
 import { glyphs } from './icons.js'
 import { brands } from './brands.js'
-import { syncSnow } from './shell/winter.js'
 import { presets } from './domain/themes.js'
-import { themeTransition } from './screens/appearance.js'
+import { appearance, themeTransition } from './screens/appearance.js'
 import { checkUpdates, showRelease, updateBar } from './screens/releases.js'
 import { startupSteps } from './shell/intro.js'
 import { state } from './core/state.js'
@@ -13,6 +12,28 @@ import { navigate, pages, render } from './core/navigation.js'
 import { pageSize } from './screens/updates.js'
 import { receiveArticle, switchSlide, stopPlayback } from './screens/news.js'
 import { diagnostics, showJournal, showServices, observeService } from './screens/diagnostics.js'
+
+function snowPixels(selector) {
+  const layers = document.querySelectorAll(selector)
+  const canvas = layers[0]
+  if (layers.length !== 1 || !canvas.clientWidth || !canvas.clientHeight ||
+      getComputedStyle(canvas).pointerEvents !== 'none') throw Error('Snow layer: ' + selector)
+  const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+  if (!pixels.some((v,i) => i % 4 === 3 && v > 100)) throw Error('Empty snow: ' + selector)
+  return pixels
+}
+
+async function checkRotation(hero, count) {
+  const current = hero.querySelector('.dots .current')
+  const timer = current.getAnimations({subtree:true}).find(a => a.animationName === 'bannerTime')
+  if (timer?.effect.getTiming().duration !== 11000) throw Error('Missing 11s banner timer')
+  const expected = (state.slide + 1) % count
+  timer.finish()
+  for (let n = 0; n < 30 && state.slide !== expected; n++)
+    await new Promise(resolve => setTimeout(resolve, 40))
+  if (state.slide !== expected || current.classList.contains('current'))
+    throw Error('Timer did not advance the carousel')
+}
 
 function checkThumbnails() {
   const thumbs = [...content.querySelectorAll('.newsThumb img')].filter(img => img.naturalWidth && img.clientWidth)
@@ -392,7 +413,10 @@ function runPreview() {
       await window.__TAURI__.core.invoke('capture', { name })
       await new Promise((resolve) => setTimeout(resolve, 240))
     }
+    localStorage.covers = localStorage.rotate = 'false'
     navigate('home')
+    if (!content.querySelector('.bannerArt') || !content.querySelector('.fresh .newsThumb'))
+      throw Error('Old preferences suppressed covers')
     for (let n = 0; n < 30 && content.querySelector('.bannerArt:empty'); n++)
       await new Promise(resolve => setTimeout(resolve, 100))
     const strip = content.querySelector('.fresh')
@@ -543,16 +567,66 @@ function runPreview() {
     updateBar()
     await window.__TAURI__.core.invoke('dispatch', { message: 'scale:' + (localStorage.scale || 100) })
     await new Promise((resolve) => setTimeout(resolve, 250))
+    if (dots.length > 1) {
+      await checkRotation(hero, dots.length)
+      const minimal = document.body.classList.contains('still')
+      document.body.classList.add('still')
+      await checkRotation(hero, dots.length)
+      document.body.classList.toggle('still', minimal)
+    }
+    delete localStorage.covers
+    delete localStorage.rotate
+    const savedLook = ['motion','season','snowDensity','glass'].map(k => [k,localStorage.getItem(k)])
+    navigate('settings')
+    openSettingsPane('interface')
+    if (/Обложки новостей|Смена новостей/.test(activeSettingsPane().textContent))
+      throw Error('Obsolete news preferences')
+    const choose = (label, text) => {
+      const row = activeSettingsPane().querySelector('.segments[aria-label="' + label + '"]')
+      ;[...row.children].find(el => el.textContent === text).click()
+    }
+    choose('Анимации', 'Минимум')
+    openSettingsPane('appearance')
+    const season = label => choose('Зимнее оформление', label)
+    season('Выкл')
+    if (document.querySelector('.snow,.winterSample')) throw Error('Snow still enabled')
+    season('Авто')
+    if (document.body.classList.contains('winter') !== [11,0,1].includes(new Date().getMonth()))
+      throw Error('Winter calendar')
+    season('Вкл')
+    choose('Снегопад', 'Густой')
+    openSettingsPane('interface')
+    await new Promise(resolve => setTimeout(resolve, 60))
+    openSettingsPane('appearance')
+    await new Promise(resolve => setTimeout(resolve, 150))
+    snowPixels('.winterSample .snow')
+    const glass = activeSettingsPane().querySelector('[aria-label="Прозрачность"]')
+    if (!glass.checked) glass.click()
+    const translucent = getComputedStyle($('noticeTray')).backgroundColor
+    glass.click()
+    if (getComputedStyle($('noticeTray')).backdropFilter !== 'none' ||
+        translucent === getComputedStyle($('noticeTray')).backgroundColor)
+      throw Error('Transparency has no effect')
+    glass.click()
+    openSettingsPane('interface')
+    choose('Анимации', 'Все')
+    navigate('home')
+    await new Promise(resolve => setTimeout(resolve, 150))
     const beforeSnow = heroY()
-    document.body.classList.add('winter')
-    syncSnow()
+    const firstSnow = snowPixels('.headline .snow')
     await capture('winter')
-    if (!content.querySelector('.headline .snow')) throw Error('Snow missing')
+    snowPixels('aside>.snow')
+    const secondSnow = snowPixels('.headline .snow')
+    if (!firstSnow.some((v,i) => v !== secondSnow[i])) throw Error('Frozen snowfall')
     if (heroY() !== beforeSnow) throw Error('Snow moved the headline')
     const heroStyle = getComputedStyle(content.querySelector('.headline'))
     if (heroStyle.clipPath === 'none' || heroStyle.boxShadow !== 'none')
       throw Error('Banner edge clipping')
-    document.body.classList.remove('winter')
+    for (const [k,v] of savedLook) {
+      if (v === null) localStorage.removeItem(k)
+      else localStorage[k] = v
+    }
+    appearance()
     const trigger = $('community'),
       menu = $('communityMenu')
     trigger.click()
@@ -660,7 +734,7 @@ function runPreview() {
       const title = content.querySelector('.newsStory h1')
       const left = title.getBoundingClientRect().left
       await capture('article')
-      if (next.dataset.id === 'article138' && localStorage.covers !== 'false') {
+      if (next.dataset.id === 'article138') {
         const original = content.querySelector('.articleCover img')
         if (original) {
           await original.decode()
@@ -670,6 +744,25 @@ function runPreview() {
       }
       if (!title.isConnected || title.getBoundingClientRect().left !== left)
         throw Error('Article header moved while loading')
+    }
+    for (const id of ['article135','article127']) {
+      const row = content.querySelector('.newsList button[data-id="' + id + '"]')
+      if (!row) continue
+      row.click()
+      row.scrollIntoView({block:'nearest'})
+      for (let n = 0; n < 32 && !content.querySelector('.articleCover img.loaded'); n++)
+        await new Promise(resolve => setTimeout(resolve, 80))
+      const img = content.querySelector('.articleCover img.loaded')
+      if (id === 'article135') {
+        if (img?.naturalWidth !== 3840 || img.naturalHeight !== 2160 ||
+            getComputedStyle(img).objectFit !== 'contain') throw Error('Missing organization banner')
+        await capturePreview('organizations')
+      } else if (img?.classList.contains('lowRes')) {
+        const box = img.parentElement
+        if (box.clientWidth > img.naturalWidth || box.clientHeight > img.naturalHeight ||
+            Math.abs(box.clientHeight - img.clientHeight) > 1) throw Error('Empty space around small cover')
+        await capturePreview('archiveCover')
+      }
     }
     navigate('settings')
     await new Promise((resolve) => setTimeout(resolve, 750))

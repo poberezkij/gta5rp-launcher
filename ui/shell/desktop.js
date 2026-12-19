@@ -3,7 +3,6 @@ import { probe } from '../screens/servers.js'
 import { pingAge } from '../domain/population.js'
 import { $, content, dialog, node } from '../core/dom.js'
 import { state } from '../core/state.js'
-import { switchSlide } from '../screens/news.js'
 import { refreshPing } from './launch.js'
 import { post } from '../core/bridge.js'
 

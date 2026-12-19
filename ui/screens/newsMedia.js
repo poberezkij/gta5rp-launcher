@@ -1,6 +1,5 @@
 import { button, dialog, node, popup } from '../core/dom.js'
 
-const enabled = () => localStorage.covers !== 'false'
 const cache = url => 'http://covers.localhost/?src=' + encodeURIComponent(url)
 
 function picture() {
@@ -11,7 +10,10 @@ function picture() {
   return img
 }
 
-const bundled = { article138: 'media/vice-city-138.png' }
+const bundled = {
+  article135: 'media/organizations-135.png',
+  article138: 'media/vice-city-138.png',
+}
 
 export function hasCover(article) {
   return Object.hasOwn(bundled, article.id) || !!(article.large || article.image)
@@ -20,7 +22,7 @@ export function hasCover(article) {
 function loadPicture(img, article, small = false) {
   const local = Object.hasOwn(bundled, article.id) && bundled[article.id]
   const url = small ? article.image || article.large : article.large || article.image
-  if (!enabled() || (!local && !/^https:\/\/storage\.gta5rp\.com\/images\/news\//.test(url))) {
+  if (!local && !/^https:\/\/storage\.gta5rp\.com\/images\/news\//.test(url)) {
     img.classList.add('failed')
     return
   }
@@ -30,7 +32,7 @@ function loadPicture(img, article, small = false) {
     if (img.naturalWidth === img.naturalHeight) img.style.objectPosition = 'center 25%'
   }
   img.onerror = () => {
-    if (!local && enabled() && img.src !== url) img.src = url
+    if (!local && img.src !== url) img.src = url
     else img.classList.add('failed')
   }
   if (local) img.classList.add('bundledCover')
@@ -58,7 +60,6 @@ const pending = new Map()
 async function resolvePoster(video) {
   const sizes = ['maxresdefault', 'sddefault', 'mqdefault']
   for (const size of sizes) {
-    if (!enabled()) return
     const img = picture()
     img.src = cache('https://i.ytimg.com/vi/' + video + '/' + size + '.jpg')
     try {
@@ -71,7 +72,7 @@ async function resolvePoster(video) {
 }
 
 async function poster(video) {
-  if (!/^[A-Za-z0-9_-]{11}$/.test(video || '') || !enabled()) return
+  if (!/^[A-Za-z0-9_-]{11}$/.test(video || '')) return
   if (!pending.has(video))
     pending.set(video, resolvePoster(video).finally(() => pending.delete(video)))
   return pending.get(video)
@@ -79,11 +80,11 @@ async function poster(video) {
 
 async function loadPoster(slot, article, video) {
   if (Object.hasOwn(bundled, article.id)) {
-    if (enabled() && !slot.querySelector('img')) slot.append(cover(article))
+    if (!slot.querySelector('img')) slot.append(cover(article))
     return
   }
   const posterImage = await poster(video)
-  if (!slot.isConnected || !enabled()) return
+  if (!slot.isConnected) return
   // Never expand a list thumbnail to fill the desktop banner.
   if (!posterImage || (posterImage.naturalWidth < 720 && article.large)) {
     const photo = slot.querySelector('img') || cover(article)
@@ -94,7 +95,7 @@ async function loadPoster(slot, article, video) {
       if (photo.naturalWidth >= posterImage.naturalWidth) return
     } catch { /* The smaller video poster is still usable. */ }
   }
-  if (!slot.isConnected || !enabled()) return
+  if (!slot.isConnected) return
   const previous = slot.querySelector('img')
   const img = posterImage.parentNode ? posterImage.cloneNode() : posterImage
   img.classList.toggle('lowRes', posterImage.naturalWidth < 720)

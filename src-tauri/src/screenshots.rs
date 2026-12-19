@@ -29,6 +29,8 @@ pub(crate) fn capture(window: Window, name: String) {
                 | "profileLight"
                 | "news"
                 | "article"
+                | "organizations"
+                | "archiveCover"
                 | "movie"
                 | "winter"
                 | "updates"

@@ -127,20 +127,16 @@ function themePanel() {
 }
 
 function appearance() {
-  configureExtras()
   document.body.classList.toggle(
     'still',
     window.safeMode ||
       localStorage.motion === 'false' ||
       ((localStorage.motion ?? 'system') === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches),
   )
-  document.body.classList.toggle('plain', localStorage.covers === 'false')
-}
-function configureExtras() {
   const body = document.body
   displayTheme()
   body.classList.toggle('solid', localStorage.glass === 'false')
-  const season = window.safeMode ? 'off' : localStorage.season || 'off'
+  const season = window.safeMode ? 'off' : localStorage.season || 'auto'
   body.classList.toggle(
     'winter',
     season === 'on' || (season === 'auto' && [11, 0, 1].includes(new Date().getMonth())),

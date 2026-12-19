@@ -54,7 +54,7 @@ function togglePref(name, def = false) {
       refreshPing()
       launchStatus()
     }
-    if (name === 'glass' || name === 'covers') appearance()
+    if (name === 'glass') appearance()
   })
 }
 
@@ -209,11 +209,11 @@ function appearanceSettings(pane) {
   const block = card(pane)
   block.append(themePanel())
   const look = rows(card(pane))
-  look('Прозрачность', 'Размытие под всплывающими окнами', togglePref('glass', true), 'palette')
+  look('Прозрачность', 'Размывать фон за диалогами и уведомлениями', togglePref('glass', true), 'palette')
   look(
     'Зимнее оформление',
     'Автоматически с декабря по февраль',
-    options('season', { auto: 'Авто', on: 'Вкл', off: 'Выкл' }, 'off'),
+    options('season', { auto: 'Авто', on: 'Вкл', off: 'Выкл' }, 'auto'),
     'snowflake',
   )
   if (document.body.classList.contains('winter')) {
@@ -251,10 +251,7 @@ function interfaceSettings(pane) {
     'sparkles',
   )
   ui('Заставка', 'Показывать логотип при запуске', togglePref('intro', true), 'play')
-  const news = rows(card(pane))
-  news('Счётчик уведомлений', 'Показывать число непрочитанных событий', togglePref('alerts', true), 'bell')
-  news('Обложки новостей', 'Показывать изображения GTA5RP и превью роликов YouTube', togglePref('covers', true), 'newspaper')
-  news('Смена новостей', 'Менять баннер на главной каждые 11 секунд', togglePref('rotate', true), 'clock')
+  ui('Счётчик уведомлений', 'Показывать число непрочитанных событий', togglePref('alerts', true), 'bell')
 }
 
 function showSettings() {

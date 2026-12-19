@@ -11,10 +11,10 @@ dialog,#noticeTray,output{background:color-mix(in srgb,var(--surface) 89%,transp
 .solid :is(dialog,#noticeTray,output){backdrop-filter:none;background:var(--surface)}
 @keyframes reveal{from{opacity:0;translate:0 4px}to{opacity:1;translate:0}}
 body:not(.still) :is(dialog[open],output:not([hidden]),details[open]>:not(summary),.headline img){animation:reveal .22s ease-out}
-.winter aside{position:relative;background-image:radial-gradient(ellipse 120% 150px at 20% 0%,#78bfff26,transparent)}
+body.winter aside,body.winter.light aside{position:relative;background-image:radial-gradient(ellipse 120% 150px at 20% 0%,#78bfff26,transparent)}
 .snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-aside>.snow{height:92px;mask-image:linear-gradient(180deg,#000,transparent)}
-.headline>.snow{z-index:1;pointer-events:none;mask-image:linear-gradient(165deg,#000 22%,#0007 60%,transparent 84%)}
+aside>.snow{height:96px;mask-image:linear-gradient(180deg,#000 25%,#0007 70%,transparent)}
+.headline>.snow{z-index:1;pointer-events:none;mask-image:linear-gradient(165deg,#000 34%,#000a 63%,transparent 89%)}
 .winterSample{position:relative;height:78px;border-radius:var(--radius);overflow:hidden;background:radial-gradient(ellipse at 70% 115%,#497799,transparent 68%),linear-gradient(110deg,#0f1929,#19324e);margin-bottom:14px}
 .winterSample:after{content:'';position:absolute;inset:0;background:linear-gradient(140deg,#172739,#0b1524);clip-path:polygon(0 60%,12% 90%,23% 69%,30% 84%,40% 55%,56% 89%,68% 66%,74% 77%,85% 43%,100% 86%,100% 100%,0 100%)}
 .winterSample .snow{z-index:1}
@@ -133,4 +133,4 @@ body.light .pref input[type=checkbox]:checked{box-shadow:inset 0 0 0 1px #0002}
 #status{font-variant-numeric:tabular-nums}
 aside button.active{position:relative}
 aside button.active:not(:has(.movingMark)):before{content:'';position:absolute;left:0;top:21%;height:58%;border-left:3px solid var(--accent);border-radius:3px}
-.still *:before,.still *:after{animation:none!important;transition:none!important}
+.still *:before,.still :not(.dots.timed .current):after{animation:none!important;transition:none!important}

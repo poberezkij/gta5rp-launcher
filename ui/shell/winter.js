@@ -1,13 +1,14 @@
 // Snow lives only inside decorative regions. Redraw at most 30 times per second.
 let frame = 0
 let layers = []
-let initialized = false
+let sizes
 const random = (a, b) => a + Math.random() * (b - a)
 function layer(host) {
   const canvas = document.createElement('canvas')
   canvas.className = 'snow'
   canvas.setAttribute('aria-hidden', 'true')
   host.append(canvas)
+  sizes.observe(canvas)
   const ctx = canvas.getContext('2d')
   let particles = []
   let previous = 0
@@ -29,7 +30,7 @@ function layer(host) {
       particles = []
     }
     const density = { soft: 0.55, normal: 1, heavy: 1.75 }[localStorage.snowDensity] || 1
-    const count = Math.min(290, Math.ceil((12 + (w * h) / 4600) * density))
+    const count = Math.min(420, Math.ceil((18 + (w * h) / 3600) * density))
     while (particles.length < count) {
       const z = Math.random() ** 2
       particles.push({
@@ -38,8 +39,8 @@ function layer(host) {
         phase: random(0, 6.28),
         z,
         speed: random(11, 21) + z * 34,
-        r: 0.55 + z * 2.15,
-        crystal: Math.random() < 0.065,
+        r: 0.8 + z * 2.05,
+        crystal: Math.random() < 0.1,
       })
     }
     const dt = Math.min((now - previous) / 1000, 0.07)
@@ -57,7 +58,7 @@ function layer(host) {
       }
       if (p.x > w + 8) p.x = -8
       if (p.x < -8) p.x = w + 8
-      ctx.globalAlpha = 0.25 + 0.52 * p.z + 0.12 * Math.sin(p.phase + now / 1400)
+      ctx.globalAlpha = 0.39 + 0.49 * p.z + 0.10 * Math.sin(p.phase + now / 1400)
       ctx.beginPath()
       if (p.crystal) {
         ctx.save()
@@ -83,11 +84,10 @@ function layer(host) {
   return { canvas, draw }
 }
 export function syncSnow() {
-  if (!initialized) {
-    initialized = true
+  if (!sizes) {
+    // A settings pane can become visible after the single reduced-motion frame.
+    sizes = new ResizeObserver(syncSnow)
     document.addEventListener('visibilitychange', syncSnow)
-    window.addEventListener('resize', syncSnow)
-    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', syncSnow)
     new MutationObserver(syncSnow).observe(document.body, {
       attributes: true,
       attributeFilter: ['class'],
@@ -97,13 +97,16 @@ export function syncSnow() {
   cancelAnimationFrame(frame)
   const active = document.body.classList.contains('winter')
   const hosts = active ? [...document.querySelectorAll('aside,.headline,.winterSample')] : []
-  for (const l of layers) if (!hosts.includes(l.canvas.parentElement)) l.canvas.remove()
+  for (const { canvas } of layers) {
+    if (hosts.includes(canvas.parentElement)) continue
+    sizes.unobserve(canvas)
+    canvas.remove()
+  }
   layers = hosts.map((host) => layers.find((l) => l.canvas.parentElement === host) || layer(host))
   if (!active || document.hidden || document.body.classList.contains('asleep')) return
   const pause =
     document.body.classList.contains('playing') ||
-    document.body.classList.contains('still') ||
-    matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.body.classList.contains('still')
   let last = -Infinity
   function tick(now) {
     if (now - last >= 32) {

@@ -1,10 +1,10 @@
-import { validPreference } from './preferences.js'
+import { retiredNewsPreference, validPreference } from './preferences.js'
 
 // Intentionally exclude paths, consent, update checks, local activity and credentials.
 export const fields = {
   skin: 'Тема', scale: 'Масштаб', motion: 'Анимации', glass: 'Прозрачность',
   season: 'Зимнее оформление', snowDensity: 'Плотность снега', intro: 'Заставка',
-  covers: 'Обложки', alerts: 'Счётчик уведомлений', rotate: 'Смена новостей',
+  alerts: 'Счётчик уведомлений',
   ping: 'Пинг', edition: 'Издание GTA V',
 }
 const server = id => typeof id === 'string' && /^server[0-9]{1,6}$/.test(id)
@@ -18,8 +18,10 @@ export function validate(data) {
       !record(data.editions) || Object.keys(data.editions).length > 64 ||
       !Object.entries(data.editions).every(([k,v]) => server(k) && validPreference('edition', v)) ||
       !record(data.settings) || !Object.entries(data.settings)
-        .every(([k,v]) => Object.hasOwn(fields,k) && validPreference(k,v))) throw Error('invalid')
-  return data
+        .every(([k,v]) => (Object.hasOwn(fields,k) && validPreference(k,v)) || retiredNewsPreference(k,v)))
+    throw Error('invalid')
+  const settings = Object.fromEntries(Object.entries(data.settings).filter(([k]) => Object.hasOwn(fields,k)))
+  return { ...data, settings }
 }
 
 export function snapshot(storage) {

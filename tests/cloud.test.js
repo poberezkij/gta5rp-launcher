@@ -41,3 +41,17 @@ test('A failed write rolls back earlier preference changes', () => {
   assert.throws(()=>restore(s,data,changes(s,data)))
   assert.deepEqual(snapshot(s),before)
 })
+
+test('Cloud restore ignores retired news switches on both sides', () => {
+  const s = storage()
+  s.setItem('covers','false')
+  s.setItem('rotate','false')
+  const data = snapshot(s)
+  assert.deepEqual(data.settings,{skin:'oled'})
+  const old = {...data,settings:{skin:'oled',covers:'false',rotate:'true',scale:'110'}}
+  const plan = changes(s, old)
+  assert.deepEqual(plan,[{key:'scale',old:null,value:'110'}])
+  restore(s,old,plan)
+  assert.deepEqual(snapshot(s).settings,{skin:'oled',scale:'110'})
+  assert.throws(() => validate({...old,settings:{rotate:1}}))
+})
