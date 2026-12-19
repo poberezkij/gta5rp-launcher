@@ -2,17 +2,17 @@ export interface Server {
   id: string
   name: string
   online: string
-  badge: () => HTMLElement
+  icon?: string
 }
 
 export interface ProfileModel {
   current?: Server
   favorites: Server[]
-  waiting: boolean
+  empty: 'empty' | 'loading' | 'missing' | 'offline'
   status: string
   edition: string
   rage: string
-  icon: (name: string) => HTMLElement
+  retry: () => void
   openSettings: () => void
   openServers: () => void
   documents: () => void

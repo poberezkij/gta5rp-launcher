@@ -1,29 +1,18 @@
-/* Shared dimensions and states for the launcher controls. */
-body {
-  --tile:color-mix(in srgb,var(--text) 5%,var(--surface));
-  --control-radius:min(8px,var(--radius));
-  --hover-fill:color-mix(in srgb,var(--text) 9%,var(--surface));
-  --focus-ring:color-mix(in srgb,var(--accentText) 82%,var(--text));
-}
-body :is(button,input,summary,[tabindex]):focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+body :is(button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
 body :is(button,summary):active:not(:disabled){transform:none}
 body :is(aside,#content) button:active:not(:disabled):not([aria-current=page]){filter:brightness(.91)}
 body.light :is(aside,#content) button:active:not(:disabled):not([aria-current=page]){filter:brightness(.96)}
 body aside button[aria-current=page]{cursor:default}
-body :is(.pref>button,.tools>button,.serverSearch input,.subnav input,.profileHead button,.playerProfile>.line button,#waitActions button){
-  min-height:34px;padding:7px 12px;gap:7px;font-size:12px;font-weight:600;
+body :is(.pref>button,.tools>button,.serverSearch input,.subnav input,.uiButton[data-variant=secondary],.uiSelect,#waitActions button){
+  min-height:var(--control-height);padding:7px var(--space-3);gap:var(--space-2);font-size:var(--type-control);font-weight:600;
   border-radius:var(--control-radius);border:1px solid var(--line);background:var(--tile);color:var(--text)
 }
 body :is(.serverSearch input,.subnav input){font-weight:500;cursor:text}
 body input::placeholder{color:var(--hint);opacity:.83}
-body :is(.pref>button,.tools>button,.profileHead button,.playerProfile>.line button,#waitActions button):enabled:hover{background:var(--hover-fill);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+body :is(.pref>button,.tools>button,.uiButton[data-variant=secondary],.uiSelect,#waitActions button):enabled:hover{background:var(--hover-fill);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 body .segments{gap:2px;padding:3px;background:var(--tile);border:1px solid var(--line);border-radius:var(--radius)}
 body .segments button{border-radius:max(0px,calc(var(--control-radius) - 2px));padding:0 10px;justify-content:center;height:29px;font-variant-numeric:tabular-nums;white-space:nowrap}
 body .segments button:not(.chosen):enabled:hover{background:var(--hover-fill);color:var(--text)}
-body .pref input[type=checkbox]{background:color-mix(in srgb,var(--hint) 44%,var(--tile));width:38px;height:22px;border:none;padding:3px}
-body .pref input[type=checkbox]:checked{background:var(--accent)}
-body .pref input[type=checkbox]:checked:before{background:var(--ink);box-shadow:none}
-body .pref input[type=checkbox]:focus-visible{outline-offset:3px}
 body #body>button{padding:10px 13px;border:1px solid var(--line);background:var(--tile);color:var(--text);border-radius:var(--control-radius)}
 body #body>button:enabled:hover{background:var(--hover-fill)}
 body #body>button.installRelease{background:var(--accent);color:var(--ink)}
@@ -32,12 +21,12 @@ body dialog:not(.legal){border-color:var(--line);border-radius:var(--radius)}
 body #body{gap:8px}
 body #dismiss{width:32px;height:32px;justify-content:center;border-radius:var(--control-radius)}
 body #dismiss:hover{background:var(--tile)}
-body :is(.profileHead,.pref,.playerProfile>.line){flex-wrap:wrap;row-gap:9px}
+body :is(.uiCardHead,.pref,.playerProfile>.line){flex-wrap:wrap;row-gap:9px}
 body .playerProfile>.line h2{overflow-wrap:anywhere;min-width:0}
 body .pref>.prefText{min-width:0;flex:1 1 155px}
 body .pref>.prefText small{overflow-wrap:anywhere}
 body .pref .segments{max-width:100%;flex-wrap:wrap}
-body :is(.tools,.profileHead,.pref) .segments button{padding-inline:9px}
+body :is(.tools,.uiCardHead,.pref) .segments button{padding-inline:9px}
 body #content .row button.dragFavorite:hover{color:var(--accentText)}
 body .row .trend{font-weight:600}
 body :is(.noticeList,.newsList,.newsStory,.legalText,#body .logText,#content,.summary,dialog,.subnav){scrollbar-color:auto;scrollbar-width:auto}
@@ -128,9 +117,9 @@ body #content :is(.settingsPane,.profilePanel,.tools) button:disabled {
 body :is(.serverCount,.gameFact,.serviceRow,.archiveBar,.entry time,.article small,#mode small,.favoriteEntry small) {
   font-variant-numeric:tabular-nums;
 }
-body #content :is(.pref,.gameFact,.profileHead,.newsStory,.entry,.notice) {line-height:1.45}
-body #content :is(.pref,.gameFact,.profileHead,.favoriteEntry,.entry,.article) small {line-height:1.5}
-body :is(.settingsPane,.profilePanel,.newsStory,.entry,.serviceList) :is(button,input,summary) {
+body #content :is(.pref,.gameFact,.uiCardHead,.newsStory,.entry,.notice) {line-height:1.45}
+body #content :is(.pref,.gameFact,.uiCardHead,.favoriteEntry,.entry,.article) small {line-height:1.5}
+body :is(.settingsPane,.profilePanel,.newsStory,.entry,.serviceList) :is(button,input,select,summary) {
   scroll-margin-block:12px;
 }
 #body .pathChecks .serviceRow {padding:12px 14px;line-height:1.45}

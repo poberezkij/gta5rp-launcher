@@ -1,7 +1,8 @@
 import { requestArticle } from './news.js'
 import { portalMessage } from '../domain/portalStatus.js'
+import { runtime } from '../core/runtime.js'
 import { state } from '../core/state.js'
-import { $, button, content, icon, node, segments } from '../core/dom.js'
+import { $, button, content, icon, node } from '../core/dom.js'
 import { render } from '../core/navigation.js'
 import { clean, stamp } from '../core/format.js'
 import { post } from '../core/bridge.js'
@@ -9,7 +10,7 @@ import { post } from '../core/bridge.js'
 import { updateNote } from './releases.js'
 import { changes } from '../domain/changelog.js'
 const pageSize = 20
-function archive(items) {
+function archive(items, panel) {
   const years = [...new Set(items.map((item) => item.date.slice(0, 4)))]
   if (!years.includes(state.archiveYear)) state.archiveYear = ''
   const filtered = items.filter((item) => item.date.startsWith(state.archiveYear))
@@ -31,7 +32,7 @@ function archive(items) {
   const counter = node('small')
   counter.setAttribute('aria-live', 'polite')
   controls.append(counter)
-  content.append(controls)
+  panel.append(controls)
   state.archivePage = Math.min(state.archivePage, Math.ceil(filtered.length / pageSize) - 1)
   let shown = 0
   const more = button(
@@ -44,7 +45,7 @@ function archive(items) {
   )
   function append() {
     const end = Math.min(filtered.length, (state.archivePage + 1) * pageSize)
-    for (; shown < end; shown++) appendEntry(filtered[shown], shown, true)
+    for (; shown < end; shown++) appendEntry(filtered[shown], shown, true, panel)
     counter.textContent = shown + ' из ' + filtered.length
     if (shown === filtered.length) more.remove()
     else {
@@ -52,7 +53,7 @@ function archive(items) {
         node('span', 'Показать ещё ' + Math.min(pageSize, filtered.length - shown)),
         icon('chevron-down'),
       )
-      content.append(more)
+      panel.append(more)
     }
   }
   append()
@@ -90,28 +91,38 @@ function showUpdates() {
     )
     top.append(title, tools)
   } else top.append(title)
-  top.append(
-    segments({ game: 'Игра', launcher: 'Лаунчер' }, state.updatesTab, (id) => {
-      state.updatesTab = id
-      render()
-      content.scrollTop = 0
-    }),
-  )
+  const names = { game: 'Игра', launcher: 'Лаунчер' }
+  runtime.controls.choices(top, 'Раздел обновлений', names, state.updatesTab, (id) => {
+    state.updatesTab = id
+    render()
+    content.scrollTop = 0
+    document.getElementById('updates-tab-' + id)?.focus({ preventScroll: true })
+  }, 'updates')
   content.append(top)
-  if (gameTab && state.patches?.length) return archive(state.patches)
+  const panels = Object.keys(names).map(id => {
+    const panel = node('div', '', 'updatesPanel')
+    panel.setAttribute('role', 'tabpanel')
+    panel.setAttribute('aria-labelledby', 'updates-tab-' + id)
+    panel.id = 'updates-' + id
+    panel.tabIndex = 0
+    panel.hidden = id !== state.updatesTab
+    content.append(panel)
+    return panel
+  })
+  const panel = panels.find(item => !item.hidden)
+  if (gameTab && state.patches?.length) return archive(state.patches, panel)
   const data = gameTab ? gameArticles() : state.releases
-  if (!gameTab && state.releaseFailed && data?.length)
-    content.append(node('p', updateNote() + '. Показана сохранённая история.'))
+  const failed = !gameTab && state.releaseFailed
+  if (failed && data?.length)
+    panel.append(node('p', updateNote() + '. Показана сохранённая история.'))
   if (!data?.length) {
-    content.append(
-      node('p', !gameTab && state.releaseFailed ? updateNote() : data ? 'Не удалось загрузить список' : 'Загружаем историю…', data ? '' : 'waiting'),
-    )
-    if (data) content.append(button('Повторить', () => post(gameTab ? 'devRefresh' : 'history')))
-    return
+    if (!data && !failed) return runtime.controls.loading(panel, 'Загружаем историю…')
+    return runtime.controls.error(panel, failed ? updateNote() : 'Не удалось загрузить список',
+      () => post(gameTab ? 'devRefresh' : 'history'))
   }
-  data.forEach((item, index) => appendEntry(item, index, gameTab))
+  data.forEach((item, index) => appendEntry(item, index, gameTab, panel))
 }
-function appendEntry(item, index, gameTab) {
+function appendEntry(item, index, gameTab, panel) {
   const key = item.tag || item.id
   const wrapper = node('div', '', 'entry')
   const date = node('time', stamp(item.date))
@@ -164,7 +175,7 @@ function appendEntry(item, index, gameTab) {
     }
   }
   wrapper.append(date, box)
-  content.append(wrapper)
+  panel.append(wrapper)
 }
 function gameArticles() {
   if (state.patches === null || state.patches.length) return state.patches

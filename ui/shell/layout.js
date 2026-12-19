@@ -1,3 +1,4 @@
+import { runtime } from '../core/runtime.js'
 import { portalMessage } from '../domain/portalStatus.js'
 import { lastSuccess } from '../screens/serverHistory.js'
 import { updateSidebar } from '../screens/homeSidebar.js'
@@ -65,7 +66,7 @@ function render(chromeOnly = false) {
   const cursor = restoreFocus && [document.activeElement.selectionStart, document.activeElement.selectionEnd]
   const focused = document.activeElement.closest('.settingsPane .pref')
   const rowKey = focused?.querySelector('.prefText b')?.textContent
-  const control = focused && [...focused.querySelectorAll('button,input')].indexOf(document.activeElement)
+  const control = focused && [...focused.querySelectorAll('button,input,select')].indexOf(document.activeElement)
   noticeCount()
   const s = current()
   $('name').textContent = s?.name || (preference('server') && state.servers.length ? 'Недоступен' : '—')
@@ -117,6 +118,7 @@ function render(chromeOnly = false) {
   if (state.page === 'news' && sameReader()) return
   content.onscroll = null
   stopCoverTimer()
+  runtime.controls.clear()
   if (state.page === 'profile') {
     showProfile()
     content.scrollTop = scroll
@@ -134,7 +136,11 @@ function render(chromeOnly = false) {
     } else if (rowKey && control >= 0) {
       const row = [...content.querySelectorAll('.settingsPane:not([hidden]) .pref:not([hidden])')]
         .find(item => item.querySelector('.prefText b')?.textContent === rowKey)
-      row?.querySelectorAll('button,input')[control]?.focus({ preventScroll: true })
+      const next = row?.querySelectorAll('button,input,select')[control]
+      const visible = next?.getClientRects().length ? next
+        : row?.querySelector('.uiTabs .chosen,select')
+      if (visible?.getClientRects().length) visible.focus({ preventScroll: true })
+      else row?.querySelector('select')?.focus({ preventScroll: true })
     }
     return
   }

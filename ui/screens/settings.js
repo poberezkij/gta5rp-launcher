@@ -1,9 +1,10 @@
+import { runtime } from '../core/runtime.js'
 import { appStorage as localStorage } from '../core/storage.js'
 import { checkPaths, confirmRepair } from './maintenance.js'
 import { documentsButton } from './legal.js'
 import { card, settingsView, hideDeveloperSettings } from './settingsView.js'
 import { applyPreferences, afterLaunch, setAfterLaunch, settingKeys, importedSettings } from '../domain/preferences.js'
-import { $, button, dialog, icon, node, popup, segments, toast } from '../core/dom.js'
+import { $, button, dialog, icon, node, popup, toast } from '../core/dom.js'
 import { diagnostics, showJournal, showServices, versionHistory } from './diagnostics.js'
 import { appearance, themePanel } from './appearance.js'
 import { checkUpdates, syncReleaseMonitor, updateNote } from './releases.js'
@@ -33,13 +34,8 @@ function rows(block) {
       }[control.textContent]
       if (symbol) control.prepend(icon(symbol))
     }
-    if (control) row.append(control)
-    const sw = row.querySelector('input[type=checkbox]')
-    if (sw) {
-      sw.setAttribute('role', 'switch')
-      sw.setAttribute('aria-label', key)
-    }
-    if (control?.classList.contains('segments')) control.setAttribute('aria-label', key)
+    if (typeof control === 'function') control(row, key)
+    else if (control) row.append(control)
     if (control?.tagName === 'BUTTON' && !control.hasAttribute('aria-label'))
       control.setAttribute('aria-label', control.textContent.trim() + ' · ' + key)
     block.append(row)
@@ -146,8 +142,10 @@ function launcherSettings(pane) {
     state.availableVersion ? $('updateNow').click() : checkUpdates(true))
   check.prepend(icon(state.availableVersion ? 'download' : 'refresh-cw'))
   check.disabled = state.checkingRelease || state.updateProgress !== null
-  updates.append(check, togglePref('check', true))
-  privacy('Проверять обновления автоматически', updateNote(), updates, 'clock')
+  updates.append(check)
+  const checkLabel = 'Проверять обновления автоматически'
+  togglePref('check', true)(updates, checkLabel)
+  privacy(checkLabel, updateNote(), updates, 'clock')
   const repair = button('Проверить и восстановить', confirmRepair)
   repair.disabled = state.updateProgress !== null
   privacy('Восстановление лаунчера', state.integrity || 'Проверка файла и замена при повреждении', repair, 'package-check')
@@ -315,11 +313,10 @@ function resetPreferences() {
   ])
 }
 function customSwitch(checked, onChange) {
-  const sw = node('input')
-  sw.type = 'checkbox'
-  sw.checked = checked
-  sw.onchange = () => onChange(sw.checked)
-  return sw
+  return (parent, label) => runtime.controls.toggle(parent, label, checked, onChange)
+}
+function segments(values, current, onChange) {
+  return (parent, label) => runtime.controls.choices(parent, label, values, current, onChange)
 }
 function options(key, choices, def) {
   return segments(choices, localStorage[key] || def, (value) => {

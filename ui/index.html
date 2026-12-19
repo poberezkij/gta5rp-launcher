@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';frame-src https://www.youtube-nocookie.com/embed/;connect-src 'self' ipc: http://ipc.localhost;img-src 'self' https://gta5rp.com/sidico/ http://covers.localhost https://storage.gta5rp.com https://i.ytimg.com/vi/;style-src 'self' 'unsafe-inline'">
 <link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="../src/styles/tokens.css">
 <link rel="stylesheet" href="styles/layout.css">
 <link rel="stylesheet" href="styles/identity.css">
 <link rel="stylesheet" href="styles/redesign.css">
@@ -19,9 +20,10 @@
 <link rel="stylesheet" href="styles/servers.css">
 <link rel="stylesheet" href="styles/settings.css">
 <link rel="stylesheet" href="styles/launch.css">
+<link rel="stylesheet" href="../src/styles/components.css">
 </head>
 <body>
-<div id="intro"><div class="curtain"></div><div id="introLogo"></div><div class="boot"><progress id="bootProgress" max="4" value="0" aria-label="Загрузка"></progress><span id="bootLabel">Подготовка лаунчера</span></div></div>
+<div id="intro"><div class="curtain"></div><div id="introLogo"></div><div class="boot"><span id="bootLabel">Подготовка лаунчера</span></div></div>
 <aside>
   <strong><img id="brand" src="logo.svg" alt="GTA5RP" hidden><span id="fallback">GTA5<span>RP</span></span></strong>
   <nav>
@@ -73,8 +75,6 @@
   </div>
   <button id="play">ИГРАТЬ</button>
 </footer>
-<dialog aria-labelledby="title"><div class="line"><h2 id="title"></h2><button id="dismiss" aria-label="Закрыть окно">✕</button></div><div id="body"></div></dialog>
-<output hidden></output>
 <script type="module" src="../src/app/main.ts"></script>
 </body>
 </html>

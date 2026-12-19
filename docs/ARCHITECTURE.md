@@ -17,6 +17,7 @@
 | Изменить новости и Dev Blog | `ui/events/news.js`, `ui/screens/news.js`, `ui/screens/updates.js` | `portal.rs` загружает публикации, `cache.rs` хранит тексты, `cache/covers.rs` проверяет и загружает обложки |
 | Изменить обновление самого лаунчера | `ui/screens/releases.js`, `ui/events/updates.js`, `ui/domain/transfer.js` | `updates.rs` проверяет подписи и координирует установку. В `updates/` находятся каталог (`feed.rs`), докачка (`transfer.rs`), подготовка файла (`staging.rs`), перезапуск (`activation.rs`), восстановление (`recovery.rs`) и резервные копии (`backup.rs`) |
 | Изменить значок Windows | `launcher.ico` содержит 9 размеров от 16 до 256 пикселей. Исходник — `src-tauri/icons/star.png` (1024×1024) | Конфигурация Tauri задаёт значок EXE и окна. Трей и ярлыки используют тот же ресурс |
+| Изменить общие элементы | [Дизайн-система](DESIGN_SYSTEM.md), `src/components/ui/`, `src/styles/`, `src/app/controls.ts` | Состояние приходит через существующий IPC |
 | Изменить оформление | `ui/screens/appearance.js`, `ui/domain/themes.js` (три палитры и перенос прежних настроек), `ui/styles/theme.css` | Tauri встраивает логотипы из `ui/*.svg` и шрифты из `ui/fonts` при сборке |
 | Изменить снегопад | `ui/shell/winter.js`, `ui/styles/desktop.css` | Работает в WebView2 |
 
@@ -71,3 +72,5 @@ npm run test:browser
 [Этап 1 · 0.8.89](audits/0.8.89.md) описывает переход на локальный профиль и результаты по 24 пунктам.
 
 [Этап 2 · 0.8.92](audits/0.8.92.md) описывает первую часть переноса и замеры до и после.
+
+[Этап 2 · 0.8.93](audits/0.8.93.md) описывает подключение библиотеки компонентов и сравнение с 0.8.92.

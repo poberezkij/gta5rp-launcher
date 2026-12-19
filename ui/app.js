@@ -62,7 +62,6 @@ export async function start() {
         (b.onclick = () =>
           post(b.dataset.go === 'close' && localStorage.onClose === 'tray' ? 'tray' : b.dataset.go)),
     )
-  $('dismiss').onclick = () => dialog.close()
   bindCommunity()
   bindSettingsShortcut()
   bindLaunch()

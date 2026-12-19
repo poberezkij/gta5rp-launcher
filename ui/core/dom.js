@@ -1,20 +1,5 @@
-import { glyphs } from '../icons.js'
-import { brands } from '../brands.js'
-
-function icon(name) {
-  const el = document.createElement('i')
-  el.setAttribute('aria-hidden', 'true')
-  el.dataset.glyph = name
-  if (Object.hasOwn(brands, name)) {
-    el.innerHTML = '<svg focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="' + brands[name] + '"/></svg>'
-    return el
-  }
-  el.innerHTML =
-    '<svg focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-    (glyphs[name] || glyphs.info) +
-    '</svg>'
-  return el
-}
+import { icon } from './glyph.js'
+import { runtime } from './runtime.js'
 function segments(values, active, select) {
   const group = node('div', '', 'segments')
   group.setAttribute('role', 'group')
@@ -41,8 +26,6 @@ function segments(values, active, select) {
 }
 const $ = (id) => document.getElementById(id)
 const dialog = document.querySelector('dialog')
-const out = document.querySelector('output')
-let timer
 function node(tag, text = '', cls = '') {
   const e = document.createElement(tag)
   e.className = cls
@@ -57,10 +40,7 @@ function button(label, fn, cls) {
   return b
 }
 function toast(text) {
-  clearTimeout(timer)
-  out.replaceChildren(icon('info'), node('span', text))
-  out.hidden = false
-  timer = setTimeout(() => (out.hidden = true), 4500)
+  runtime?.notify(text)
 }
 function popup(title, items) {
   $('title').textContent = title

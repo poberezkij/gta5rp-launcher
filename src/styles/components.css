@@ -1,0 +1,37 @@
+.uiButton {border-radius:var(--control-radius);font-size:var(--type-control);gap:var(--space-2)}
+.uiButton[data-variant=primary] {min-height:var(--control-height);padding:var(--space-2) var(--space-4);background:var(--accent);color:var(--ink);font-weight:700}
+.uiButton[data-variant=primary]:enabled:hover {filter:brightness(1.07)}
+.uiButton[data-variant=row] {gap:var(--space-3);font-size:var(--type-body)}
+.uiButton:is([data-variant=quiet],[data-variant=row]):enabled:hover {color:var(--text);background:var(--hover-fill)}
+.uiButton:disabled {cursor:default;opacity:.55}
+.uiIconButton {position:relative;justify-content:center;width:var(--space-8);height:var(--space-8);padding:0;color:var(--hint)}
+.uiTooltip {position:absolute;bottom:calc(100% + var(--space-1));right:0;pointer-events:none;z-index:2;
+  background:var(--tile);color:var(--text);padding:var(--space-1) var(--space-2);border:1px solid var(--line);
+  border-radius:var(--control-radius);white-space:nowrap;font-size:var(--type-control)}
+.uiCard {min-width:0;padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.uiCardHead {display:flex;align-items:center;gap:var(--space-2);min-height:var(--space-8);margin-bottom:var(--space-3)}
+.uiCardHead>i {color:var(--accentText)}
+.uiCardHead h3 {margin:0;font-size:var(--type-title);letter-spacing:-.25px}
+.uiCardHead button {margin-left:auto}
+.uiInput,.uiSelect {min-width:0;max-width:100%;font-family:var(--font-body)}
+.uiSelect {cursor:pointer}
+.uiSwitch {appearance:none;flex:none;margin:0;padding:3px;border:0;border-radius:var(--space-4);width:38px;height:22px;cursor:pointer;
+  background:color-mix(in srgb,var(--hint) 54%,var(--tile));transition:background var(--quick)}
+.uiSwitch::before {content:'';display:block;width:16px;height:16px;border-radius:50%;background:var(--text);transition:transform var(--quick) var(--ease)}
+.uiSwitch:checked {background:var(--accent)}
+.uiSwitch:checked::before {transform:translateX(16px);background:var(--ink)}
+body .uiSwitch:focus-visible {outline-offset:3px}
+.uiSwitch:disabled {cursor:default;opacity:.55}
+.uiTabs.compact + .uiSelect {display:none}
+@container (max-width:540px) {
+  .settingsPane .uiTabs.compact {display:none}
+  .settingsPane .uiTabs.compact + .uiSelect {display:block}
+  .settingsPane .pref:has(>.uiSelect) {flex-wrap:wrap}
+}
+.uiMessage,.uiSkeleton {display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3);padding:var(--space-3) 0;
+  color:var(--hint);line-height:1.55;font-size:var(--type-body);overflow-wrap:anywhere}
+.uiMessage>:is(p,span,small) {flex:1 1 160px;margin:0}
+.uiError>i {color:var(--bad)}
+.uiSkeleton span {height:var(--space-3);border-radius:var(--control-radius);width:100%;background:var(--tile)}
+.uiToast span {overflow-wrap:anywhere}
+.updatesPanel {min-width:0}

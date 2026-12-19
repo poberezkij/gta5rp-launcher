@@ -60,7 +60,7 @@
   .settingsPane .pref>.segments {max-width:100%}
 }
 @container(max-width:540px) {
-  .settingsPane .pref:has(>.segments)>.prefText {flex-basis:100%}
+  .settingsPane .pref:has(>.segments:not(.compact))>.prefText {flex-basis:100%}
   .settingsPane .pref>.segments button {font-size:11px}
   .paneTitle h3 {font-size:18px}
 }

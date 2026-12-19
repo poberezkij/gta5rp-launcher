@@ -117,10 +117,6 @@ summary small,.changes p,details p{font-size:12px;line-height:1.6}
 .pref+.pref{border-top:1px solid var(--border)}
 .pref>.prefText{min-width:0;overflow-wrap:anywhere}
 .pref>button{border:1px solid #353539;flex-shrink:0}
-.pref input{appearance:none;background:#44444a;width:38px;height:22px;border-radius:18px;cursor:pointer;padding:3px;flex-shrink:0}
-.pref input:before{content:'';display:block;width:16px;height:16px;background:white;border-radius:50%;transition:.15s}
-.pref input:checked{background:var(--accent)}
-.pref input:checked:before{transform:translateX(16px)}
 @media(max-width:1150px){.fresh{grid-auto-columns:calc((100% - 10px)/2)}.changes{grid-template-columns:1fr}.prefs{grid-template-columns:145px 1fr;gap:12px}.pref{flex-wrap:wrap}.caption{font-size:11px}}
 @media(max-height:730px){#latest{display:none}.social{grid-row:3}.summary{grid-row:1/3}.quick{min-height:37px}#short{grid-auto-rows:minmax(37px,1fr)}}
 @media(min-height:910px){#latest{align-self:start}.summary{align-self:start;width:100%}main{grid-template-rows:auto 1fr 36px}.quick{min-height:51px}}

@@ -32,7 +32,7 @@ async function connect(handler) {
     if (
       e.button === 0 &&
       e.target.closest('header,aside') &&
-      !e.target.closest('button,input,select,a')
+      !e.target.closest('button,input,select,a,textarea')
     ) {
       post(e.detail === 2 ? 'max' : 'drag')
     }

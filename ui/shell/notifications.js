@@ -33,7 +33,6 @@ function readyIcons() {
     ['close', 'x'],
   ])
     document.querySelector('[data-go=' + name + ']').replaceChildren(icon(id))
-  $('dismiss').replaceChildren(icon('x'))
   const bell = $('notices')
   const tray = node('section', '', 'notices')
   tray.id = 'noticeTray'

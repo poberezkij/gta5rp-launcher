@@ -1,0 +1,32 @@
+/* Theme colours are applied to body by appearance.js, including live preview. */
+:root {
+  --space-1:4px;
+  --space-2:8px;
+  --space-3:12px;
+  --space-4:16px;
+  --space-5:20px;
+  --space-6:24px;
+  --space-8:32px;
+  --gutter:var(--space-4);
+  --font-body:Inter,'Segoe UI',sans-serif;
+  --font-display:Gotham,Inter,sans-serif;
+  --type-control:12px;
+  --type-body:14px;
+  --type-title:16px;
+  --type-page:25px;
+  --control-height:34px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --quick:160ms;
+  --enter:220ms;
+}
+body {
+  --tile:color-mix(in srgb,var(--text) 5%,var(--surface));
+  --control-radius:min(8px,var(--radius));
+  --hover-fill:color-mix(in srgb,var(--text) 9%,var(--surface));
+  --focus-ring:color-mix(in srgb,var(--accentText) 82%,var(--text));
+}
+body.light {color-scheme:light}
+body.still,body.asleep,body.playing {--quick:0ms;--enter:0ms}
+@media (prefers-reduced-motion:reduce) {
+  :root {--quick:0ms;--enter:0ms}
+}

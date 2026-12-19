@@ -1,3 +1,4 @@
+import { runtime } from '../core/runtime.js'
 import { appStorage as localStorage } from '../core/storage.js'
 import { button, content, icon, node, toast } from '../core/dom.js'
 import { render } from '../core/navigation.js'
@@ -37,13 +38,9 @@ export function settingsView(activate = () => {}) {
   const shell = node('div', '', 'prefs')
   const nav = node('div', '', 'subnav')
   const panels = node('div', '', 'panels')
-  const input = node('input')
-  input.type = 'search'
-  input.placeholder = 'Поиск настроек'
-  input.value = state.settingsQuery
-  input.setAttribute('aria-label', input.placeholder)
   const search = node('label', '', 'settingsSearch')
-  search.append(icon('search'), input)
+  search.append(icon('search'))
+  const input = runtime.controls.search(search, 'Поиск настроек', state.settingsQuery)
   nav.append(node('h2', 'Настройки'), search)
   const empty = node('p', 'Нет подходящих настроек', 'settingsEmpty')
   empty.setAttribute('role', 'status')

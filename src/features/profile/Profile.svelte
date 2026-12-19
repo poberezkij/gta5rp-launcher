@@ -1,85 +1,75 @@
 <script lang="ts">
   import type { Readable } from 'svelte/store'
   import type { ProfileModel } from './model'
+  import { Button, Card, EmptyState, ErrorState, Icon, IconButton, ServerBadge, Skeleton } from '../../components/ui'
 
   let { model }: { model: Readable<ProfileModel> } = $props()
   const moves = [
     { delta: -1, label: 'Поднять', icon: 'chevron-up' },
     { delta: 1, label: 'Опустить', icon: 'chevron-down' },
   ] as const
-
-  function glyph(name: string) {
-    return (node: HTMLElement) => {
-      node.dataset.glyph = name
-      node.replaceChildren(...$model.icon(name).childNodes)
-    }
-  }
-  function badge(create: () => HTMLElement) {
-    return (node: HTMLElement) => { node.replaceChildren(create()) }
-  }
 </script>
-
-{#snippet icon(name: string)}
-  <i aria-hidden="true" {@attach glyph(name)}></i>
-{/snippet}
 
 <div class="playerProfile">
   <div class="line">
     <h2>Профиль</h2>
-    <button class="legalLink" onclick={$model.documents}>{@render icon('shield-check')}Документы</button>
-    <button onclick={$model.cabinet}>Кабинет GTA5RP{@render icon('arrow-up-right')}</button>
+    <Button class="legalLink" onclick={$model.documents}><Icon name="shield-check" />Документы</Button>
+    <Button onclick={$model.cabinet}>Кабинет GTA5RP<Icon name="arrow-up-right" /></Button>
   </div>
   <div class="profileGrid">
-    <section class="profilePanel gamePanel">
-      <div class="profileHead">
-        {@render icon('gamepad-2')}<h3>Моя игра</h3>
-        <button onclick={$model.openSettings}>{@render icon('settings')}Настройки</button>
-      </div>
-      <button class="profileServer" onclick={$model.openServers}>
+    <Card title="Моя игра" icon="gamepad-2" class="profilePanel gamePanel">
+      {#snippet actions()}
+        <Button onclick={$model.openSettings}><Icon name="settings" />Настройки</Button>
+      {/snippet}
+      <Button variant="row" class="profileServer" onclick={$model.openServers}>
         {#if $model.current}
-          <span {@attach badge($model.current.badge)}></span>
+          <ServerBadge name={$model.current.name} icon={$model.current.icon} />
         {:else}
-          {@render icon('server')}
+          <Icon name="server" />
         {/if}
-        <div>
+        <span class="serverIdentity">
           <small>Выбранный сервер</small>
           <b>{$model.current?.name || 'Выбрать сервер'}</b>
           <small>{$model.current?.online || 'Нет данных'}</small>
-        </div>
-        {@render icon('chevron-right')}
-      </button>
+        </span>
+        <Icon name="chevron-right" />
+      </Button>
       <div class="gameFact"><small>GTA V</small><b>{$model.status}</b></div>
       <div class="gameFact"><small>Издание для запуска</small><b>{$model.edition}</b></div>
       <div class="gameFact"><small>RAGE MP</small><b>{$model.rage}</b></div>
-    </section>
-    <section class="profilePanel favoritePanel">
-      <div class="profileHead">
-        {@render icon('star')}<h3>Избранное</h3>
-        <button onclick={$model.openServers}>Все серверы{@render icon('chevron-right')}</button>
-      </div>
+    </Card>
+    <Card title="Избранное" icon="star" class="profilePanel favoritePanel">
+      {#snippet actions()}
+        <Button onclick={$model.openServers}>Все серверы<Icon name="chevron-right" /></Button>
+      {/snippet}
       {#each $model.favorites as server, index (server.id)}
         <div class="favoriteLine">
-          <button class="favoriteEntry" onclick={() => $model.select(server.id)}>
-            <span {@attach badge(server.badge)}></span>
-            <div><b>{server.name}</b><small>{server.online}</small></div>
-            {@render icon(server.id === $model.current?.id ? 'check' : 'chevron-right')}
-          </button>
+          <Button class="favoriteEntry" variant="row" onclick={() => $model.select(server.id)}>
+            <ServerBadge name={server.name} icon={server.icon} />
+            <span class="serverIdentity"><b>{server.name}</b><small>{server.online}</small></span>
+            <Icon name={server.id === $model.current?.id ? 'check' : 'chevron-right'} />
+          </Button>
           {#if $model.favorites.length > 1}
             {#each moves as move}
-              <button class="moveFavorite" disabled={!$model.favorites[index + move.delta]} aria-label={move.label + ' ' + server.name}
+              <IconButton class="moveFavorite" disabled={!$model.favorites[index + move.delta]}
+                icon={move.icon} label={move.label + ' ' + server.name} hint={move.label}
                 onclick={() => {
                   const adjacent = $model.favorites[index + move.delta]
                   if (adjacent) $model.move(server.id, adjacent.id)
-                }}>
-                {@render icon(move.icon)}
-              </button>
+                }} />
             {/each}
           {/if}
         </div>
       {:else}
-        <small class="emptyProfile">{$model.waiting ? 'Ждём список серверов…' :
-          'Нажмите звезду рядом с сервером, чтобы он появился здесь.'}</small>
+        {#if $model.empty === 'loading'}
+          <Skeleton label="Ждём список серверов…" />
+        {:else if $model.empty === 'offline'}
+          <ErrorState text="Не удалось обновить список серверов" retry={$model.retry} />
+        {:else}
+          <EmptyState text={$model.empty === 'missing' ? 'Избранные серверы сейчас недоступны.'
+            : 'Нажмите звезду рядом с сервером, чтобы он появился здесь.'} />
+        {/if}
       {/each}
-    </section>
+    </Card>
   </div>
 </div>

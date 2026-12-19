@@ -1,8 +1,8 @@
 @font-face{font-family:Inter;src:url(../inter-cyrillic-wght-normal.woff2);font-weight:100 900;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Inter;src:url(../inter-latin-wght-normal.woff2);font-weight:100 900}
-body{--surface:#19191c;background:#101012;font-family:Inter,'Segoe UI',sans-serif}
+body{--surface:#19191c;background:#101012;font-family:var(--font-body)}
 header{background:inherit}
-h2,h3,.headline b,#play{font-family:Gotham,Inter,sans-serif}
+h2,h3,.headline b,#play{font-family:var(--font-display)}
 [hidden]{display:none!important}
 .quick span{font-size:11px;font-variant-numeric:tabular-nums}
 .subnav input{width:100%;margin:0 0 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:10px}
@@ -106,7 +106,6 @@ body:not(.still) .headline img{animation:none}
 .headline>.dots{z-index:2}
 .light #noticeTray .line button{color:#555c68}
 body.light .quick.selected b,body.light aside button.active{color:color-mix(in srgb,var(--accent) 45%,#13171c)}
-body.light .pref input[type=checkbox]:checked{box-shadow:inset 0 0 0 1px #0002}
 #noticeTray .notice:hover{background:var(--soft)}
 #noticeTray .noticeDay{line-height:1.45}
 #noticeTray .noticeType{font-weight:550}
@@ -125,9 +124,6 @@ body.light .pref input[type=checkbox]:checked{box-shadow:inset 0 0 0 1px #0002}
 .notice small{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .notice>small{font-variant-numeric:tabular-nums}
 .logText{background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:10px;padding:14px;width:100%;height:min(320px,47vh);font:12px/1.6 Consolas,monospace;resize:none;user-select:text}
-.pref input[type=checkbox]{transition:background .18s;box-shadow:inset 0 0 0 1px #0001}
-.pref input[type=checkbox]:before{box-shadow:0 1px 3px #0003;transition:transform .19s cubic-bezier(.2,.8,.2,1)}
-.light .pref input[type=checkbox]:not(:checked){background:#c9cdd5}
 .light .quick .track{background:#e5e7ed}
 .light .caption small,.light .notice:hover,.light .links button:hover,.light .article:hover,.light .subnav button:hover,.light .quick:not(.selected):hover{background:#191c260a;color:#20232b}
 .light .notice i{background:#f0f1f5}

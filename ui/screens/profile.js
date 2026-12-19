@@ -2,11 +2,11 @@ import { savePreference } from '../core/storage.js'
 import { runtime } from '../core/runtime.js'
 import { showDocuments } from './legal.js'
 import { byFavorite, moveFavorite } from '../domain/population.js'
-import { content, icon } from '../core/dom.js'
+import { content } from '../core/dom.js'
 import { post } from '../core/bridge.js'
 import { current, preferredEdition, selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
-import { choose, serverBadge } from './servers.js'
+import { choose } from './servers.js'
 import { toggle, settings, render } from '../core/navigation.js'
 import { num } from '../core/format.js'
 
@@ -16,7 +16,7 @@ function online(server) {
   return num(server.players) + (server.max ? ' / ' + num(server.max) : '') + ' онлайн'
 }
 function describe(server) {
-  return { id: server.id, name: server.name, online: online(server), badge: () => serverBadge(server) }
+  return { id: server.id, name: server.name, online: online(server), icon: server.icon }
 }
 
 export function showProfile() {
@@ -25,12 +25,12 @@ export function showProfile() {
   runtime.renderProfile(content, {
     current: server && describe(server),
     favorites: saved.map(describe),
-    waiting: state.favorites.size > 0,
+    empty: !state.favorites.size ? 'empty' : state.offline ? 'offline' : state.servers.length ? 'missing' : 'loading',
     status: state.runningEdition ? 'Запущена · ' + state.runningEdition
       : state.pendingServer ? 'Запуск · ' + state.pendingServer : 'Не запущена',
     edition: selectedGame()?.edition || (preferredEdition() ? preferredEdition() + ' недоступна' : 'Не найдено'),
     rage: state.rage ? 'Установлен' : state.rageRepair ? 'Нужно восстановление' : 'Установка при запуске',
-    icon,
+    retry: () => post('refresh'),
     openSettings: settings,
     openServers: () => toggle(true),
     documents: () => showDocuments('privacy'),
