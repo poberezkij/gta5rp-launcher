@@ -274,19 +274,43 @@ function runPreview() {
       throw Error('Roster filter')
     query.value = ''
     query.dispatchEvent(new Event('input'))
-    const line = life.querySelector('.lifeRow')
-    if (line) {
+    if (life.querySelector('.lifeRow')) {
+      const familyTabs = life.querySelector('.lifeCategories').children
+      const sectionTabs = () => life.querySelector('.lifeSubgroups .segments').children
+      if (!life.querySelector('.lifeGroup') || !life.querySelector('.lifeMark')) throw Error('Missing roster groups')
+      life.querySelector('.lifeActions button').click()
+      if (!dialog.open || dialog.querySelectorAll('.lifeDirectory button.lifeDiscord').length !== 3 ||
+          /\d{17,}/.test(dialog.innerText + life.innerText)) throw Error('Discord team directory')
+      dialog.querySelector('.lifeDirectory button').click()
+      await capturePreview('rosterTeam')
+      dialog.close()
+      for (let attempt=0;attempt<25 && !life.querySelector('.lifeMark canvas');attempt++)
+        await new Promise(resolve => setTimeout(resolve,100))
+      await capturePreview('roster')
+      familyTabs[1].click()
+      if (sectionTabs().length !== 3 && !life.querySelector('.lifeMark[title="ВС"],.lifeMark[title="МЮ"],.lifeMark[title="ГП"],.lifeMark[title="Суд"]'))
+        throw Error('Empty office filter')
+      sectionTabs()[2].click()
+      if (!life.querySelector('.lifeMark[title="FIB"]') || life.querySelector('.lifeMark[title="EMS"]'))
+        throw Error('State faction filter')
       for (const width of ['100%', '616px','520px']) {
         life.style.width = width
         if (life.scrollWidth > life.clientWidth + 2) throw Error('Roster width ' + width)
       }
       life.style.width = ''
-      await capturePreview('roster')
-      line.click()
-      if (!dialog.open || !dialog.querySelector('.faction')) throw Error('Faction card')
+      life.querySelector('.lifeRow').click()
+      if (!dialog.open || !dialog.querySelector('.faction') || !dialog.querySelector('#title .lifeMark'))
+        throw Error('Faction card')
       await capturePreview('faction')
       dialog.close()
+      familyTabs[2].click()
+      if (life.querySelector('.lifeMark[title="FIB"]') || sectionTabs().length !== 3)
+        throw Error('Crime faction filter')
+      await capturePreview('rosterCrime')
+      sectionTabs()[1].click()
       life.querySelector('.lifeControls button:nth-child(2)').click()
+      if (sectionTabs()[1].getAttribute('aria-pressed') !== 'true') throw Error('Lost roster filter')
+      familyTabs[0].click()
       await capturePreview('rosterHistory')
     }
     if (localStorage.server !== gameTarget) throw Error('Browsing changed launch target')
@@ -692,6 +716,30 @@ function runPreview() {
       if (!title.isConnected || title.getBoundingClientRect().left !== left)
         throw Error('Article header moved while loading')
     }
+    const newsTab = index => content.querySelectorAll('.newsBar .segments button')[index].click()
+    const gameServer = localStorage.server
+    newsTab(1)
+    if (!content.querySelector('.bulletinPanel[data-tab=server]')) throw Error('Server news missing')
+    content.querySelector('.bulletinFilters button').click()
+    newsTab(2)
+    await capturePreview('recruitment')
+    newsTab(3)
+    await capturePreview('agenda')
+    if (!content.querySelector('.bulletinPanel[data-tab=agenda]') || gameServer !== localStorage.server)
+      throw Error('Event filter changed game selection')
+    content.querySelector('.followOpen').click()
+    const windows = dialog.querySelector('.followOption input')
+    if (!windows.checked) windows.click()
+    const quiet = dialog.querySelectorAll('.followOption input')[1]
+    if (!quiet.checked) quiet.click()
+    await capturePreview('subscriptions')
+    dialog.querySelector('.followSave').click()
+    if (dialog.open || !content.querySelector('.hasSubscriptions')) throw Error('Subscribe failed')
+    content.querySelector('.followOpen').click()
+    dialog.querySelector('.followActions button').click()
+    if (dialog.open || content.querySelector('.hasSubscriptions')) throw Error('Unsubscribe failed')
+    newsTab(0)
+    if (!content.querySelector('.newsReader')) throw Error('Reader did not return')
     navigate('settings')
     await new Promise((resolve) => setTimeout(resolve, 750))
     const badge = $('badge')

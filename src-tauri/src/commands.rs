@@ -190,6 +190,24 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
         }
         s if s.starts_with("ping:") => send(w, json!({"ping":&s[5..],"ms":ping(&state,&s[5..])})),
+        s if s.starts_with("discordProfile:") => {
+            let url = crate::hub::discord_profile(&s["discordProfile:".len()..])?;
+            if !preview() {
+                open_link(&url)?;
+            }
+        }
+        "eventNotice" => {
+            if !preview() {
+                platform::event_notice(w);
+            }
+        }
+        s if s.starts_with("bulletin:") => {
+            let url = &s["bulletin:".len()..];
+            ensure!(crate::hub::bulletin_link(url), "Неизвестный источник");
+            if !preview() {
+                open_link(url)?;
+            }
+        }
         s if s.starts_with("source:") => {
             let url = &s[7..];
             ensure!(crate::hub::valid_source(url), "Неизвестный источник");

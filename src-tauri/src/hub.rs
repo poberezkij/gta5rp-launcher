@@ -1,4 +1,4 @@
-//! Public, read-only roster. Isolated from game addresses and update metadata.
+//! Public, read-only rosters and bulletins. Isolated from game addresses and updates.
 use crate::{State, Window};
 use anyhow::{ensure, Result};
 use serde_json::Value;
@@ -14,6 +14,17 @@ const SERVERS: [&str; 8] = [
 ];
 const LIMIT: u64 = 256 * 1024;
 
+pub fn discord_profile(id: &str) -> Result<String> {
+    ensure!(
+        (17..=20).contains(&id.len())
+            && !id.starts_with('0')
+            && id.bytes().all(|b| b.is_ascii_digit())
+            && id.parse::<u64>().is_ok(),
+        "Некорректный профиль Discord"
+    );
+    Ok(format!("https://discord.com/users/{id}"))
+}
+
 pub fn valid_source(url: &str) -> bool {
     static SOURCE: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(
@@ -23,7 +34,22 @@ pub fn valid_source(url: &str) -> bool {
     url.len() <= 150 && SOURCE.is_match(url)
 }
 
+pub fn bulletin_link(url: &str) -> bool {
+    static SOURCE: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r"\Ahttps://(?:gta5rp\.com/news/[a-zA-Z0-9_-]+|forum\.gta5rp\.com/threads/(?:[A-Za-z0-9_-]+\.)?[0-9]+/(?:post-[0-9]+)?)\z").unwrap()
+    });
+    valid_source(url) || (url.len() <= 300 && SOURCE.is_match(url))
+}
+
 fn request_url(server: &str, section: &str, offset: u32) -> Result<String> {
+    if server == "all" {
+        ensure!(
+            matches!(section, "news" | "events") && offset <= 800 && offset.is_multiple_of(200)
+        );
+        return Ok(format!(
+            "https://5rphub.ru/v1/{section}?limit=200&offset={offset}"
+        ));
+    }
     ensure!(SERVERS.contains(&server));
     ensure!(matches!(
         section,
@@ -43,15 +69,28 @@ fn validate(body: &[u8], server: &str, section: &str, offset: u32) -> Result<Val
     let rows = v["items"]
         .as_array()
         .ok_or_else(|| anyhow::anyhow!("items"))?;
-    ensure!(rows.len() <= 100 && v["count"] == rows.len());
+    let feed = server == "all" && matches!(section, "news" | "events");
+    let limit = if feed { 200 } else { 100 };
+    ensure!(rows.len() <= limit && v["count"] == rows.len());
     ensure!(
         v.get("next_offset").is_some()
             && (v["next_offset"].is_null()
-                || (section == "leaders/history"
-                    && rows.len() == 100
-                    && v["next_offset"] == offset + 100))
+                || ((feed || section == "leaders/history")
+                    && rows.len() == limit
+                    && v["next_offset"] == offset + limit as u32))
     );
     for row in rows {
+        if feed {
+            ensure!(
+                (section == "news" && row["kind"] == "project" && row["server"].is_null())
+                    || SERVERS.contains(&row["server"].as_str().unwrap_or(""))
+            );
+            ensure!(bulletin_link(row["source_url"].as_str().unwrap_or("")));
+            for key in ["topic_url", "primary_url"] {
+                ensure!(row[key].is_null() || bulletin_link(row[key].as_str().unwrap_or("")));
+            }
+            continue;
+        }
         ensure!(row["server"] == server);
         if section != "administration" {
             let url = row["source_url"].as_str().unwrap_or("");
@@ -122,6 +161,23 @@ pub fn notify_owner() {
 mod tests {
     use super::*;
     #[test]
+    fn profile_is_a_discord_user_link_only() {
+        let link = discord_profile("123456789012345678").unwrap();
+        assert_eq!(link, "https://discord.com/users/123456789012345678");
+        assert!(!valid_source(&link));
+        for id in [
+            "",
+            "12",
+            "000000000000000000",
+            "12345678901234567/",
+            "18446744073709551616",
+            "https://example.com",
+        ] {
+            assert!(discord_profile(id).is_err());
+        }
+    }
+
+    #[test]
     fn rejects_foreign_and_malformed_requests() {
         assert!(request_url("mirror", "leaders/history", 100).is_ok());
         assert!(request_url("mirror&token", "leaders", 0).is_err());
@@ -140,8 +196,24 @@ mod tests {
         assert!(validate(wrong, "eclipse", "administration", 0).is_ok());
     }
     #[test]
+    fn bulletins_are_read_only_and_links_are_scoped() {
+        assert!(request_url("all", "news", 0).is_ok());
+        assert!(request_url("all", "events", 200).is_ok());
+        assert!(request_url("all", "events?server=x", 0).is_err());
+        assert!(request_url("all", "events", 1000).is_err());
+        assert!(bulletin_link("https://forum.gta5rp.com/threads/leader.12/"));
+        assert!(!bulletin_link(
+            "https://forum.gta5rp.com/threads/leader.12/?next=evil"
+        ));
+        assert!(!bulletin_link("https://gta5rp.com/news/../"));
+        assert!(!bulletin_link("https://gta5rp.com.evil/news/story"));
+    }
+    #[test]
     #[ignore = "live 5RP Hub"]
     fn public_roster() {
+        for section in ["news", "events"] {
+            fetch("all", section, 0).unwrap();
+        }
         for section in ["leaders", "administration", "leaders/history"] {
             let page = fetch("mirror", section, 0).unwrap();
             assert!(page["count"].as_u64().unwrap() > 0);

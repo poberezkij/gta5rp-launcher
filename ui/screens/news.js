@@ -5,6 +5,9 @@ import { clean, stamp } from '../core/format.js'
 import { bindBanner, bindFreshStrip } from './carousel.js'
 import { cover, hasCover, showBannerArt, thumbnail, videoPoster, zoomCover } from './newsMedia.js'
 import { navigate } from '../core/navigation.js'
+import { bulletins } from '../core/bulletins.js'
+import { projectStories } from '../domain/bulletins.js'
+import { activeNewsTab, newsBar, projectTab, sameBulletins, showBulletins } from './bulletins.js'
 
 import { storedArray } from '../core/storage.js'
 import { bannerOrder, newsMatches, recentNewsIds } from '../domain/feed.js'
@@ -130,22 +133,21 @@ function requestArticle(id) {
 }
 
 function openArticle(article) {
+  projectTab()
   selected = article.id
   navigate('news')
 }
 function articles() {
   return state.projectNews?.length ? state.projectNews : state.news
 }
+function readerKey(items) {
+  return JSON.stringify(items.map(a => [a.id,a.title,a.bulletin?.revision,a.bulletin?.source_url]))
+}
 function sameReader() {
+  if (activeNewsTab() !== 'project') return sameBulletins()
   const view = content.querySelector('.newsReader')
-  return (
-    view &&
-    view.dataset.selected === selected &&
-    view.dataset.ids ===
-      articles()
-        .map((a) => a.id)
-        .join(',')
-  )
+  return view && view.dataset.selected === selected &&
+    view.dataset.ids === readerKey(projectStories(articles(),bulletins().news))
 }
 function receiveArticle(id, video, cached) {
   if (cached) saved.add(id)
@@ -163,6 +165,16 @@ function fillReader(article) {
   const pane = content.querySelector('.newsStory')
   if (!pane) return
   const { id } = article
+  if (article.bulletin) {
+    const r = article.bulletin
+    const column = node('div','','newsColumn')
+    column.append(heading(stamp(article.date), r.source === 'discord' ? 'Discord ↗' : 'На сайте ↗',
+      () => post('bulletin:' + r.source_url)), node('h1',clean(r.title)),
+      button('Читать в источнике ↗',() => post('bulletin:' + (r.primary_url || r.source_url)),'lifeAction'))
+    pane.replaceChildren(column)
+    pane.scrollTop = 0
+    return
+  }
   const lines = state.excerpts[id]
   const video = videos.get(id)
   const showCover = localStorage.covers !== 'false'
@@ -260,8 +272,9 @@ function markRead(row) {
   row.append(mark)
 }
 function showNews() {
-  const items = articles()
-  content.append(heading('Новости проекта', 'Все новости ↗', () => post('news')))
+  newsBar()
+  if (activeNewsTab() !== 'project') return showBulletins()
+  const items = projectStories(articles(),bulletins().news)
   if (!items.length) {
     content.append(
       node(
@@ -273,7 +286,7 @@ function showNews() {
     return
   }
   const view = node('div', '', 'newsReader')
-  view.dataset.ids = items.map((a) => a.id).join(',')
+  view.dataset.ids = readerKey(items)
   const list = node('div', '', 'newsList')
   const pane = node('article', '', 'newsStory')
   const index = node('div', '', 'newsIndex')
@@ -315,7 +328,8 @@ function showNews() {
     row.dataset.id = article.id
     const text = node('div')
     text.append(node('b', clean(article.title)), node('small', stamp(article.date)))
-    if (localStorage.covers !== 'false') row.append(thumbnail(article))
+    if (article.bulletin) row.append(icon(article.bulletin.source === 'discord' ? 'discord' : 'newspaper'))
+    else if (localStorage.covers !== 'false') row.append(thumbnail(article))
     row.append(text)
     if (read.has(article.id)) markRead(row)
     list.append(row)

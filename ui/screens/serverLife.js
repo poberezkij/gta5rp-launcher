@@ -3,7 +3,10 @@ import { post } from '../core/bridge.js'
 import { readRoster, sections } from '../core/roster.js'
 import { current } from '../core/select.js'
 import { state } from '../core/state.js'
-import { categories, codeOf, dateText, eventName, matches, observed, ordered, remaining,
+import { categories, divisionOf, divisions, inGroup } from '../domain/factions.js'
+import { adminProfile, projectTeam } from '../domain/team.js'
+import { factionMark } from './factionMark.js'
+import { codeOf, dateText, eventName, matches, observed, ordered, remaining,
   shortName, statuses, worlds } from '../domain/roster.js'
 
 function source(row, label) {
@@ -11,8 +14,27 @@ function source(row, label) {
 }
 function field(name, value) {
   const box = node('span', '', 'lifeField')
-  box.append(node('small', name), node('strong', value ?? '—'))
+  box.append(node('small', name), value instanceof HTMLElement ? value : node('strong', value ?? '—'))
   return box
+}
+function discordName(name, id) {
+  if (!id) return node('strong', name)
+  const link = button(name, () => post('discordProfile:' + id), 'lifeDiscord')
+  link.append(icon('discord'))
+  link.title = 'Открыть профиль ' + name + ' в Discord'
+  link.setAttribute('aria-label',link.title)
+  return link
+}
+function showTeam() {
+  const panel = node('div', '', 'lifeDirectory')
+  for (const {title,members} of projectTeam) {
+    const section = node('section')
+    section.append(node('h3', title))
+    for (const [name,id] of members) section.append(discordName(name,id))
+    panel.append(section)
+  }
+  popup('Команда проекта', [panel])
+  dialog.scrollTop = 0
 }
 function picker(options, first, label, onChange) {
   const el = segments(options, first, key => {
@@ -23,7 +45,7 @@ function picker(options, first, label, onChange) {
   return el
 }
 
-function timeline(entry, positions) {
+function timeline(entry, positions, detail = false) {
   const item = node('div', '', 'lifeEvent')
   const body = node('div')
   const announcement = entry.source === 'discord'
@@ -32,7 +54,7 @@ function timeline(entry, positions) {
   const details = [observed(entry.observed_at), names.join(' → ')]
   if (entry.term_number) details.push('Срок №' + entry.term_number)
   body.append(node('b', title + ' · ' + eventName(entry)), node('small', details.filter(Boolean).join(' · ')))
-  item.append(icon(announcement ? 'messages-square' : 'clock'), body,
+  item.append(detail ? icon(announcement ? 'messages-square' : 'clock') : factionMark(entry.position_code), body,
     source(entry, announcement ? 'Объявление Discord' : 'Список форума'))
   return item
 }
@@ -69,19 +91,20 @@ function faction(row, view) {
     history.replaceChildren()
     const rows = view.history.filter(item => item.position_code === row.position_code)
     if (view.historyNote) history.append(node('small', view.historyNote))
-    if (rows.length) for (const item of rows) history.append(timeline(item, view.positions))
+    if (rows.length) for (const item of rows) history.append(timeline(item, view.positions, true))
     else if (!view.historyNote) history.append(node('small','Изменений пока нет'))
     if (view.more) history.append(view.more(render))
   }
   render()
   popup(row.title, [box])
+  dialog.querySelector('#title').prepend(factionMark(row.position_code))
   dialog.scrollTop = 0
 }
 
 function rosterLine(row, view) {
   const line = button('', () => faction(row, view), 'lifeRow')
   const org = node('span', '', 'lifeOrg')
-  org.append(node('span', shortName(row.position_code), 'lifeCode'), node('b', row.title))
+  org.append(factionMark(row.position_code), node('b', row.title))
   const person = node('span', row.nickname || statuses[row.status], row.nickname ? '' : 'lifeVacancy')
   const metric = row.points
   const days = remaining(row, Date.now(), view.offline)
@@ -104,7 +127,11 @@ export function mountLife(header, badge, choose) {
     const item = target()
     if (item && item !== current()) choose(item)
   }, 'lifeAction')
-  summary.append(staff, action)
+  const teamButton = button('Команда проекта', showTeam, 'lifeAction')
+  teamButton.prepend(icon('users'))
+  const actions = node('div', '', 'lifeActions')
+  actions.append(teamButton, action)
+  summary.append(staff, actions)
   const meta = node('div', '', 'lifeFoot')
   meta.setAttribute('role','status')
   const controls = node('div', '', 'lifeControls')
@@ -120,8 +147,30 @@ export function mountLife(header, badge, choose) {
   let server = codeOf(current()?.name) || 'mirror'
   const target = () => state.servers.find(s => codeOf(s.name) === server)
   const tabs = picker({current:'Состав',history:'История'},mode,'Данные сервера', v => { mode=v; draw() })
-  const groups = picker(categories, filter, 'Тип организации', v => { filter=v; draw() })
-  controls.append(tabs,search,groups)
+  const subgroups = node('div', '', 'lifeSubgroups')
+  function updateSubgroups() {
+    const parent = divisions[filter]?.parent || filter
+    subgroups.replaceChildren()
+    if (parent === 'all') return
+    const options = { [parent]: 'Все' }
+    for (const [id, group] of Object.entries(divisions)) {
+      if (group.parent !== parent) continue
+      if (view && !view.failed && !view.rows.some(row => divisionOf(row) === id)
+          && !view.history.some(item => divisionOf(item) === id)) continue
+      options[id] = group.name
+    }
+    if (!Object.hasOwn(options, filter)) filter = parent
+    if (Object.keys(options).length > 2)
+      subgroups.append(picker(options, filter, 'Группа организаций', key => { filter = key; draw() }))
+    else filter = parent
+  }
+  const groups = picker(categories, filter, 'Тип фракции', parent => {
+    filter = parent
+    updateSubgroups()
+    draw()
+  })
+  groups.classList.add('lifeCategories')
+  controls.append(tabs,search,groups,subgroups)
   for (const name of worlds) {
     const id = codeOf(name)
     const option = button(name, () => {
@@ -159,7 +208,7 @@ export function mountLife(header, badge, choose) {
       const events = view.history.filter(item => {
         const row = view.positions.get(item.position_code)
         const names = [item.nickname,item.previous_name,shortName(item.position_code)].join(' ').toLowerCase().replaceAll('_',' ')
-        if (!row) return filter === 'all' && names.includes(q)
+        if (!row) return inGroup(item, filter) && names.includes(q)
         return matches(row, filter, q) || (matches(row, filter, '') && names.includes(q))
       })
       const changes = events.filter(item => item.event !== 'baseline')
@@ -180,7 +229,15 @@ export function mountLife(header, badge, choose) {
       for (const label of ['Организация', 'Руководитель', 'Назначение', 'Срок', 'Баллы', 'Осталось', ''])
         header.append(node('span', label))
       list.append(header)
-      for (const row of rows) list.append(rosterLine(row, view))
+      const grouped = Map.groupBy(rows, divisionOf)
+      for (const [id, members] of grouped) {
+        const group = divisions[id]
+        const heading = node('h3', '', 'lifeGroup')
+        heading.append(node('span', group?.name || 'Другие организации'), node('span', members.length, 'lifeCount'))
+        if (group && filter === 'all') heading.append(node('small', categories[group.parent] + ' фракции'))
+        list.append(heading)
+        for (const row of members) list.append(rosterLine(row, view))
+      }
     } else {
       const msg = view.failed ? 'Не удалось получить состав' : view.rows.length ?
         'Нет совпадений. Измените запрос или фильтр.' : 'Список пока не опубликован'
@@ -237,13 +294,17 @@ export function mountLife(header, badge, choose) {
       return more
     }
     const team = admins.page?.items || []
-    const admin = role => team.find(item => item.role === role)
+    const admin = (role, missing) => {
+      const person = team.find(item => item.role === role)
+      return person ? discordName(person.nickname, adminProfile(person)) : missing
+    }
     const top = node('div', '', 'lifeTeam')
-    top.append(field('Главный администратор',admin('head')?.nickname || 'Нет данных'),
-      field('Заместитель ГА',admin('deputy')?.nickname || 'Не указан'))
+    top.append(field('Главный администратор',admin('head', 'Нет данных')),
+      field('Заместитель ГА',admin('deputy', 'Не указан')))
     const info = team.length ? team[0].source + ' · ' + dateText(team[0].as_of) +
       (admins.cached ? ' · локальная копия' : '') : admins.error ? 'Администрация недоступна' : 'Нет сведений об администрации'
     staff.replaceChildren(top,node('small',info))
+    updateSubgroups()
     showMeta()
     draw()
     const expires = Math.min(...rows.map(item => Date.parse(item.observed_at)+7200000))

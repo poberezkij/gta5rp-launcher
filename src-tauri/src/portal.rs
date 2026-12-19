@@ -117,7 +117,7 @@ pub fn fetch(state: &State, project: bool) -> Result<Value> {
                 .lock()
                 .unwrap()
                 .insert(id.clone(), format!("https://gta5rp.com/news/{alias}"));
-            articles.insert(id.clone(),json!({"id":id,"title":n["title"],"date":n["published_at"],"image":n["img_link"],"large":n["game_img_link"]}));
+            articles.insert(id.clone(),json!({"id":id,"title":n["title"],"date":n["published_at"],"url":format!("https://gta5rp.com/news/{alias}"),"image":n["img_link"],"large":n["game_img_link"]}));
         }
     }
     let news: Vec<_> = articles.values().collect();

@@ -1,0 +1,78 @@
+.newsBar,.bulletinHead,.bulletinLinks,.followOption,.followActions,.followTimes {
+  display:flex;align-items:center;gap:10px
+}
+.newsBar {flex-wrap:wrap;margin-bottom:12px}
+.newsBar .segments {margin-right:auto;min-height:39px}
+.newsBar .lifeAction {padding-inline:13px}
+.newsBar .hasSubscriptions svg {color:var(--accentText)}
+.bulletinPanel .bulletinFilters {grid-template-columns:repeat(9,minmax(0,1fr));margin:0 0 24px}
+.bulletinHead {flex-wrap:wrap;margin:0 0 14px}
+.bulletinHead h2 {margin:0 auto 0 0;font-size:20px;letter-spacing:-.4px}
+.bulletinHead small,.bulletinCopy span,.bulletinEmpty p,.bulletinClock small,.followPanel small {
+  color:var(--hint);font-size:13px;line-height:1.55
+}
+.bulletinRows {border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.bulletinCard {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;
+  padding:20px clamp(14px,2cqi,30px)
+}
+.bulletinCard+.bulletinCard {border-top:1px solid var(--line)}
+.bulletinCopy small {font-size:12px;font-weight:600;color:var(--accentText)}
+.bulletinCopy h3 {font-size:17px;margin:5px 0;letter-spacing:-.25px}
+.bulletinClock {display:grid;min-width:94px;gap:1px;padding:0 24px 0 0;border-right:1px solid var(--line)}
+.bulletinClock::before {content:none}
+.bulletinClock small {font-size:12px;font-weight:500}
+.bulletinClock b {font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.6px}
+.bulletinLinks .lifeAction {min-height:35px;padding-inline:12px}
+.bulletinEmpty {min-height:clamp(170px,33vh,340px);display:grid;justify-items:center;align-content:center;
+  gap:10px;padding:24px;text-align:center}
+.bulletinEmpty i {background:var(--soft);border-radius:50%;padding:14px;color:var(--accentText)}
+.bulletinEmpty svg {width:24px;height:24px}
+.bulletinEmpty h3 {margin:6px 0 0;font-size:18px}
+.bulletinEmpty p {max-width:390px;margin:0 0 5px}
+dialog:has(.followPanel) {width:min(576px,90vw);max-height:88vh;overflow:auto;background:var(--surface)}
+.followPanel {display:grid;gap:12px;font-size:13px}
+.followPanel h3,.followPanel h4 {margin:4px 0 0;font-size:14px}
+.followPanel h4 {font-size:12px;color:var(--hint);margin:14px 0 8px}
+.followPanel summary {padding-block:14px;font-weight:600;cursor:pointer}
+.followPanel details {border:1px solid var(--line);margin-block:4px;padding:0 14px;background:var(--surface)}
+.followPanel summary::after {content:'›';float:right;rotate:90deg;font-size:18px;line-height:16px;color:var(--hint)}
+.followPanel details[open] summary::after {rotate:-90deg}
+dialog:has(.followPanel) #title {outline:none}
+.followPanel details[open] {padding-bottom:14px}
+.followOptions {display:flex;flex-wrap:wrap;gap:6px}
+.followPanel>.followOptions {display:grid;grid-template-columns:repeat(4,1fr)}
+.followPanel>.followOptions:nth-of-type(2) {grid-template-columns:repeat(3,1fr)}
+#body .followPanel>.followOptions button {justify-content:center;padding-inline:5px}
+#body .followPanel button {
+  padding:8px 11px;font-size:12px;border-radius:var(--control-radius);font-weight:600;
+  color:var(--text);border:1px solid var(--line);background:var(--tile)
+}
+#body .followPanel button:hover {background:var(--hover-fill)}
+#body .followPanel button[aria-pressed=true] {
+  background:var(--soft);color:var(--accentText);border-color:color-mix(in srgb,var(--accent) 56%,transparent)
+}
+.followOption {cursor:pointer;font-weight:600}
+.followOption input {margin:0;width:17px;height:17px;accent-color:var(--accent)}
+.followOption[hidden],.followTimes[hidden],.followError:empty {display:none}
+.followTimes input {border:1px solid var(--line);background:var(--tile);padding:7px;border-radius:6px}
+.followActions {justify-content:flex-end;padding-top:6px}
+#body .followActions button {padding:10px 15px}
+#body .followActions .followSave {background:var(--accent);color:var(--ink)}
+.followPanel .followError,.bulletinHead .followError {color:var(--accentText)}
+.notices .stopFollowing {font-size:11px;color:var(--hint);padding:5px 10px 8px;margin-left:28px}
+.notices .stopFollowing:hover {color:var(--accentText)}
+@container(max-width:850px) {
+  .bulletinPanel .bulletinFilters {grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+  .bulletinCard {grid-template-columns:auto minmax(0,1fr);gap:12px}
+  .bulletinLinks {grid-column:2;flex-wrap:wrap}
+  .newsSite {display:none}
+  .newsBar {gap:6px}
+  .newsBar .segments button,.newsBar .lifeAction {padding-inline:7px}
+}
+@container(max-width:550px) {
+  .bulletinPanel .bulletinFilters {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .newsBar .segments {width:100%;justify-content:space-between}
+  .newsBar .segments button {flex-grow:1;font-size:11px}
+  .bulletinClock {min-width:68px;padding-right:10px}
+}

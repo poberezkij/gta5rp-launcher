@@ -29,6 +29,21 @@
 .lifeField strong {font-size:16px;letter-spacing:-.25px}
 .lifePage small,.faction small {display:block;color:var(--hint);font-size:12px;line-height:1.55}
 .lifeStaff>small {margin-top:8px;font-size:11px}
+.lifeActions {display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.lifeActions .lifeAction:first-child {background:transparent}
+.lifeTeam .lifeDiscord,#body button.lifeDiscord {
+  width:fit-content;max-width:100%;height:auto;justify-content:flex-start;gap:8px;
+  padding:0;background:none;color:var(--text);font-size:16px;letter-spacing:-.25px;font-weight:700;
+  overflow-wrap:anywhere;text-align:left
+}
+.lifeDiscord i {color:var(--hint)}
+.lifeDiscord svg {width:16px;height:16px}
+.lifeTeam .lifeDiscord:hover,#body button.lifeDiscord:hover,.lifeDiscord:hover i {color:var(--accentText)}
+.lifeDirectory section {display:grid;gap:6px}
+.lifeDirectory section+section {margin-top:18px}
+.lifeDirectory h3 {margin:0 0 3px;color:var(--hint);font-size:13px;font-weight:500}
+#body .lifeDirectory button.lifeDiscord {width:100%;justify-content:space-between;padding:10px 12px;background:var(--tile);font-size:14px}
+#body .lifeDirectory button.lifeDiscord:hover {background:var(--hover-fill)}
 .lifeAction {min-height:36px;padding:8px 14px;white-space:nowrap;background:var(--tile);flex:none}
 .lifeAction:disabled {background:none;border-color:transparent;color:var(--good);cursor:default;opacity:1}
 .lifeAction svg,.lifeStamp svg,.lifeLink svg,.lifeEvent svg {width:15px;height:15px}
@@ -44,6 +59,15 @@
 .lifeControls .serverSearch {flex:1 1 176px}
 .lifeControls .segments {flex-wrap:wrap}
 .lifeControls .segments button {font-size:12px}
+.lifeSubgroups:empty {display:none}
+.lifeSubgroups {display:flex;flex:1 0 100%;justify-content:flex-end}
+.lifeGroup {
+  display:flex;align-items:center;gap:8px;margin:0;padding:8px var(--lifePad);
+  font-size:12px;font-weight:650;line-height:20px;letter-spacing:0;
+  background:color-mix(in srgb,var(--text) 3%,var(--surface));border-top:1px solid var(--line)
+}
+.lifeGroup small {margin-left:auto;font-size:11px;font-weight:500}
+.lifeCount {color:var(--hint);border-radius:6px;min-width:20px;padding:0 5px;text-align:center;background:var(--tile);font-size:11px}
 .lifeResults {overflow:clip;min-height:84px}
 .lifeColumns,button.lifeRow {
   width:100%;display:grid;grid-template-columns:var(--lifeCols);gap:10px;align-items:center;
@@ -57,12 +81,18 @@ button.lifeRow {background:transparent;border-radius:0;border-top:1px solid var(
 button.lifeRow:hover {background:var(--tile);color:var(--text)}
 .lifeRow:hover>i,.lifeVacancy {color:var(--accentText)}
 .lifeOrg {min-width:0;gap:12px}
-.lifeCode {display:grid;place-items:center;min-width:48px;height:28px;font-size:11px;font-weight:700;
-  letter-spacing:.02em;border-radius:6px;color:var(--accentText);
-  background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.lifeMark {
+  display:grid;place-items:center;flex:none;width:38px;height:36px;border-radius:var(--control-radius);
+  overflow:hidden;white-space:nowrap;font-size:10px;font-weight:700;letter-spacing:0;color:var(--accentText);
+  background:var(--tile)
+}
+.lifeMark canvas {display:block;width:30px;height:30px}
+dialog #title:has(.lifeMark) {display:flex;align-items:center;gap:12px}
+dialog #title .lifeMark {width:46px;height:46px}
+dialog #title .lifeMark canvas {width:38px;height:38px}
 .lifeMessage {margin:26px 12px;color:var(--hint);font-size:13px;text-align:center}
 .lifeMore,#body button.lifeMore {display:flex;justify-content:center;margin:10px auto 16px;width:auto;padding:7px 15px}
-.lifeEvent {display:grid;align-items:center;gap:13px;grid-template-columns:16px minmax(0,1fr) auto;
+.lifeEvent {display:grid;align-items:center;gap:13px;grid-template-columns:auto minmax(0,1fr) auto;
   padding:16px var(--lifePad,12px);font-size:13px}
 .lifeEvent>i {color:var(--accentText)}
 .lifeEvent+.lifeEvent {border-top:1px solid var(--line)}
@@ -76,8 +106,9 @@ body dialog:has(.faction) {width:min(590px,90vw);max-height:88vh;overflow:auto}
 .faction h2 {border-top:1px solid var(--line);padding-top:16px;margin:4px 0 6px;font-size:15px}
 @container(max-width:950px) {
   .lifeWorlds {grid-template-columns:repeat(4,minmax(0,1fr))}
-  .lifeControls .segments:last-child {width:100%}
-  .lifeControls .segments:last-child button {flex:1}
+  .lifeControls .lifeCategories,.lifeSubgroups .segments {width:100%}
+  .lifeControls .lifeCategories button,.lifeSubgroups button {flex:auto}
+  .lifeActions {flex-direction:column;align-items:stretch}
   .lifeColumns,button.lifeRow {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 94px 55px 58px 16px;gap:6px}
   .lifeColumns>:nth-child(6),button.lifeRow>:nth-child(6){display:none}
 }
@@ -85,15 +116,18 @@ body dialog:has(.faction) {width:min(590px,90vw);max-height:88vh;overflow:auto}
   .lifeColumns,button.lifeRow {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 56px 16px}
   .lifeColumns>:is(:nth-child(3),:nth-child(5)),button.lifeRow>:is(:nth-child(3),:nth-child(5)){display:none}
   .lifeTeam {gap:14px}
-  .lifeField strong {font-size:14px}
+  .lifeField strong,.lifeTeam .lifeDiscord {font-size:14px}
   .lifeAction {padding-inline:7px}
   .lifeOrg {gap:7px}
 }
 @container(max-width:560px) {
   .lifeSummary {flex-wrap:wrap}
+  .lifeActions {flex-direction:row;justify-content:flex-start}
   .lifeWorlds button {padding:4px;gap:4px;font-size:11px}
   .lifeControls .segments button {padding-inline:6px}
   .lifeWorlds .serverBadge {width:14px;height:14px}
-  .lifeCode {display:none}
+  .lifeGroup small {display:none}
+  .lifeMark {width:34px;height:32px;font-size:9px}
+  .lifeMark canvas {width:26px;height:26px}
   .lifeFoot {padding-block:5px}
 }

@@ -1,6 +1,8 @@
 import { welcome } from './screens/legal.js'
 import { bindSettingsShortcut } from './screens/settingsView.js'
-import { readyIcons } from './shell/notifications.js'
+import { readyIcons, noticeCount } from './shell/notifications.js'
+import { pollSubscriptions, refreshBulletins } from './core/bulletins.js'
+import { activeNewsTab, redrawBulletins } from './screens/bulletins.js'
 import { connect, post } from './core/bridge.js'
 import { $, brand, dialog, button, node, popup, toast } from './core/dom.js'
 import { bindCommunity } from './shell/community.js'
@@ -62,6 +64,13 @@ export async function start() {
   if (!localStorage.server && localStorage.lastServer) localStorage.server = localStorage.lastServer
   state.favorites = new Set(storedArray('favorites'))
   readyIcons()
+  window.addEventListener('bulletins-changed', () => {
+    if (state.page === 'news') {
+      redrawBulletins()
+      if (activeNewsTab() === 'project') render()
+    }
+    noticeCount()
+  })
   document
     .querySelectorAll('[data-go]')
     .forEach(
@@ -97,8 +106,11 @@ export async function start() {
   updateBar()
   render()
   post('ready')
+  pollSubscriptions()
   syncReleaseMonitor()
   setInterval(() => {
+    if (state.page === 'news' && !state.inTray) refreshBulletins()
+    else pollSubscriptions()
     if (!state.inTray || storedArray('watchSlots').length) post('refresh')
   }, 120000)
 

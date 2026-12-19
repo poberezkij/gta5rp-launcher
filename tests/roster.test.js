@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { codeOf, matches, ordered, remaining, validPage, eventName } from '../ui/domain/roster.js'
+import { divisionOf, divisions, inGroup, markerFor } from '../ui/domain/factions.js'
+import { adminProfile, projectTeam } from '../ui/domain/team.js'
 
 const now = Date.parse('2026-12-19T20:45:00Z')
 const leader = {
@@ -44,6 +46,46 @@ test('Roster search accepts abbreviation, name and faction type', () => {
   const gov = {...leader,kind:'governor',title:'Губернатор',position_code:'gov'}
   assert.equal(ordered([leader,gov])[0],gov)
   assert.ok(matches(gov,'state','Губер'))
+})
+test('Roster and historical positions use the same hierarchy even after a faction disappears', () => {
+  const expected = {
+    civil: ['gov','wn','ems'], force: ['fib','lspd','lssd','ng','saspa'],
+    office: ['prosecutor','justice_dept','judiciary','chief_justice','justice_minister'],
+    gang: ['esb','fam','mg','bsg','lsv'], mafia: ['rm','im','am','mm','ym'],
+  }
+  for (const [group, codes] of Object.entries(expected)) for (const position_code of codes) {
+    const row = { position_code }
+    assert.equal(divisionOf(row), group)
+    assert.ok(inGroup(row, group))
+    assert.ok(inGroup(row, 'all'))
+    const state = !['gang','mafia'].includes(group)
+    assert.equal(inGroup(row,'state'), state)
+    assert.equal(inGroup(row,'crime'), !state)
+    assert.equal(!!markerFor(position_code), group !== 'office')
+  }
+  const rows = Object.values(expected).flat().reverse().map(position_code => ({position_code, title:position_code}))
+  assert.deepEqual([...new Set(ordered(rows).map(divisionOf))], Object.keys(divisions))
+  assert.ok(matches({position_code:'esb'},'crime','банды'))
+  assert.ok(!matches(leader,'civil','fib'))
+})
+test('Wiki marker grid uses the correct sheets and distinct faction tints', () => {
+  assert.deepEqual(markerFor('saspa'), {sheet:2, column:10, row:12, tint:'#436efe'})
+  assert.deepEqual(markerFor('gov'), {sheet:1, column:15, row:11, tint:undefined})
+  assert.equal(markerFor('constructor'),null)
+  assert.equal(markerFor('unknown'),null)
+  const marks = Object.values(divisions).flatMap(d => d.codes.map(markerFor)).filter(Boolean)
+  assert.equal(marks.length,18)
+  assert.equal(new Set(marks.map(mark => JSON.stringify(mark))).size,18)
+})
+test('Discord accounts match the server, exact name and role together', () => {
+  const mirror = { server:'mirror', role:'head', nickname:'John Legion' }
+  assert.equal(adminProfile(mirror),'279239113012674561')
+  assert.equal(adminProfile({...mirror,role:'deputy',nickname:'Dmitriy Zeze'}),'406553847730012161')
+  for (const change of [{role:'deputy'},{server:'blaine'},{nickname:'New Head'}])
+    assert.equal(adminProfile({...mirror,...change}),null)
+  const ids = projectTeam.flatMap(group => group.members.map(([,id]) => id))
+  assert.equal(new Set(ids).size,3)
+  assert.ok(ids.every(id => typeof id === 'string' && /^\d{18}$/.test(id)))
 })
 test('Concurrent reads coalesce and offline cache cannot supply another server', async () => {
   const snapshot = {window:globalThis.window,localStorage:globalThis.localStorage}

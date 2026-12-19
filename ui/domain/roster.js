@@ -1,6 +1,7 @@
+import { divisionOf, divisions, inGroup } from './factions.js'
+
 // Public Hub codes only. No addresses from the Hub are used to launch the game.
 export const worlds = ['Downtown', 'Eclipse', 'Rockford', 'Redwood', 'Murrieta', 'Chiliad', 'Mirror', 'Blaine']
-export const categories = { all: 'Все', state: 'Госструктуры', gang: 'Банды', mafia: 'Мафии', office: 'Должности' }
 export const statuses = { listed: 'Назначен', unlisted: 'Не указан', recruiting: 'Открыт набор', frozen: 'Заморожено' }
 const events = {
   baseline: 'Первый снимок', appointment: 'Назначение', extension: 'Продление срока',
@@ -59,11 +60,13 @@ export function validPage(page, server, section, offset = 0) {
   })
 }
 
-const group = row => row.kind === 'governor' ? 'state' : row.kind
 const normalized = s => s.toLowerCase().replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim()
 export function matches(row, filter, search) {
-  return (filter === 'all' || group(row) === filter) &&
-    normalized([row.title, shortName(row.position_code), row.nickname, statuses[row.status]].join(' ')).includes(normalized(search))
+  const group = divisionOf(row)
+  return inGroup(row, filter) && normalized([
+    row.title, shortName(row.position_code), row.nickname, statuses[row.status],
+    divisions[group]?.name, group === 'gang' ? 'банды' : '', row.position_code === 'gov' ? 'правительство' : '',
+  ].join(' ')).includes(normalized(search))
 }
 
 export function remaining(row, now, cached) {
@@ -78,8 +81,8 @@ export function remaining(row, now, cached) {
 }
 
 export function ordered(rows) {
-  const groups = Object.keys(categories)
-  return [...rows].sort((a,b) => groups.indexOf(group(a)) - groups.indexOf(group(b)) ||
+  const groups = Object.keys(divisions)
+  return [...rows].sort((a,b) => groups.indexOf(divisionOf(a)) - groups.indexOf(divisionOf(b)) ||
     Number(b.kind === 'governor') - Number(a.kind === 'governor') ||
     a.title.localeCompare(b.title, 'ru'))
 }
