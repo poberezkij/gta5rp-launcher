@@ -228,7 +228,7 @@ function failure(message, source = '', eventId) {
   savePreference('failures', JSON.stringify(groups))
   noticeCount()
   toast(code + ' · ' + message)
-  if (!dialog.open && !state.inTray && ['install', 'launch', 'timeout', 'close'].includes(source))
+  if (!dialog.open && !state.inTray && ['install', 'launch', 'timeout'].includes(source))
     showFailure(message, source)
 }
 function showFailure(message, source) {

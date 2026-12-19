@@ -105,13 +105,13 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         "scan" | "checkPaths" => {
             let mut paths = game::paths();
             paths["checkedPaths"] = json!(cmd == "checkPaths");
+            if cmd == "checkPaths" && !preview() {
+                paths["stores"] = json!(game::store_status());
+            }
             send(w, paths);
         }
-        "system" => {
-            let mut data = game::system();
-            data["cacheBytes"] = json!(crate::cache::manage(false).ok());
-            send(w, data)
-        }
+        "system" => send(w, game::system()),
+        "cacheSize" => send(w, json!({"cacheSize":crate::cache::manage(false).ok()})),
         s if s.starts_with("saveDiagnostic:") => save_diagnostic(w, &s["saveDiagnostic:".len()..])?,
         "clearCache" => send(w, json!({"cacheBytes":crate::cache::manage(true)?})),
         s if s.starts_with("slotsFree:") => {

@@ -97,10 +97,11 @@ details[open] .previewPatch{display:none}
 .boot progress{appearance:none;width:184px;height:3px;border:0;border-radius:4px;overflow:hidden}
 .boot progress::-webkit-progress-bar{background:color-mix(in srgb,currentColor 15%,transparent)}
 .boot progress::-webkit-progress-value{background:var(--accent);transition:width .18s ease;border-radius:4px}
-#intro.replay .boot,.still .boot{display:none}
+.still .boot{display:none}
 #intro[data-active] .boot{animation:bootAway .25s ease .97s forwards}
 @keyframes bootAway{to{opacity:0}}
-body.asleep::after,.asleep *{animation-play-state:paused!important}
+body:is(.asleep,.backgrounded) *,body:is(.asleep,.backgrounded)::after,
+body:is(.asleep,.backgrounded) *::before,body:is(.asleep,.backgrounded) *::after{animation-play-state:paused!important}
 body:not(.still) .headline img{animation:none}
 .headline>.dots{z-index:2}
 .light #noticeTray .line button{color:#555c68}

@@ -8,6 +8,9 @@ import { report, pause } from './common.js'
 export async function smoke(receive) {
   try {
     const screens = {}
+    receive({ games: [], rage: false })
+    if ($('play').dataset.phase !== 'setup' || !$('editions').querySelector('.setupScan'))
+      throw Error('Missing first-launch directory and scan actions')
     const server = {id:'server26', name:'Mirror', players:321, max:2000, online:true}
     Object.assign(state, {games:[{edition:'Legacy',active:true}], rage:true, releases:[], patches:[]})
     receive({offline:true, portalIssue:'format', snapshot:{time:Date.now()-60000, rows:[server]}})
@@ -25,6 +28,17 @@ export async function smoke(receive) {
         throw Error('Unstable page ' + page)
       if (page === 'servers' && !content.querySelector('.serverCount')?.textContent.includes('копия'))
         throw Error('Missing saved count')
+      if (page === 'settings') {
+        if (content.querySelector('.settingsPane[hidden] .block')) throw Error('Inactive tabs initialized')
+        const search = content.querySelector('.subnav input')
+        search.value = 'кэш'
+        search.dispatchEvent(new Event('input'))
+        if (!document.getElementById('launcherData')?.open) throw Error('Missing lazy settings')
+        search.value = ''
+        search.dispatchEvent(new Event('input'))
+        if (!document.getElementById('settings-launcher').hidden || document.getElementById('launcherData').open)
+          throw Error('Search did not reset')
+      }
       screens[page] = Math.round(performance.now()-start)
     }
     navigate('home')

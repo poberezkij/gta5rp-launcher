@@ -43,6 +43,17 @@ test('A failed write rolls back earlier preference changes', () => {
   assert.deepEqual(snapshot(s),before)
 })
 
+test('A rollback error is reported and does not skip the remaining settings', () => {
+  const s = storage(), before = snapshot(s)
+  const changed = {...before, settings:{skin:'white', scale:'120', season:'off'}}
+  const remove = s.removeItem, write = s.setItem
+  s.setItem = (k,v) => { if (k === 'season') throw Error('quota'); write(k,v) }
+  s.removeItem = k => { if (k === 'scale') throw Error('locked'); remove(k) }
+  assert.throws(() => restore(s, changed, changes(s,changed)), /partial/)
+  assert.equal(s.getItem('skin'), 'oled')
+  assert.equal(s.getItem('scale'), '120')
+})
+
 test('Cloud restore ignores retired news switches on both sides', () => {
   const s = storage()
   s.setItem('covers','false')

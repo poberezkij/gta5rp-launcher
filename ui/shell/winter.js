@@ -74,7 +74,7 @@ export function syncSnow() {
   // GTA can stay open while the player uses the launcher. Only hidden windows
   // release their textures. CSS pauses the animation when focus moves away.
   const active = document.body.matches('.winter:not(.asleep,.backgrounded)') && !document.hidden
-  const hosts = active ? [...document.querySelectorAll('aside,.headline,.winterSample')] : []
+  const hosts = active ? [...document.querySelectorAll('aside,.headline,.settingsPane:not([hidden]) .winterSample:not([hidden])')] : []
   for (const [host, layer] of layers) {
     if (hosts.includes(host)) continue
     observer.unobserve(layer)

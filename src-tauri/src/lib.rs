@@ -18,6 +18,7 @@ use tauri::{
     Emitter, Manager, WebviewUrl, WebviewWindow as Window, WebviewWindowBuilder,
 };
 mod account;
+mod background;
 mod cache;
 mod commands;
 mod game;
@@ -56,6 +57,8 @@ struct State {
     upgraded: bool,
     recovery: bool,
     hidden: AtomicBool,
+    focused: AtomicBool,
+    start_in_tray: bool,
     poller: OnceLock<thread::Thread>,
     suspended: AtomicBool,
     refreshing: [AtomicBool; 3],
@@ -171,76 +174,8 @@ fn start(w: &Window) -> Result<()> {
         let window = w.clone();
         thread::spawn(move || updates::monitor(window));
         let window = w.clone();
-        thread::spawn(move || {
-            let mut previous: Option<Value> = None;
-            let mut probe = startup::Responsiveness::default();
-            // The preview drives its own states, including launches, in isolation.
-            if preview() {
-                return;
-            }
-            let _ = window.state::<State>().poller.set(thread::current());
-            loop {
-                let s = window.state::<State>();
-                let pending = s.pending.try_lock().map_or(true, |v| v.is_some());
-                let quiet = s.hidden.load(Ordering::Acquire) && !pending;
-                let playing = previous
-                    .as_ref()
-                    .is_some_and(|v| v["game"].as_str().is_some_and(|s| !s.is_empty()));
-                thread::park_timeout(Duration::from_millis(if quiet {
-                    if s.suspended.load(Ordering::Acquire) {
-                        20000
-                    } else {
-                        10000
-                    }
-                } else if pending {
-                    // Track short bootstrap windows only in the first minute.
-                    if previous
-                        .as_ref()
-                        .and_then(|v| v["elapsed"].as_u64())
-                        .unwrap_or_default()
-                        < 60
-                    {
-                        350
-                    } else {
-                        1000
-                    }
-                } else if playing {
-                    5000
-                } else {
-                    2500
-                }));
-                let active = s.rendered.load(Ordering::Acquire)
-                    && !s.hidden.load(Ordering::Acquire)
-                    && !s.installing.load(Ordering::Acquire)
-                    && !playing;
-                probe.check(&window, active);
-                if let Ok(mut status) = game::game_status(&s) {
-                    let idle = !s.slots.load(Ordering::Acquire)
-                        && s.hidden.load(Ordering::Acquire)
-                        && status["game"] == ""
-                        && status["gameStarting"] != true
-                        && status["pending"].is_null()
-                        && !status["rageRunning"].as_bool().unwrap_or_default()
-                        && !status["rageInstalling"].as_bool().unwrap_or_default()
-                        && !s.installing.load(Ordering::Acquire);
-                    if status["timedOut"] == true {
-                        status["eventId"] =
-                            json!(reporting::capture_id(reporting::Kind::LaunchTimeout));
-                    }
-                    if !idle && s.suspended.swap(false, Ordering::AcqRel) {
-                        suspend(&window, false);
-                    }
-                    if previous.as_ref() != Some(&status) {
-                        send(&window, status.clone());
-                        previous = Some(status);
-                    }
-                    if idle && !s.suspended.swap(true, Ordering::AcqRel) {
-                        suspend(&window, true);
-                    }
-                }
-            }
-        });
-        if !preview() && !state.recovery && std::env::args().any(|a| a == "--tray") {
+        thread::spawn(move || background::monitor(window));
+        if state.start_in_tray {
             hide(w)?
         } else if !preview() {
             w.show()?;
@@ -249,6 +184,9 @@ fn start(w: &Window) -> Result<()> {
     }
     send(w, desktop);
     for cmd in ["refresh", "projects", "devRefresh"] {
+        if cmd != "refresh" && state.start_in_tray {
+            continue;
+        }
         let window = w.clone();
         thread::spawn(move || refresh(&window, cmd));
     }
@@ -377,6 +315,8 @@ fn run() {
         reporting::start()
     }
     let recovery = startup::begin();
+    let start_in_tray = !preview() && !recovery && std::env::args().any(|a| a == "--tray");
+    let restart_smoke = preview() && upgraded && std::env::args().any(|a| a == "--restart-smoke");
     let context = tauri::generate_context!();
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("covers", |_, request, responder| {
@@ -384,7 +324,7 @@ fn run() {
                 responder.respond(cache::cover(request.uri().query().unwrap_or_default()));
             });
         })
-        .manage(State{recovery,upgraded,accepted:AtomicBool::new(accepted),..State::default()})
+        .manage(State{recovery,upgraded,start_in_tray,accepted:AtomicBool::new(accepted),..State::default()})
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
             account::account,
@@ -447,7 +387,7 @@ fn run() {
                 .background_color(tauri::window::Color(16, 16, 18, 255))
                 .data_directory(migration::profile()?)
                 .initialization_script(format!(
-                    "window.orbitPreview={};window.uiSmoke={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.safeMode={recovery};",
+                    "window.orbitPreview={};window.uiSmoke={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.safeMode={recovery};window.startInTray={start_in_tray};window.restartSmoke={restart_smoke};",
                     preview(),
                     preview() && std::env::args().any(|a| a == "--ui-smoke"),
                     std::env::var("GTA5RP_PREVIEW_START")
@@ -489,6 +429,15 @@ fn run() {
             }
             let app = app.handle().clone();
             w.on_window_event(move |event| {
+                if let tauri::WindowEvent::Focused(focus) = event {
+                    let state = app.state::<State>();
+                    state.focused.store(*focus, Ordering::Release);
+                    if *focus {
+                        if let Some(thread) = state.poller.get() {
+                            thread.unpark();
+                        }
+                    }
+                }
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     if app.state::<State>().installing.load(Ordering::Acquire) {
                         api.prevent_close()

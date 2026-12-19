@@ -1,8 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { launchView } from '../ui/domain/launch.js'
+import { launchView, storeCheck } from '../ui/domain/launch.js'
 import { brands } from '../ui/brands.js'
 const game = { edition: 'Legacy' }
+test('Store checks keep unknown, closed and open separate without claiming account access', () => {
+  for (const platform of ['steam', 'egs', 'rgl']) {
+    assert.match(storeCheck({platform}, {}).detail, /Не удалось/)
+    assert.match(storeCheck({platform}, {[platform]:false}).detail, /не обнаружен/)
+    assert.match(storeCheck({platform}, {[platform]:true}).detail, /Клиент открыт/)
+  }
+  assert.equal(storeCheck(null).name, 'Магазин')
+  assert.equal(storeCheck({platform:'custom'}).name, 'Магазин')
+})
 const view = (s, choice = game, online = true) => launchView({ rage: true, ...s }, choice, online)
 
 test('slow RAGE MP opens guidance without stopping the download or hiding a running game', () => {

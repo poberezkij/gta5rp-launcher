@@ -20,7 +20,7 @@ function animatePage() {
 }
 function initDesktop() {
   observeDelays(window.PerformanceObserver, () => ({
-    visible: !document.hidden && !state.inTray && !state.runningEdition,
+    visible: !document.hidden && !state.inTray && (!state.runningEdition || document.hasFocus()),
     page: state.page,
   }), journal)
   function focusState() {

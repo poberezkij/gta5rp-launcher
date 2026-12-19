@@ -4,7 +4,6 @@ import { updateSidebar } from '../screens/homeSidebar.js'
 import { $, content } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { checkUpdates } from '../screens/releases.js'
-import { post } from '../core/bridge.js'
 import { animatePage } from './desktop.js'
 import { noticeCount } from './notifications.js'
 import { current } from '../core/select.js'
@@ -36,7 +35,6 @@ function navigate(value) {
   state.settingsQuery = ''
   state.page = value
   if (state.page === 'updates' && (!state.releases || state.releaseFailed)) checkUpdates()
-  if (state.page === 'settings') post('system')
   state.choosing = value === 'servers'
   state.serverFilter = ''
   state.favoritesOnly = false

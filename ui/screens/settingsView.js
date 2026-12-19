@@ -2,6 +2,7 @@ import { button, content, icon, node, toast } from '../core/dom.js'
 import { render } from '../core/navigation.js'
 import { state } from '../core/state.js'
 import { settingsClicks } from '../domain/preferences.js'
+import { syncSnow } from '../shell/winter.js'
 
 export function bindSettingsShortcut() {
   const clicked = settingsClicks()
@@ -50,7 +51,7 @@ export function settingsView() {
   content.append(shell)
   const groups = []
 
-  function group(id, title, symbol, action) {
+  function group(id, title, symbol, build, action) {
     const link = button(id === 'developer' ? 'Разработка' : title, () => {
       if (state.settingsPane === id && !state.settingsQuery) return
       state.settingsPane = id
@@ -69,18 +70,28 @@ export function settingsView() {
     nav.append(link)
     pane.append(head)
     panels.append(pane)
-    groups.push({ id, link, pane, title })
-    return pane
+    groups.push({ id, link, pane, title, build })
   }
 
   function filter() {
     const query = state.settingsQuery.trim().toLowerCase()
     let found = false
-    for (const { id, link, pane, title } of groups) {
+    for (const group of groups) {
+      const { id, link, pane, title } = group
       const current = !query && id === state.settingsPane
       link.classList.toggle('chosen', current)
       if (current) link.setAttribute('aria-current', 'page')
       else link.removeAttribute('aria-current')
+      // Clearing a search must restore collapsed sections in every pane it touched.
+      if (!query && !current && !group.filtered) {
+        pane.hidden = true
+        continue
+      }
+      group.filtered = !!query
+      if (group.build) {
+        group.build(pane)
+        group.build = null
+      }
       const entire = title.toLowerCase().includes(query)
       let matched = false
       for (const block of pane.querySelectorAll(':scope > .block')) {
@@ -101,6 +112,7 @@ export function settingsView() {
     }
     empty.hidden = found
     highlightMatches(panels, query)
+    if (document.body.classList.contains('winter')) syncSnow()
   }
 
   input.oninput = () => {

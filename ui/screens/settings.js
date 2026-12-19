@@ -13,7 +13,6 @@ import { post } from '../core/bridge.js'
 import { preferredEdition, selectedGame } from '../core/select.js'
 import { forgetTemporaryPreferences } from '../core/storage.js'
 import { render } from '../core/navigation.js'
-import { opening } from '../shell/intro.js'
 
 function rows(block) {
   return (key, desc, control, mark) => {
@@ -84,7 +83,7 @@ function gameSettings(pane) {
       'gamepad-2',
     )
   }
-  game('Проверка запуска', 'Проверить файлы GTA V и RAGE MP',
+  game('Проверка запуска', 'Файлы GTA V, RAGE MP и состояние игрового магазина',
     button('Проверить', checkPaths), 'package-check')
   game('Пинг сервера', 'Показывать время ответа сервера в миллисекундах', togglePref('ping'), 'activity')
 
@@ -104,7 +103,18 @@ function gameSettings(pane) {
     button(state.rage ? 'Изменить' : 'Выбрать', () => post('pickRage')), 'folder')
 }
 
+// A settings search can build all tabs and a response can trigger another render.
+// Refresh expensive samples once per visit interval, never on every keystroke.
+const inspected = new Map()
+function inspect(command) {
+  const now = performance.now()
+  if (window.uiSmoke || now - (inspected.get(command) ?? -Infinity) < 30000) return
+  inspected.set(command, Infinity)
+  post(command).finally(() => inspected.set(command, performance.now()))
+}
+
 function launcherSettings(pane) {
+  inspect('cacheSize')
   const launcher = rows(card(pane))
   launcher(
     'Автозапуск с Windows',
@@ -177,7 +187,6 @@ function launcherSettings(pane) {
 
 function developerSettings(pane) {
   const dev = rows(card(pane))
-  dev('Предпросмотр заставки', 'Нажмите Esc, чтобы пропустить', button('Показать', () => opening(true)), 'eye')
   dev('Связь с сервисами', 'Серверы GTA5RP, новости, Dev Blog и обновления', button('Проверить', showServices), 'globe')
   const logs = rows(card(pane))
   logs('История версий', 'Установленные версии и результаты обновлений', button('Открыть', versionHistory), 'clock')
@@ -255,14 +264,8 @@ function interfaceSettings(pane) {
   ui('Счётчик уведомлений', 'Показывать число непрочитанных событий', togglePref('alerts', true), 'bell')
 }
 
-function showSettings() {
-  const { group, filter } = settingsView()
-  gameSettings(group('game', 'Игра', 'gamepad-2'))
-  launcherSettings(group('launcher', 'Лаунчер', 'rocket'))
-  appearanceSettings(group('appearance', 'Оформление', 'paintbrush'))
-  interfaceSettings(group('interface', 'Интерфейс', 'sliders-horizontal'))
-  card(group('computer', 'Компьютер', 'monitor')).append(diagnostics())
-  const about = rows(card(group('about', 'О лаунчере', 'info')))
+function aboutSettings(pane) {
+  const about = rows(card(pane))
   about(
     'GTA5RP Launcher ' + state.version,
     'Неофициальный проект · poberezkij · Windows x64',
@@ -275,9 +278,22 @@ function showSettings() {
     documentsButton('terms', 'Документы'),
     'shield-check',
   )
+}
+
+function showSettings() {
+  const { group, filter } = settingsView()
+  group('game', 'Игра', 'gamepad-2', gameSettings)
+  group('launcher', 'Лаунчер', 'rocket', launcherSettings)
+  group('appearance', 'Оформление', 'paintbrush', appearanceSettings)
+  group('interface', 'Интерфейс', 'sliders-horizontal', interfaceSettings)
+  group('computer', 'Компьютер', 'monitor', pane => {
+    inspect('system')
+    card(pane).append(diagnostics())
+  })
+  group('about', 'О лаунчере', 'info', aboutSettings)
   if (localStorage.developerSettings === 'true') {
     const hide = button('Скрыть раздел', hideDeveloperSettings)
-    developerSettings(group('developer', 'Для разработчиков', 'wrench', hide))
+    group('developer', 'Для разработчиков', 'wrench', developerSettings, hide)
   }
   filter()
 }

@@ -14,6 +14,7 @@ export const state = {
 
   // Game library, machine and connection
   games: [],
+  scanned: false,
   desktop: {},
   hardware: {},
   rage: false,

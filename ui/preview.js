@@ -43,6 +43,13 @@ export async function runPreview() {
   }), 75000)
   const timer = setInterval(async () => {
     try {
+      if (window.restartSmoke) {
+        if (state.previewUpdate && $('title').textContent.includes(state.version) &&
+            document.querySelector('dialog[open] .releasePrompt li')) {
+          return finish({ readyMs, updateNotes: true, version: state.version })
+        }
+        return
+      }
       if (!ready()) return
       clearInterval(timer)
       const { runSuite } = await import('./preview/suite.js')

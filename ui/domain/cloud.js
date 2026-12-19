@@ -11,7 +11,8 @@ const server = id => typeof id === 'string' && /^server[0-9]{1,6}$/.test(id)
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 export function validate(data) {
-  if (!record(data) || Object.keys(data).length !== 5 || data.version !== 1 ||
+  if (!record(data) || Object.keys(data).length !== 5 ||
+      !['version','server','favorites','editions','settings'].every(key => Object.hasOwn(data,key)) || data.version !== 1 ||
       !(data.server === null || server(data.server)) ||
       !Array.isArray(data.favorites) || data.favorites.length > 64 ||
       !data.favorites.every(server) || new Set(data.favorites).size !== data.favorites.length ||
@@ -76,9 +77,12 @@ export function restore(storage, data, preview) {
       set(item.key, item.value)
     }
   } catch {
+    let incomplete = false
     for (const {key, old} of done.reverse()) {
-      if (storage.getItem(key) !== old) set(key, old)
+      try {
+        if (storage.getItem(key) !== old) set(key, old)
+      } catch { incomplete = true }
     }
-    throw Error('storage')
+    throw Error(incomplete ? 'partial' : 'storage')
   }
 }

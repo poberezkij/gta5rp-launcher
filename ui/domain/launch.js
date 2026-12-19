@@ -101,6 +101,19 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
   }
 }
 
+export function storeCheck(game, stores) {
+  const platform = game?.platform
+  const names = { steam: 'Steam', egs: 'Epic Games Launcher', rgl: 'Rockstar Games Launcher' }
+  if (!Object.hasOwn(names, platform)) return { name: 'Магазин', detail: 'Не определён. Откройте магазин, где куплена GTA V.' }
+  const open = stores?.[platform]
+  return {
+    name: names[platform],
+    detail: typeof open !== 'boolean' ? 'Не удалось проверить запуск клиента'
+      : open ? 'Клиент открыт. Проверьте вход в аккаунт с GTA V.'
+      : 'Клиент не обнаружен. Откройте его и войдите в аккаунт с GTA V.',
+  }
+}
+
 export function launchChecks(s, game, preferred = '') {
   return [
     { name: 'GTA V', file: game?.edition || preferred || 'GTA5.exe или GTA5_Enhanced.exe',

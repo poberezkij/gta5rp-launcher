@@ -10,7 +10,8 @@ export const activeSettingsPane = () => content.querySelector('.settingsPane:not
 export async function checkSettings() {
   navigate('settings')
   const search = content.querySelector('.subnav input')
-  search.value = 'Предпросмотр заставки'
+  if (content.querySelector('.settingsPane[hidden] .block')) throw Error('Inactive tabs built at startup')
+  search.value = 'Журнал диагностики'
   search.dispatchEvent(new Event('input'))
   if (activeSettingsPane() || content.querySelector('#settings-developer'))
     throw Error('Developer tools exposed in normal settings')
@@ -35,7 +36,8 @@ export async function checkSettings() {
   for (let i=0; i<40 && !dialog.querySelector('.pathChecks .serviceRow'); i++)
     await pause(75)
   const checkedFiles = [...dialog.querySelectorAll('.pathChecks .serviceRow b')].map(el => el.textContent)
-  if (checkedFiles.join(',') !== 'GTA V,RAGE MP' ||
+  if (checkedFiles.length !== 3 || checkedFiles.slice(0, 2).join(',') !== 'GTA V,RAGE MP' ||
+      !['Магазин', 'Steam', 'Epic Games Launcher', 'Rockstar Games Launcher'].includes(checkedFiles[2]) ||
       dialog.scrollWidth > dialog.clientWidth + 2) throw Error('Path check layout')
   await capturePreview('paths')
   dialog.close()
@@ -57,7 +59,7 @@ export async function checkSettings() {
   $('settings').click()
   if (activeSettingsPane()?.id !== 'settings-developer') throw Error('Developer shortcut')
   render()
-  if (!activeSettingsPane().textContent.includes('Предпросмотр заставки')) throw Error('Developer tab lost')
+  if (!activeSettingsPane().textContent.includes('Журнал диагностики')) throw Error('Developer tab lost')
   document.querySelector('output').hidden = true
   await capturePreview('developer')
   activeSettingsPane().querySelector('.paneTitle button').click()

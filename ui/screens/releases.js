@@ -10,7 +10,7 @@ import { $, button, dialog, icon, node, popup, toast } from '../core/dom.js'
 function syncReleaseMonitor() {
   const enabled = localStorage.check !== 'false'
   post(enabled ? 'watchReleases' : 'stopReleases')
-  if (enabled) checkUpdates()
+  if (enabled && !window.startInTray) checkUpdates()
 }
 function checkUpdates(manual = false) {
   if (state.updateProgress !== null || state.checkingRelease) return

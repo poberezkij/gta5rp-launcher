@@ -8,15 +8,25 @@ Copy-Item -LiteralPath "$root\out\check\GTA5RP-Launcher.exe" -Destination $exe
 $ready = [Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,"GTA5RP-$token")
 try {
     $timer = [Diagnostics.Stopwatch]::StartNew()
-    $proc = Start-Process -FilePath $exe -WorkingDirectory $target.FullName -ArgumentList '--preview',"--restart=$token" -WindowStyle Hidden -PassThru
-    if (!$ready.WaitOne(15000)) { throw 'Launcher did not acknowledge the agreement screen' }
+    $start = [Diagnostics.ProcessStartInfo]::new($exe)
+    $start.UseShellExecute = $false
+    $start.WindowStyle = 'Hidden'
+    $start.Arguments = "--preview --restart-smoke --restart=$token"
+    $start.WorkingDirectory = $target.FullName
+    $start.Environment['APPDATA'] = $target.FullName
+    $start.Environment['LOCALAPPDATA'] = $target.FullName
+    $proc = [Diagnostics.Process]::Start($start)
+    if (!$ready.WaitOne(15000)) { throw 'Launcher did not acknowledge the agreement screen within 15 seconds' }
     $ms = $timer.ElapsedMilliseconds
     if (Test-Path -LiteralPath "$target\rust-legal.png") { throw 'Updater waited for user input' }
-} finally {
-    # Release the event before the preview clicks Accept, just as the old process would.
+    # Release the event before completing the rest of the preview.
     $ready.Dispose()
+    $ready = $null
+    if (!$proc.WaitForExit(30000)) { throw "Ready in $ms ms, but release notes did not appear in 30 seconds" }
+} finally {
+    if ($ready) { $ready.Dispose() }
+    if ($proc -and !$proc.HasExited) { $proc.Kill($true) }
 }
-if (!$proc.WaitForExit(85000)) { throw 'Restart preview timed out' }
 $result = Get-Content -LiteralPath "$target\rust-preview.json" -Raw | ConvertFrom-Json
 if ($proc.ExitCode -ne 0 -or $result.error -or !$result.updateNotes -or !(Test-Path "$target\rust-legal.png")) {
     throw "Restart failed. See $target\rust-preview.json"

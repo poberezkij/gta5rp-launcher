@@ -1,6 +1,7 @@
 import { blocksLaunch } from '../domain/transfer.js'
 import { measure } from '../core/probes.js'
 import { confirmDirect } from '../screens/legal.js'
+import { checkPaths } from '../screens/maintenance.js'
 import { launchView } from '../domain/launch.js'
 import { showLaunchProgress } from './launchProgress.js'
 import { current, preferredEdition, selectedGame, rememberEdition } from '../core/select.js'
@@ -39,14 +40,19 @@ function launchStatus() {
   showLaunchProgress(state)
   $('waitActions').hidden = !waiting
   $('focusRage').hidden = !state.rageRunning
-  dock.hidden = !choice || !!state.pendingServer || state.gameStarting
-  const key = dock.hidden ? '' : [choice.edition, state.games.length, !!state.pendingServer].join(':')
+  const setup = view.phase === 'setup' && state.scanned
+  dock.hidden = (!choice && !setup) || !!state.pendingServer || state.gameStarting
+  const key = dock.hidden ? '' : setup ? 'setup' : [choice.edition, state.games.length].join(':')
   if (dock.dataset.key !== key) {
     dock.replaceChildren()
     dock.dataset.key = key
   }
   if (!dock.hidden && !dock.childElementCount) {
-    if (state.games.length > 1) {
+    if (setup) {
+      const help = button('Найти игру', checkPaths, 'setupScan')
+      help.title = 'Повторить поиск GTA V и проверить RAGE MP и магазин'
+      dock.append(help)
+    } else if (state.games.length > 1) {
       const picker = segments({ Legacy: 'Legacy', Enhanced: 'Enhanced' }, choice.edition, selectEdition)
       picker.setAttribute('role', 'group')
       picker.setAttribute('aria-label', 'Версия GTA V для следующего запуска')

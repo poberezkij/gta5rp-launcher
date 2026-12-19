@@ -169,6 +169,7 @@ pub fn monitor(w: Window) {
     loop {
         std::thread::sleep(feed::interval());
         if s.watch.load(Ordering::Acquire)
+            && !s.hidden.load(Ordering::Acquire)
             && !s.installing.load(Ordering::Acquire)
             && history(&w, false).is_err()
         {

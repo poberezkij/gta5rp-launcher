@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { afterLaunch, setAfterLaunch, settingsClicks, validPreference } from '../ui/domain/preferences.js'
+import { afterLaunch, migratedEntries, setAfterLaunch, settingsClicks, validPreference } from '../ui/domain/preferences.js'
+
+test('legacy migration permits old preferences but leaves local identity and consent behind', () => {
+  const input = {
+    edition:'Legacy', server:'server26', favorites:'["server26"]', launchMode:'official',
+    readItems:'{}', scale:'-1', lastServer:'x', developerSettings:'true', failures:'[]',
+    reportOfferV3:'yes', directNoticeV1:'yes', hideStats:'false', session:'test',
+  }
+  assert.deepEqual(Object.fromEntries(migratedEntries(input)), {
+    edition:'Legacy', server:'server26', favorites:'["server26"]', launchMode:'official',
+  })
+})
 
 test('only five quick clicks on the same settings target open developer tools', () => {
   const click = settingsClicks()

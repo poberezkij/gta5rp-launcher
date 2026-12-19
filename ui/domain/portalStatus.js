@@ -9,10 +9,17 @@ export function portalMessage(issue) {
 
 // Retry failed reads independently. Any successful response (including a manual
 // refresh) cancels that feed's timer. The regular server poll stays in place.
-export function portalRetries(post) {
+export function portalRetries(post, paused = () => false) {
   const pending = new Map()
   const delays = [3000, 12000, 30000]
-  return function observe(data) {
+  function request(command, entry) {
+    if (paused() || entry.inFlight || pending.get(command) !== entry) return
+    clearTimeout(entry.timer)
+    entry.inFlight = true
+    entry.attempt++
+    post(command)
+  }
+  function observe(data) {
     const command = data.list || data.offline ? 'refresh'
       : data.project ? 'projects' : data.patches ? 'devRefresh' : ''
     if (!command) return
@@ -22,11 +29,21 @@ export function portalRetries(post) {
       pending.delete(command)
       return
     }
-    const attempt = previous?.attempt ?? 0
-    if (attempt === delays.length) return
-    const timer = setTimeout(() => post(command), delays[attempt])
-    pending.set(command, { timer, attempt: attempt + 1 })
+    const entry = { attempt: previous?.attempt ?? 0, inFlight: false }
+    pending.set(command, entry)
+    if (!paused() && entry.attempt < delays.length)
+      entry.timer = setTimeout(() => request(command, entry), delays[entry.attempt])
   }
+  observe.resume = () => {
+    if (paused()) return
+    for (const [command, entry] of pending) {
+      if (entry.inFlight) continue
+      entry.attempt = 0
+      request(command, entry)
+    }
+  }
+  observe.waitingForServers = () => pending.has('refresh')
+  return observe
 }
 
 // A snapshot is only for display. It never counts as a poll or triggers a slot notification.

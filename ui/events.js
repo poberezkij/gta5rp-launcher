@@ -15,9 +15,13 @@ import { startupProgress } from './shell/intro.js'
 import { journal, observeService, rememberVersion } from './screens/diagnostics.js'
 import { launchStatus, refreshPing } from './shell/launch.js'
 import { failure } from './shell/notifications.js'
-import { whatsNew } from './screens/releases.js'
+import { checkUpdates, whatsNew } from './screens/releases.js'
 
-const retryPortal = portalRetries(post)
+const retryPortal = portalRetries(post, () => state.inTray || document.hidden || window.navigator?.onLine === false)
+export function bindPortalRecovery() {
+  window.addEventListener('online', retryPortal.resume)
+  document.addEventListener('visibilitychange', retryPortal.resume)
+}
 
 function receive(d) {
   observeService(d)
@@ -43,6 +47,13 @@ function receive(d) {
     state.inTray = d.inTray
     if (d.inTray) stopPlayback()
     else {
+      retryPortal.resume()
+      if (window.startInTray) {
+        window.startInTray = false
+        post('projects')
+        post('devRefresh')
+        if (localStorage.check !== 'false') checkUpdates()
+      }
       resumeBanner()
       if (state.page === 'home') render(true)
       refreshPing()
@@ -52,7 +63,7 @@ function receive(d) {
       state.offline = true
       render()
       $('status').textContent = 'Обновляем…'
-      post('refresh')
+      if (!retryPortal.waitingForServers()) post('refresh')
     }
     return
   }
@@ -78,6 +89,7 @@ function receive(d) {
     state.rage = d.rage
     state.rageRepair = !!d.rageRepair
   }
+  if (d.paths) Object.assign(state.hardware, d.paths)
   if (d.version) {
     state.version = d.version
     rememberVersion(d.version)
@@ -95,20 +107,19 @@ function receive(d) {
   }
   if ('games' in d) {
     state.games = d.games
+    state.scanned = true
     state.hardware.games = state.games
-    if (d.paths) Object.assign(state.hardware, d.paths)
-    if (d.checkedPaths) pathResults()
+    if (d.checkedPaths) pathResults(null, d.stores)
     if (state.page === 'settings' || state.page === 'profile') render()
     else launchStatus()
     return
   }
-  if ('cacheBytes' in d) {
-    state.cacheBytes = d.cacheBytes
-    if (!d.system) {
-      toast('Кэш очищен')
-      if (state.page === 'settings') render()
-      return
-    }
+  if ('cacheBytes' in d || 'cacheSize' in d) {
+    const cleared = 'cacheBytes' in d
+    state.cacheBytes = cleared ? d.cacheBytes : d.cacheSize
+    if (cleared) toast('Кэш очищен')
+    if (state.page === 'settings' && $('launcherData')) render()
+    return
   }
   if ('system' in d) {
     state.hardware = d.system

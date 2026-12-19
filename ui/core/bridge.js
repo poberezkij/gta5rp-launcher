@@ -1,3 +1,5 @@
+import { migratedEntries } from '../domain/preferences.js'
+
 const tauri = window.__TAURI__
 export const loadPopulation = (server, range) => tauri.core.invoke('population', { server, range })
 export const account = (op, data = {}) => tauri.core.invoke('account', { op, data })
@@ -13,10 +15,8 @@ async function connect(handler) {
   if (location.hash.startsWith('#settings=')) {
     try {
       const values = JSON.parse(decodeURIComponent(location.hash.slice(10)))
-      for (const [key, value] of Object.entries(values)) {
-        if (key !== 'directNoticeV1' && key !== 'reportOfferV3' &&
-            typeof value === 'string' && localStorage.getItem(key) === null)
-          localStorage.setItem(key, value)
+      for (const [key, value] of migratedEntries(values)) {
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
       }
       localStorage.setItem('orbitImported', '1')
     } catch {}

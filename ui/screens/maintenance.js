@@ -2,7 +2,7 @@ import { $, button, dialog, icon, node, popup } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { preferredEdition, selectedGame } from '../core/select.js'
-import { launchChecks } from '../domain/launch.js'
+import { launchChecks, storeCheck } from '../domain/launch.js'
 import { startMaintenance } from './releases.js'
 
 export function checkPaths() {
@@ -14,14 +14,14 @@ export function checkPaths() {
   post('checkPaths')
 }
 
-export function pathResults(error) {
+export function pathResults(error, stores) {
   const panel = $('pathChecks')
   if (!dialog.open || !panel) return
   panel.replaceChildren()
   if (error) return panel.append(node('p', error), button('Повторить', checkPaths))
   const checks = launchChecks(state, selectedGame(), preferredEdition())
   let hint = 'Файлы для запуска через RAGE MP найдены.'
-  if (!selectedGame()) hint = 'Укажите папку выбранного издания GTA V.'
+  if (!selectedGame()) hint = 'Выберите папку с GTA5.exe (Legacy) или GTA5_Enhanced.exe (Enhanced). Путь можно посмотреть в свойствах игры в магазине.'
   else if (state.rageRepair) hint = 'Восстановите RAGE MP в панели запуска или выберите другую папку.'
   else if (!state.rage) hint = 'Нажмите «Играть», чтобы установить RAGE MP, или укажите готовый клиент.'
   panel.append(node('p', hint))
@@ -41,7 +41,12 @@ export function pathResults(error) {
     }
     panel.append(row)
   }
-  panel.append(button('Готово', () => dialog.close()))
+  const store = storeCheck(selectedGame(), stores)
+  const row = node('div', '', 'serviceRow')
+  const details = node('div')
+  details.append(node('b', store.name), node('small', store.detail))
+  row.append(icon('info'), details)
+  panel.append(row, button('Готово', () => dialog.close()))
 }
 
 export function confirmRepair() {

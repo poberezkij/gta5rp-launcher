@@ -65,12 +65,18 @@ pub(super) fn activate(w: &Window, p: &Package, target: &Path, temp: &Path) -> R
             .current_dir(target.parent().unwrap())
             .arg(format!("--restart={id}"))
             .spawn()?;
+        let mut reason = "Новая версия не ответила за 45 секунд.";
         for _ in 0..90 {
-            if unsafe { WaitForSingleObject(handle.0, 500) } == WAIT_OBJECT_0 {
-                return Ok(());
+            match unsafe { WaitForSingleObject(handle.0, 500) } {
+                WAIT_OBJECT_0 => return Ok(()),
+                WAIT_TIMEOUT => (),
+                _ => {
+                    reason = "Windows не смогла проверить готовность новой версии.";
+                    break;
+                }
             }
             if child.try_wait()?.is_some() {
-                break;
+                anyhow::bail!("Новая версия закрылась до завершения запуска.");
             }
         }
         // Only the child spawned here can be stopped on failed startup.
@@ -78,7 +84,7 @@ pub(super) fn activate(w: &Window, p: &Package, target: &Path, temp: &Path) -> R
             child.kill()?;
             child.wait()?;
         }
-        anyhow::bail!("Новая версия не ответила.")
+        anyhow::bail!(reason)
     })?;
     // The parent still runs from this file. Rotate it only after the new UI responds.
     // If Windows refuses a move, keep the original backup available for recovery.

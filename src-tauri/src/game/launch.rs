@@ -58,6 +58,12 @@ impl Processes {
 pub(super) fn processes() -> Result<Processes> {
     snapshot(false)
 }
+
+// Only report presence, never process identifiers, paths or account state.
+pub fn store_status() -> Option<Value> {
+    let s = snapshot(true).ok()?.signals;
+    Some(json!({"steam":s.steam,"egs":s.epic,"rgl":s.rockstar != 0}))
+}
 fn snapshot(track: bool) -> Result<Processes> {
     unsafe {
         let raw = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);

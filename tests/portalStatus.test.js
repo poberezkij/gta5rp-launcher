@@ -39,6 +39,34 @@ test('network retries are bounded and cancelled independently when fresh data ar
   assert.equal(requests.length, 3)
 })
 
+test('network recovery wakes only failed feeds, including exhausted and suspended retries', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const requests = []
+  let hidden = false
+  const receive = portalRetries(cmd => requests.push(cmd), () => hidden)
+  const down = { offline: true, portalIssue: 'network' }
+  for (const ms of [3000, 12000, 30000, 60000]) {
+    receive(down)
+    t.mock.timers.tick(ms)
+  }
+  assert.equal(requests.length, 3)
+  receive({ project: [], portalIssue: 'network', unavailable: 'project' })
+  hidden = true
+  t.mock.timers.tick(5000)
+  receive.resume()
+  assert.equal(requests.length, 3)
+  hidden = false
+  receive.resume()
+  receive.resume()
+  assert.deepEqual(requests.slice(3), ['refresh', 'projects'])
+  receive({ list: [] })
+  receive({ project: [] })
+  receive.resume()
+  t.mock.timers.tick(60000)
+  assert.equal(requests.length, 5)
+  assert.equal(receive.waitingForServers(), false)
+})
+
 test('HTTP and format failures do not cause repeated portal requests', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const receive = portalRetries(() => assert.fail('Unexpected retry'))

@@ -69,7 +69,9 @@ export async function checkAppearance() {
 export async function checkDiagnostics() {
   const inspect = async (name) => {
     openSettingsPane('computer')
+    for (let i = 0; i < 80 && !content.querySelector('.diagnostics .verdict'); i++) await pause(50)
     const panel = content.querySelector('.diagnostics')
+    if (!panel.querySelector('.verdict')) throw Error('Hardware check did not finish')
     panel.parentElement.previousElementSibling.scrollIntoView({ block: 'start', behavior: 'instant' })
     await capture(name)
     return [panel.querySelector('.verdict')?.textContent, panel.querySelectorAll('.gauge').length]
@@ -87,6 +89,7 @@ export async function checkDiagnostics() {
   editor.querySelector('.themes button:last-child').click()
   await themeTransition?.finished
   const enhanced = diagnostics('Enhanced')
+  openSettingsPane('computer')
   content.querySelector('.diagnostics').replaceWith(enhanced)
   await inspect('enhanced')
   navigate('settings')

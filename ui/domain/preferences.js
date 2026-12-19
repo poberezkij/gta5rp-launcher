@@ -62,6 +62,25 @@ export function validPreference(key, value) {
   if (['accent', 'tint'].includes(key)) return hex.test(value)
   return (choices[key] || 'true false').split(' ').includes(value)
 }
+// One-time import from the old WebView origin. Never transfer consent,
+// error history, account identity or arbitrary localStorage entries via URL.
+export function migratedEntries(values) {
+  const options = ['motion','minimize','check','intro','tint','accent','season','scheme',
+    'glass','scale','alerts','tray','ping','edition']
+  return Object.entries(values ?? {}).filter(([key, value]) => {
+    if (typeof value !== 'string') return false
+    if (options.includes(key)) return validPreference(key, value)
+    if (key === 'launchMode') return ['direct','official','rage'].includes(value)
+    if (key === 'server' || key === 'lastServer') return /^server\d+$/.test(value)
+    if (key !== 'favorites' && key !== 'readItems') return false
+    try {
+      const items = JSON.parse(value)
+      return Array.isArray(items) && items.length <= 100 && items.every(id =>
+        typeof id === 'string' && (key === 'favorites' ? /^server\d+$/.test(id) : id.length <= 256))
+    } catch { return false }
+  })
+}
+
 export function importedSettings(values, systemLight) {
   if (!values || typeof values !== 'object' || Array.isArray(values) ||
       Object.entries(values).some(([k,v]) => !validPreference(k,v) && !retiredNewsPreference(k,v) &&

@@ -1,16 +1,15 @@
 import { $, node } from '../core/dom.js'
 import { state } from '../core/state.js'
 
-async function opening(replay = false) {
+async function opening() {
   const veil = $('intro'),
     scene = $('introLogo'),
     brand = $('brand')
   if (veil.dataset.active) return
-  if (!replay && localStorage.intro === 'false') {
+  if (localStorage.intro === 'false' || document.body.classList.contains('still') || window.startInTray) {
     veil.hidden = true
     return
   }
-  const reduced = document.body.classList.contains('still')
   const light = document.body.classList.contains('light')
   const curtain = veil.querySelector('.curtain')
   const animations = []
@@ -32,7 +31,6 @@ async function opening(replay = false) {
       end()
     }
   }
-  veil.classList.toggle('replay', replay)
   veil.dataset.active = '1'
   veil.hidden = false
   veil.onclick = end
@@ -60,7 +58,7 @@ async function opening(replay = false) {
       new Promise((resolve) => setTimeout(resolve, 450)),
     ])
     if (done) return
-    const layers = !reduced && loaded && star.naturalWidth && letters.naturalWidth
+    const layers = loaded && star.naturalWidth && letters.naturalWidth
     if (layers) {
       scene.append(star, letters)
       // Keep the star centred during its entrance. Its two arcs lead the wordmark.
@@ -89,7 +87,7 @@ async function opening(replay = false) {
     }
     const dest = (brand.hidden ? $('fallback') : brand).getBoundingClientRect()
     const src = scene.getBoundingClientRect()
-    if (!reduced && dest.width && src.width) {
+    if (dest.width && src.width) {
       const dx = dest.left + dest.width / 2 - src.left - src.width / 2
       const dy = dest.top + dest.height / 2 - src.top - src.height / 2
       const dock = 'translate(' + dx + 'px,' + dy + 'px) scale(' + dest.width / src.width + ')'

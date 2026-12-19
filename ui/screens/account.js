@@ -1,7 +1,8 @@
 import { account } from '../core/bridge.js'
 import { button, content, dialog, icon, node, popup, toast } from '../core/dom.js'
 import { state } from '../core/state.js'
-import { forgetTemporaryPreferences } from '../core/storage.js'
+import { forgetTemporaryPreferences, preference, savePreference } from '../core/storage.js'
+import { launchInProgress } from '../domain/updateHistory.js'
 import { render } from '../core/navigation.js'
 import { changes, fields, restore, snapshot } from '../domain/cloud.js'
 import { appearance } from './appearance.js'
@@ -14,6 +15,7 @@ const errors = {
   discord: 'Discord не подтвердил вход. Повторите попытку.',
   timeout: 'Время входа истекло. Попробуйте ещё раз.',
   storage: 'Не удалось сохранить данные на этом компьютере.',
+  partial: 'Часть настроек могла измениться. Проверьте свободное место и повторите восстановление.',
   conflict: 'Данные изменились. Обновите профиль и проверьте копию ещё раз.',
   limit: 'Слишком много запросов. Повторите позже.',
   expired: 'Сеанс завершён. Войдите заново.',
@@ -40,9 +42,9 @@ async function request(op, body = {}, message = '') {
       if (message) toast(message)
     }
   } catch (error) {
-    const code = error.message || String(error)
+    const code = error?.message || String(error)
     if (code === 'expired' || op === 'me' || op === 'login') user = null
-    if (code !== 'cancelled') failure = code in errors ? code : 'offline'
+    if (code !== 'cancelled') failure = Object.hasOwn(errors, code) ? code : 'offline'
     if (failure) toast(errors[failure])
   } finally {
     pending = ''
@@ -62,7 +64,7 @@ function confirm(title, detail, label, run, danger = false) {
   ])
 }
 
-const hideIdentity = () => localStorage.hideStats === 'true'
+const hideIdentity = () => preference('hideStats') === 'true'
 const accountName = () => user && !hideIdentity() ? user.name : '5RP Hub'
 
 function manage() {
@@ -80,7 +82,7 @@ function manage() {
     confirm('Завершить другие сеансы?', 'На других устройствах потребуется повторный вход.', 'Завершить',
       () => request('revoke', {}, 'Другие сеансы завершены'))))
   items.push(button(hideIdentity() ? 'Показывать имя и аватар' : 'Скрыть имя и аватар', () => {
-    localStorage.hideStats = String(!hideIdentity())
+    savePreference('hideStats', !hideIdentity())
     dialog.close()
     paint()
   }))
@@ -118,10 +120,11 @@ function preview(data) {
     node('p', 'Слева текущие значения, справа значения из копии. Пути к игре сохранятся.'),
     rows,
     button('Применить изменения', () => {
-      if (state.runningEdition || state.pendingServer) return toast('Дождитесь завершения игры и запуска')
+      if (state.runningEdition || launchInProgress(state)) return toast('Закройте GTA V и RAGE MP перед восстановлением настроек')
+      if (state.updateProgress !== null) return toast('Дождитесь завершения обновления')
       try {
         restore(localStorage, data, plan)
-        forgetTemporaryPreferences(['server', 'edition', 'favorites'])
+        forgetTemporaryPreferences(['server', 'favorites', ...Object.keys(fields)])
       } catch (error) {
         return toast(errors[error.message] || errors.invalid)
       }
@@ -137,13 +140,19 @@ function preview(data) {
 
 function backups() {
   const revision = user.revision
+  let local
+  try { local = snapshot(localStorage) } catch { /* Keep access to the remote copy. */ }
   const items = [
     node('b', user.saved ? 'Сохранено · ' + date(user.saved) : 'Копий пока нет'),
-    node('p', 'В копию входят избранное, выбранный сервер, издания GTA V и оформление интерфейса. Пути к игре и согласия остаются на ПК.'),
+    node('p', local ? 'На этом ПК · ' + (local.server ? serverName(local.server) : 'Сервер не выбран')
+      + ' · В избранном ' + local.favorites.length + ' · Настроек ' + Object.keys(local.settings).length
+      : 'Не удалось прочитать локальные настройки. Загрузка в облако недоступна.'),
+    node('small', 'Копируем настройки интерфейса, избранное, сервер и выбор издания GTA V. Пути, данные входа и согласия остаются на ПК.'),
   ]
   function upload() {
     try {
       const data = snapshot(localStorage)
+      if (JSON.stringify(data) !== JSON.stringify(local)) return toast(errors.conflict)
       dialog.close()
       request('backup', { revision, data }, 'Копия сохранена')
     } catch { toast(errors.invalid) }
@@ -152,7 +161,7 @@ function backups() {
     dialog.close()
     request('restore', { revision })
   }, 'installRelease'))
-  items.push(button(revision ? 'Обновить копию' : 'Сохранить копию', () => {
+  if (local) items.push(button(revision ? 'Обновить копию' : 'Сохранить копию', () => {
     if (!revision) return upload()
     confirm('Заменить копию?', 'Вместо копии от ' + date(user.saved) + ' сохранятся текущие настройки этого ПК.', 'Заменить', upload)
   }, revision ? '' : 'installRelease'))

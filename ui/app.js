@@ -14,7 +14,7 @@ import { opening } from './shell/intro.js'
 import { findPrevious } from './screens/maintenance.js'
 import { syncReleaseMonitor, updateBar } from './screens/releases.js'
 import { navigate, render } from './shell/layout.js'
-import { receive } from './events.js'
+import { bindPortalRecovery, receive } from './events.js'
 
 import { migrateServer, repairPreferences } from './domain/preferences.js'
 import { initializeSlots } from './screens/slotWatch.js'
@@ -81,6 +81,7 @@ export async function start() {
     }
   })
   initDesktop()
+  if (!preview) bindPortalRecovery()
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
     if ((localStorage.motion ?? 'system') === 'system') appearance()
   })

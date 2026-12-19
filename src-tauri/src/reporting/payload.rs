@@ -7,6 +7,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use uuid::Uuid;
 
 const FILES: &[&str] = &[
+    "src-tauri/src/background.rs",
     "src-tauri/src/cache.rs",
     "src-tauri/src/cache/covers.rs",
     "src-tauri/src/cache/servers.rs",
