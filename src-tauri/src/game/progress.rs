@@ -61,6 +61,7 @@ impl Progress {
         initial: Signals,
         dir: PathBuf,
         fresh: bool,
+        launcher: usize,
     ) -> Self {
         let mut p = Self {
             platform,
@@ -68,7 +69,7 @@ impl Progress {
             initial,
             dir,
             fresh,
-            windows: Background::from_launcher(),
+            windows: Background::from_launcher(launcher),
             ..Default::default()
         };
         if initial.steam && p.platform == "steam" {
@@ -113,6 +114,11 @@ impl Progress {
         } else {
             0
         };
+        // Once the anti-cheat or game appears, stop managing window order.
+        if starting || self.seen.contains(&"eac") {
+            self.windows.stop_covering();
+            return;
+        }
         self.windows.update(updater, client, store);
     }
     pub fn reveal(&mut self) {
@@ -137,7 +143,7 @@ mod tests {
             epic: true,
             ..Signals::default()
         };
-        let mut p = Progress::new("steam".into(), "Legacy", old, PathBuf::new(), true);
+        let mut p = Progress::new("steam".into(), "Legacy", old, PathBuf::new(), true, 0);
         p.update(old, 0, 0, false);
         assert_eq!(p.already, ["steam", "rockstar"]);
         assert!(p.seen.is_empty());
@@ -164,6 +170,7 @@ mod tests {
             Signals::default(),
             PathBuf::new(),
             true,
+            0,
         );
         p.update(
             Signals {

@@ -140,6 +140,10 @@ function receive(d) {
       d.eventId,
     )
   }
+  if (d.manualExit) {
+    state.requestedExit = false
+    return toast('Windows не разрешила закрыть игру из лаунчера. Выйдите через меню паузы GTA V.')
+  }
   if (d.started) return toast(d.started)
   if (d.list || d.offline) {
     if (!serverStatus(state, d)) {

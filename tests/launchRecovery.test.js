@@ -294,6 +294,20 @@ test('a combined startup snapshot and repeated game polls never hide the launche
   assert.equal(state.requestedExit, false)
 })
 
+test('a blocked close keeps the game active and offers manual exit', t => {
+  ready()
+  const timer = globalThis.setTimeout
+  t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
+  Object.assign(state, {runningEdition:'Legacy', gamePid:78, requestedExit:true})
+  receive({manualExit:true})
+  assert.equal(state.requestedExit,false)
+  assert.equal(state.runningEdition,'Legacy')
+  assert.equal(state.gamePid,78)
+  assert.match(get('output').lastChild.textContent,/меню паузы/)
+  assert.deepEqual(commands,[])
+  receive({game:''})
+})
+
 test('an idle poll cannot interrupt checks or resume a cancelled wait', () => {
   ready()
   Object.assign(state, {runningEdition:'', launchChecking:true, pendingServer:'Mirror'})

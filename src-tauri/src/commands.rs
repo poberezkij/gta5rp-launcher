@@ -108,11 +108,14 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             send(w, paths);
         }
         s if s.starts_with("closeGame:") => {
-            game::request_close(&s[10..])?;
-            send(
-                w,
-                json!({"started":"Запрос отправлен. Подтвердите выход в окне GTA V."}),
-            );
+            if game::request_close(&s[10..])? {
+                send(
+                    w,
+                    json!({"started":"Запрос отправлен. Подтвердите выход в окне GTA V."}),
+                );
+            } else {
+                send(w, json!({"manualExit":true}));
+            }
         }
         "system" => {
             let mut data = game::system();
@@ -214,9 +217,13 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
             send(
                 w,
-                game::connect(&state, request, install, |stage| {
-                    send(w, json!({"rageSetupStage":stage}))
-                })?,
+                game::connect(
+                    &state,
+                    request,
+                    install,
+                    w.hwnd().map_or(0, |h| h.0 as usize),
+                    |stage| send(w, json!({"rageSetupStage":stage})),
+                )?,
             );
             if let Some(poller) = state.poller.get() {
                 poller.unpark();

@@ -79,7 +79,7 @@ fn snapshot(track: bool) -> Result<Processes> {
             };
             let enhanced = is(b"GTA5_Enhanced.exe");
             if enhanced || is(b"GTA5.exe") {
-                if game_window(info.th32ProcessID) {
+                if game_window(info.th32ProcessID).is_some() {
                     if enhanced || game.is_empty() {
                         game = if enhanced { "Enhanced" } else { "Legacy" };
                         pid = info.th32ProcessID;
@@ -273,7 +273,13 @@ fn settings(
     }
     Ok(values)
 }
-pub fn connect(state: &State, cmd: &str, install: bool, stage: impl Fn(&str)) -> Result<Value> {
+pub fn connect(
+    state: &State,
+    cmd: &str,
+    install: bool,
+    launcher: usize,
+    stage: impl Fn(&str),
+) -> Result<Value> {
     ensure!(!preview(), "Запуск отключён в предпросмотре");
     let (id, choice) = cmd.split_once(':').context("Выберите версию")?;
     // Serialise launches using the named gate. Never hold the status lock while
@@ -317,6 +323,7 @@ pub fn connect(state: &State, cmd: &str, install: bool, stage: impl Fn(&str)) ->
             before.signals,
             updater.dir.clone(),
             !updater.dir.join("ragemp_v.exe").is_file(),
+            launcher,
         );
         let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(RAGE)?;
         transaction(&key, &values, || {

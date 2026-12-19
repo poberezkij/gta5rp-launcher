@@ -14,7 +14,7 @@ pub(super) fn image(pid: u32) -> Option<PathBuf> {
         .then(|| PathBuf::from(OsString::from_wide(&buf[..size as usize])))
 }
 
-fn owner(hwnd: HWND) -> u32 {
+pub(super) fn owner(hwnd: HWND) -> u32 {
     let mut pid = 0;
     unsafe {
         GetWindowThreadProcessId(hwnd, &mut pid);
@@ -31,7 +31,7 @@ fn title(hwnd: HWND) -> String {
     let n = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), 96) };
     String::from_utf16_lossy(&buf[..n as usize])
 }
-fn each(mut f: impl FnMut(HWND)) {
+pub(super) fn each(mut f: impl FnMut(HWND)) {
     unsafe extern "system" fn visit(hwnd: HWND, param: LPARAM) -> i32 {
         if IsWindowVisible(hwnd) != 0 && GetWindow(hwnd, GW_OWNER).is_null() {
             let handler = &mut *(param as *mut &mut dyn FnMut(HWND));
@@ -50,8 +50,8 @@ fn each(mut f: impl FnMut(HWND)) {
 
 // The RAGE folder contains both GTA executable names. A game window also works
 // when Windows denies limited image queries for a protected process.
-pub(super) fn game_window(pid: u32) -> bool {
-    let mut found = false;
+pub(super) fn game_window(pid: u32) -> Option<HWND> {
+    let mut found = None;
     each(|hwnd| {
         if owner(hwnd) != pid {
             return;
@@ -65,7 +65,7 @@ pub(super) fn game_window(pid: u32) -> bool {
         }
         let r = placement.rcNormalPosition;
         if is_game_surface(&class(hwnd), r.right - r.left, r.bottom - r.top) {
-            found = true;
+            found = Some(hwnd);
         }
     });
     found
@@ -80,56 +80,85 @@ fn is_game_surface(name: &str, width: i32, height: i32) -> bool {
             && height >= 360)
 }
 
+// A temporary change to our own window only. The guard follows the launch
+// attempt, including early exits, and never resets an existing user preference.
+struct FrontLayer(usize);
+
+fn position(hwnd: HWND, after: HWND) -> bool {
+    owner(hwnd) == std::process::id()
+        && unsafe {
+            SetWindowPos(
+                hwnd,
+                after,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS,
+            ) != 0
+        }
+}
+impl FrontLayer {
+    fn acquire(launcher: HWND) -> Option<Self> {
+        if unsafe { GetWindowLongW(launcher, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST != 0 {
+            return None;
+        }
+        position(launcher, HWND_TOPMOST)
+            .then_some(launcher as usize)
+            .map(Self)
+    }
+}
+impl Drop for FrontLayer {
+    fn drop(&mut self) {
+        position(self.0 as HWND, HWND_NOTOPMOST);
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Background {
     released: bool,
+    attempted: Vec<(usize, u32)>,
     minimized: Vec<(usize, u32)>,
     launcher: usize,
     behind: Option<(usize, u32)>,
+    layer: Option<FrontLayer>,
 }
 impl Background {
-    pub fn from_launcher() -> Self {
-        let foreground = unsafe { GetForegroundWindow() };
-        let launcher = if owner(foreground) == std::process::id() {
-            foreground as usize
-        } else {
-            0
-        };
+    pub fn from_launcher(launcher: usize) -> Self {
         Self {
             launcher,
             ..Default::default()
         }
     }
 
-    fn keep_visible(&mut self, client: HWND, pid: u32) {
+    pub fn stop_covering(&mut self) {
+        self.layer = None;
+    }
+
+    fn keep_visible(&mut self, client: HWND, pid: u32) -> bool {
         let launcher = self.launcher as HWND;
-        // An elevated client can reject a minimize request. Reorder only our own
-        // window once, never set topmost or take focus from another app.
-        if self.behind.is_some() || self.launcher == 0 || owner(launcher) != std::process::id() {
-            return;
+        if self.launcher == 0 || owner(launcher) != std::process::id() || owner(client) != pid {
+            return false;
         }
         unsafe {
-            if GetForegroundWindow() != client
+            let foreground = GetForegroundWindow();
+            if (foreground != client && foreground != launcher)
                 || IsIconic(launcher) != 0
                 || IsWindowVisible(launcher) == 0
+                || IsIconic(client) != 0
                 || GetLastActivePopup(client) != client
                 || GetLastActivePopup(launcher) != launcher
             {
-                return;
-            }
-            if SetWindowPos(
-                launcher,
-                HWND_TOP,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS,
-            ) != 0
-            {
-                self.behind = Some((client as usize, pid));
+                return false;
             }
         }
+        if self.layer.is_none() {
+            self.layer = FrontLayer::acquire(launcher);
+        }
+        if self.layer.is_some() {
+            self.behind = Some((client as usize, pid));
+        }
+        self.layer.is_some()
     }
 
     pub fn reveal(&mut self) {
@@ -146,6 +175,13 @@ impl Background {
 
     pub fn release(&mut self) {
         self.released = true;
+        self.stop_covering();
+        // A user can request restoration between posting and the next poll.
+        for key in self.attempted.drain(..) {
+            if !self.minimized.contains(&key) {
+                self.minimized.push(key);
+            }
+        }
         for (raw, pid) in self.minimized.drain(..) {
             let hwnd = raw as HWND;
             if owner(hwnd) == pid && unsafe { IsIconic(hwnd) } != 0 {
@@ -158,8 +194,10 @@ impl Background {
 
     pub fn update(&mut self, updater: u32, rage: u32, rockstar: u32) {
         if self.released || (updater == 0 && rage == 0 && rockstar == 0) {
+            self.stop_covering();
             return;
         }
+        let mut covered = false;
         each(|hwnd| {
             let pid = owner(hwnd);
             if pid == 0 || ![updater, rage, rockstar].contains(&pid) {
@@ -167,8 +205,8 @@ impl Background {
             }
             let key = (hwnd as usize, pid);
             if self.minimized.contains(&key)
-                || self.behind == Some(key)
-                || (unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & WS_DISABLED) != 0
+                || unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & WS_DISABLED != 0
+                || unsafe { GetLastActivePopup(hwnd) } != hwnd
             {
                 return;
             }
@@ -176,20 +214,34 @@ impl Background {
             let name = title(hwnd);
             let passive =
                 unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32 & WS_EX_NOACTIVATE != 0;
-            if !can_fold(&kind, &name, pid == rockstar, passive)
-                || unsafe { GetLastActivePopup(hwnd) } != hwnd
-            {
+            if !can_fold(&kind, &name, pid == rockstar, passive) {
                 return;
             }
-            // Never fold a window again after the user brings it back.
-            if unsafe { IsIconic(hwnd) } != 0
-                || (owner(hwnd) == pid && unsafe { ShowWindowAsync(hwnd, SW_SHOWMINNOACTIVE) } != 0)
-            {
+            if unsafe { IsIconic(hwnd) } != 0 {
                 self.minimized.push(key);
-            } else if pid == rage {
-                self.keep_visible(hwnd, pid);
+                return;
+            }
+            // An accepted asynchronous request may be ignored. Verify the
+            // actual window on the following poll instead of trusting the result.
+            if !self.attempted.contains(&key) {
+                self.attempted.push(key);
+                if owner(hwnd) != pid {
+                    return;
+                }
+                if unsafe { ShowWindowAsync(hwnd, SW_SHOWMINNOACTIVE) } != 0 {
+                    if unsafe { IsIconic(hwnd) } != 0 {
+                        self.minimized.push(key);
+                    }
+                    return;
+                }
+            }
+            if pid == rage && kind == "CefBrowserWindow" && !covered {
+                covered = self.keep_visible(hwnd, pid);
             }
         });
+        if !covered {
+            self.stop_covering();
+        }
     }
 }
 fn can_fold(kind: &str, title: &str, rockstar: bool, passive: bool) -> bool {
@@ -216,6 +268,39 @@ fn can_fold(kind: &str, title: &str, rockstar: bool, passive: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn temporary_layer_is_removed_on_release_and_drop() {
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                crate::platform::wide("STATIC").as_ptr(),
+                crate::platform::wide("Launcher test").as_ptr(),
+                WS_POPUP,
+                -3000,
+                -3000,
+                64,
+                64,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            );
+            assert!(!hwnd.is_null());
+            let top = || GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0;
+            let mut background = Background::from_launcher(hwnd as usize);
+            background.layer = FrontLayer::acquire(hwnd);
+            assert!(top());
+            assert!(FrontLayer::acquire(hwnd).is_none());
+            assert!(top());
+            background.release();
+            assert!(!top());
+            let guard = FrontLayer::acquire(hwnd);
+            assert!(top());
+            drop(guard);
+            assert!(!top());
+            DestroyWindow(hwnd);
+        }
+    }
     #[test]
     fn minimize_once_and_restore_our_own_test_window() {
         unsafe {
