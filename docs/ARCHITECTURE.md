@@ -12,7 +12,8 @@
 | Добавить сервер в отображение, изменить избранное | `ui/screens/servers.js`, `ui/core/select.js` | `portal.rs` получает список и адреса |
 | Изменить запуск и выбор версии GTA V | `ui/shell/launch.js`, `ui/screens/settings.js` | `game.rs` связывает `game/library.rs` (поиск) и `game/launch.rs` (запуск и откат) |
 | Проверить требования к ПК | `ui/domain/hardware.js` оценивает, `ui/screens/diagnostics.js` показывает | `game/hardware.rs` собирает показатели |
-| Изменить историю игры | `ui/domain/sessions.js`, `ui/screens/profile.js` | Состояние запущенной игры передаёт ядро |
+| Изменить профиль и избранное | [Профиль](../ui/screens/profile.js) | Ядро сообщает о запущенной GTA V. Подключение к выбранному серверу не отслеживается |
+| Изменить вход и резервное копирование | [Аккаунт](../ui/screens/account.js), [копии](../ui/domain/cloud.js) | [Вход через браузер и сеансы 5RP Hub](../src-tauri/src/account.rs) |
 | Изменить новости и Dev Blog | `ui/screens/news.js`, `ui/screens/updates.js` | `portal.rs`, `cache.rs` |
 | Изменить обновление самого лаунчера | `ui/screens/releases.js`, `ui/domain/changelog.js` | `updates.rs` проверяет релиз, подпись, устанавливает и откатывает |
 | Изменить значок Windows | `launcher.ico` содержит 9 размеров от 16 до 256 пикселей. Исходник — `src-tauri/icons/star.png` (1024×1024) | Конфигурация Tauri задаёт значок EXE и окна. Трей и ярлыки используют тот же ресурс |

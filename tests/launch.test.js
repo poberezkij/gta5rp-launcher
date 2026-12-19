@@ -23,6 +23,9 @@ test('Launching never reports a server connection based on process state alone',
   s.launchElapsed = 50
   assert.match(view(s).hint, /магазин/)
   assert.equal(view(s).disabled, true)
+  const running = view({ ...s, runningEdition: 'Legacy', gamePid: 123 })
+  assert.equal(running.label, 'GTA V Legacy запущена')
+  assert.doesNotMatch(running.label + running.hint, /Mirror|\d+:\d+/)
 })
 test('Exit needs a PID, and the play action returns after both processes exit', () => {
   assert.equal(view({ runningEdition: 'Legacy' }).disabled, true)

@@ -1,121 +1,37 @@
-.playerProfile{width:100%;max-width:1440px;margin:0 auto;padding:6px 6px 16px 0;--tile:color-mix(in srgb,var(--text) 4%,var(--surface))}
-.playerProfile>.line{margin-bottom:18px}
-.playerProfile>.line h2{font-size:25px;letter-spacing:-.7px}
+.playerProfile{width:100%;max-width:1120px;margin:0 auto;padding:6px 6px 16px 0;--tile:color-mix(in srgb,var(--text) 4%,var(--surface))}
+.playerProfile>.line{gap:9px;flex-wrap:wrap;margin-bottom:18px}
+.playerProfile>.line h2{flex:1;font-size:25px;letter-spacing:-.7px}
 .playerProfile>.line button,.profileHead button{gap:6px;padding:7px 9px;border-radius:min(8px,var(--radius));font-size:12px;color:var(--hint)}
 .playerProfile>.line button{background:var(--surface);border:1px solid var(--line);padding:10px 13px}
 .playerProfile small{font-size:12px;color:var(--hint)}
-.profileGrid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(290px,1fr);gap:16px}
+.profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
 .profilePanel{padding:clamp(16px,1.45vw,26px);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);overflow:visible}
-.profileHead,.gameFact,.chartControls,.profileServer,.favoriteEntry{display:flex;align-items:center;gap:10px}
+.profileHead,.gameFact,.profileServer,.favoriteEntry{display:flex;align-items:center;gap:10px}
 .profileHead{min-height:32px;margin-bottom:12px}
 .profileHead>i{color:var(--accentText)}
 .profileHead h3{margin:0;font-size:16px;letter-spacing:-.25px}
 .profileHead button{margin-left:auto}
-.profileHead button svg{width:15px;height:15px}
-.profileStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0 24px}
-.profileStats div{padding:0 12px 0 clamp(10px,1.3vw,24px);border-left:1px solid var(--line)}
-.profileStats div:first-child{padding-left:0;border-left:none}
-.profileStats b{display:block;font-size:clamp(17px,1.6vw,27px);margin-top:7px;letter-spacing:-.55px}
-.activityPanel{display:flex;flex-direction:column}
-.chartControls{justify-content:space-between;font-size:12px;flex-wrap:wrap}
-.chartControls .segments{padding:3px}
-.chartControls .segments button{height:26px;padding:0 10px;font-size:11px}
-.activityChart{display:flex;gap:3px;flex:1;min-height:122px;margin:14px 0 12px}
-.dayColumn{flex:1;min-width:0;display:grid;grid-template-rows:1fr 16px;gap:7px;text-align:center}
-.dayColumn>div{display:flex;align-items:end;justify-content:center;position:relative}
-.dayColumn>div:before{content:'';position:absolute;inset:0 -1.5px;background:linear-gradient(to bottom,var(--line) 1px,transparent 1px) 0 0/100% 33.333%;border-bottom:1px solid var(--line)}
-.dayColumn span{position:relative;width:min(64%,46px);border-radius:min(var(--radius),5px) min(var(--radius),5px) 0 0;background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent) 54%,var(--surface)))}
-.dayColumn small{font-size:11px;text-transform:capitalize}
-.dayColumn.future{opacity:.55}
-.dayColumn.today small,.dayColumn:hover small{color:var(--text);font-weight:700}
-.dayColumn:hover>div{background:var(--soft);border-radius:6px}
-.profileNote,.emptyProfile{display:block;line-height:1.55}
-.playerProfile .profileNote{font-size:11px}
-.profileServer,.favoriteEntry,.playAgain{width:100%;justify-content:start;padding:13px;border-radius:min(var(--radius),10px);text-align:left}
+.profileServer,.favoriteEntry{width:100%;justify-content:start;padding:13px;border-radius:min(var(--radius),10px);text-align:left}
 .profileServer{gap:15px;background:var(--tile);margin-bottom:10px}
 .profileServer .serverBadge{width:38px;height:38px}
 .profileServer b{font-size:21px;letter-spacing:-.45px}
 .profileServer div,.favoriteEntry div{display:grid;gap:4px}
 .profileServer i:last-child,.favoriteEntry i:last-child{margin-left:auto;color:var(--hint)}
-.gameFact,.sessionLine{font-size:13px;min-height:38px;border-bottom:1px solid var(--line);justify-content:space-between}
-.gameFact:last-child,.sessionLine:last-child{border-bottom:none}
-.playAgain{margin-top:13px;background:var(--soft);justify-content:center;font-size:13px;font-weight:650}
-.playAgain:disabled{opacity:.55}
-.sessionLine{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr;align-items:center;gap:10px;min-height:48px}
-.sessionLine b{font-weight:600}
-.sessionLine b:last-child{text-align:right}
-.sessionLine span{justify-self:start;background:var(--tile);color:var(--hint);border-radius:min(6px,var(--radius));padding:4px 8px;font-size:11px}
+.gameFact{font-size:13px;min-height:38px;border-bottom:1px solid var(--line);justify-content:space-between}
+.gameFact:last-child{border-bottom:none}
 .favoriteEntry{padding:11px 8px;gap:12px}
 .favoriteEntry [data-glyph=check]:last-child{color:var(--good)}
-.playerProfile button:not(:disabled):hover{background:var(--soft);color:var(--text)}
-@media(max-width:1110px){
-  .profileGrid{gap:10px;grid-template-columns:minmax(0,1fr) 260px}
-  .profilePanel{padding:13px}
-  .profileStats div{padding-right:3px}
-  .sessionLine{gap:6px;font-size:12px}
-  .profileHead{gap:6px}
-  .profileHead h3{font-size:14px}
-}
-@media(max-width:950px){
-  .profileGrid{grid-template-columns:minmax(0,1fr)}
-  .playerProfile>.line h2{font-size:20px}
-  .profileStats b{font-size:19px}
-}
-
-
 .favoriteLine{display:flex;align-items:center;gap:4px}
 .favoriteLine .favoriteEntry{flex:1;min-width:0}
 .moveFavorite{width:28px;height:30px;color:var(--hint);border-radius:min(7px,var(--radius))}
+.emptyProfile{display:block;line-height:1.55;padding:8px 0}
+.profilePanel button:not(:disabled):hover,.playerProfile>.line button:hover{background:var(--soft);color:var(--text)}
+.favoriteLine+.favoriteLine{border-top:1px solid var(--line)}
 .moveFavorite:disabled{opacity:.23}
-.sessionByServer{padding:10px 0;flex-wrap:wrap}
-.sessionByServer div{display:grid;gap:5px}
-.sessionByServer div:last-child{margin-left:auto;text-align:right}
-
-.playerProfile>.line{gap:9px;flex-wrap:wrap}
-.playerProfile>.line h2{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.playerProfile .profileHead{flex-wrap:wrap}
-.profileFilters{margin-left:auto}
-.profileFilters button{margin:0;min-height:28px;padding:4px 10px}
-.profileFilters button.chosen{color:var(--text)}
-.playerProfile .personalGoal{width:100%;display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px;padding:12px;background:var(--tile);border-radius:min(8px,var(--radius));font-size:12px;text-align:left}
-.personalGoal b{color:var(--accentText)}
-.personalBar{grid-column:1/-1;width:100%;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
-.personalBar div{height:100%;border-radius:4px;background:var(--accent)}
-.serverRank+.serverRank{margin-top:5px}
-.serverRank .gameFact{border:0}
-.serverRank .serverBadge{width:24px;height:24px}
-.monthBar{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding-top:14px;flex-wrap:wrap}
-.monthBar button{width:30px;height:30px;padding:0;border-radius:var(--control-radius);background:var(--tile)}
-.monthBar svg{width:16px;height:16px}
-.monthBar button:disabled{opacity:.35;cursor:default}
-.monthBar b{min-width:115px;text-align:center;font-size:14px}
-.monthBar small{margin-left:auto;font-variant-numeric:tabular-nums}
-.heat{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:12px;text-align:center}
-.heat>small{font-size:11px;padding:3px 0 5px}
-.heat>:is(span,button){min-width:0;display:grid;place-content:center;gap:2px;height:44px;padding:0;
-  background:color-mix(in srgb,var(--accent) var(--strength,0%),var(--tile));color:var(--hint);border-radius:min(7px,var(--radius))}
-.heat b{font-size:12px;font-weight:600}
-.heat button{color:var(--text)}
-.heat button small{color:inherit;font-size:10px;font-weight:500;white-space:nowrap}
-.heat .future{opacity:.43}
-.heat [aria-current=date]{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--text)}
-.playerProfile .heat button:is(:hover,:focus-visible){outline:2px solid var(--accent);outline-offset:-2px;color:var(--text)}
-@media(max-width:1110px){.heat{gap:3px}.heat button small{font-size:9px}}
-.playerProfile .sessionsMore{width:100%;justify-content:center;min-height:36px;margin-top:10px;color:var(--accentText);background:var(--tile);border-radius:min(8px,var(--radius))}
-.personalForm,.personalForm label,.serviceRow>div{display:grid;gap:6px}
-.personalForm{gap:16px}
-.personalForm label{font-weight:600}
-.personalForm input{height:40px;padding:0 12px;border-radius:min(8px,var(--radius));background:var(--bg);color:var(--text);border:1px solid var(--line);font-size:14px}
-.personalForm input:focus{outline:2px solid var(--accent)}
-.personalForm small{color:var(--hint);line-height:1.55}
-.personalForm .releaseActions{margin:0}
-@media(max-width:1060px){.profileHead .profileFilters{margin-left:0}.personalGoal b{grid-column:1/-1}}
-
-.playerProfile .playCompare{display:block;color:var(--hint);margin-top:7px;line-height:1.45;font-size:11px}
-.playerProfile .statsHidden{display:grid;justify-items:center;gap:8px;text-align:center;padding:clamp(36px,8vh,100px)}
-.statsHidden .profileHead{margin-bottom:0}
-.serverRank .personalBar div{min-width:2px}
-.historyBackup p{line-height:1.55;margin:0 0 12px;color:var(--hint)}
-.historyBackup small{display:block;color:var(--text);line-height:1.5;font-size:13px;font-weight:600}
-#body .historyBackup .releaseActions{display:flex;flex-wrap:wrap;gap:10px}
-#body .historyBackup .releaseActions button{width:auto;gap:7px;justify-content:center}
+@media(max-width:1110px){
+  .profileGrid{gap:10px}
+  .profilePanel{padding:14px}
+  .profileHead{gap:6px}
+  .profileHead h3{font-size:15px}
+}
+@media(max-width:950px){.profileGrid{grid-template-columns:minmax(0,1fr)}}

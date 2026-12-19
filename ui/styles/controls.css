@@ -33,7 +33,6 @@ body dialog:not(.legal){border-color:var(--line);border-radius:var(--radius)}
 body #body{gap:8px}
 body #dismiss{width:32px;height:32px;justify-content:center;border-radius:var(--control-radius)}
 body #dismiss:hover{background:var(--tile)}
-body :is(.profileStats b,.chartControls>b){font-variant-numeric:tabular-nums}
 body :is(.profileHead,.pref,.playerProfile>.line){flex-wrap:wrap;row-gap:9px}
 body .playerProfile>.line h2{overflow-wrap:anywhere;min-width:0}
 body .pref>.prefText{min-width:0;flex:1 1 155px}

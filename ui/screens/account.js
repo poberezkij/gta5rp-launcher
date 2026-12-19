@@ -75,11 +75,16 @@ function manage() {
   if (user.sessions.length > 1) items.push(button('Завершить другие сеансы', () =>
     confirm('Завершить другие сеансы?', 'На других устройствах потребуется повторный вход.', 'Завершить',
       () => request('revoke', {}, 'Другие сеансы завершены'))))
+  items.push(button(localStorage.hideStats === 'true' ? 'Показывать имя и аватар' : 'Скрыть имя и аватар', () => {
+    localStorage.hideStats = String(localStorage.hideStats !== 'true')
+    dialog.close()
+    paint()
+  }))
   items.push(documentsButton('privacy', 'Конфиденциальность'), button('Выйти на этом ПК', () => {
     dialog.close()
     request('logout', {}, 'Вы вышли из 5RP Hub')
   }), button('Удалить аккаунт 5RP Hub', () =>
-    confirm('Удалить аккаунт 5RP Hub?', 'Все сеансы, привязка Discord и облачная копия будут удалены без возможности восстановления. Ваш Discord, настройки и история на ПК сохранятся.',
+    confirm('Удалить аккаунт 5RP Hub?', 'Все сеансы, привязка Discord и облачная копия будут удалены без возможности восстановления. Аккаунт Discord и настройки на ПК сохранятся.',
       'Удалить аккаунт навсегда', () => request('delete', {}, 'Аккаунт 5RP Hub удалён'), true), 'accountDanger'))
   popup('Аккаунт 5RP Hub', items)
 }
@@ -106,7 +111,7 @@ function preview(data) {
     rows.append(row)
   }
   popup('Проверить изменения', [
-    node('p', 'Слева текущие значения, справа значения из копии. История игр и пути сохранятся.'),
+    node('p', 'Слева текущие значения, справа значения из копии. Пути к игре сохранятся.'),
     rows,
     button('Применить изменения', () => {
       if (state.runningEdition || state.pendingServer) return toast('Дождитесь завершения игры и запуска')
@@ -129,7 +134,7 @@ function backups() {
   const revision = user.revision
   const items = [
     node('b', user.saved ? 'Сохранено · ' + date(user.saved) : 'Копий пока нет'),
-    node('p', 'В копию входят избранное, выбранный сервер, издания GTA V и оформление интерфейса. Пути, история игры и согласия остаются на ПК.'),
+    node('p', 'В копию входят избранное, выбранный сервер, издания GTA V и оформление интерфейса. Пути к игре и согласия остаются на ПК.'),
   ]
   function upload() {
     try {

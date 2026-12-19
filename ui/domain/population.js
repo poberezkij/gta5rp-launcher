@@ -21,13 +21,6 @@ export function sample(history, servers, now) {
 export function free(s) {
   return s.online && s.max > 0 && s.players < s.max
 }
-export function elapsed(ms) {
-  const sec = Math.max(0, Math.floor(ms / 1000))
-  return [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60]
-    .map((n) => String(n).padStart(2, '0'))
-    .join(':')
-}
-
 export function byFavorite(ids) {
   const ranks = new Map([...ids].map((id, i) => [id, i]))
   return (a, b) => (ranks.get(a.id) ?? ids.size) - (ranks.get(b.id) ?? ids.size)

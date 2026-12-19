@@ -7,7 +7,6 @@ import {
   hourRange,
   recentChange,
   free,
-  elapsed,
   byFavorite,
   moveFavorite,
   pingAge,
@@ -41,7 +40,6 @@ test('no invented population between samples', () => {
   assert.equal(h.length, 1)
   assert.deepEqual(chartSeries('today', now, [], h, s.id).points, [{ time: now, players: 0 }])
   assert.equal(sample(h, [], now + 86400000).length, 1)
-  assert.equal(elapsed(3661000), '01:01:01')
   assert.ok(!free({ ...s, players: 0, online: false }))
 })
 

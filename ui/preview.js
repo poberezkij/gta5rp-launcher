@@ -12,7 +12,6 @@ import { navigate, pages, render } from './core/navigation.js'
 import { pageSize } from './screens/updates.js'
 import { receiveArticle, switchSlide, stopPlayback } from './screens/news.js'
 import { diagnostics, showJournal, showServices, observeService } from './screens/diagnostics.js'
-import { storedArray } from './core/storage.js'
 
 function checkThumbnails() {
   const thumbs = [...content.querySelectorAll('.newsThumb img')].filter(img => img.naturalWidth && img.clientWidth)
@@ -321,7 +320,10 @@ function runPreview() {
     }
     tray.remove()
     const screens = {}
+    const originalFavorites = state.favorites
+    const sampleFavorites = state.servers.slice(0, 3).map(server => server.id)
     for (const name of pages) {
+      if (name === 'profile') state.favorites = new Set(sampleFavorites)
       navigate(name)
       screens[name] = content.children.length
       const first = content.firstElementChild
@@ -339,41 +341,18 @@ function runPreview() {
       }
     }
     navigate('profile')
-    const edition = localStorage.edition
-    for (const i of [1,2,0]) {
-      content.querySelectorAll('.profileFilters button')[i].click()
-      if (localStorage.edition !== edition || !content.querySelectorAll('.profileFilters button')[i].classList.contains('chosen'))
-        throw Error('Profile filter affected launch')
-    }
-    if (content.querySelectorAll('.playCompare').length !== 3) throw Error('Profile comparisons')
-    content.querySelector('.hideStats').click()
-    if (content.querySelector('.profileStats, .sessionLine, .heat, .personalEdit, .gamePanel') ||
-        !content.querySelector('.statsHidden')) throw Error('Profile privacy')
-    content.querySelector('.hideStats').click()
-    content.querySelector('.openBackup').click()
-    if (!document.querySelector('.historyBackup input[type=file]')) throw Error('Profile backup')
+    if (!content.querySelector('.hubAccount') || !content.querySelector('.gamePanel') ||
+        !content.querySelector('.favoritePanel') || content.querySelectorAll('.profilePanel').length !== 2)
+      throw Error('Profile must show account, launch settings and favorites')
+    if (content.querySelector('.profileStats, .sessionLine, .heat, .personalEdit, .openBackup'))
+      throw Error('Unverified play statistics are still shown')
+    if (content.querySelectorAll('.favoriteEntry').length !== sampleFavorites.length)
+      throw Error('Favorite servers missing from profile')
+    state.favorites = originalFavorites
+    render()
+    content.querySelector('.hubLogin').click()
+    if (!document.querySelector('dialog[open] .installRelease')) throw Error('Discord sign-in details')
     document.querySelector('dialog').close()
-    content.querySelector('.personalEdit').click()
-    if (!document.querySelector('.personalForm')) throw Error('Profile editor missing')
-    document.querySelector('.personalForm button').click()
-    const today = new Date()
-    const length = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
-    const calendarSize = () => content.querySelectorAll('.heat > :is(button,span)').length
-    if (calendarSize() !== length || !content.querySelector('.heat [aria-current=date]'))
-      throw Error('Wrong activity month')
-    content.querySelector('.heat').scrollIntoView({ block: 'center', behavior: 'instant' })
-    await capturePreview('calendar')
-    const [previousMonth, nextMonth] = content.querySelectorAll('.monthBar button')
-    previousMonth.click()
-    if (calendarSize() !== new Date(today.getFullYear(), today.getMonth(), 0).getDate())
-      throw Error('Wrong previous month')
-    nextMonth.click()
-    if (!nextMonth.disabled || calendarSize() !== length) throw Error('Calendar navigation')
-    for (const [i, n] of [7, 14, length].entries()) {
-      content.querySelectorAll('.chartControls button')[i].click()
-      if (content.querySelectorAll('.dayColumn').length !== n) throw Error('Wrong activity period')
-    }
-    content.querySelector('.chartControls button').click()
     navigate('updates')
     if (state.patches.length) {
       const year = content.querySelector('.archiveBar button:last-of-type')
@@ -748,6 +727,9 @@ function runPreview() {
     await previewRelease('releaseLight')
     navigate('profile')
     await capture('profileLight')
+    const avatar = content.querySelector('.hubAvatar')
+    if (getComputedStyle(avatar.firstChild).color !== getComputedStyle(avatar).color)
+      throw Error('Discord mark lost contrast on the light theme')
     navigate('settings')
     openSettingsPane('appearance')
     content.querySelector('.themes button:first-child').click()
@@ -768,7 +750,7 @@ function runPreview() {
       await new Promise((resolve) => setTimeout(resolve, 300))
       nodeCounts.push(document.querySelectorAll('*').length)
     }
-    if (!content.querySelector('.heat') || nodeCounts.at(-1) > nodeCounts[0] + 4)
+    if (!content.querySelector('.hubAccount') || nodeCounts.at(-1) > nodeCounts[0] + 4)
       throw Error('Profile DOM growth')
     const result = {
       readyMs,
@@ -805,7 +787,6 @@ function runPreview() {
       releases: state.releases.length,
       screens,
       imported: localStorage.orbitImported,
-      sessionCount: storedArray('playHistory').length,
     }
     window.__TAURI__.core.invoke('report', { data: result })
   }, 400)

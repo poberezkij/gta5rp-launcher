@@ -12,8 +12,8 @@ export function launchView(s, direct, choice, ready, missing = false) {
   if (s.runningEdition)
     return {
       label: 'GTA V ' + s.runningEdition + ' запущена',
-      hint: 'GTA V запущена · вход на сервер не подтверждён',
-      action: s.gamePid ? 'Закрыть игру' : 'В игре',
+      hint: 'Выбор сервера действует при следующем запуске',
+      action: s.gamePid ? 'Закрыть игру' : 'Запущена',
       disabled: !s.gamePid,
       phase: 'running',
     }

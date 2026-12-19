@@ -4,7 +4,6 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { changes } from '../ui/domain/changelog.js'
-import { timeSince, duration } from '../ui/domain/sessions.js'
 
 const ui = fileURLToPath(new URL('../ui/', import.meta.url))
 const read = path => readFileSync(path, 'utf8')
@@ -45,13 +44,6 @@ test('All screens and preview link with their named exports', async () => {
   } finally {
     Object.assign(globalThis, original)
   }
-})
-
-test('Session time respects boundaries and counts overlapping intervals once', () => {
-  const history = [{ start: 8, end: 16 }, { start: 1, end: 10 }, { start: 18, end: 28 }]
-  assert.equal(timeSince(history, 5, 20), 13)
-  assert.equal(timeSince(history, 28, 30), 0)
-  assert.equal(duration(3660000), '1 ч 1 мин')
 })
 
 test('Release notes keep the intro separate from change groups', () => {

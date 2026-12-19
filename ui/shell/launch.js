@@ -1,6 +1,5 @@
 import { measure } from '../core/probes.js'
 import { confirmDirect } from '../screens/legal.js'
-import { elapsed } from '../domain/population.js'
 import { launchView } from '../domain/launch.js'
 import { current, direct, selectedGame, rememberEdition } from '../core/select.js'
 import { state } from '../core/state.js'
@@ -28,20 +27,6 @@ function selectEdition(value) {
   render()
   if (state.runningEdition) toast(value + ' выбрана для следующего запуска')
 }
-let sessionClock
-function tickSession() {
-  $('mode').lastChild.textContent = 'GTA V · ' + elapsed(Date.now() - state.sessionStart)
-}
-export function syncSessionClock() {
-  if (state.inTray || document.hidden || !state.runningEdition || !state.sessionStart) {
-    clearInterval(sessionClock)
-    sessionClock = undefined
-    return
-  }
-  tickSession()
-  sessionClock ??= setInterval(tickSession, 1000)
-}
-
 function launchStatus() {
   const ready = current()?.online && !state.offline,
     choice = selectedGame()
@@ -99,7 +84,6 @@ function launchStatus() {
     ping.dataset.tip = 'ICMP · время ответа узла сервера'
     $('mode').lastChild.append(ping)
   }
-  syncSessionClock()
   if (!state.runningEdition && view.phase === 'ready' && direct() && state.reconnect === current()?.name) {
     $('mode').firstChild.textContent = 'Игра завершена'
     play.lastChild.textContent = 'Снова играть'
@@ -160,7 +144,6 @@ export function bindLaunch() {
         $('play').click()
       })
       rememberEdition(edition)
-      state.pendingId = target.id
       state.launchChecking = true
       state.launchElapsed = 0
       state.pendingServer = target.name

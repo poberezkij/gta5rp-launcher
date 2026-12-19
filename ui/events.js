@@ -10,12 +10,11 @@ import { $, dialog, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
 import { startupProgress } from './shell/intro.js'
 import { journal, observeService, rememberVersion } from './screens/diagnostics.js'
-import { launchStatus, refreshPing, syncSessionClock } from './shell/launch.js'
+import { launchStatus, refreshPing } from './shell/launch.js'
 import { failure, noticeCount } from './shell/notifications.js'
 import { fillGame } from './screens/updates.js'
 import { updateBar, updateNote, whatsNew, checkDeferred } from './screens/releases.js'
 import { storedArray } from './core/storage.js'
-import { recordSession } from './domain/sessions.js'
 
 function receive(d) {
   observeService(d)
@@ -46,7 +45,6 @@ function receive(d) {
   }
   if ('inTray' in d) {
     state.inTray = d.inTray
-    syncSessionClock()
     if (d.inTray) stopPlayback()
     else {
       resumeBanner()
@@ -229,14 +227,9 @@ function receive(d) {
     state.rageRunning = !!d.rageRunning
     state.gamePid = d.pid || 0
     state.launchElapsed = d.elapsed || 0
-    const startedOn = d.game && !state.runningEdition ? state.pendingServer : undefined
+    const launchTarget = d.game && !state.runningEdition ? state.pendingServer : undefined
     state.waitId = d.waitId || ''
     state.pendingServer = d.pending || ''
-    recordSession(d.game, Date.now(), startedOn)
-    if (startedOn) {
-      if (state.pendingId) localStorage.lastServer = state.pendingId
-    }
-    if (!d.pending) state.pendingId = ''
     if (d.game) state.retry = false
     if (d.timedOut) {
       state.retry = true
@@ -248,17 +241,16 @@ function receive(d) {
         d.eventId,
       )
     }
-    if (d.game && !state.runningEdition) state.sessionStart = Date.now()
     if (!d.game && state.runningEdition) {
-      const last = state.activeServer
-      state.activeServer = null
+      const last = state.lastLaunchTarget
+      state.lastLaunchTarget = null
       if (last && !state.requestedExit) {
         state.reconnect = last
         toast('Игра завершена · можно повторить запуск')
       }
       state.requestedExit = false
     }
-    if (startedOn) state.activeServer = startedOn
+    if (launchTarget) state.lastLaunchTarget = launchTarget
     if (d.game || d.pending) state.reconnect = null
     state.runningEdition = d.game
     if (changed) checkDeferred()
@@ -280,7 +272,6 @@ function receive(d) {
       state.launchChecking = false
       post('scan')
       state.pendingServer = ''
-      state.pendingId = ''
       state.retry = true
     }
     launchStatus()

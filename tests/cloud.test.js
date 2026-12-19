@@ -5,7 +5,7 @@ import { changes, restore, snapshot, validate } from '../ui/domain/cloud.js'
 function storage() {
   const map = new Map(Object.entries({
     skin:'oled', server:'server2', favorites:'["server2","server1"]', 'gameFor.server2':'Legacy',
-    directNoticeV1:'yes', launchMode:'direct', history:'private', path:'C:/', check:'false', profileAlias:'private',
+    directNoticeV1:'yes', launchMode:'direct', playHistory:'private', path:'C:/', check:'false', profileAlias:'private',
   }))
   return {
     key:i=>[...map.keys()][i], get length(){return map.size}, getItem:k=>map.get(k)??null,
@@ -30,7 +30,7 @@ test('Restore previews removals, handles local drift and leaves private values a
   assert.throws(()=>restore(s,data,plan),/conflict/)
   restore(s,data,changes(s,data))
   assert.deepEqual(snapshot(s),data)
-  assert.equal(s.getItem('history'),'private')
+  assert.equal(s.getItem('playHistory'),'private')
   assert.equal(s.getItem('check'),'false')
 })
 test('A failed write rolls back earlier preference changes', () => {

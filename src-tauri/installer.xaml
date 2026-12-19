@@ -150,7 +150,7 @@
                 <TextBlock Name="Heading" TextWrapping="Wrap" FontWeight="Bold" FontSize="23" Margin="0,1,0,0">Установка лаунчера</TextBlock>
               </StackPanel>
             </DockPanel>
-            <TextBlock Style="{StaticResource Note}" Margin="0,18,0,18" LineHeight="21">GTA5RP Launcher будет доступен только вам. Ярлык появится в меню «Пуск». Настройки и история игр сохранятся.</TextBlock>
+            <TextBlock Style="{StaticResource Note}" Margin="0,18,0,18" LineHeight="21">GTA5RP Launcher будет доступен только вам. Ярлык появится в меню «Пуск». Настройки и избранное сохранятся.</TextBlock>
             <Border Style="{StaticResource Point}">
               <DockPanel>
                 <Path Style="{StaticResource Icon}" Data="M8.2,3 Q9.5,.7 10.8,3 L17.5,15 Q18.4,17 16.3,17 H2.7 Q.6,17 1.5,15 Z M9.5,7 V10.5 M9.5,13.4 V13.6"/>

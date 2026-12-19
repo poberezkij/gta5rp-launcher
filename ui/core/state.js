@@ -17,7 +17,6 @@ export const state = {
   official: false,
   rage: false,
   pendingServer: '',
-  pendingId: '',
   launchChecking: false,
   launchElapsed: 0,
   waitId: '',

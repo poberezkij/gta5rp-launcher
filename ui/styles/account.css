@@ -1,6 +1,7 @@
 .hubAccount{display:flex;align-items:center;gap:14px;padding:16px 19px;margin-bottom:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
 .hubAvatar{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:#5865f2;color:#fff;overflow:hidden}
 .hubAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hubAvatar [data-glyph=discord]{color:inherit}
 .hubAvatar svg{width:24px;height:24px}
 .hubInfo{display:grid;gap:4px;flex:1;min-width:0}
 .hubInfo b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

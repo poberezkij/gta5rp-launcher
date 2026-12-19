@@ -2,11 +2,9 @@ import { storedArray } from '../core/storage.js'
 import { probe } from '../screens/servers.js'
 import { pingAge } from '../domain/population.js'
 import { $, content, dialog, node } from '../core/dom.js'
-import { saveSession } from '../domain/sessions.js'
 import { state } from '../core/state.js'
 import { switchSlide } from '../screens/news.js'
-import { launchStatus, refreshPing, syncSessionClock } from './launch.js'
-import { render } from '../core/navigation.js'
+import { refreshPing } from './launch.js'
 import { post } from '../core/bridge.js'
 
 function animatePage() {
@@ -74,10 +72,8 @@ function initTips() {
     window.addEventListener(event, hide, true)
 }
 function initDesktop() {
-  window.addEventListener('pagehide', saveSession)
   document.addEventListener('visibilitychange', () => {
     document.body.classList.toggle('backgrounded', document.hidden)
-    syncSessionClock()
   })
   let lastPoll = Date.now()
   setInterval(() => {
@@ -90,9 +86,6 @@ function initDesktop() {
     if (state.inTray || document.hidden) return
     if (state.page === 'servers') probe()
     else refreshPing()
-    if (state.page === 'profile' &&
-        (state.runningEdition || content.querySelector('.heat')?.dataset.day !== new Date().toDateString()))
-      render()
   }, 30000)
   let lastScan = Date.now()
   window.addEventListener('focus', () => {
