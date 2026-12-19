@@ -119,8 +119,22 @@ function checkStoryLayout() {
     const shifts = []
     const title = pane.querySelector('h1')
     const paragraph = pane.querySelector('p')
+    const movie = document.createElement('button')
+    movie.className = 'newsMovie'
+    movie.innerHTML = '<div class="movieCover"><img class="failed"></div><span><b>Смотреть видео</b></span>'
+    title.after(movie)
+    pane.style.width = '620px'
+    if (movie.clientHeight > 64 || !movie.querySelector('b').clientWidth)
+      throw Error('Missing compact video action without poster at ' + movie.clientWidth + '×' + movie.clientHeight)
+    const poster = movie.querySelector('img')
+    poster.className = 'loaded compactCover'
+    poster.style.cssText = 'width:348px;height:185px'
     for (const width of [620, 1260]) {
       pane.style.width = width + 'px'
+      const wide = width === 1260
+      if (getComputedStyle(movie).float !== (wide ? 'right' : 'none') ||
+          movie.clientHeight !== 185 || movie.clientWidth !== 348 || movie.querySelector('b').clientWidth)
+        throw Error('Unexpected compact poster layout at ' + width + ' · ' + movie.clientWidth + '×' + movie.clientHeight)
       paragraph.style.height = 'auto'
       const start = title.getBoundingClientRect().left
       paragraph.style.height = '1000px'
@@ -447,10 +461,11 @@ function runPreview() {
       if (!image) continue
       const art = image.parentElement
       const source = new URL(image.src).searchParams.get('src') || image.src
-      const bundled = stories[index % dots.length].id === 'article138'
+      const story = stories[index % dots.length]
+      const bundled = story.id === 'article138'
       if (bundled && (!image.src.endsWith('/media/vice-city-138.png') || (image.complete && image.naturalWidth < 2000)))
         throw Error('Missing high resolution Vice City artwork')
-      if ((!bundled && !source.startsWith('https://i.ytimg.com/vi/') && source !== (stories[index % dots.length].large || stories[index % dots.length].image)) ||
+      if ((!bundled && !source.startsWith('https://i.ytimg.com/vi/') && source !== story.large && source !== story.image) ||
           image.offsetHeight > art.parentElement.clientHeight + 1 ||
           Math.abs(image.clientWidth * 9 / 16 - image.clientHeight) > 1 ||
           art.offsetTop !== 0 || getComputedStyle(art).filter !== 'none' || art.querySelector('canvas'))
@@ -757,8 +772,11 @@ function runPreview() {
         if (img?.naturalWidth !== 3840 || img.naturalHeight !== 2160 ||
             getComputedStyle(img).objectFit !== 'contain') throw Error('Missing organization banner')
         await capturePreview('organizations')
-      } else if (img?.classList.contains('lowRes')) {
+      } else if (img && img.naturalWidth < 720) {
         const box = img.parentElement
+        const column = box.closest('.newsColumn')
+        if (getComputedStyle(box).float !== (column.clientWidth >= 640 ? 'right' : 'none'))
+          throw Error('Unexpected archive cover alignment')
         if (box.clientWidth > img.naturalWidth || box.clientHeight > img.naturalHeight ||
             Math.abs(box.clientHeight - img.clientHeight) > 1) throw Error('Empty space around small cover')
         await capturePreview('archiveCover')

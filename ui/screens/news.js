@@ -231,7 +231,7 @@ function fillReader(article) {
     )
     play.setAttribute('aria-label', 'Смотреть видео на YouTube · ' + clean(article.title))
     const caption = node('span')
-    caption.append(icon('youtube'))
+    caption.append(icon('youtube'), node('b', 'Смотреть видео'))
     column.querySelector('.articleCover')?.remove()
     play.append(videoPoster(video, article), caption)
     text.before(play)

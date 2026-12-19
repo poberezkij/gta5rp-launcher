@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bannerSlot, swipeStep, recordFailure, newsMatches, recentNewsIds, bannerOrder } from '../ui/domain/feed.js'
+import { bannerSlot, swipeStep, recordFailure, newsMatches, recentNewsIds, bannerOrder, articlePictures, isWideCover } from '../ui/domain/feed.js'
+
+test('Only detailed landscape covers fill the article column', () => {
+  for (const [w, h] of [[3840, 2160], [2730, 1536], [1280, 720], [720, 400]])
+    assert.ok(isWideCover(w, h))
+  for (const [w, h] of [[348, 185], [640, 480], [719, 404], [720, 390], [1000, 1000],
+    [800, 1200], [2000, 450], [0, 0]])
+    assert.equal(isWideCover(w, h), false)
+})
+
+test('Cover fallbacks keep the source allowlist and avoid duplicate requests', () => {
+  const image = 'https://storage.gta5rp.com/images/news/preview.jpg'
+  const large = 'https://storage.gta5rp.com/images/news/banner.jpg'
+  assert.deepEqual(articlePictures({ image, large }), [large, image])
+  assert.deepEqual(articlePictures({ image, large }, true), [image, large])
+  assert.deepEqual(articlePictures({ image, large: image }), [image])
+  assert.deepEqual(articlePictures({ image, large: 'https://other.invalid/poster' }), [image])
+  assert.deepEqual(articlePictures({ image: null }), [])
+})
 
 test('Carousel always has both neighbours, including across the loop boundary', () => {
   for (const count of [2, 3, 4]) {

@@ -18,6 +18,18 @@ export function recordFailure(previous, entry) {
   return [{ ...entry, count: count + 1 }, ...previous.filter((e) => e && e !== match)].slice(0, 5)
 }
 
+// Full-width artwork needs both enough detail and a landscape composition.
+export function isWideCover(width, height) {
+  const ratio = width / height
+  return width >= 720 && height >= 400 && ratio >= 1.5 && ratio <= 2.2
+}
+
+export function articlePictures({ image, large }, small = false) {
+  const urls = small ? [image, large] : [large, image]
+  return [...new Set(urls)].filter(url => typeof url === 'string' &&
+    url.startsWith('https://storage.gta5rp.com/images/news/'))
+}
+
 export function newsMatches(title, query) {
   const fold = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е')
   const text = fold(title)

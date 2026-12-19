@@ -1,5 +1,7 @@
 import { button, dialog, node, popup } from '../core/dom.js'
+import { articlePictures, isWideCover } from '../domain/feed.js'
 
+const wide = img => isWideCover(img.naturalWidth, img.naturalHeight)
 const cache = url => 'http://covers.localhost/?src=' + encodeURIComponent(url)
 
 function picture() {
@@ -16,27 +18,29 @@ const bundled = {
 }
 
 export function hasCover(article) {
-  return Object.hasOwn(bundled, article.id) || !!(article.large || article.image)
+  return Object.hasOwn(bundled, article.id) || articlePictures(article).length > 0
 }
 
 function loadPicture(img, article, small = false) {
   const local = Object.hasOwn(bundled, article.id) && bundled[article.id]
-  const url = small ? article.image || article.large : article.large || article.image
-  if (!local && !/^https:\/\/storage\.gta5rp\.com\/images\/news\//.test(url)) {
-    img.classList.add('failed')
-    return
+  const sources = articlePictures(article, small).flatMap(url => [cache(url), url])
+  if (local) sources.unshift(local)
+  function next() {
+    const src = sources.shift()
+    if (!src) {
+      img.classList.add('failed')
+      return
+    }
+    img.classList.toggle('bundledCover', src === local)
+    img.src = src
   }
   img.onload = () => {
-    img.classList.toggle('lowRes', img.naturalWidth < 720)
+    img.classList.toggle('compactCover', !wide(img))
     img.classList.add('loaded')
     if (img.naturalWidth === img.naturalHeight) img.style.objectPosition = 'center 25%'
   }
-  img.onerror = () => {
-    if (!local && img.src !== url) img.src = url
-    else img.classList.add('failed')
-  }
-  if (local) img.classList.add('bundledCover')
-  img.src = local || cache(url)
+  img.onerror = next
+  next()
 }
 
 export function cover(article) {
@@ -86,22 +90,25 @@ async function loadPoster(slot, article, video) {
   const posterImage = await poster(video)
   if (!slot.isConnected) return
   // Never expand a list thumbnail to fill the desktop banner.
-  if (!posterImage || (posterImage.naturalWidth < 720 && article.large)) {
+  if (!posterImage || (!wide(posterImage) && article.large)) {
     const photo = slot.querySelector('img') || cover(article)
     if (!photo.parentNode) slot.append(photo)
     if (!posterImage) return
     try {
       await photo.decode()
-      if (photo.naturalWidth >= posterImage.naturalWidth) return
+      if (wide(photo) || (!slot.classList.contains('movieCover') && photo.naturalWidth >= posterImage.naturalWidth)) return
     } catch { /* The smaller video poster is still usable. */ }
   }
   if (!slot.isConnected) return
   const previous = slot.querySelector('img')
   const img = posterImage.parentNode ? posterImage.cloneNode() : posterImage
-  img.classList.toggle('lowRes', posterImage.naturalWidth < 720)
+  img.classList.toggle('compactCover', !wide(posterImage))
   img.classList.add('loaded')
-  slot.append(img)
-  if (previous) setTimeout(() => previous.remove(), 260)
+  if (slot.classList.contains('movieCover')) slot.replaceChildren(img)
+  else {
+    slot.append(img)
+    if (previous) setTimeout(() => previous.remove(), 260)
+  }
 }
 
 export function showBannerArt(slot, article, video) {
