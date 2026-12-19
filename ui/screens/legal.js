@@ -211,18 +211,3 @@ export function confirmDirect(proceed) {
   panel.append(bar)
   panel.showModal()
 }
-
-export function profilePrivacy() {
-  const band = node('div', '', 'privacyStrip')
-  for (const [glyph, text] of [
-    ['lock', 'Не запрашиваем пароль GTA5RP'],
-    ['shield-check', 'Вход в кабинет на gta5rp.com'],
-    ['hard-drive', 'Профиль и статистика на этом ПК'],
-  ]) {
-    const part = node('span', text)
-    part.prepend(icon(glyph))
-    band.append(part)
-  }
-  band.append(documentsButton('privacy', 'Документы'))
-  return band
-}

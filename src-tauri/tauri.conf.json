@@ -1,6 +1,6 @@
 {
   "productName": "GTA5RP Launcher",
-  "version": "0.8.53",
+  "version": "0.8.56",
   "identifier": "com.poberezkij.gta5rp-launcher",
   "build": {
     "frontendDist": "../ui"

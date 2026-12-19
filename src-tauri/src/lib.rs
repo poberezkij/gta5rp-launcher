@@ -17,6 +17,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager, WebviewUrl, WebviewWindow as Window, WebviewWindowBuilder,
 };
+mod account;
 mod cache;
 mod commands;
 mod game;
@@ -309,6 +310,7 @@ fn run() {
         .manage(State{recovery,upgraded,accepted:AtomicBool::new(accepted),..State::default()})
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
+            account::account,
             masterlist::population,
             legal::agreement,
             screenshots::report,

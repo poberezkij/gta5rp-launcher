@@ -4,7 +4,7 @@ use anyhow::{ensure, Context, Result};
 use serde_json::json;
 use std::{path::PathBuf, sync::atomic::Ordering};
 use tauri::Manager;
-fn open_link(url: &str) -> Result<()> {
+pub(crate) fn open_link(url: &str) -> Result<()> {
     ensure!(url.starts_with("https://"));
     let ret = unsafe {
         windows_sys::Win32::UI::Shell::ShellExecuteW(

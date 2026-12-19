@@ -1,6 +1,7 @@
 import { comparePlaytime, playStreak } from '../domain/activityInsights.js'
 import { backupButton } from './profileBackup.js'
-import { profilePrivacy } from './legal.js'
+import { accountPanel } from './account.js'
+import { documentsButton } from './legal.js'
 import { byFavorite, moveFavorite } from '../domain/population.js'
 import { storedArray } from '../core/storage.js'
 import { $, button, content, heading, node, icon, segments, popup, dialog } from '../core/dom.js'
@@ -436,7 +437,7 @@ export function showProfile() {
   const now = new Date()
   const hidden = localStorage.hideStats === 'true'
   const root = node('div', '', 'playerProfile')
-  const head = heading((!hidden && localStorage.profileAlias) || 'Локальный профиль', 'Кабинет GTA5RP ↗', () => post('profile'))
+  const head = heading((!hidden && localStorage.profileAlias) || 'Профиль', 'Кабинет GTA5RP ↗', () => post('profile'))
   const privacy = button(hidden ? 'Показать статистику' : 'Скрыть статистику', () => {
     localStorage.hideStats = String(!hidden)
     render()
@@ -444,12 +445,13 @@ export function showProfile() {
   }, 'hideStats')
   privacy.prepend(icon(hidden ? 'eye' : 'lock'))
   head.insertBefore(privacy, head.lastChild)
+  head.insertBefore(documentsButton('privacy','Документы'),head.lastChild)
   if (hidden) {
     previousTotals.clear()
     const card = section('Статистика скрыта', 'lock')
     card.classList.add('statsHidden')
     card.append(node('small', 'Лаунчер продолжает учитывать время игры на этом ПК.'))
-    root.append(head, profilePrivacy(), card)
+    root.append(head, accountPanel(), card)
     content.append(root)
     return
   }
@@ -481,6 +483,6 @@ export function showProfile() {
     recent(history),
     favorites(),
   )
-  root.append(head, profilePrivacy(), main)
+  root.append(head, accountPanel(), main)
   content.append(root)
 }

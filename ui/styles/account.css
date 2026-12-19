@@ -1,0 +1,19 @@
+.hubAccount{display:flex;align-items:center;gap:14px;padding:16px 19px;margin-bottom:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.hubAvatar{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:#5865f2;color:#fff;overflow:hidden}
+.hubAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hubAvatar svg{width:24px;height:24px}
+.hubInfo{display:grid;gap:4px;flex:1;min-width:0}
+.hubInfo b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hubActions,.sessionInfo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hubActions button{height:36px;border-radius:min(8px,var(--radius));font-size:13px;font-weight:600;background:var(--tile);border:1px solid var(--line)}
+.hubActions button:hover{background:var(--line);color:var(--text)}
+.hubActions .hubLogin{background:#505bdb;color:white;border:0;padding:0 16px}
+.hubActions .hubLogin:hover{background:#4350cd;color:white}
+.accountSection{margin:12px 0 4px}
+.sessionInfo,.restoreList>div{padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.sessionInfo small{margin-left:auto}
+.sessionInfo small,.restoreList small{color:var(--hint)}
+.restoreList{max-height:38vh;overflow:auto;overflow-wrap:anywhere}
+.restoreList small{display:block;margin-top:3px}
+#body .accountDanger{color:var(--bad,#ff8787)}
+@media(max-width:1050px){.hubAccount{flex-wrap:wrap;padding:14px;gap:12px}.hubInfo{min-width:195px}.hubActions{margin-left:auto}}
