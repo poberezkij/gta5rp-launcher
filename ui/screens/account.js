@@ -62,9 +62,12 @@ function confirm(title, detail, label, run, danger = false) {
   ])
 }
 
+const hideIdentity = () => localStorage.hideStats === 'true'
+const accountName = () => user && !hideIdentity() ? user.name : '5RP Hub'
+
 function manage() {
   const items = [
-    node('p', user.name + ' · В 5RP Hub с ' + date(user.created)),
+    node('p', (hideIdentity() ? '' : accountName() + ' · ') + 'В 5RP Hub с ' + date(user.created)),
     node('small', 'Последний вход · ' + date(user.lastLogin)),
     node('b', 'Активные сеансы · ' + user.sessions.length, 'accountSection'),
   ]
@@ -76,8 +79,8 @@ function manage() {
   if (user.sessions.length > 1) items.push(button('Завершить другие сеансы', () =>
     confirm('Завершить другие сеансы?', 'На других устройствах потребуется повторный вход.', 'Завершить',
       () => request('revoke', {}, 'Другие сеансы завершены'))))
-  items.push(button(localStorage.hideStats === 'true' ? 'Показывать имя и аватар' : 'Скрыть имя и аватар', () => {
-    localStorage.hideStats = String(localStorage.hideStats !== 'true')
+  items.push(button(hideIdentity() ? 'Показывать имя и аватар' : 'Скрыть имя и аватар', () => {
+    localStorage.hideStats = String(!hideIdentity())
     dialog.close()
     paint()
   }))
@@ -177,7 +180,7 @@ export function accountPanel() {
   panel.setAttribute('aria-label', 'Аккаунт 5RP Hub')
   const avatar = node('div', '', 'hubAvatar')
   avatar.append(icon('discord'))
-  const hidden = localStorage.hideStats === 'true'
+  const hidden = hideIdentity()
   if (user?.avatar && !hidden && /^https:\/\/cdn\.discordapp\.com\/avatars\/\d+\/(a_)?[a-f0-9]{32}\.png\?size=128$/.test(user.avatar)) {
     const img = node('img')
     img.alt = ''
@@ -191,7 +194,7 @@ export function accountPanel() {
   hint.setAttribute('role','status')
   hint.textContent = user ? (user.saved ? 'Облачная копия · ' + date(user.saved) : '5RP Hub · Копий пока нет')
     : 'Войдите, чтобы перенести настройки и избранное на другой ПК.'
-  info.append(node('b', user && !hidden ? user.name : '5RP Hub'), hint)
+  info.append(node('b', accountName()), hint)
   const actions = node('div', '', 'hubActions')
   if (pending) {
     hint.textContent = pending === 'login' ? 'Подтвердите вход в браузере…' : 'Подождите…'

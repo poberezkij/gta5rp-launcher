@@ -6,6 +6,7 @@ use std::{
     os::windows::{ffi::OsStrExt, fs::OpenOptionsExt},
     path::Path,
 };
+mod runtime_file;
 type Module = *mut std::ffi::c_void;
 #[link(name = "kernel32")]
 extern "system" {
@@ -45,19 +46,7 @@ fn materialize(path: &Path, bytes: &[u8]) -> io::Result<fs::File> {
 }
 fn verify_component(path: &Path, bytes: &[u8]) -> io::Result<fs::File> {
     if !path.exists() {
-        let temp = path.with_extension(format!("{}.tmp", std::process::id()));
-        let mut writer = fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&temp)?;
-        writer.write_all(bytes)?;
-        drop(writer);
-        if let Err(e) = fs::rename(&temp, path) {
-            let _ = fs::remove_file(temp);
-            if !path.exists() {
-                return Err(e);
-            }
-        }
+        runtime_file::extract(path, bytes)?;
     }
     let mut file = fs::OpenOptions::new().read(true).share_mode(1).open(path)?;
     let mut buf = [0; 65536];

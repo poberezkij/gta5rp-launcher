@@ -15,6 +15,7 @@ export function savePreference(key, value) {
   try {
     localStorage.setItem(key, String(value))
     temporary.delete(key)
+    return true
   } catch {
     // A failed acknowledgement must be requested again on the next launch.
     if (key !== 'directNoticeV1') temporary.set(key, String(value))
@@ -23,6 +24,7 @@ export function savePreference(key, value) {
       warn = null
       notify('Не удалось сохранить настройки. Часть изменений действует только до закрытия лаунчера.')
     }
+    return false
   }
 }
 

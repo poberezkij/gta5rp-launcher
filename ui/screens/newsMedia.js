@@ -1,5 +1,6 @@
 import { button, dialog, node, popup } from '../core/dom.js'
 import { articlePictures, isWideCover, pictureSources } from '../domain/feed.js'
+import { bundled } from '../domain/artwork.js'
 
 const wide = img => isWideCover(img.naturalWidth, img.naturalHeight)
 const cache = url => 'http://covers.localhost/?src=' + encodeURIComponent(url)
@@ -10,11 +11,6 @@ function picture() {
   img.decoding = 'async'
   img.referrerPolicy = 'no-referrer'
   return img
-}
-
-const bundled = {
-  article135: 'media/organizations-135.png',
-  article138: 'media/vice-city-138.png',
 }
 
 export function hasCover(article) {

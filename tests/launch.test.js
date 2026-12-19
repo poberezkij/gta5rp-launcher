@@ -5,6 +5,19 @@ import { brands } from '../ui/brands.js'
 const game = { edition: 'Legacy' }
 const view = (s, choice = game, online = true) => launchView({ rage: true, ...s }, choice, online)
 
+test('slow RAGE MP opens guidance without stopping the download or hiding a running game', () => {
+  for (const rageRunning of [true, false]) {
+    const pending = { pendingServer: 'Mirror', rageRunning, rageInstalling: !rageRunning }
+    for (const launchElapsed of [10, 89, 90, 3600]) {
+      const result = view({...pending, launchElapsed})
+      assert.equal(result.phase, 'pending')
+      assert.equal(result.disabled, true)
+      assert.equal(/RAGE MP.*загрузку.*магазин/.test(result.hint), launchElapsed >= 90)
+    }
+    assert.equal(view({...pending, launchElapsed: 3600, runningEdition: 'Legacy'}).phase, 'running')
+  }
+})
+
 test('Game, client and server checks lead to the relevant action', () => {
   assert.equal(view({}, null).action, 'Указать папку')
   assert.equal(view({ rage: false }).action, 'Играть')

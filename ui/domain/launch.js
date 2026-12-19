@@ -10,6 +10,8 @@ export function gameForServer(games, preferred, fallback) {
 }
 
 export function launchView(s, choice, ready, missing = false, preferred = '') {
+  const slow = s.pendingServer && s.launchElapsed >= 90 && !s.launchChecking && !s.rageSetupStage
+  const guidance = 'Проверьте окно RAGE MP, загрузку и вход в магазин'
   if (s.runningEdition)
     return {
       label: 'GTA V ' + s.runningEdition + ' запущена',
@@ -23,7 +25,7 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
     const consent = s.rageSetupStage === 'confirm'
     return {
       label: download ? 'Загрузка RAGE MP' : consent ? 'Запуск RAGE MP' : 'Проверка файлов RAGE MP',
-      hint: download ? 'Скачиваем и проверяем установщик' : consent ? 'Проверьте запрос Windows' : 'Дождитесь завершения в окне RAGE MP',
+      hint: slow ? guidance : download ? 'Скачиваем и проверяем установщик' : consent ? 'Проверьте запрос Windows' : 'Дождитесь завершения в окне RAGE MP',
       action: download ? 'Загрузка…' : consent ? 'Ожидание…' : 'Подготовка…',
       phase: 'pending',
       disabled: true,
@@ -32,7 +34,7 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
   if (s.pendingServer)
     return {
       label: s.pendingServer + ' · ' + (s.launchChecking ? 'Проверка' : s.rageRunning ? 'Ожидание GTA V' : 'Запуск клиента'),
-      hint: s.launchChecking
+      hint: slow ? guidance : s.launchChecking
         ? 'Проверяем файлы и сервер'
         : s.rageRunning
           ? 'RAGE MP открыт · возможна загрузка файлов'

@@ -63,6 +63,7 @@ export const state = {
   downloadSource: '',
   integrity: '',
   afterGame: '',
+  heldVersion: '',
   downloadId: '',
   cancelling: false,
   updateSize: null,

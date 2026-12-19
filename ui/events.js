@@ -170,7 +170,21 @@ function receive(d) {
     state.updateSpeed = d.speed
     state.updateEta = d.eta
     state.updateProgress = d.progress
+    if (d.phase === 'install' || d.phase === 'restart') launchStatus()
     updateBar()
+    return
+  }
+  if (d.installDeferred) {
+    state.updateProgress = null
+    state.updatePhase = ''
+    state.downloadId = ''
+    state.cancelling = false
+    state.heldVersion = state.afterGame = d.installDeferred
+    updateBar()
+    toast(d.packageReady ? 'Обновление скачано. Установим после выхода из игры.' : 'Обновление подождёт до выхода из игры.')
+    // The game could have exited before the native event reached this window.
+    setTimeout(checkDeferred, 3000)
+    if (state.page === 'settings') render()
     return
   }
   if (d.installError || d.downloadCancelled) {
@@ -178,6 +192,7 @@ function receive(d) {
     state.cancelling = false
     state.updateProgress = null
     if (!window.orbitPreview) recordUpdate(localStorage, '', d.downloadCancelled ? 'cancelled' : 'failed')
+    launchStatus()
     updateBar()
     if (state.page === 'settings') render()
     if (d.downloadCancelled) return toast('Загрузка отменена')

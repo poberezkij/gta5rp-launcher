@@ -31,6 +31,9 @@ mod screenshots;
 mod startup;
 mod updates;
 
+#[cfg(test)]
+#[path = "../runtime_file.rs"]
+mod runtime_file;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Default)]
 struct State {
@@ -40,6 +43,8 @@ struct State {
     rage_installer: Mutex<Option<std::os::windows::io::OwnedHandle>>,
     package: Mutex<Option<updates::Package>>,
     release_lock: Mutex<()>,
+    launch_gate: Mutex<()>,
+    held_update: Mutex<Option<updates::HeldPackage>>,
     watch: AtomicBool,
     slots: AtomicBool,
     installing: AtomicBool,
@@ -187,8 +192,7 @@ fn start(w: &Window) -> Result<()> {
                     let active = s.rendered.load(Ordering::Acquire)
                         && !s.hidden.load(Ordering::Acquire)
                         && !s.installing.load(Ordering::Acquire)
-                        && !playing
-                        && !pending;
+                        && !playing;
                     probe.check(&window, active);
                 }
                 if let Ok(mut status) = game::game_status(&s) {

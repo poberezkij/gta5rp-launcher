@@ -16,7 +16,8 @@ import { syncReleaseMonitor, updateBar } from './screens/releases.js'
 import { navigate, render } from './shell/layout.js'
 import { receive } from './events.js'
 
-import { repairPreferences } from './domain/preferences.js'
+import { migrateServer, repairPreferences } from './domain/preferences.js'
+import { initializeSlots } from './screens/slotWatch.js'
 import { migrateTheme } from './domain/themes.js'
 
 function recoveryNotice(repaired) {
@@ -46,7 +47,8 @@ export async function start() {
   localStorage.removeItem('launchMode')
   onStorageFailure(message => queueMicrotask(() => toast(message)))
   const repaired = repairPreferences(localStorage, savePreference)
-  if (!localStorage.server && localStorage.lastServer) savePreference('server', localStorage.lastServer)
+  migrateServer(localStorage, savePreference)
+  await initializeSlots()
   state.favorites = new Set(storedArray('favorites'))
   readyIcons()
   document

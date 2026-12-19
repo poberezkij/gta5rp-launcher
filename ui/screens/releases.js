@@ -23,13 +23,14 @@ function beginUpdate(offered, deferred = false) {
     toast('Список обновлений изменился. Проверьте доступную версию.')
     return
   }
-  if (!window.orbitPreview) recordUpdate(localStorage, offered, 'pending')
+  if (!window.orbitPreview && state.heldVersion !== offered) recordUpdate(localStorage, offered, 'pending')
   startMaintenance((deferred ? 'installAfter:' : 'install:') + offered)
 }
 
 export function startMaintenance(command) {
   if (state.updateProgress !== null) return toast('Дождитесь завершения обновления')
   state.afterGame = ''
+  state.heldVersion = ''
   state.integrity = ''
   state.updatePhase = command === 'repair' ? 'repair' : 'check'
   state.updateSpeed = state.updateBytes = state.downloadSize = 0
@@ -39,10 +40,20 @@ export function startMaintenance(command) {
   post(command)
 }
 
+export function cancelDeferred() {
+  if (state.heldVersion) {
+    post('cancelDeferred')
+    if (!window.orbitPreview) recordUpdate(localStorage, '', 'cancelled')
+  }
+  state.afterGame = ''
+  state.heldVersion = ''
+  updateBar()
+}
+
 export function checkDeferred() {
   if (!state.afterGame) return
   if (state.afterGame !== state.availableVersion) {
-    state.afterGame = ''
+    cancelDeferred()
     toast('Выпуск изменился. Выберите обновление заново.')
   } else if (deferredReady(state)) beginUpdate(state.afterGame, true)
 }
@@ -117,13 +128,13 @@ export function showRelease(offered) {
     panel.append(details)
   }
   const note = state.afterGame === offered
-    ? 'Установка начнётся после выхода из GTA V, пока лаунчер открыт.'
+    ? 'Установим после выхода из GTA V и RAGE MP. Оставьте лаунчер открытым.'
     : state.runningEdition
     ? 'Лаунчер перезапустится. Игра останется открытой.'
     : 'После установки лаунчер перезапустится.'
   const footer = node('div', '', 'releaseActions')
   const install = button(
-    'Обновить',
+    state.afterGame === offered ? 'Обновить сейчас' : 'Обновить',
     () => {
       dialog.close()
       beginUpdate(offered)
@@ -140,9 +151,8 @@ export function showRelease(offered) {
     )
   if (state.afterGame === offered) {
     footer.append(button('Отменить отложенное', () => {
-      state.afterGame = ''
+      cancelDeferred()
       dialog.close()
-      updateBar()
       toast('Отложенная установка отменена')
     }))
   } else {

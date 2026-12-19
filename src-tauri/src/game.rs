@@ -28,6 +28,13 @@ pub fn desktop() -> Result<Value> {
 pub fn editions(games: &[Game]) -> Vec<&'static str> {
     games.iter().map(|g| g.edition).collect()
 }
+pub(crate) fn busy(state: &crate::State) -> Result<bool> {
+    let p = processes()?;
+    Ok(p.game != 0
+        || p.rage != 0
+        || setup::installing(state)
+        || state.pending.lock().unwrap().is_some())
+}
 pub fn initial(games: &[Game]) -> Value {
     let active = games
         .iter()

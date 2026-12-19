@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { changes, restore, snapshot, validate } from '../ui/domain/cloud.js'
+import { migrateServer } from '../ui/domain/preferences.js'
 
 function storage() {
   const map = new Map(Object.entries({
@@ -54,4 +55,34 @@ test('Cloud restore ignores retired news switches on both sides', () => {
   restore(s,old,plan)
   assert.deepEqual(snapshot(s).settings,{skin:'oled',scale:'110'})
   assert.throws(() => validate({...old,settings:{rotate:1}}))
+})
+
+test('clearing server in a backup survives two restarts, including a failed legacy migration', () => {
+  const s = storage()
+  s.removeItem('server')
+  s.setItem('lastServer', 'server5')
+  migrateServer(s, () => false)
+  assert.equal(s.getItem('lastServer'), 'server5')
+  migrateServer(s)
+  assert.equal(s.getItem('server'), 'server5')
+  assert.equal(s.getItem('lastServer'), null)
+  s.setItem('lastServer', 'server4')
+  const data = {...snapshot(s), server:null}
+  restore(s, data, changes(s, data))
+  for (let n = 0; n < 2; n++) {
+    migrateServer(s)
+    assert.equal(s.getItem('lastServer'), null)
+    assert.deepEqual(changes(s, data), [])
+  }
+})
+
+test('failed restore rolls back the migration key and selected server', () => {
+  const s = storage(), before = snapshot(s)
+  s.setItem('lastServer', 'server8')
+  const data = {...before, server:null, favorites:[]}
+  const write = s.setItem
+  s.setItem = (key,value) => { if (key === 'favorites') throw Error('quota'); write(key,value) }
+  assert.throws(() => restore(s,data,changes(s,data)), /storage/)
+  assert.equal(s.getItem('lastServer'), 'server8')
+  assert.deepEqual(snapshot(s), before)
 })

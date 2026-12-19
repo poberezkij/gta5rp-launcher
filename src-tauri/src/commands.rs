@@ -175,6 +175,9 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         s if s.starts_with("cancelDownload:") => {
             state.download.cancel(&s["cancelDownload:".len()..])
         }
+        "cancelDeferred" => {
+            state.held_update.lock().unwrap().take();
+        }
         s if s.starts_with("install:") || s.starts_with("installAfter:") => {
             let (action, version) = s.split_once(':').unwrap();
             if let Err(e) = updates::install(w, version, action == "installAfter") {
@@ -189,6 +192,11 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
                 .unwrap_or_else(|_| json!({"articleId":&s[8..],"lines":[]})),
         ),
         s if s.starts_with("server") => {
+            // Cover the address refresh too, before game::connect sets pending.
+            let _gate = state
+                .launch_gate
+                .try_lock()
+                .map_err(|_| anyhow::anyhow!("Идёт запуск или установка обновления"))?;
             let (request, install) = s.strip_suffix(":setup").map_or((s, false), |r| (r, true));
             let (id, edition) = request.split_once(':').context("Выберите версию GTA V")?;
             ensure!(

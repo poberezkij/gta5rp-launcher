@@ -70,6 +70,13 @@ export function importedSettings(values, systemLight) {
   current.skin ??= legacyTheme(values,systemLight)
   return current
 }
+export function migrateServer(storage, save = (key, value) => storage.setItem(key, value)) {
+  const previous = storage.getItem('lastServer')
+  if (previous === null) return
+  if (!storage.getItem('server') && /^server\d+$/.test(previous) && save('server', previous) === false) return
+  storage.removeItem('lastServer')
+}
+
 export function repairPreferences(storage, save = (key, value) => storage.setItem(key, value)) {
   const invalid = [...settingKeys,...legacyKeys].filter(
     (k) => storage.getItem(k) !== null && !validPreference(k, storage.getItem(k)),

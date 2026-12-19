@@ -16,6 +16,9 @@ use uuid::Uuid;
 use windows_sys::Win32::{Foundation::*, System::Threading::*};
 
 mod feed;
+mod replace;
+mod space;
+use replace::replace_and_confirm;
 mod transfer;
 pub(super) use transfer::Download;
 
@@ -191,35 +194,18 @@ fn digest(file: &mut fs::File) -> Result<String> {
     Ok(format!("{:x}", hasher.finalize()))
 }
 
-fn space_for_update(free: u64, size: u64) -> Result<()> {
-    ensure!(
-        free >= size.saturating_add(8 * 1024 * 1024),
-        "Недостаточно места для обновления. Освободите не менее {} МБ.",
-        (size + 8 * 1024 * 1024)
-            .saturating_sub(free)
-            .div_ceil(1024 * 1024)
-    );
-    Ok(())
-}
-fn check_space(target: &Path, size: u64) -> Result<()> {
-    let dir = target.parent().context("Нет папки лаунчера")?;
-    let mut free = 0;
-    let ok = unsafe {
-        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
-            platform::wide(dir.as_os_str()).as_ptr(),
-            &mut free,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        )
-    };
-    ensure!(
-        ok != 0,
-        "Не удалось проверить свободное место в папке лаунчера"
-    );
-    space_for_update(free, size)
+pub(crate) struct HeldPackage {
+    path: std::path::PathBuf,
+    hash: String,
 }
 
-fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<()> {
+impl Drop for HeldPackage {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+fn download_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<()> {
     ensure!(
         target
             .extension()
@@ -227,7 +213,7 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
             && target.metadata()?.file_attributes() & 0x400 == 0,
         "Нужен локальный EXE"
     );
-    check_space(target, p.size)?;
+    space::check(target, p.size, p.size)?;
     let mut file = fs::OpenOptions::new()
         .create_new(true)
         .read(true)
@@ -252,7 +238,10 @@ fn install_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<(
         file.metadata()?.len() == p.size && digest(&mut file)? == p.hash,
         "Не совпадает SHA-256"
     );
-    drop(file);
+    Ok(())
+}
+
+fn activate(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<()> {
     let id = Uuid::new_v4().simple().to_string();
     let handle = platform::Handle(unsafe {
         CreateEventW(
@@ -316,31 +305,6 @@ fn retry_move(mut action: impl FnMut() -> std::io::Result<()>) -> std::io::Resul
     }
     action()
 }
-fn replace_and_confirm(
-    target: &Path,
-    temp: &Path,
-    backup: &Path,
-    confirm: impl FnOnce() -> Result<()>,
-) -> Result<()> {
-    ensure!(!backup.exists(), "Резервная копия уже существует");
-    retry_move(|| fs::rename(target, backup)).context("Не удалось заменить файл лаунчера")?;
-    let replacement = retry_move(|| fs::rename(temp, target));
-    let replaced = replacement.is_ok();
-    let result = replacement
-        .map_err(anyhow::Error::from)
-        .and_then(|_| confirm());
-    if result.is_err() {
-        if replaced && fs::hard_link(target, temp).is_err() {
-            // File systems without hard links still support the two-move fallback.
-            retry_move(|| fs::rename(target, temp))
-                .with_context(|| format!("Закройте лаунчер и восстановите {}", backup.display()))?
-        }
-        retry_move(|| fs::rename(backup, target))
-            .with_context(|| format!("Восстановите файл {}", backup.display()))?;
-        return result.context("Обновление не удалось. Восстановлена предыдущая версия лаунчера.");
-    }
-    result
-}
 fn published(tag: &str) -> Result<Package> {
     let feed = feed::load(Some(tag), installed()).context("Не удалось получить выпуск")?;
     let row = feed
@@ -381,7 +345,7 @@ pub fn recover(w: &Window, expected: &str) -> Result<()> {
         version(&format!("v{expected}")) == Some(pkg.v),
         "Предыдущий выпуск изменился. Повторите проверку."
     );
-    apply(w, &state, &pkg)
+    apply(w, &state, &pkg, false)
 }
 
 fn matches_package(path: &Path, p: &Package) -> Result<bool> {
@@ -399,7 +363,7 @@ pub fn repair(w: &Window) -> Result<()> {
         send(w, json!({"integrity":null}));
         return Ok(());
     }
-    apply(w, &state, &pkg)
+    apply(w, &state, &pkg, false)
 }
 
 #[derive(Debug)]
@@ -431,44 +395,163 @@ pub fn install(w: &Window, expected: &str, deferred: bool) -> Result<()> {
             checked.hash == pkg.hash && checked.size == pkg.size,
             "Выпуск изменился. Проверьте обновления."
         );
-        let status = crate::game::game_status(&s)?;
-        ensure!(
-            status["game"] == ""
-                && status["pending"].is_null()
-                && status["rageInstalling"] != true
-                && status["rageRunning"] != true,
-            "Игра снова запущена. Повторите установку после выхода из игры."
-        );
+        if crate::game::busy(&s)? {
+            send(w, json!({"installDeferred":expected}));
+            return Ok(());
+        }
     }
-    apply(w, &s, &pkg)
+    apply(w, &s, &pkg, deferred)
 }
-fn apply(w: &Window, s: &State, pkg: &Package) -> Result<()> {
+
+// The launcher may start another game while the download is running. Serialize
+// only the final decision and swap with launch commands, never the download.
+fn commit_when_ready(
+    state: &State,
+    deferred: bool,
+    busy: impl FnOnce() -> Result<bool>,
+    package: HeldPackage,
+    activate: impl FnOnce(&Path) -> Result<()>,
+) -> Result<bool> {
+    let gate = state.launch_gate.try_lock();
+    if deferred && (gate.is_err() || busy()?) {
+        *state.held_update.lock().unwrap() = Some(package);
+        return Ok(false);
+    }
+    let _gate = gate.map_err(|_| anyhow::anyhow!("Дождитесь завершения запуска игры."))?;
+    activate(&package.path)?;
+    Ok(true)
+}
+
+fn reusable(held: &HeldPackage, pkg: &Package) -> bool {
+    held.hash == pkg.hash
+        && held
+            .path
+            .symlink_metadata()
+            .is_ok_and(|m| m.is_file() && m.file_attributes() & 0x400 == 0)
+        && matches_package(&held.path, pkg).unwrap_or(false)
+}
+
+fn apply(w: &Window, s: &State, pkg: &Package, deferred: bool) -> Result<()> {
     let target = executable()?;
-    let temp = target.with_extension(format!("exe.{}.download", Uuid::new_v4()));
     s.installing.store(true, Ordering::Release);
-    transfer::cleanup_downloads(&target);
-    let result = install_file(w, pkg, &target, &temp);
-    if result
-        .as_ref()
-        .is_err_and(|e| e.is::<transfer::Interrupted>())
-    {
-        transfer::save_prefix(&temp, &target, pkg);
-    }
-    let _ = fs::remove_file(temp);
+    let result = (|| {
+        let saved = s.held_update.lock().unwrap().take();
+        let package = if let Some(held) = saved.filter(|h| reusable(h, pkg)) {
+            held
+        } else {
+            transfer::cleanup_downloads(&target);
+            let fresh = HeldPackage {
+                path: target.with_extension(format!("exe.{}.download", Uuid::new_v4())),
+                hash: pkg.hash.clone(),
+            };
+            if let Err(e) = download_file(w, pkg, &target, &fresh.path) {
+                if e.is::<transfer::Interrupted>() {
+                    transfer::save_prefix(&fresh.path, &target, pkg);
+                }
+                return Err(e);
+            }
+            fresh
+        };
+        // Available space can change during transfer or while waiting for GTA.
+        space::check(&target, 0, pkg.size)?;
+        commit_when_ready(
+            s,
+            deferred,
+            || crate::game::busy(s),
+            package,
+            |file| activate(w, pkg, &target, file),
+        )
+    })();
     s.installing.store(false, Ordering::Release);
-    if result.as_ref().is_err_and(|e| e.is::<Cancelled>()) {
-        send(w, json!({"downloadCancelled":true}));
-        return Ok(());
+    match result {
+        Ok(true) => w.app_handle().exit(0),
+        Ok(false) => {
+            let [a, b, c] = pkg.v;
+            send(
+                w,
+                json!({"installDeferred":format!("{a}.{b}.{c}"),"packageReady":true}),
+            );
+        }
+        Err(e) if e.is::<Cancelled>() => send(w, json!({"downloadCancelled":true})),
+        Err(e) => return Err(e),
     }
-    if result.is_ok() {
-        w.app_handle().exit(0)
-    }
-    result
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn deferred_install_waits_for_a_second_game_and_reuses_only_verified_bytes() -> Result<()> {
+        let state = State::default();
+        let path = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::write(&path, b"verified")?;
+        let pkg = Package {
+            v: [0, 8, 69],
+            size: 8,
+            url: String::new(),
+            mirror: None,
+            hash: digest(&mut fs::File::open(&path)?)?,
+        };
+        let staged = || HeldPackage {
+            path: path.clone(),
+            hash: pkg.hash.clone(),
+        };
+        let take = || state.held_update.lock().unwrap().take().unwrap();
+        assert!(!commit_when_ready(
+            &state,
+            true,
+            || Ok(true),
+            staged(),
+            |_| panic!("game busy")
+        )?);
+        let held = take();
+        assert!(reusable(&held, &pkg));
+        let gate = state.launch_gate.lock().unwrap();
+        assert!(!commit_when_ready(
+            &state,
+            true,
+            || Ok(false),
+            held,
+            |_| panic!("launch in progress")
+        )?);
+        drop(gate);
+        assert!(commit_when_ready(
+            &state,
+            true,
+            || Ok(false),
+            take(),
+            |file| {
+                assert_eq!(fs::read(file)?, b"verified");
+                Ok(())
+            }
+        )?);
+        assert!(!path.exists());
+        fs::write(&path, b"modified")?;
+        assert!(!commit_when_ready(
+            &state,
+            true,
+            || Ok(true),
+            staged(),
+            |_| panic!()
+        )?);
+        assert!(!reusable(
+            state.held_update.lock().unwrap().as_ref().unwrap(),
+            &pkg
+        ));
+        drop(take());
+        assert!(!path.exists());
+        fs::write(&path, b"verified")?;
+        assert!(commit_when_ready(
+            &state,
+            false,
+            || panic!("explicit install"),
+            staged(),
+            |_| Ok(())
+        )?);
+        Ok(())
+    }
+
     #[test]
     fn temporary_locks_retry_but_missing_files_do_not() {
         let mut calls = 0;

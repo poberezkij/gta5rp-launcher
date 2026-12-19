@@ -65,12 +65,20 @@ export function restore(storage, data, preview) {
     else storage.setItem(key, value)
   }
   try {
+    // A leftover migration key must not restore a choice cleared by the backup.
+    const legacy = storage.getItem('lastServer')
+    if (legacy !== null) {
+      storage.removeItem('lastServer')
+      done.push({key:'lastServer', old:legacy})
+    }
     for (const item of plan) {
       done.push({key:item.key, old:storage.getItem(item.key)})
       set(item.key, item.value)
     }
   } catch {
-    for (const {key, old} of done.reverse()) set(key, old)
+    for (const {key, old} of done.reverse()) {
+      if (storage.getItem(key) !== old) set(key, old)
+    }
     throw Error('storage')
   }
 }

@@ -14,16 +14,23 @@ function readTargets() {
     targets.set(id, Number.isSafeInteger(value) && value > 0 ? value : 1)
   }
 }
-readTargets()
+let initialized = false
+let delivery = Promise.resolve()
+export async function initializeSlots() {
+  readTargets()
+  initialized = true
+  if (targets.size) await post('watchSlots')
+}
 
 function syncWatch() {
   savePreference('watchSlots', JSON.stringify([...targets.keys()]))
   savePreference('slotThresholds', JSON.stringify([...targets].map(([id, count]) => ({ id, count }))))
-  post(targets.size ? 'watchSlots' : 'stopSlots')
+  const command = targets.size ? 'watchSlots' : 'stopSlots'
+  delivery = delivery.then(() => post(command))
 }
 
 export function checkSlots(list) {
-  readTargets()
+  if (!initialized) readTargets()
   const freed = []
   for (const item of list) {
     if (!reached(item, targets.get(item.id))) continue
@@ -38,8 +45,14 @@ export function checkSlots(list) {
     savePreference('slotAlerts', JSON.stringify([alert, ...storedArray('slotAlerts')].slice(0, 5)))
     toast(alert.title)
   }
-  if (state.inTray && freed.length) post('slotsFree:' + freed.slice(0, 8).join(',')).finally(syncWatch)
-  else syncWatch()
+  if (!freed.length) return
+  if (state.inTray) {
+    const message = 'slotsFree:' + freed.slice(0, 8).join(',')
+    delivery = delivery.then(() => post(message))
+  }
+  // Persist the consumed targets now, but disarm native notifications only after delivery.
+  syncWatch()
+  return delivery
 }
 
 export const watching = id => targets.has(id)

@@ -410,9 +410,6 @@ mod tests {
     }
     #[test]
     fn limits_and_incomplete_downloads() {
-        use super::super::space_for_update;
-        assert!(space_for_update(1024, 1024).is_err());
-        assert!(space_for_update(10 * 1024 * 1024, 1024).is_ok());
         let copy = |size| {
             copy_package(
                 &mut &b"abc"[..],

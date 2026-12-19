@@ -54,7 +54,7 @@ function launchStatus() {
       dock.append(picker)
     } else dock.append(node('b', choice.edition))
   }
-  play.disabled = !!view.disabled
+  play.disabled = !!view.disabled || (['install', 'restart'].includes(state.updatePhase) && state.updateProgress !== null)
   play.classList.toggle('running', view.phase === 'running')
   play.dataset.phase = view.phase
   play.dataset.step = state.launchChecking ? 'check' : state.rageRunning ? 'game' : 'client'
@@ -159,6 +159,7 @@ export function bindLaunch() {
     finally { $('stopWait').disabled = false }
   }
   $('play').onclick = () => {
+    if (state.updateProgress !== null && ['install', 'restart'].includes(state.updatePhase)) return
     if (state.runningEdition && state.gamePid) return confirmExit()
     if (state.runningEdition || state.pendingServer || state.launchChecking || (state.rageInstalling && !state.rageRunning)) return
     if ($('play').dataset.phase === 'waiting') return post('focusRage')

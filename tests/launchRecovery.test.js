@@ -10,12 +10,12 @@ import { remedy } from '../ui/domain/remedies.js'
 // Drive the real receive, selection and Play handlers. Never dispatch to Windows.
 function element(tag = '') {
   return {
-    tagName: tag.toUpperCase(), style: {}, dataset: {}, children: [], hidden: true,
+    tagName: tag.toUpperCase(), style: {setProperty() {}}, dataset: {}, children: [], hidden: true,
     classList: { toggle() {}, contains() { return false } },
     get childElementCount() { return this.children.length },
     get firstChild() { return this.children[0] },
     get lastChild() { return this.children.at(-1) },
-    setAttribute() {}, querySelector() { return null },
+    setAttribute() {}, removeAttribute() {}, querySelector() { return null },
     append(...items) { this.children.push(...items) },
     prepend(...items) { this.children.unshift(...items) },
     replaceChildren(...items) { this.children = items },
@@ -180,4 +180,90 @@ test('an invalid updater offers another folder or a separately confirmed install
   assert.deepEqual(requests(), ['server1:Legacy:setup'])
   assert.equal(remedy('Локальный updater.exe не прошёл проверку').at(-1), 'pickRage')
   assert.equal(remedy('Изменился установщик RAGE MP')[0], 'RAGE-03')
+})
+
+test('saved tray subscription is armed before the first free slot and delivered exactly once', async t => {
+  const { initializeSlots, checkSlots } = await import('../ui/screens/slotWatch.js')
+  const { savePreference } = await import('../ui/core/storage.js')
+  const timer = globalThis.setTimeout
+  t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
+  for (const offline of [false, true]) {
+    ready()
+    state.inTray = true
+    savePreference('watchSlots', '["server1"]')
+    savePreference('slotThresholds', '[{"id":"server1","count":9}]')
+    savePreference('slotAlerts','[]')
+    await initializeSlots()
+    if (offline) await checkSlots([])
+    assert.deepEqual(commands, ['watchSlots'])
+    const first = checkSlots(list)
+    await checkSlots(list)
+    await first
+    assert.deepEqual(commands, ['watchSlots', 'slotsFree:server1', 'stopSlots'])
+    assert.equal(storedArray('slotAlerts').length, 1)
+    assert.deepEqual(storedArray('watchSlots'), [])
+  }
+  state.inTray = false
+})
+
+test('hidden Discord identity remains hidden in profile and account dialog across toggles', async t => {
+  ready()
+  const { accountPanel } = await import('../ui/screens/account.js')
+  const name = 'P2_PRIVATE'
+  const avatar = 'https://cdn.discordapp.com/avatars/1/0123456789abcdef0123456789abcdef.png?size=128'
+  t.mock.method(window.__TAURI__.core, 'invoke', async () => ({name,avatar,created:1,lastLogin:2,sessions:[{current:true,since:2}]}))
+  const flatten = root => [root, ...root.children.flatMap(flatten)]
+  const showsName = nodes => nodes.some(el => el.textContent?.includes(name))
+  localStorage.hideStats = 'true'
+  accountPanel()
+  await new Promise(resolve => setImmediate(resolve))
+  for (const hidden of [true,false,true]) {
+    const panel = flatten(accountPanel())
+    assert.equal(showsName(panel), !hidden)
+    assert.equal(panel.some(el => el.src === avatar), !hidden)
+    panel.find(el => el.textContent === 'Аккаунт').onclick()
+    const body = flatten(get('body'))
+    assert.equal(showsName(body), !hidden)
+    body.find(el => el.textContent === (hidden ? 'Показывать имя и аватар' : 'Скрыть имя и аватар')).onclick()
+  }
+})
+
+test('a deferred package waits for another game, resumes once and can be cancelled', async t => {
+  ready()
+  const {checkDeferred, cancelDeferred} = await import('../ui/screens/releases.js')
+  const timer = globalThis.setTimeout
+  t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
+  const version = '0.8.69'
+  Object.assign(state, {availableVersion:version, updateProgress:80, runningEdition:'Legacy',
+    rageInstalling:false, rageRunning:false, page:'home'})
+  receive({installDeferred:version, packageReady:true})
+  checkDeferred()
+  assert.equal(state.heldVersion, version)
+  assert.equal(state.updateProgress, null)
+  assert.deepEqual(commands, [])
+  state.runningEdition = ''
+  checkDeferred()
+  checkDeferred()
+  assert.deepEqual(commands, ['installAfter:' + version])
+  receive({installDeferred:version, packageReady:true})
+  cancelDeferred()
+  checkDeferred()
+  assert.equal(state.heldVersion, '')
+  assert.deepEqual(commands, ['installAfter:' + version,'cancelDeferred'])
+})
+
+test('Play can start a second game mid-download but not during EXE replacement', () => {
+  ready()
+  Object.assign(state, {updateProgress:32, updatePhase:'download', runningEdition:'', rageInstalling:false, rageRunning:false})
+  launchStatus()
+  assert.equal(get('play').disabled, false)
+  play()
+  assert.deepEqual(requests(), ['server1:Legacy'])
+  ready()
+  for (const phase of ['install','restart']) {
+    receive({progress:100,phase})
+    assert.equal(get('play').disabled, true)
+    play()
+    assert.deepEqual(requests(), [])
+  }
 })
