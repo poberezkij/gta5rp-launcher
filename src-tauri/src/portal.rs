@@ -2,6 +2,7 @@ use crate::{cache, State};
 use anyhow::{ensure, Context, Result};
 use regex::Regex;
 use serde_json::{json, Value};
+use std::sync::LazyLock;
 use std::{collections::HashMap, time::Instant};
 const BLOG: &str = "https://wiki.gta5rp.com/dev-blog";
 #[cfg(test)]
@@ -198,8 +199,13 @@ fn article_content(
         .values()
         .find_map(|x| x["text"].as_str())
         .unwrap_or_default();
-    let split = Regex::new("(?i)</(?:p|li|h[1-6]|div)>|<br[^>]*>")?.replace_all(html, "\n");
-    let clean = Regex::new("<[^>]*>")?.replace_all(&split, "");
+    static BREAK: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new("(?i)</(?:p|li|h[1-6]|div)>|<br[^>]*>").expect("article line break pattern")
+    });
+    static TAG: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("<[^>]*>").expect("article tag pattern"));
+    let split = BREAK.replace_all(html, "\n");
+    let clean = TAG.replace_all(&split, "");
     let lines: Vec<String> = html_escape::decode_html_entities(&clean)
         .lines()
         .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
@@ -212,8 +218,10 @@ fn article_content(
 }
 
 fn youtube_id(html: &str) -> Option<&str> {
-    let pattern = Regex::new(r#"(?i)<iframe\b[^>]*?\ssrc\s*=\s*["'](?:https:)?//(?:www\.)?youtube(?:-nocookie)?\.com/embed/([A-Za-z0-9_-]{11})["'?#]"#).ok()?;
-    Some(pattern.captures(html)?.get(1)?.as_str())
+    static VIDEO: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"(?i)<iframe\b[^>]*?\ssrc\s*=\s*["'](?:https:)?//(?:www\.)?youtube(?:-nocookie)?\.com/embed/([A-Za-z0-9_-]{11})["'?#]"#).expect("video embed pattern")
+    });
+    Some(VIDEO.captures(html)?.get(1)?.as_str())
 }
 
 #[test]

@@ -1,3 +1,4 @@
+import { runtime } from './runtime.js'
 function settings() {
   navigate('settings')
 }
@@ -5,10 +6,6 @@ const pages = ['home', 'servers', 'news', 'profile', 'updates', 'settings']
 function toggle(value) {
   navigate(value ? 'servers' : 'home')
 }
-let navigate, render
-function bindNavigation(handlers) {
-  navigate = handlers.navigate
-  render = handlers.render
-}
-
-export { bindNavigation, navigate, pages, render, settings, toggle }
+const navigate = value => runtime.navigate(value)
+const render = (chromeOnly = false) => runtime.render(chromeOnly)
+export { navigate, pages, render, settings, toggle }

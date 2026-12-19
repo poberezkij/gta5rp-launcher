@@ -1,11 +1,15 @@
-import { boot } from '../../ui/main.js'
+import { bindRuntime } from '../../ui/core/runtime.js'
+import { bindDom } from '../../ui/core/dom.js'
+import { prepareStorage } from '../../ui/core/storage.js'
+import { start } from './start'
+import { navigate, render } from './layout'
+import { startupTracker } from './startup'
+import type { Page } from './frame'
 import { desktop } from '../bridge/ipc'
 import { LocalSettings } from '../features/settings/store'
 import { renderProfile, destroyProfile } from '../features/profile/render'
 import { mountDialog, prompts } from './dialog'
 import { icon } from '../components/ui/glyph'
-import { opening } from './intro'
-import { slideMarker } from './frame'
 import { syncSnow } from './snow'
 import { mountShell } from './controls'
 import { homeUi } from '../features/home'
@@ -18,12 +22,19 @@ import { launchUi } from '../features/launch'
 
 const ipc = desktop(window.__TAURI__)
 const shell = mountShell()
-function clearPage() {
-  homeUi.clear()
-  newsUi.clear()
-  updatesUi.clear()
-  serversUi.clear()
-  settingsUi.clear()
+bindDom()
+prepareStorage(window)
+const byPage = { home: homeUi, news: newsUi, servers: serversUi, settings: settingsUi, updates: updatesUi }
+function clearPage(page: Exclude<Page, 'profile'>) {
+  byPage[page].clear()
 }
-boot({ ipc, openSettings: LocalSettings.open, renderProfile, destroyProfile, ...shell,
-  mountDialog, prompts, icon, opening, slideMarker, syncSnow, clearPage, homeUi, legalUi, settingsUi, newsUi, updatesUi, serversUi, launchUi })
+bindRuntime({ ipc, openSettings: LocalSettings.open, renderProfile, destroyProfile, ...shell,
+  ...startupTracker(shell.bootProgress), mountDialog, prompts, icon, navigate, render,
+  syncSnow, clearPage, homeUi, legalUi, settingsUi, newsUi, updatesUi, serversUi, launchUi })
+
+if (window.orbitPreview) {
+  const report = (error: unknown) => ipc.invoke('report', { data: { error: String(error) } })
+  window.addEventListener('error', e => report(e.message))
+  window.addEventListener('unhandledrejection', e => report(e.reason))
+}
+void start()

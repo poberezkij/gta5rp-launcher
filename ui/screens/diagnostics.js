@@ -1,12 +1,12 @@
 import { portalMessage } from '../domain/portalStatus.js'
 import { attempts, recordUpdate, resultNames } from '../domain/updateHistory.js'
-import { dialog, popup } from '../core/dom.js'
+import { showDialog } from './settingsView.js'
 import { runtime } from '../core/runtime.js'
 import { preferredEdition, selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
 import { assess } from '../domain/hardware.js'
 import { post } from '../core/bridge.js'
-import { savePreference, storedArray } from '../core/storage.js'
+import { appStorage, savePreference, storedArray } from '../core/storage.js'
 import { updateNote } from './releases.js'
 
 export function machine(edition = selectedGame()?.edition || preferredEdition() || 'Legacy') {
@@ -28,13 +28,20 @@ export function diagnostics(edition) {
   return runtime.settingsUi.computer(machine(edition))
 }
 
+const journalLimit = 40
+const journalRows = (limit = journalLimit) => storedArray('journal')
+  .filter(row => Number.isFinite(row?.at) && typeof row.message === 'string')
+  .slice(0, limit)
+
 export function journal(area, message) {
-  const now = Date.now(),
-    log = storedArray('journal').filter((x) => x?.at && typeof x.message === 'string')
-  if (log[0]?.message === message && now - log[0].at < 60000) return
-  log.unshift({ area, at: now, version: state.version, message: String(message).slice(0, 350) })
-  savePreference('journal', JSON.stringify(log.slice(0, 40)))
+  const now = Date.now()
+  const log = journalRows(journalLimit - 1)
+  const text = String(message).slice(0, 350)
+  if (log[0]?.message === text && now - log[0].at < 60000) return
+  const entry = { area, at: now, version: state.version, message: text }
+  savePreference('journal', JSON.stringify([entry, ...log]))
 }
+
 export function showJournal() {
   const report = [
     'GTA5RP Launcher ' + state.version + ' · Windows x64',
@@ -43,46 +50,48 @@ export function showJournal() {
     'Серверы · ' + (state.offline ? portalMessage(state.serverIssue) : state.servers.length),
     (state.releaseSource || 'Обновления') + ' · ' + updateNote(),
     '',
-    ...storedArray('journal')
-      .filter((x) => x?.at && x.message)
-      .map((x) => new Date(x.at).toLocaleString('ru') + ' · ' + x.area +
-          (x.version ? ' · ' + x.version : '') + '\n' + x.message),
+    ...journalRows().map(x => new Date(x.at).toLocaleString('ru') + ' · ' + x.area +
+      (x.version ? ' · ' + x.version : '') + '\n' + x.message),
   ]
-  popup('Журнал диагностики', [runtime.settingsUi.dialog({
+  showDialog('Журнал диагностики', {
     kind: 'journal',
     text: report.join('\n').replace(/[a-z]:[\\/][^\n]*/gi, '[локальный путь]'),
     clear() {
-      localStorage.removeItem('journal')
-      dialog.close()
+      savePreference('journal', '[]')
       showJournal()
     },
-  })])
+  })
 }
 
 export function rememberVersion(version) {
   if (window.orbitPreview || !/^\d+\.\d+\.\d+$/.test(version)) return
-  recordUpdate(localStorage, version, 'startup')
+  recordUpdate(appStorage, version, 'startup')
   const history = storedArray('localVersions')
   if (history[0]?.version === version) return
   history.unshift({ version, at: Date.now() })
-  try { localStorage.localVersions = JSON.stringify(history.slice(0, 30)) } catch {}
+  savePreference('localVersions', JSON.stringify(history.slice(0, 30)))
 }
 
 export function versionHistory() {
   const status = item => new Date(item.at).toLocaleString('ru')
   const versions = storedArray('localVersions').filter(x => x?.version && Number.isFinite(x.at))
-  popup('История версий', [runtime.settingsUi.dialog({
+  showDialog('История версий', {
     kind: 'history',
     versions: versions.map((item, index) => ({
       title: item.version + (index ? '' : ' · Текущая'), status: status(item),
     })),
-    attempts: attempts(localStorage).map(item => ({
+    attempts: attempts(appStorage).map(item => ({
       title: item.version + ' · ' + resultNames[item.result], status: status(item),
     })),
-  })])
+  })
 }
 
-const probes = { refresh: 'Серверы GTA5RP', projects: 'Новости', devRefresh: 'Dev Blog', history: 'Обновления лаунчера' }
+const probes = [
+  { key: 'refresh', label: 'Серверы GTA5RP' },
+  { key: 'projects', label: 'Новости' },
+  { key: 'devRefresh', label: 'Dev Blog' },
+  { key: 'history', label: 'Обновления лаунчера' },
+]
 let activeCheck
 export function observeService(d) {
   if (!activeCheck) return
@@ -93,15 +102,15 @@ export function observeService(d) {
 }
 
 export function showServices() {
-  popup('Связь с сервисами', [runtime.settingsUi.dialog({
+  showDialog('Связь с сервисами', {
     kind: 'services',
     check: {
-      probes: Object.entries(probes).map(([key, label]) => ({ key, label })),
+      probes,
       start(receive) {
         activeCheck = receive
-        for (const key of Object.keys(probes)) post(key)
+        for (const { key } of probes) post(key)
         return () => { if (activeCheck === receive) activeCheck = null }
       },
     },
-  })])
+  })
 }

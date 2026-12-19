@@ -20,7 +20,7 @@ export function match(block: Block, title: string, query: string, model: Setting
     extra = includes('Оценка оборудования Процессор Память Диск RAGE MP Требования Rockstar')
       || !!data && (includes(data.edition) || data.rows.some(row => includes(row.join(' '))) || includes(data.advice.join(' ')))
   }
-  return { rows, extra, visible: extra || rows.includes(true) }
+  return { rows, visible: extra || rows.includes(true) }
 }
 
 export function search(groups: Pane[], query: string, model: SettingsModel) {

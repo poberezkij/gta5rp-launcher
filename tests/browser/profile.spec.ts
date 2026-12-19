@@ -89,6 +89,9 @@ for (const width of [1100, 1600]) test('profile migration and navigation at ' + 
   const settings = page.getByRole('searchbox', { name: 'Поиск настроек' })
   await settings.fill('несуществующий параметр')
   await expect(page.locator('.settingsEmpty')).toBeVisible()
+  await settings.fill('кэш')
+  await expect(page.getByText('Кэш новостей', { exact: true })).toBeVisible()
+  await expect(settings).toBeFocused()
   await settings.fill('Заставка')
   const intro = page.getByRole('switch', { name: 'Заставка' })
   await expect(intro).not.toBeChecked()
@@ -116,8 +119,28 @@ for (const width of [1100, 1600]) test('profile migration and navigation at ' + 
     await expect(page.getByRole('button', { name: '110%' })).toHaveAttribute('aria-pressed', 'true')
   }
   await page.locator('#servers').click()
-  await page.getByRole('searchbox', { name: 'Поиск сервера' }).fill('Mir')
-  await expect(page.locator('#content .row:visible')).toHaveCount(1)
+  const search = page.getByRole('searchbox', { name: 'Поиск сервера' })
+  await search.fill('Mir')
+  const row = page.locator('#content .row:visible')
+  await expect(row).toHaveCount(1)
+  await row.evaluate(node => node.setAttribute('data-test-original', 'yes'))
+  await search.evaluate(node => {
+    const input = node as HTMLInputElement
+    input.setSelectionRange(1, 3)
+    const list = [
+      { id: 'server26', name: 'Mirror', players: 321, max: 4000, online: true },
+      { id: 'server2', name: 'Eclipse', players: 543, max: 3000, online: true },
+    ]
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: { list, news: [] } }))
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: { ping: 'server26', ms: 99 } }))
+  })
+  await expect(row).toHaveAttribute('data-test-original', 'yes')
+  await expect(row).toContainText('321')
+  await expect(search).toBeFocused()
+  expect(await search.evaluate(node => {
+    const field = node as HTMLInputElement
+    return [field.selectionStart, field.selectionEnd]
+  })).toEqual([1, 3])
   await page.locator('#updates').click()
   const game = page.getByRole('tab', { name: 'Игра' })
   await game.press('End')
@@ -200,6 +223,29 @@ test('community, notices and toast across shell navigation and resize', async ({
       expect(overflow, id + ' at ' + width).toEqual([])
     }
   }
+  expect(errors).toEqual([])
+})
+
+test('home prioritises the selected cover, then prepares neighbours and reuses an identical feed', async ({ page }) => {
+  const errors = await openLauncher(page, 1320)
+  await page.locator('#servers').click()
+  await page.locator('#home').click()
+  const project = [1, 2, 3, 4].map(n => ({
+    id: 'article' + n, title: 'Публикация ' + n, date: '2026-12-19',
+    image: 'https://storage.gta5rp.com/images/news/thumb' + n + '.jpg',
+    large: 'https://storage.gta5rp.com/images/news/cover' + n + '.jpg',
+  }))
+  const publish = () => page.evaluate(items => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: { project: items, cached: 'copy' } }))
+    return document.querySelectorAll('.bannerArt img:not([data-preview])').length
+  }, project)
+  expect(await publish()).toBe(1)
+  await expect(page.locator('.bannerArt [data-preview]')).toHaveCount(4)
+  const hero = page.locator('.headline')
+  await hero.evaluate(element => element.setAttribute('data-test-home', 'mounted'))
+  await expect(page.locator('.bannerArt img:not([data-preview])')).toHaveCount(4)
+  expect(await publish()).toBe(4)
+  await expect(hero).toHaveAttribute('data-test-home', 'mounted')
   expect(errors).toEqual([])
 })
 

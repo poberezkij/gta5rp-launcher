@@ -180,10 +180,10 @@ pub fn scan() -> Vec<Game> {
     {
         let mut libs = vec![PathBuf::from(steam)];
         if let Ok(vdf) = fs::read_to_string(libs[0].join(r"steamapps\libraryfolders.vdf")) {
-            for m in regex::Regex::new(r#""path"\s*"([^"]+)""#)
-                .unwrap()
-                .captures_iter(&vdf)
-            {
+            static PATH: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+                regex::Regex::new(r#""path"\s*"([^"]+)""#).expect("Steam library path pattern")
+            });
+            for m in PATH.captures_iter(&vdf) {
                 libs.push(PathBuf::from(m[1].replace(r"\\", r"\")))
             }
         }

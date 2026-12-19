@@ -17,10 +17,6 @@ export function gameArticles() {
   )
 }
 
-export function fillGame(_root, key) {
-  runtime?.updatesUi.receive(key, state.excerpts[key])
-}
-
 function caption() {
   if (state.updatesTab !== 'game') return 'Выпуски лаунчера' + (state.releaseSource ? ' · ' + state.releaseSource : '')
   const { patches, blogIssue, cacheBlog } = state
@@ -36,8 +32,12 @@ export function showUpdates() {
   const archive = game && !!state.patches?.length
   const items = game ? gameArticles() : state.releases
   if (archive) {
-    if (!items.some(item => item.date.startsWith(state.archiveYear))) state.archiveYear = ''
-    const total = state.archiveYear ? items.filter(item => item.date.startsWith(state.archiveYear)).length : items.length
+    let total = items.length
+    if (state.archiveYear) {
+      const count = items.reduce((n, item) => n + Number(item.date.startsWith(state.archiveYear)), 0)
+      if (count) total = count
+      else state.archiveYear = ''
+    }
     state.archivePage = Math.min(state.archivePage, Math.ceil(total / pageSize) - 1)
   }
   runtime.updatesUi.render(content, {

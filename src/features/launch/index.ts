@@ -3,26 +3,7 @@ import MissingEdition from './MissingEdition.svelte'
 import { mountDialog } from '../../app/dialog'
 import { writable } from 'svelte/store'
 
-type Phase = 'scanning' | 'ready' | 'setup' | 'edition' | 'choose' | 'refresh' | 'running' | 'waiting' | 'pending'
-interface LaunchState {
-  phase: Phase
-  step: 'check' | 'game' | 'client'
-  label: string
-  hint: string
-  action: string
-  disabled: boolean
-  edition?: string
-  multiple: boolean
-  setup: boolean
-  choosing: boolean
-  waiting: boolean
-  reveal: boolean
-  rageRunning: boolean
-  ping: string
-  latency?: number
-  server: string
-  steps: { name: string; tone: 'idle' | 'active' | 'done'; status: string }[]
-}
+import { nextLaunch, type LaunchState } from './state'
 
 interface LaunchActions {
   play(): void
@@ -34,11 +15,12 @@ interface LaunchActions {
   stopWait(): Promise<void>
 }
 
-export const launch = writable<LaunchState>({
+let current: LaunchState = {
   phase: 'scanning', step: 'check', label: 'Проверяем установку', hint: '',
   action: 'Проверка…', disabled: true, multiple: false, setup: false, choosing: false,
   waiting: false, reveal: false, rageRunning: false, ping: '', server: '', steps: [],
-})
+}
+export const launch = writable(current)
 export const actions = writable<LaunchActions | undefined>()
 
 // Windows sends phases independently of the page route. Keep the footer mounted throughout.
@@ -47,5 +29,10 @@ export const launchUi = {
     return mountDialog(MissingEdition, props, 'editionFallback')
   },
   bind(handlers: LaunchActions) { flushSync(() => actions.set(handlers)) },
-  update(value: LaunchState) { flushSync(() => launch.set(value)) },
+  update(value: LaunchState) {
+    const next = nextLaunch(current, value)
+    if (next === current) return
+    current = next
+    flushSync(() => launch.set(next))
+  },
 }

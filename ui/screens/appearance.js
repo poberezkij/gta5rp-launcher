@@ -4,15 +4,15 @@ import { post } from '../core/bridge.js'
 import { render } from '../core/navigation.js'
 import { presets, migrateTheme, themeFor, palette, hex, lightBackground } from '../domain/themes.js'
 
+const colors = new Map(presets.map(({ theme }) => [theme, palette(theme)]))
+const samples = presets.map(({ id, name, theme }) => ({ id, name, colors: colors.get(theme) }))
 const selected = () => themeFor(window.safeMode ? 'original' : localStorage.skin)
 function paint(theme) {
-  const values = palette(theme)
+  const values = colors.get(theme)
   const body = document.body
-  body.classList.toggle('light', lightBackground(theme.bg))
-  body.style.setProperty(
-    '--accentText',
-    lightBackground(theme.bg) ? '#a34000' : values.accent,
-  )
+  const light = lightBackground(theme.bg)
+  body.classList.toggle('light', light)
+  body.style.setProperty('--accentText', light ? '#a34000' : values.accent)
   for (const [k, v] of Object.entries(values)) if (hex.test(v)) body.style.setProperty('--' + k, v)
   body.style.setProperty('--radius', theme.radius + 'px')
   body.style.setProperty(
@@ -60,7 +60,7 @@ export function themeModel() {
   return {
     safeMode: !!window.safeMode,
     skin: selected().id,
-    presets: presets.map(({ id, name, theme }) => ({ id, name, colors: palette(theme) })),
+    presets: samples,
     select(id) {
       localStorage.skin = id
       displayTheme(true)
@@ -75,14 +75,14 @@ export function themeModel() {
   }
 }
 
-function appearance() {
-  document.body.classList.toggle(
+export function appearance() {
+  const body = document.body
+  body.classList.toggle(
     'still',
     window.safeMode ||
       localStorage.motion === 'false' ||
       ((localStorage.motion ?? 'system') === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches),
   )
-  const body = document.body
   displayTheme()
   body.classList.toggle('solid', localStorage.glass === 'false')
   const season = window.safeMode ? 'off' : localStorage.season || 'auto'
@@ -93,6 +93,3 @@ function appearance() {
   runtime.syncSnow(localStorage.snowDensity)
   post('scale:' + (window.safeMode ? '100' : localStorage.scale || '100'))
 }
-
-
-export { appearance }

@@ -46,6 +46,20 @@ describe('0.8.89 to Rust preferences', () => {
     expect(old.server).toBe('server26')
     expect(save).not.toHaveBeenCalled()
   })
+  it('opens a 0.8.97 snapshot without rewriting it and keeps rollback values current', async () => {
+    const values = { skin: 'oled', scale: '110', afterLaunch: 'tray', 'gameFor.server26': 'Legacy',
+      favorites: '["server26","server2"]', watchSlots: '["server2"]',
+      slotThresholds: '[{"id":"server2","count":20}]' }
+    const { save, open } = setup({ schema: 1, revision: 23, values: { ...values } })
+    const old = legacy({ skin: 'white', journal: 'keep', minimize: 'true', 'gameFor.server26': 'Enhanced' })
+    const { store, cache } = await open(old)
+    expect(old).toEqual({ ...values, journal: 'keep' })
+    expect(save).not.toHaveBeenCalled()
+    cache!.setItem('scale', '120')
+    await store!.flush()
+    expect(save).toHaveBeenCalledExactlyOnceWith(23, { ...values, scale: '120' })
+    expect(old.scale).toBe('120')
+  })
   it('keeps damaged or newer settings when read fails', async () => {
     const { read, open, warn, save } = setup()
     read.mockRejectedValueOnce(Error('schema'))

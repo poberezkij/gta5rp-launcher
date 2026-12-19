@@ -3,10 +3,26 @@ import { dialog, popup } from '../core/dom.js'
 import { loadPopulation } from '../core/bridge.js'
 import { runtime } from '../core/runtime.js'
 import { state } from '../core/state.js'
-import { storedArray } from '../core/storage.js'
+import { preference } from '../core/storage.js'
+
+// A day can contain 750 samples. Share one parsed snapshot between the list
+// and the chart, keyed by the actual setting so profile resets are immediate.
+let snapshot
+let samples = []
+export function localPopulation() {
+  const value = preference('population')
+  if (snapshot !== value) {
+    snapshot = value
+    try {
+      const parsed = JSON.parse(value || '[]')
+      samples = Array.isArray(parsed) ? parsed : []
+    } catch { samples = [] }
+  }
+  return samples
+}
 
 export function lastSuccess() {
-  const time = state.lastRefresh || state.savedAt || storedArray('population').at(-1)?.time
+  const time = state.lastRefresh || state.savedAt || localPopulation().at(-1)?.time
   if (!Number.isFinite(time)) return state.offline ? portalMessage(state.serverIssue) : 'Обновляем…'
   const stamp = new Date(time).toLocaleTimeString('ru')
   const date = time < new Date().setHours(0, 0, 0, 0) ? new Date(time).toLocaleDateString('ru') + ' ' : ''
@@ -23,7 +39,7 @@ export function showHistory(item) {
     servers: state.servers,
     load: loadPopulation,
     current: () => state.servers.find(s => s.id === item.id),
-    local: () => storedArray('population'),
+    local: localPopulation,
     lastRefresh: () => state.offline ? 0 : state.lastRefresh,
     paused: () => (document.hidden || state.inTray) && !window.orbitPreview,
     lastSuccess,

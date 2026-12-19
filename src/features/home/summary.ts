@@ -1,13 +1,14 @@
-import { byFavorite, occupancy } from '../domain/population.js'
-import { runtime } from '../core/runtime.js'
-import { state } from '../core/state.js'
-import { clean, stamp } from '../core/format.js'
-import { navigate } from '../core/navigation.js'
-import { choose } from './servers.js'
-import { gameArticles } from './updates.js'
+import type { Server } from '../servers/model'
+import { byFavorite, occupancy } from '../../../ui/domain/population.js'
+import { runtime } from '../../../ui/core/runtime.js'
+import { state } from '../../../ui/core/state.js'
+import { clean, stamp } from '../../../ui/core/format.js'
+import { navigate } from '../../../ui/core/navigation.js'
+import { choose } from '../../../ui/screens/servers.js'
+import { gameArticles } from '../../../ui/screens/updates.js'
 
-export function updateSidebar(selected) {
-  const item = gameArticles()?.[0]
+export function updateSidebar(selected?: Server) {
+  const item: { id: string; title: string; date: string; lines?: string[]; count?: number } | undefined = gameArticles()?.[0]
   runtime.homeUi.sidebar({
     rows: [...state.servers].sort(byFavorite(state.favorites)).map(server => ({
       ...server,
@@ -15,7 +16,7 @@ export function updateSidebar(selected) {
       selected: server.id === selected?.id,
       load: state.offline ? null : occupancy(server),
     })),
-    choose(id) {
+    choose(id: string) {
       const row = state.servers.find(s => s.id === id)
       if (row) choose(row)
     },

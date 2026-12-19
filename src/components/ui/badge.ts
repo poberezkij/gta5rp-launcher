@@ -15,16 +15,23 @@ const serverMarks: Record<string, string> = {
   murrieta:
     '<path d="M16 12C6 5 0 15 6 24Q10 31 16 29Q22 31 26 24C32 15 26 5 16 12ZM16 9Q18 1 28 2Q26 10 16 9ZM14 9Q5 9 4 2Q13 2 14 9Z"/>',
 }
+const marks = new Map<string, Element>()
 export function drawBadge(badge: HTMLElement, item: { name: string; icon?: string }) {
   badge.className = 'serverBadge'
-  badge.textContent = item.name.slice(0, 1)
   badge.setAttribute('aria-hidden', 'true')
-  const mark = serverMarks[item.name.toLowerCase()]
-  if (typeof mark === 'string') {
-    badge.innerHTML =
-      '<svg viewBox="0 0 32 32" fill="#ffb410" xmlns="http://www.w3.org/2000/svg">' + mark + '</svg>'
+  const key = item.name.toLowerCase()
+  if (Object.hasOwn(serverMarks, key)) {
+    let svg = marks.get(key)
+    if (!svg) {
+      const template = document.createElement('template')
+      template.innerHTML = '<svg viewBox="0 0 32 32" fill="#ffb410" xmlns="http://www.w3.org/2000/svg">' + serverMarks[key] + '</svg>'
+      svg = template.content.firstElementChild!
+      marks.set(key, svg)
+    }
+    badge.replaceChildren(svg.cloneNode(true))
     return
   }
+  badge.textContent = item.name.slice(0, 1)
   if (item.icon && /^https:\/\/gta5rp\.com\/sidico\/\d+\.png(?:\?v=\d+)?$/.test(item.icon)) {
     const img = document.createElement('img')
     img.alt = ''

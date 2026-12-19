@@ -1,17 +1,17 @@
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte'
-import { writable, type Writable } from 'svelte/store'
 import { mountDialog } from '../../app/dialog'
-import { rows, type Model, type Row, type Latency, type Actions } from './model'
+import { type Model, type Latency, type Actions } from './model'
 import HistoryPanel from './HistoryPanel.svelte'
 import { openHistory, refreshHistory } from './history'
 import Servers from './Servers.svelte'
 import SlotEditor from './SlotEditor.svelte'
 
-let active: { view: ReturnType<typeof mount>; list: Writable<Row[]> } | undefined
-
-function patch(id: string, change: Partial<Pick<Row, 'latency' | 'threshold'>>) {
-  active?.list.update(items => items.map(row => row.server.id === id ? { ...row, ...change } : row))
+function create(target: HTMLElement, initial: Model, handlers: Actions) {
+  const view = flushSync(() => mount(Servers, { target, props: { initial, handlers } }))
+  return { target, view }
 }
+
+let active: ReturnType<typeof create> | undefined
 
 export const serversUi = {
   clear() {
@@ -20,16 +20,13 @@ export const serversUi = {
     active = undefined
   },
   show(target: HTMLElement, model: Model, actions: Actions) {
-    const list = writable(rows(model))
-    const { query, slotsOnly, favoritesOnly } = model
-    const filters = writable({ query, slotsOnly, favoritesOnly })
-    const filter: Actions['filter'] = (query, slotsOnly, favoritesOnly) => {
-      filters.set({ query, slotsOnly, favoritesOnly })
-      actions.filter(query, slotsOnly, favoritesOnly)
+    if (active?.target === target) {
+      const { view } = active
+      flushSync(() => view.update(model, actions))
+      return
     }
-    const props = { model, list, filters, actions: { ...actions, filter } }
-    const view = flushSync(() => mount(Servers, { target, props }))
-    active = { view, list }
+    serversUi.clear()
+    active = create(target, model, actions)
   },
   refreshHistory,
   history(source: Parameters<typeof openHistory>[0]) {
@@ -37,6 +34,6 @@ export const serversUi = {
     return mountDialog(HistoryPanel, { history, model: history.model })
   },
   slotEditor(props: ComponentProps<typeof SlotEditor>) { return mountDialog(SlotEditor, props) },
-  latency(id: string, latency: Latency) { patch(id, { latency }) },
-  threshold(id: string, threshold?: number) { patch(id, { threshold }) },
+  latency(id: string, latency: Latency) { active?.view.latency(id, latency) },
+  threshold(id: string, threshold?: number) { active?.view.threshold(id, threshold) },
 }

@@ -13,6 +13,8 @@ globalThis.window = {
 }
 globalThis.localStorage = { getItem() { return null } }
 prepareStorage(globalThis)
+const { bindRuntime } = await import('../ui/core/runtime.js')
+bindRuntime({ ipc: window.__TAURI__.core, startupSteps: new Set() })
 const preview = await import('../ui/preview.js')
 
 test('smoke, soak and full checks link independently and only load on demand', async () => {

@@ -26,7 +26,7 @@
 .settingsPane .block>.pref {min-height:68px;padding:13px 0;gap:14px}
 .prefs .pref>i,.settingsPane .block>summary i {color:var(--hint)}
 .prefs .pref>i svg,.settingsPane .block>summary svg {width:18px;height:18px}
-.prefs .pref .prefText {overflow-wrap:anywhere;min-width:0}
+.prefs .pref .prefText {overflow-wrap:anywhere}
 .prefs .pref .prefText small {margin-top:3px}
 .prefs .pref .settingActions {align-items:center;gap:16px}
 .prefs .pref .settingActions button {font-size:12px}
@@ -57,16 +57,9 @@
   .settingsPane .block[open]>.pref {padding-left:0}
   .settingsPane .pref>i {display:none}
   .settingsPane .pref .settingActions {gap:8px}
-  .settingsPane .pref>.segments {max-width:100%}
 }
 @container(max-width:540px) {
   .settingsPane .pref:has(>.segments:not(.compact))>.prefText {flex-basis:100%}
   .settingsPane .pref>.segments button {font-size:11px}
   .paneTitle h3 {font-size:18px}
 }
-
-#body .settingsDialog {display:grid;min-width:0;gap:var(--space-2)}
-#body .settingsDialog>p {line-height:1.55;overflow-wrap:anywhere;margin:5px 0 var(--space-3)}
-#body .settingsDialog>button {padding:10px 13px;border:1px solid var(--line);background:var(--tile);color:var(--text)}
-#body .settingsDialog>button:enabled:hover {background:var(--hover-fill)}
-#body .settingsDialog>button.installRelease {background:var(--accent);color:var(--ink)}

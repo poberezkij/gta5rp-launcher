@@ -22,6 +22,8 @@ export function receiveArticle(id, video, cached) {
   storeStory(id, video, cached)
   if (state.page === 'home') resumeBanner()
   if (state.page === 'news' && selection() === id) runtime.newsUi.refresh(id, story(id))
+  if (state.page === 'updates' && state.updatesTab === 'game' && !state.patches?.length)
+    runtime?.updatesUi.receive(id, state.excerpts[id])
 }
 
 export function showNews() {

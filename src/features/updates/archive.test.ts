@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { gameTitle, groupPatch, releaseChanges, splitNumbers } from './archive'
+import { entrySummary, gameTitle, groupPatch, releaseChanges, splitNumbers } from './archive'
 
 it('separates the game summary from its topics and keeps numeric highlights intact', () => {
   const update = groupPatch('article42', ['Описание', 'Бонусы', '• Скидка 50%', 'Транспорт', '- Цена $1 250'])
@@ -18,4 +18,15 @@ it('handles single-title Dev Blog updates, empty excerpts, and new versions', ()
   expect(update.topics[0]?.items).toEqual(['Один', 'Два'])
   expect(groupPatch('article42', []).rest).toContain('GTA5RP')
   expect(releaseChanges('Версия. Примечания\n## Исправлено\n- Ошибка').count).toBe(1)
+})
+
+it('reuses summary data on return but recomputes when a new snapshot keeps the tag or ID', () => {
+  const entry = { tag: 'v0.8.98', date: '2026-01-08', body: 'Версия. Примечания\n## Исправлено\n- Ошибка' }
+  const first = entrySummary(entry)
+  expect(entrySummary(entry)).toBe(first)
+  expect(first.notes?.count).toBe(1)
+  expect(entrySummary({ ...entry, body: entry.body + '\n- Ещё одна' }).notes?.count).toBe(2)
+  const patch = { id: 'p-1', title: 'Игра', date: entry.date, lines: ['Зима', '- Снег'] }
+  expect(entrySummary(patch).title).toBe('Зима')
+  expect(entrySummary({ ...patch, lines: ['Зима', 'Другое'] }).title).toBe('Обновление GTA5RP')
 })

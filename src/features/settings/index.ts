@@ -31,7 +31,7 @@ export const settingsUi = {
     light = show ? flushSync(() => mount(PaletteLight, { target: document.body })) : undefined
   },
   dialog(view: DialogModel) {
-    return mountDialog(DialogBody, { view }, 'settingsDialog')
+    return mountDialog(DialogBody, { view }, 'dialogActions')
   },
   // WebView2 preview can display the other edition without changing the saved selection.
   computer(machine: Machine) {

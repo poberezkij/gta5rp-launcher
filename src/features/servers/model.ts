@@ -46,7 +46,6 @@ export const sortOptions = [
 
 export function rows(model: Model) {
   const now = Date.now()
-  const ranks = byFavorite(model.favorites)
   const list = model.servers.map(server => {
     const live = !model.offline && server.online
     const load = live ? occupancy(server) : null
@@ -60,19 +59,20 @@ export function rows(model: Model) {
       threshold: model.threshold(server.id),
     }
   })
-  return list.sort((a, b) => model.order === 'online'
-    ? b.server.players - a.server.players
-    : model.order === 'ping'
-      ? (a.latency?.value ?? Infinity) - (b.latency?.value ?? Infinity)
-      : ranks(a.server, b.server))
+  if (model.order === 'online') return list.sort((a, b) => b.server.players - a.server.players)
+  if (model.order === 'ping')
+    return list.sort((a, b) => (a.latency?.value ?? Infinity) - (b.latency?.value ?? Infinity))
+  const ranks = byFavorite(model.favorites)
+  return list.sort((a, b) => ranks(a.server, b.server))
 }
 export type Row = ReturnType<typeof rows>[number]
 
 export function filterRows(list: Row[], filters: Filters) {
   const query = filters.query.trim().toLowerCase()
+  if (!query && !filters.slotsOnly && !filters.favoritesOnly) return list
   return list.filter(({ live, server, favorite }) =>
     (!filters.slotsOnly || (live && free(server))) &&
-    (!filters.favoritesOnly || favorite) && server.name.toLowerCase().includes(query))
+    (!filters.favoritesOnly || favorite) && (!query || server.name.toLowerCase().includes(query)))
 }
 
 export function trend(delta: number | null) {

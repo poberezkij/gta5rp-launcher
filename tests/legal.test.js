@@ -33,6 +33,8 @@ test('Accepted terms do not initiate any additional requests', async () => {
       return true
     } } } }
     globalThis.localStorage = {}
+    const { bindRuntime } = await import('../ui/core/runtime.js')
+    bindRuntime({ ipc: window.__TAURI__.core })
     const { welcome } = await import('../ui/screens/legal.js')
     await welcome()
     assert.deepEqual(calls, [['agreement', 'status']])

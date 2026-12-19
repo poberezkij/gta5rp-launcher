@@ -37,13 +37,6 @@
     model.display(active, value)
   }
 
-  function searchListener(node: HTMLElement) {
-    const field = node.querySelector('input')!
-    const filter = () => select(active, field.value)
-    field.addEventListener('input', filter)
-    return () => field.removeEventListener('input', filter)
-  }
-
   function remember(details: HTMLDetailsElement) {
     if (!details.isConnected || query) return
     if (details.open) expanded.add(details.id)
@@ -56,9 +49,10 @@
 <div class="prefs">
   <nav class="subnav" aria-label="Настройки">
     <h2>Настройки</h2>
-    <div class="settingsSearch" {@attach searchListener}>
+    <div class="settingsSearch">
       <Icon name="search" />
-      <Input type="search" label="Поиск настроек" placeholder="Поиск настроек" {value} />
+      <Input type="search" label="Поиск настроек" placeholder="Поиск настроек" {value}
+        oninputcapture={event => select(active, event.currentTarget.value)} />
     </div>
     {#each groups as group (group.id)}
       {const selected = $derived(!query && active === group.id)}

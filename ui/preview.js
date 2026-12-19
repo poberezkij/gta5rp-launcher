@@ -3,7 +3,7 @@ import { appStorage as localStorage } from './core/storage.js'
 // checks out of the smoke and soak paths.
 import { state } from './core/state.js'
 import { $ } from './core/dom.js'
-import { startupSteps } from './shell/intro.js'
+import { runtime } from './core/runtime.js'
 import { checkUpdates } from './screens/releases.js'
 import { report } from './preview/common.js'
 export { checkWelcome } from './preview/welcome.js'
@@ -14,7 +14,7 @@ export async function smoke(receive) {
 }
 
 function ready() {
-  return state.scanned && startupSteps.size >= 4 && state.releases && $('intro').hidden &&
+  return state.scanned && runtime.startupSteps.size >= 4 && state.releases && $('intro').hidden &&
     (!state.previewUpdate || document.querySelector('dialog[open]'))
 }
 
@@ -40,7 +40,7 @@ export async function runPreview() {
   const onRejection = e => finish({error: String(e.reason)})
   window.addEventListener('unhandledrejection', onRejection)
   const deadline = setTimeout(() => finish({
-    error: 'preview timeout', steps: [...startupSteps],
+    error: 'preview timeout', steps: [...runtime.startupSteps],
   }), 75000)
   const timer = setInterval(async () => {
     try {

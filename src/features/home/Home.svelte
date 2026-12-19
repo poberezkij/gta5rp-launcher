@@ -17,9 +17,13 @@
   let strip = $state<HTMLDivElement>()
   let sliding: ReturnType<typeof bindBanner> | undefined
   let selected = $state<number>()
+  let preload = $state(false)
   const current = $derived(selected ?? model.initial)
   let ready = $state.raw(new Map<string, string | undefined>())
-  export function covers(next: Map<string, string | undefined>) { ready = next }
+  export function covers(next: Map<string, string | undefined>) {
+    if (ready.size === next.size && [...next].every(([id, url]) => ready.has(id) && ready.get(id) === url)) return
+    ready = next
+  }
   export function slide(index: number, step?: number) { sliding?.goToSlide(index, step) }
 
   function rotate(event: AnimationEvent) {
@@ -39,7 +43,17 @@
     })
     bindFreshStrip(strip)
     strip.scrollLeft = model.left
-    return () => sliding?.destroy()
+    // Prioritise the main picture. A short visit only needs the adjacent thumbnails.
+    const warm = () => { if (!document.hidden) preload = true }
+    const timer = setTimeout(() => {
+      if (document.hidden) document.addEventListener('visibilitychange', warm, { once: true })
+      else warm()
+    }, 1200)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', warm)
+      sliding?.destroy()
+    }
   })
 </script>
 
@@ -58,12 +72,14 @@
       {#each pages as pick, position}
         <div class="bannerPage">
           <div class="bannerArt" data-article={pick.id}>
-            {#if position === model.initial && pick.image}
+            {#if pick.image}
               <!-- Reuse the fresh-strip thumbnail while the article or video poster is pending. -->
               <img alt="" data-preview decoding="async" referrerpolicy="no-referrer"
                 {@attach image => loadCover(image, pick, true)} />
             {/if}
-            {#if ready.has(pick.id)}<Artwork article={pick} video={ready.get(pick.id)} />{/if}
+            {#if ready.has(pick.id) && (preload || position % items.length === current)}
+              <Artwork article={pick} video={ready.get(pick.id)} />
+            {/if}
           </div>
           <b>{model.saved ? 'Сохранено · ' : 'Новости, '}{stamp(pick.date)}</b>
           <h1>{clean(pick.title)}</h1>

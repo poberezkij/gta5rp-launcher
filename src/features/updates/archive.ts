@@ -1,4 +1,4 @@
-import { clean } from '../../../ui/core/format.js'
+import { clean, stamp } from '../../../ui/core/format.js'
 import { changes } from '../../../ui/domain/changelog.js'
 import type { Changes } from './release'
 
@@ -36,14 +36,40 @@ export interface ArchiveModel {
 }
 
 export function gameTitle(entry: GameEntry) {
-  const categories = entry.lines?.filter(line => !line.startsWith('- ')) ?? []
-  return categories.length > 1 ? 'Обновление GTA5RP' : categories[0] || clean(entry.title)
+  let category: string | undefined
+  for (const line of entry.lines ?? []) {
+    if (line.startsWith('- ')) continue
+    if (category !== undefined) return 'Обновление GTA5RP'
+    category = line
+  }
+  return category || clean(entry.title)
 }
 
 export function releaseChanges(body: string) {
   const { intro, groups }: Changes = changes(body)
   const [first, ...rest] = intro.split('. ')
-  return { first, rest: rest.join('. '), count: Object.values(groups).flat().length, groups }
+  const count = Object.values(groups).reduce((sum, rows) => sum + rows.length, 0)
+  return { first, rest: rest.join('. '), count, groups }
+}
+
+function summarize(item: Entry) {
+  return {
+    date: stamp(item.date),
+    title: 'tag' in item ? 'GTA5RP Launcher ' + item.tag.slice(1) : gameTitle(item),
+    preview: 'id' in item && item.lines ? clean(item.title) : undefined,
+    notes: 'tag' in item ? releaseChanges(item.body) : undefined,
+  }
+}
+
+// A refresh replaces the entries, even if a version tag or article ID is reused.
+// Keep computed data across visits, never a component, action or DOM reference.
+const summaries = new WeakMap<Entry, ReturnType<typeof summarize>>()
+export function entrySummary(item: Entry) {
+  const cached = summaries.get(item)
+  if (cached) return cached
+  const summary = summarize(item)
+  summaries.set(item, summary)
+  return summary
 }
 
 const glyphs: Record<string, string> = { Добавлено: 'plus', Изменено: 'refresh-cw', Исправлено: 'wrench' }

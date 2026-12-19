@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { state } from '../ui/core/state.js'
-import { bindNavigation } from '../ui/core/navigation.js'
+import { bindDom } from '../ui/core/dom.js'
 import { current, selectedGame } from '../ui/core/select.js'
 import { prepareStorage, onStorageFailure, storedArray } from '../ui/core/storage.js'
 import { launchChecks } from '../ui/domain/launch.js'
@@ -47,15 +47,17 @@ globalThis.localStorage = new Proxy({
   set(target, key, value) { target.setItem(key, value); return true },
 })
 prepareStorage(globalThis)
+bindDom()
 const { receive } = await import('../ui/events.js')
 const { choose } = await import('../ui/screens/servers.js')
 const { noticeCount } = await import('../ui/shell/notifications.js')
 const { bindLaunch, launchStatus, selectEdition } = await import('../ui/shell/launch.js')
-bindNavigation({ render() { launchStatus(); noticeCount() } })
 // Observe the same presentation model and dispatch the same actions as the Svelte bar.
 const { bindRuntime } = await import('../ui/core/runtime.js')
 let editionDialog, launchPrompt
 bindRuntime({
+  startupProgress() {},
+  render() { launchStatus(); noticeCount() },
   ipc: window.__TAURI__.core, notify() {}, notices() {},
   launchUi: {
     bind(handlers) { get('play').onclick = handlers.play },

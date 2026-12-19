@@ -2,9 +2,9 @@ import { runtime } from '../core/runtime.js'
 import { appStorage as storage, forgetTemporaryPreferences } from '../core/storage.js'
 import { checkPaths, confirmRepair } from './maintenance.js'
 import { showDocuments } from './legal.js'
-import { hideDeveloperSettings } from './settingsView.js'
+import { cancel, hideDeveloperSettings, showDialog } from './settingsView.js'
 import { applyPreferences, afterLaunch, setAfterLaunch, settingKeys, importedSettings } from '../domain/preferences.js'
-import { $, content, dialog, popup, toast } from '../core/dom.js'
+import { $, content, dialog, toast } from '../core/dom.js'
 import { machine, showJournal, showServices, versionHistory } from './diagnostics.js'
 import { appearance, themeModel } from './appearance.js'
 import { checkUpdates, syncReleaseMonitor, updateNote } from './releases.js'
@@ -12,7 +12,8 @@ import { noticeCount } from '../shell/notifications.js'
 import { launchStatus, refreshPing, selectEdition } from '../shell/launch.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
-import { preferredEdition, selectedGame } from '../core/select.js'
+import { preferredEdition } from '../core/select.js'
+import { gameForServer } from '../domain/launch.js'
 import { render } from '../core/navigation.js'
 
 function toggle(name, on) {
@@ -30,7 +31,7 @@ function toggle(name, on) {
 function change(key, value) {
   const error = key === 'afterLaunch' ? setAfterLaunch(storage, value) : applyPreferences(storage, { [key]: value })
   if (error) toast(error)
-  else if (key !== 'afterLaunch') appearance()
+  else if (key !== 'afterLaunch' && key !== 'onClose') appearance()
   render()
 }
 
@@ -55,14 +56,15 @@ function display(pane, query) {
 }
 
 export function showSettings() {
+  const preferred = preferredEdition()
+  const choice = gameForServer(state.games, preferred)
   let pc
   runtime.settingsUi.show(content, {
     pane: state.settingsPane,
     query: state.settingsQuery,
     display, prefs: storage,
     games: state.games,
-    choice: selectedGame(),
-    preferred: preferredEdition(),
+    choice, preferred,
     running: !!state.runningEdition,
     rage: state.rage,
     ragePath: state.hardware.ragePath,
@@ -78,7 +80,7 @@ export function showSettings() {
     theme: themeModel(),
     winter: document.body.classList.contains('winter'),
     version: state.version,
-    hardware: () => pc ??= machine(),
+    hardware: () => pc ??= machine(choice?.edition || preferred || 'Legacy'),
     post, toggle, change, edition: selectEdition,
     action: {
       checkPaths,
@@ -99,11 +101,6 @@ export function showSettings() {
   })
 }
 
-function showDialog(title, view) {
-  popup(title, [runtime.settingsUi.dialog(view)])
-}
-const cancel = { label: 'Отмена', click: () => dialog.close() }
-
 function clearCache() {
   showDialog('Очистить кэш?', {
     kind: 'notice',
@@ -113,6 +110,14 @@ function clearCache() {
       post('clearCache')
     } }],
   })
+}
+
+function refreshPreferences() {
+  forgetTemporaryPreferences(settingKeys)
+  dialog.close()
+  appearance()
+  syncReleaseMonitor()
+  render()
 }
 
 function resetPreferences() {
@@ -125,14 +130,10 @@ function resetPreferences() {
       const keys = [...settingKeys, 'developerSettings', ...Object.keys(storage).filter(k => /^gameFor\.server\d+$/.test(k))]
       const error = applyPreferences(storage, { ...Object.fromEntries(keys.map(k => [k, null])), skin: 'original' })
       if (error) return toast(error)
-      forgetTemporaryPreferences(settingKeys)
       if (state.desktop.startup) post('autoOff')
       state.settingsQuery = ''
       state.settingsPane = 'launcher'
-      dialog.close()
-      appearance()
-      syncReleaseMonitor()
-      render()
+      refreshPreferences()
     } }, cancel],
   })
 }
@@ -146,9 +147,11 @@ async function copy(value) {
   }
 }
 function transfer() {
-  const values = Object.fromEntries(
-    settingKeys.filter((k) => storage.getItem(k) !== null).map((k) => [k, storage[k]]),
-  )
+  const values = {}
+  for (const key of settingKeys) {
+    const value = storage.getItem(key)
+    if (value !== null) values[key] = value
+  }
   showDialog('Перенос настроек', {
     kind: 'transfer',
     copy: () => copy(JSON.stringify({ format: 'GTA5RP-1', values })),
@@ -164,11 +167,7 @@ function transfer() {
       }
       const error = applyPreferences(storage, Object.fromEntries(settingKeys.map(k => [k, imported[k] ?? null])))
       if (error) return error
-      forgetTemporaryPreferences(settingKeys)
-      dialog.close()
-      appearance()
-      syncReleaseMonitor()
-      render()
+      refreshPreferences()
       toast('Настройки применены')
     },
   })

@@ -1,8 +1,8 @@
 // Shared data only. Keep transient timers and DOM references in their owners.
 export const state = {
   // Navigation and preferences
+  /** @type {import('../../src/app/frame').Page} */
   page: 'home',
-  choosing: false,
   settingsQuery: '',
   settingsPane: 'game',
   serverFilter: '',
@@ -34,6 +34,7 @@ export const state = {
   reconnect: null,
 
   // Servers and feeds
+  /** @type {import('../../src/features/servers/model').Server[]} */
   servers: [],
   favorites: new Set(),
   timings: {},

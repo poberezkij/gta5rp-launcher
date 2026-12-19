@@ -1,17 +1,25 @@
 import { glyphs } from '../../../ui/icons.js'
 import { brands } from '../../../ui/brands.js'
 
+// Only static, local SVGs can become templates. Unknown names share the fallback.
+const templates = new Map<string, Element>()
+
 export function drawGlyph(el: HTMLElement, name: string) {
   el.setAttribute('aria-hidden', 'true')
   el.dataset.glyph = name
-  if (Object.hasOwn(brands, name)) {
-    el.innerHTML = '<svg focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="' + (brands as Record<string, string>)[name] + '"/></svg>'
-    return el
+  const brand = Object.hasOwn(brands, name)
+  const key = brand || Object.hasOwn(glyphs, name) ? name : 'info'
+  let svg = templates.get(key)
+  if (!svg) {
+    const template = document.createElement('template')
+    template.innerHTML = brand
+      ? '<svg focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="' + (brands as Record<string, string>)[key] + '"/></svg>'
+      : '<svg focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        (glyphs as Record<string, string>)[key] + '</svg>'
+    svg = template.content.firstElementChild!
+    templates.set(key, svg)
   }
-  el.innerHTML =
-    '<svg focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-    ((glyphs as Record<string, string>)[name] || glyphs.info) +
-    '</svg>'
+  el.replaceChildren(svg.cloneNode(true))
   return el
 }
 

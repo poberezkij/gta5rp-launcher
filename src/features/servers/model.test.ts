@@ -38,3 +38,11 @@ it('preserves slot alerts offline without offering stale or over-capacity entrie
   expect(offline.every(row => row.load === null && row.delta == null)).toBe(true)
   expect(names(filterRows(offline, { ...view, query: '  mIr ', favoritesOnly: true }))).toEqual(['Mirror'])
 })
+
+it('reuses unfiltered rows and keeps the configured order when filtering', () => {
+  const view = model()
+  const items = rows(view)
+  expect(filterRows(items, { ...view, query: '  ' })).toBe(items)
+  expect(names(filterRows(items, { ...view, favoritesOnly: true }))).toEqual(['Blaine', 'Mirror'])
+  expect(names(items)).toEqual(['Blaine', 'Mirror', 'Eclipse'])
+})

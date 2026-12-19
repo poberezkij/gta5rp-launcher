@@ -50,6 +50,10 @@ jobs:
             ~/.cargo/registry/index
             obj/target/release
           key: windows-gnu-${{ steps.toolchain.outputs.rust }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/Cargo.toml') }}
+          # The launcher version alone changes both Cargo files. Reuse matching
+          # toolchain dependencies while Cargo --locked rechecks the full graph.
+          restore-keys: |
+            windows-gnu-${{ steps.toolchain.outputs.rust }}-
       - name: Test UI, check Rust, build launcher and run unit tests
         run: ./Check.ps1
       - name: Check profile and migration in Edge

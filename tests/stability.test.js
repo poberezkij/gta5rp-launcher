@@ -82,7 +82,7 @@ test('IPC errors, lost responses and visibility changes cannot lock portal retri
 })
 
 test('retired network features are absent from the shipped runtime', () => {
-  for (const file of ['src-tauri/Cargo.lock','src-tauri/src/lib.rs','ui/index.html','ui/screens/profile.js','ui/screens/settings.js','ui/main.js']) {
+  for (const file of ['src-tauri/Cargo.lock','src-tauri/src/lib.rs','ui/index.html','ui/screens/profile.js','ui/screens/settings.js','src/app/main.ts','src/app/start.ts']) {
     const text = readFileSync(new URL('../'+file,import.meta.url),'utf8')
     assert.doesNotMatch(text,/\bsentry\b|hubAccount|reportsOn|\/v1\/accounts\/|cdn\.discordapp\.com|mod account;|mod reporting;/i)
   }

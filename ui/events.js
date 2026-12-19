@@ -12,7 +12,7 @@ import { resumeBanner, stopPlayback, invalidateArticles } from './screens/news.j
 import { render } from './core/navigation.js'
 import { $, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
-import { startupProgress } from './shell/intro.js'
+import { runtime } from './core/runtime.js'
 import { journal, observeService, rememberVersion } from './screens/diagnostics.js'
 import { launchStatus, refreshPing } from './shell/launch.js'
 import { failure } from './shell/notifications.js'
@@ -57,7 +57,7 @@ function receive(d) {
     }
     return
   }
-  startupProgress(d)
+  runtime.startupProgress(d, state.offline)
   if (!window.orbitPreview) retryPortal(d)
   if (receiveNews(d)) return
   if (d.desktop) {

@@ -3,7 +3,7 @@ import { blocksLaunch } from '../domain/transfer.js'
 import { measure } from '../core/probes.js'
 import { confirmDirect } from '../screens/legal.js'
 import { checkPaths } from '../screens/maintenance.js'
-import { launchView } from '../domain/launch.js'
+import { gameForServer, launchView } from '../domain/launch.js'
 import { runtime } from '../core/runtime.js'
 import { launchSteps } from '../domain/launchSteps.js'
 import { current, preferredEdition, selectedGame, rememberEdition } from '../core/select.js'
@@ -16,8 +16,7 @@ function refreshPing() {
   const selected = current()
   if (localStorage.ping === 'true' && selected?.online && !state.offline) measure(selected.id)
 }
-function pingText() {
-  const value = state.timings[current()?.id]
+function pingText(value) {
   return localStorage.ping !== 'true' || state.offline
     ? ''
     : value == null
@@ -33,13 +32,16 @@ function selectEdition(value) {
 }
 let phase = 'scanning'
 function launchStatus() {
-  const ready = current()?.online && !state.offline,
-    choice = selectedGame()
-  const missing = !state.offline && state.servers.length > 0 && !current()
+  const target = current()
+  const ready = target?.online && !state.offline
+  const preferred = preferredEdition()
+  const choice = gameForServer(state.games, preferred)
+  const missing = !state.offline && state.servers.length > 0 && !target
+  const latency = state.timings[target?.id]
   const view = !state.scanned && !state.runningEdition && !state.gameStarting
     ? { phase: 'scanning', action: 'Проверка…', label: 'Проверяем установку', hint: 'Ищем GTA V и RAGE MP', disabled: true }
-    : launchView(state, choice, ready, missing, preferredEdition())
-  const reconnect = !state.runningEdition && state.rage && view.phase === 'ready' && state.reconnect === current()?.name
+    : launchView(state, choice, ready, missing, preferred)
+  const reconnect = !state.runningEdition && state.rage && view.phase === 'ready' && state.reconnect === target?.name
   const status = {
     ...view,
     label: reconnect ? 'Игра завершена' : view.label,
@@ -58,8 +60,8 @@ function launchStatus() {
     waiting: view.phase === 'pending' && !!state.waitId,
     reveal: !!state.waitId && !state.launchProgress?.released,
     rageRunning: state.rageRunning,
-    ping: view.phase === 'ready' ? pingText() : '',
-    latency: state.timings[current()?.id],
+    ping: view.phase === 'ready' ? pingText(latency) : '',
+    latency,
     server,
     steps: server ? launchSteps(state) : [],
   })

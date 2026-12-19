@@ -24,6 +24,14 @@ export function loadCover(img: HTMLImageElement, { image, large }: Article, thum
   return () => { img.onload = null; img.onerror = null }
 }
 
+// Remember only the URL of a validated wide poster. Decoded images belong to WebView.
+const posters = new Map<string, string>()
+function rememberPoster(video: string, url: string) {
+  posters.delete(video)
+  posters.set(video, url)
+  if (posters.size > 16) posters.delete(posters.keys().next().value!)
+}
+
 const pending = new Map<string, Promise<HTMLImageElement | undefined>>()
 async function decodePoster(video: string) {
   for (const size of ['maxresdefault', 'sddefault', 'mqdefault']) {
@@ -33,7 +41,10 @@ async function decodePoster(video: string) {
     img.src = cached('https://i.ytimg.com/vi/' + video + '/' + size + '.jpg')
     try {
       await img.decode()
-      if (img.naturalWidth >= 320) return img
+      if (img.naturalWidth >= 320) {
+        if (wide(img)) rememberPoster(video, img.src)
+        return img
+      }
     } catch { /* Continue with a lower resolution. */ }
   }
 }
@@ -43,6 +54,25 @@ async function decodePoster(video: string) {
 // If the poster arrives late, a cover already displayed can remain in place.
 export function loadArtwork(img: HTMLImageElement, article: Article, video: string | undefined, movie: boolean) {
   if (!video || !/^[A-Za-z0-9_-]{11}$/.test(video)) return loadCover(img, article)
+  const known = posters.get(video)
+  if (known) {
+    let stop: (() => void) | undefined
+    const reset = () => { img.onload = null; img.onerror = null }
+    const retry = () => {
+      reset()
+      posters.delete(video)
+      stop = loadCover(img, article)
+    }
+    img.onerror = retry
+    img.onload = () => {
+      if (!wide(img)) return retry()
+      reset()
+      img.style.removeProperty('object-position')
+      img.className = 'loaded'
+    }
+    img.src = known
+    return () => { reset(); stop?.() }
+  }
   let task = pending.get(video)
   if (!task) {
     task = decodePoster(video).finally(() => pending.delete(video))

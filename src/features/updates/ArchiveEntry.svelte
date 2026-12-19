@@ -2,9 +2,8 @@
   import { onMount, untrack } from 'svelte'
   import type { SvelteMap } from 'svelte/reactivity'
   import { Icon } from '../../components/ui'
-  import { clean, stamp } from '../../../ui/core/format.js'
   import {
-    changeIcon, gameTitle, releaseChanges, groupPatch, splitNumbers, type ArchiveModel, type Entry,
+    changeIcon, entrySummary, groupPatch, splitNumbers, type ArchiveModel, type Entry,
   } from './archive'
 
   let { model, item, first, replies }: {
@@ -14,25 +13,29 @@
     replies: SvelteMap<string, string[]>
   } = $props()
   const key = $derived('tag' in item ? item.tag : item.id)
-  const notes = $derived('tag' in item ? releaseChanges(item.body) : undefined)
+  const summary = $derived(entrySummary(item))
+  const notes = $derived(summary.notes)
   let expanded = $state(untrack(() => model.isOpen(key, first)))
+  // Keep the body on collapse for the native details transition, until this row unmounts.
+  let showNotes = $state(untrack(() => expanded))
   const lines = $derived('id' in item && expanded ? replies.get(key) ?? item.lines ?? model.lines(key) : undefined)
   const patch = $derived(lines && groupPatch(key, lines))
   const count = $derived(patch?.count ?? notes?.count)
   function load() {
     if (expanded && !notes && !lines) model.request(key)
   }
-  onMount(load)
+  if (untrack(() => expanded && !notes && !lines)) onMount(load)
   function toggle(event: Event & {currentTarget: HTMLDetailsElement}) {
     if (!event.currentTarget.isConnected) return
     expanded = event.currentTarget.open
+    if (expanded && notes) showNotes = true
     model.toggle(key, expanded)
     load()
   }
 </script>
 
 <div class="entry">
-  <time>{stamp(item.date)}</time>
+  <time>{summary.date}</time>
   <details open={expanded} ontoggle={toggle}>
     <summary>
       <div class="flags">
@@ -44,15 +47,15 @@
         {/if}
         <small>{count ? count + ' изм.' : ''}</small><Icon name="chevron-down" />
       </div>
-      <h3>{'tag' in item ? 'GTA5RP Launcher ' + item.tag.slice(1) : gameTitle(item)}</h3>
-      {#if 'id' in item && item.lines}<small class="previewPatch">{clean(item.title)}</small>{/if}
+      <h3>{summary.title}</h3>
+      {#if summary.preview !== undefined}<small class="previewPatch">{summary.preview}</small>{/if}
       {#if notes?.first}<small>{notes.first}</small>{/if}
       {#if patch?.intro}<small>{patch.intro}</small>{/if}
       {#if patch && !patch.blog && patch.topics.length}
         <div class="tags">{#each patch.topics as topic}<span>{topic.title}</span>{/each}</div>
       {/if}
     </summary>
-    {#if notes}
+    {#if notes && showNotes}
       {#if notes.count}
         <div class="changes">
           {#each Object.entries(notes.groups) as [label, rows]}
@@ -65,7 +68,7 @@
       {:else}
         <p>{notes.rest || 'Описание доступно на GitHub.'}</p>
       {/if}
-    {:else}
+    {:else if !notes}
       <div class="patch" id={'excerpt' + key}>
         {#if patch}
           {#if patch.topics.length}

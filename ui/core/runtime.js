@@ -5,6 +5,6 @@ export function bindRuntime(services) {
 }
 
 export function invoke(command, args) {
-  const call = runtime?.ipc.invoke ?? window.__TAURI__.core.invoke
+  const call = runtime.ipc.invoke
   return args === undefined ? call(command) : call(command, args)
 }

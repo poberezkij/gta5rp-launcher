@@ -15,7 +15,7 @@ test('UI modules are local, reachable and acyclic', () => {
     if (visited.has(file)) return
     assert.ok(!stack.has(file), 'Cycle: ' + [...stack, file].map(f => relative(ui, f)).join(' → '))
     stack.add(file)
-    const imports = read(file).matchAll(/(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)['"]([^'"]+)['"]/g)
+    const imports = read(file).replace(/\/\*\*[\s\S]*?\*\//g, '').matchAll(/(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)['"]([^'"]+)['"]/g)
     for (const [, specifier] of imports) {
       assert.match(specifier, /^\.\.?\//)
       const next = resolve(dirname(file), specifier)
@@ -32,13 +32,12 @@ test('UI modules are local, reachable and acyclic', () => {
     stack.delete(file)
     visited.add(file)
   }
-  visit(resolve(ui, 'main.js'))
   // Migrated screens also import shared JS data modules directly.
   const source = resolve(ui, '../src')
   for (const name of readdirSync(source, { recursive: true })) {
     if (!/\.(ts|svelte)$/.test(name) || name.includes('.test.')) continue
     const file = resolve(source, name)
-    for (const [, specifier] of read(file).matchAll(/\bfrom\s+['"](\.[^'"]+\.js)['"]/g)) {
+    for (const [, specifier] of read(file).matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)['"](\.[^'"]+\.js)['"]/g)) {
       const next = resolve(dirname(file), specifier)
       if (!relative(ui, next).startsWith('..')) visit(next)
     }
@@ -53,7 +52,10 @@ test('All screens and preview link with their named exports', async () => {
   try {
     globalThis.window = {}
     globalThis.document = { getElementById() {}, querySelector() {} }
-    assert.equal(typeof (await import('../ui/app.js')).start, 'function')
+    for (const screen of readdirSync(resolve(ui, 'screens'))) {
+      if (screen.endsWith('.js')) await import('../ui/screens/' + screen)
+    }
+    assert.equal(typeof (await import('../ui/events.js')).receive, 'function')
     assert.equal(typeof (await import('../ui/preview.js')).runPreview, 'function')
   } finally {
     Object.assign(globalThis, original)

@@ -4,7 +4,8 @@ import { showDocuments } from './legal.js'
 import { byFavorite, moveFavorite } from '../domain/population.js'
 import { content } from '../core/dom.js'
 import { post } from '../core/bridge.js'
-import { current, preferredEdition, selectedGame } from '../core/select.js'
+import { current, preferredEdition } from '../core/select.js'
+import { gameForServer } from '../domain/launch.js'
 import { state } from '../core/state.js'
 import { choose } from './servers.js'
 import { toggle, settings, render } from '../core/navigation.js'
@@ -21,6 +22,7 @@ function describe(server) {
 
 export function showProfile() {
   const server = current()
+  const preferred = preferredEdition()
   const saved = state.servers.filter(s => state.favorites.has(s.id)).sort(byFavorite(state.favorites))
   runtime.renderProfile(content, {
     current: server && describe(server),
@@ -28,7 +30,7 @@ export function showProfile() {
     empty: !state.favorites.size ? 'empty' : state.offline ? 'offline' : state.servers.length ? 'missing' : 'loading',
     status: state.runningEdition ? 'Запущена · ' + state.runningEdition
       : state.pendingServer ? 'Запуск · ' + state.pendingServer : 'Не запущена',
-    edition: selectedGame()?.edition || (preferredEdition() ? preferredEdition() + ' недоступна' : 'Не найдено'),
+    edition: gameForServer(state.games, preferred)?.edition || (preferred ? preferred + ' недоступна' : 'Не найдено'),
     rage: state.rage ? 'Установлен' : state.rageRepair ? 'Нужно восстановление' : 'Установка при запуске',
     retry: () => post('refresh'),
     openSettings: settings,

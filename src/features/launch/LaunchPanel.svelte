@@ -1,12 +1,14 @@
 <script lang="ts">
   import { Icon } from '../../components/ui'
   import { launch, actions } from './index'
+
+  const steps = $derived($launch.steps)
 </script>
 
 <section id="launchPanel" hidden={!$launch.server} aria-label="Этапы запуска">
   <div><strong>Запуск игры</strong><span id="launchTarget">{$launch.server}</span></div>
   <ul id="launchSteps" aria-live="polite" aria-relevant="additions text">
-    {#each $launch.steps as step (step.name)}
+    {#each steps as step (step.name)}
       <li class={step.tone}>
         {#if step.tone === 'done'}<Icon name="check" />{:else}<i aria-hidden="true"></i>{/if}
         <span>{step.name}</span>

@@ -1,17 +1,13 @@
-import { $, dialog, popup } from '../core/dom.js'
-import { runtime } from '../core/runtime.js'
+import { $, dialog } from '../core/dom.js'
+import { cancel, showDialog } from './settingsView.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
-import { preferredEdition, selectedGame } from '../core/select.js'
-import { launchChecks, storeCheck } from '../domain/launch.js'
+import { preferredEdition } from '../core/select.js'
+import { gameForServer, launchChecks, storeCheck } from '../domain/launch.js'
 import { startMaintenance } from './releases.js'
 
-const cancel = { label: 'Отмена', click: () => dialog.close() }
-function maintenance(title, view) {
-  popup(title, [runtime.settingsUi.dialog(view)])
-}
 function paths(view) {
-  maintenance('Проверка запуска', { kind: 'paths', ...view })
+  showDialog('Проверка запуска', { kind: 'paths', ...view })
 }
 
 export function checkPaths() {
@@ -22,12 +18,13 @@ export function checkPaths() {
 export function pathResults(error, stores) {
   if (!dialog.open || !$('pathChecks')) return
   if (error) return paths({ text: error, button: { label: 'Повторить', click: checkPaths } })
-  const selected = selectedGame()
+  const preferred = preferredEdition()
+  const selected = gameForServer(state.games, preferred)
   let text = 'Файлы для запуска через RAGE MP найдены.'
   if (!selected) text = 'Выберите папку с GTA5.exe (Legacy) или GTA5_Enhanced.exe (Enhanced). Путь можно посмотреть в свойствах игры в магазине.'
   else if (state.rageRepair) text = 'Восстановите RAGE MP в панели запуска или выберите другую папку.'
   else if (!state.rage) text = 'Нажмите «Играть», чтобы установить RAGE MP, или укажите готовый клиент.'
-  const checks = launchChecks(state, selected, preferredEdition()).map(({ name, ok, file, command }) => ({
+  const checks = launchChecks(state, selected, preferred).map(({ name, ok, file, command }) => ({
     name, ok,
     detail: ok || (state.rageRepair && command === 'pickRage') ? file : 'Не найдено · ' + file,
     pick: ok ? undefined : () => {
@@ -47,7 +44,7 @@ function confirm(label, command) {
 }
 
 export function confirmRepair() {
-  maintenance('Проверить и восстановить лаунчер?', {
+  showDialog('Проверить и восстановить лаунчер?', {
     kind: 'notice',
     text: 'Сверим файл с подписанным выпуском ' + state.version + '. Если он повреждён, скачаем его заново и перезапустим лаунчер.',
     note: 'Избранное и настройки сохранятся. Файлы игры останутся без изменений.',
@@ -56,7 +53,7 @@ export function confirmRepair() {
 }
 
 export function findPrevious() {
-  maintenance('Восстановление лаунчера', {
+  showDialog('Восстановление лаунчера', {
     kind: 'notice', id: 'previousLookup',
     text: 'Проверяем резервную копию. Если она недоступна, поищем выпуск в сети…',
     actions: [cancel],
@@ -66,14 +63,14 @@ export function findPrevious() {
 
 export function previousResult(version, error, local = false) {
   if (!dialog.open || !$('previousLookup')) return
-  if (error) return maintenance('Не удалось подобрать версию', {
+  if (error) return showDialog('Не удалось подобрать версию', {
     kind: 'notice', text: error,
     actions: [
       { label: 'Повторить', click: findPrevious },
       { label: 'Архив версий', click: () => post('releaseArchive') },
     ],
   })
-  maintenance('Вернуться к версии ' + version + '?', {
+  showDialog('Вернуться к версии ' + version + '?', {
     kind: 'notice',
     text: local
       ? 'Подпись и файл резервной копии проверены. Восстановление пройдёт без интернета.'

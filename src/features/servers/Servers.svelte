@@ -1,20 +1,47 @@
 <script lang="ts">
-  import { flushSync } from 'svelte'
-  import type { Readable } from 'svelte/store'
+  import { flushSync, untrack } from 'svelte'
   import { Icon, Input, Tabs } from '../../components/ui'
-  import { filterRows, sortOptions, type Actions, type Filters, type Model, type Row } from './model'
+  import { filterRows, rows, sortOptions, type Actions, type Latency, type Model } from './model'
   import ServerRow from './ServerRow.svelte'
 
-  let { model, actions, list, filters }: {
-    model: Model; actions: Actions; list: Readable<Row[]>; filters: Readable<Filters>
-  } = $props()
+  let props: { initial: Model; handlers: Actions } = $props()
+  const { initial, handlers } = untrack(() => props)
+  let model = $state.raw<Model>(initial)
+  let actions = $state.raw<Actions>(handlers)
+  let list = $state(rows(initial))
+  let query = $state(initial.query)
+  let slotsOnly = $state(initial.slotsOnly)
+  let favoritesOnly = $state(initial.favoritesOnly)
   let search: HTMLLabelElement
-  const filtered = $derived(filterRows($list, $filters))
-  const withTrend = $derived($list.some(row => row.delta != null))
-  const unavailable = $derived(!model.servers.length || (model.offline && $filters.slotsOnly))
+  const filtered = $derived(filterRows(list, { query, slotsOnly, favoritesOnly }))
+  const withTrend = $derived(list.some(row => row.delta != null))
+  const unavailable = $derived(!list.length || (model.offline && slotsOnly))
 
-  function apply(query: string, slotsOnly: boolean, favoritesOnly: boolean) {
-    flushSync(() => actions.filter(query, slotsOnly, favoritesOnly))
+  // A probe changes one cell. Only a full refresh reorders the keyed rows.
+  export function latency(id: string, value: Latency) {
+    const row = list.find(item => item.server.id === id)
+    if (row && (row.latency?.value !== value.value || row.latency?.summary !== value.summary))
+      row.latency = value
+  }
+  export function threshold(id: string, count?: number) {
+    const row = list.find(item => item.server.id === id)
+    if (row) row.threshold = count
+  }
+  export function update(next: Model, callbacks: Actions) {
+    model = next
+    actions = callbacks
+    list = rows(next)
+    query = next.query
+    slotsOnly = next.slotsOnly
+    favoritesOnly = next.favoritesOnly
+  }
+  function apply(text: string, slots: boolean, favorites: boolean) {
+    flushSync(() => {
+      query = text
+      slotsOnly = slots
+      favoritesOnly = favorites
+      actions.filter(query, slots, favorites)
+    })
   }
   function reset() {
     apply('', false, false)
@@ -32,19 +59,19 @@
   <div class="tools">
     <label class="serverSearch" bind:this={search}>
       <Icon name="search" />
-      <Input type="search" label="Поиск сервера" placeholder="Поиск сервера" value={$filters.query}
-        oninputcapture={event => apply(event.currentTarget.value, $filters.slotsOnly, $filters.favoritesOnly)} />
+      <Input type="search" label="Поиск сервера" placeholder="Поиск сервера" value={query}
+        oninputcapture={event => apply(event.currentTarget.value, slotsOnly, favoritesOnly)} />
     </label>
     <Tabs label="Сортировка серверов" options={sortOptions} value={model.order}
       change={key => {
         if (key === 'favorites' || key === 'online' || key === 'ping') actions.sort(key)
       }} />
-    <button class="availableSlots" aria-pressed={$filters.slotsOnly}
-      onclick={() => apply($filters.query, !$filters.slotsOnly, $filters.favoritesOnly)}>
+    <button class="availableSlots" aria-pressed={slotsOnly}
+      onclick={() => apply(query, !slotsOnly, favoritesOnly)}>
       <Icon name="circle-check" />Есть места
     </button>
-    <button id="favorites" class={{active: $filters.favoritesOnly}} aria-pressed={$filters.favoritesOnly}
-      onclick={() => apply($filters.query, $filters.slotsOnly, !$filters.favoritesOnly)}>
+    <button id="favorites" class={{active: favoritesOnly}} aria-pressed={favoritesOnly}
+      onclick={() => apply(query, slotsOnly, !favoritesOnly)}>
       <Icon name="star" />Избранное
     </button>
   </div>

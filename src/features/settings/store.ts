@@ -99,7 +99,7 @@ export class LocalSettings {
     return this.pending ?? Promise.resolve()
   }
 
-  // Explicit adapter for old screens. Never replace window.localStorage.
+  // Mirror managed preferences into the WebView cache without replacing window.localStorage.
   // Keep the 0.8.89 cache usable for rollback even when the new store is authoritative.
   adapter(legacy: Storage): Storage {
     const getItem = (key: string) => managed(key) ? this.values[key] ?? null : legacy.getItem(key)
@@ -115,7 +115,8 @@ export class LocalSettings {
     const setItem = (key: string, value: string) => write(key, String(value))
     const removeItem = (key: string) => write(key, null)
     for (const key of new Set([...Object.keys(legacy).filter(managed), ...Object.keys(this.values)])) {
-      if (legacy.getItem(key) !== getItem(key)) write(key, getItem(key))
+      const value = getItem(key)
+      if (legacy.getItem(key) !== value) write(key, value)
     }
     const names = () => [...Object.keys(legacy).filter(k => !managed(k)), ...Object.keys(this.values)]
     const methods = { getItem, setItem, removeItem, key: (i: number) => names()[i] ?? null,

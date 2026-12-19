@@ -12,8 +12,17 @@ export function articles() {
   return state.projectNews?.length ? state.projectNews : state.news
 }
 
+// IPC replaces the list as a whole. Store only a short revision in data-feed.
+const revisions = new WeakMap()
+let revision = 0
+
+function feedRevision(items) {
+  if (!revisions.has(items)) revisions.set(items, ++revision)
+  return revisions.get(items)
+}
+
 export function feedKey() {
-  return JSON.stringify([articles(), !!state.cacheNews, state.newsIssue, state.serverIssue])
+  return JSON.stringify([feedRevision(articles()), !!state.cacheNews, state.newsIssue, state.serverIssue])
 }
 
 export function openArticle(article) {
@@ -35,15 +44,20 @@ export function acceptsArticle(id, token) {
 }
 
 export function invalidateArticles(next = []) {
+  const previous = articles()
   const versions = new Map(next.map(row => [row.id, JSON.stringify(row)]))
-  for (const article of articles()) {
+  let same = previous.length === next.length
+  for (const [index, article] of previous.entries()) {
     const { id } = article
+    if (next[index]?.id !== id) same = false
     if (versions.get(id) === JSON.stringify(article)) continue
+    same = false
     delete state.excerpts[id]
     saved.delete(id)
     videos.delete(id)
     loading.delete(id)
   }
+  if (same) revisions.set(next, feedRevision(previous))
   if (!next.length) {
     for (const id of Object.keys(state.excerpts)) if (id.startsWith('article')) delete state.excerpts[id]
     videos.clear()

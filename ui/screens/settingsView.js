@@ -1,8 +1,15 @@
 import { appStorage as localStorage } from '../core/storage.js'
-import { content, toast } from '../core/dom.js'
+import { runtime } from '../core/runtime.js'
+import { content, dialog, popup, toast } from '../core/dom.js'
 import { render } from '../core/navigation.js'
 import { state } from '../core/state.js'
 import { settingsClicks } from '../domain/preferences.js'
+
+export const cancel = { label: 'Отмена', click: () => dialog.close() }
+
+export function showDialog(title, view) {
+  popup(title, [runtime.settingsUi.dialog(view)])
+}
 
 export function bindSettingsShortcut() {
   const clicked = settingsClicks()
