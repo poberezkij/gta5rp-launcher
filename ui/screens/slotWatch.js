@@ -1,6 +1,6 @@
 import { button, dialog, icon, node, popup, toast } from '../core/dom.js'
 import { num } from '../core/format.js'
-import { storedArray } from '../core/storage.js'
+import { savePreference, storedArray } from '../core/storage.js'
 import { post } from '../core/bridge.js'
 import { state } from '../core/state.js'
 import { reached } from '../domain/serverInsights.js'
@@ -17,8 +17,8 @@ function readTargets() {
 readTargets()
 
 function syncWatch() {
-  localStorage.watchSlots = JSON.stringify([...targets.keys()])
-  localStorage.slotThresholds = JSON.stringify([...targets].map(([id, count]) => ({ id, count })))
+  savePreference('watchSlots', JSON.stringify([...targets.keys()]))
+  savePreference('slotThresholds', JSON.stringify([...targets].map(([id, count]) => ({ id, count }))))
   post(targets.size ? 'watchSlots' : 'stopSlots')
 }
 
@@ -35,7 +35,7 @@ export function checkSlots(list) {
       id: 'slot-' + item.id + '-' + Date.now(),
       server: item.id,
     }
-    localStorage.slotAlerts = JSON.stringify([alert, ...storedArray('slotAlerts')].slice(0, 5))
+    savePreference('slotAlerts', JSON.stringify([alert, ...storedArray('slotAlerts')].slice(0, 5)))
     toast(alert.title)
   }
   if (state.inTray && freed.length) post('slotsFree:' + freed.slice(0, 8).join(',')).finally(syncWatch)

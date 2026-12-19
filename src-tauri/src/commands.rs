@@ -166,7 +166,8 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
         }
         "min" => w.minimize()?,
-        "autoOn" | "autoOff" | "pickGame" | "pickRage" => game::action(w, cmd)?,
+        "autoOn" | "autoOff" | "pickGame" | "pickGame:Legacy" | "pickGame:Enhanced"
+        | "pickRage" => game::action(w, cmd)?,
         s if s.starts_with("scale:") => {
             let max = if preview() { 150 } else { 120 };
             w.set_zoom(s[6..].parse::<u32>()?.clamp(85, max) as f64 / 100.)?

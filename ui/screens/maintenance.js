@@ -1,7 +1,7 @@
 import { $, button, dialog, icon, node, popup } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
-import { selectedGame } from '../core/select.js'
+import { preferredEdition, selectedGame } from '../core/select.js'
 import { launchChecks } from '../domain/launch.js'
 import { startMaintenance } from './releases.js'
 
@@ -19,16 +19,17 @@ export function pathResults(error) {
   if (!dialog.open || !panel) return
   panel.replaceChildren()
   if (error) return panel.append(node('p', error), button('Повторить', checkPaths))
-  const checks = launchChecks(state, selectedGame())
-  const missing = checks.some(item => !item.ok)
-  panel.append(node('p', missing
-    ? !selectedGame() ? 'Укажите папку GTA V.' : 'Нажмите «Играть», чтобы установить RAGE MP, или укажите готовый клиент.'
-    : 'Файлы для запуска через RAGE MP найдены.'))
+  const checks = launchChecks(state, selectedGame(), preferredEdition())
+  let hint = 'Файлы для запуска через RAGE MP найдены.'
+  if (!selectedGame()) hint = 'Укажите папку выбранного издания GTA V.'
+  else if (state.rageRepair) hint = 'Восстановите RAGE MP в панели запуска или выберите другую папку.'
+  else if (!state.rage) hint = 'Нажмите «Играть», чтобы установить RAGE MP, или укажите готовый клиент.'
+  panel.append(node('p', hint))
   for (const { name, ok, file, command } of checks) {
     const row = node('div', '', 'serviceRow')
     row.dataset.ok = String(ok)
     const copy = node('div')
-    copy.append(node('b', name), node('small', ok ? file : 'Не найден · ' + file))
+    copy.append(node('b', name), node('small', ok || (state.rageRepair && command === 'pickRage') ? file : 'Не найдено · ' + file))
     row.append(icon(ok ? 'check' : 'circle-alert'), copy)
     if (!ok) {
       const choose = button('Указать', () => {

@@ -5,7 +5,7 @@ import { connect, post } from './core/bridge.js'
 import { $, brand, dialog, button, node, popup, toast } from './core/dom.js'
 import { bindCommunity } from './shell/community.js'
 import { bindNavigation, pages, toggle } from './core/navigation.js'
-import { storedArray } from './core/storage.js'
+import { onStorageFailure, savePreference, storedArray } from './core/storage.js'
 import { state } from './core/state.js'
 import { bindLaunch } from './shell/launch.js'
 import { initDesktop } from './shell/desktop.js'
@@ -44,8 +44,9 @@ export async function start() {
   if (!window.safeMode) migrateTheme(localStorage,matchMedia('(prefers-color-scheme:light)').matches)
   if (localStorage.launchMode === 'official') localStorage.removeItem('directNoticeV1')
   localStorage.removeItem('launchMode')
-  const repaired = repairPreferences(localStorage)
-  if (!localStorage.server && localStorage.lastServer) localStorage.server = localStorage.lastServer
+  onStorageFailure(message => queueMicrotask(() => toast(message)))
+  const repaired = repairPreferences(localStorage, savePreference)
+  if (!localStorage.server && localStorage.lastServer) savePreference('server', localStorage.lastServer)
   state.favorites = new Set(storedArray('favorites'))
   readyIcons()
   document

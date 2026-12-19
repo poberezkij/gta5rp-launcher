@@ -1,6 +1,7 @@
 import { account } from '../core/bridge.js'
 import { button, content, dialog, icon, node, popup, toast } from '../core/dom.js'
 import { state } from '../core/state.js'
+import { forgetTemporaryPreferences } from '../core/storage.js'
 import { render } from '../core/navigation.js'
 import { changes, fields, restore, snapshot } from '../domain/cloud.js'
 import { appearance } from './appearance.js'
@@ -117,6 +118,7 @@ function preview(data) {
       if (state.runningEdition || state.pendingServer) return toast('Дождитесь завершения игры и запуска')
       try {
         restore(localStorage, data, plan)
+        forgetTemporaryPreferences(['server', 'edition', 'favorites'])
       } catch (error) {
         return toast(errors[error.message] || errors.invalid)
       }

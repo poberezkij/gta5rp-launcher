@@ -2,6 +2,7 @@ import { canDefer, deferredReady, recordUpdate, transferLabel } from '../domain/
 import { changes } from '../domain/changelog.js'
 import { post } from '../core/bridge.js'
 import { state } from '../core/state.js'
+import { preference, savePreference } from '../core/storage.js'
 import { render } from '../core/navigation.js'
 import { $, button, dialog, icon, node, popup, toast } from '../core/dom.js'
 
@@ -182,7 +183,7 @@ function updateNote() {
 export { checkUpdates, syncReleaseMonitor, updateBar, updateNote }
 
 export function whatsNew(notes) {
-  if (localStorage.seenNotes === state.version) return
+  if (preference('seenNotes') === state.version) return
   function show() {
     if (!$('intro').hidden || dialog.open || state.inTray) {
       setTimeout(show, 600)
@@ -196,7 +197,7 @@ export function whatsNew(notes) {
     actions.append(button('Понятно', () => dialog.close(), 'installRelease'))
     panel.append(node('p', intro), list, actions)
     popup('Что нового в ' + state.version, [panel])
-    localStorage.seenNotes = state.version
+    savePreference('seenNotes', state.version)
   }
   setTimeout(show, 1000)
 }

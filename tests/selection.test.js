@@ -11,10 +11,13 @@ test('A missing saved server never silently redirects to Mirror or the first ava
   assert.equal(launchView({rage:true},{},false,true).phase,'choose')
   assert.equal(launchView({rage:true, pendingServer:'Eclipse'},{},false,true).phase,'pending')
 })
-test('Saved edition by server is preferred while installed', () => {
+test('A missing preferred game never silently changes editions', () => {
   const editions = [{edition:'Legacy'}, {edition:'Enhanced'}]
   assert.equal(gameForServer(editions,'Enhanced','Legacy'),editions[1])
-  assert.equal(gameForServer(editions.slice(0,1),'Enhanced','Legacy'),editions[0])
+  assert.equal(gameForServer(editions.slice(0,1),'Enhanced','Legacy'),undefined)
+  assert.equal(gameForServer(editions.slice(1),'Legacy','Enhanced'),undefined)
+  assert.equal(gameForServer(editions.slice(1),null,'Legacy'),undefined)
+  assert.equal(gameForServer(editions.slice(1),null,null),editions[1])
 })
 test('An approximate 15-minute change requires a nearby sample of the same server', () => {
   const rows = [{time:100000, counts:{a:500}},{time:130000,counts:{a:100}}]

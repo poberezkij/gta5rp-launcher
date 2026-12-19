@@ -33,7 +33,8 @@ pub fn focus_rage() -> Result<()> {
     ensure!(!preview(), "Предпросмотр");
     let pid = processes()?.rage;
     ensure!(pid != 0, "RAGE MP уже закрыт");
-    let expected = super::library::rage().context("Укажите ragemp_v.exe в настройках")?;
+    let client = super::library::rage();
+    let expected = client.path().context("Укажите ragemp_v.exe в настройках")?;
     let process = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) });
     let mut path = vec![0u16; 32768];
     let mut size = path.len() as u32;

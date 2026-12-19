@@ -3,7 +3,7 @@ import { checkSlots, watchButton, watching } from './slotWatch.js'
 import { pingSummary } from '../domain/serverInsights.js'
 import { lastSuccess, historyButton } from './serverHistory.js'
 import { grip } from './reorder.js'
-import { storedArray } from '../core/storage.js'
+import { savePreference, storedArray } from '../core/storage.js'
 import { post } from '../core/bridge.js'
 import { sample, free, byFavorite, occupancy, recentChange } from '../domain/population.js'
 import { state } from '../core/state.js'
@@ -36,7 +36,7 @@ function counter(el, value, suffix = ' онлайн') {
 function choose(item) {
   if (state.pendingServer) return toast('Идёт запуск ' + state.pendingServer)
   state.retry = false
-  localStorage.server = item.id
+  savePreference('server', item.id)
   refreshPing()
   if (state.page === 'home') render(true)
   else navigate('home')
@@ -82,7 +82,7 @@ function starFor(item) {
     '',
     () => {
       if (!state.favorites.delete(item.id)) state.favorites.add(item.id)
-      localStorage.favorites = JSON.stringify([...state.favorites])
+      savePreference('favorites', JSON.stringify([...state.favorites]))
       render()
     },
     active ? 'star marked' : 'star',
@@ -113,7 +113,7 @@ export function displayLatency(id) {
 }
 export function collect(list) {
   try {
-    localStorage.population = JSON.stringify(sample(storedArray('population'), list, Date.now()))
+    savePreference('population', JSON.stringify(sample(storedArray('population'), list, Date.now())))
   } catch {}
   checkSlots(list)
 }

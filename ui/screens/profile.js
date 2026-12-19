@@ -1,9 +1,10 @@
 import { accountPanel } from './account.js'
+import { savePreference } from '../core/storage.js'
 import { documentsButton } from './legal.js'
 import { byFavorite, moveFavorite } from '../domain/population.js'
 import { button, content, heading, node, icon } from '../core/dom.js'
 import { post } from '../core/bridge.js'
-import { current, selectedGame } from '../core/select.js'
+import { current, preferredEdition, selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
 import { choose, serverBadge } from './servers.js'
 import { toggle, settings, render } from '../core/navigation.js'
@@ -44,8 +45,8 @@ function gamePanel() {
       : 'Не запущена'
   for (const [label, value] of [
     ['GTA V', status],
-    ['Издание для запуска', selectedGame()?.edition || 'Не найдена'],
-    ['RAGE MP', state.rage ? 'Установлен' : 'Установка при запуске'],
+    ['Издание для запуска', selectedGame()?.edition || (preferredEdition() ? preferredEdition() + ' недоступна' : 'Не найдено')],
+    ['RAGE MP', state.rage ? 'Установлен' : state.rageRepair ? 'Нужно восстановление' : 'Установка при запуске'],
   ]) {
     const row = node('div', '', 'gameFact')
     row.append(node('small', label), node('b', value))
@@ -86,7 +87,7 @@ function favorites() {
           '',
           () => {
             state.favorites = moveFavorite(state.favorites, item.id, other.id)
-            localStorage.favorites = JSON.stringify([...state.favorites])
+            savePreference('favorites', JSON.stringify([...state.favorites]))
             render()
             content
               .querySelectorAll('.favoriteLine .favoriteEntry')

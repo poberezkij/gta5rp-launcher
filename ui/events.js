@@ -92,7 +92,10 @@ function receive(d) {
     else if (state.page === 'servers') render()
     return
   }
-  if ('rage' in d) state.rage = d.rage
+  if ('rage' in d) {
+    state.rage = d.rage
+    state.rageRepair = !!d.rageRepair
+  }
   if (d.version) {
     state.version = d.version
     rememberVersion(d.version)
@@ -130,6 +133,7 @@ function receive(d) {
     state.hardware = d.system
     state.games = state.hardware.games
     state.rage = !!state.hardware.ragePath
+    state.rageRepair = !!state.hardware.rageRepair
     if (state.page === 'settings') render()
     return
   }
@@ -323,9 +327,9 @@ function receive(d) {
       state.lastRefresh = Date.now()
       $('refresh').dataset.tip =
         'Обновить серверы · данные на ' + new Date(state.lastRefresh).toLocaleTimeString('ru')
-      collect(d.list)
       state.servers = d.list
       state.news = d.news
+      collect(d.list)
       refreshPing()
     }
     refreshHistory()

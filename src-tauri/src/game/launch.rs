@@ -1,5 +1,5 @@
 //! Game state and transactional RAGE MP launch.
-use super::library::{incomplete, rage, scan, Game, RAGE};
+use super::library::{rage, scan, Game, Rage, RAGE};
 use super::setup;
 use crate::{
     platform::{wide, Handle},
@@ -244,10 +244,10 @@ pub fn connect(state: &State, cmd: &str, install: bool, stage: impl Fn(&str)) ->
             .get(id)
             .cloned()
             .context("Обновите список серверов")?;
-        let client = rage().or_else(|| if install { incomplete() } else { None });
-        let mut updater = match client {
-            Some(client) => setup::Setup::existing(&client)?,
-            None if install => {
+        let mut updater = match rage() {
+            Rage::Ready(client) => setup::Setup::existing(&client)?,
+            Rage::Resume(client) if install => setup::Setup::existing(&client)?,
+            Rage::Missing | Rage::Repair if install => {
                 ensure!(
                     server.online && portal::valid_host(&server.host) && server.port > 0,
                     "Сервер недоступен. Обновите список."
@@ -255,7 +255,9 @@ pub fn connect(state: &State, cmd: &str, install: bool, stage: impl Fn(&str)) ->
                 stage("download");
                 setup::Setup::prepare()?
             }
-            None => anyhow::bail!("RAGE MP не найден. Проверьте пути к игре и повторите запуск."),
+            _ => anyhow::bail!(
+                "Файлы RAGE MP изменились. Снова нажмите «Играть» или выберите другую папку."
+            ),
         };
         let values = settings(&server, &game, &updater.dir.join("updater.exe"))?;
         processes()?.ready(false)?;

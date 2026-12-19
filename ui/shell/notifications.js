@@ -1,5 +1,5 @@
 import { $, button, dialog, heading, icon, node, popup, toast } from '../core/dom.js'
-import { storedArray } from '../core/storage.js'
+import { preference, savePreference, storedArray } from '../core/storage.js'
 import { state } from '../core/state.js'
 import { openArticle } from '../screens/news.js'
 import { clean } from '../core/format.js'
@@ -80,13 +80,13 @@ function noticeCount() {
     kind: 'newspaper',
     open: () => openArticle(a),
   }))
-  if (!localStorage.newsBaselineV1 && entries.length) {
-    if (!localStorage.readItems) {
+  if (!preference('newsBaselineV1') && entries.length) {
+    if (!preference('readItems')) {
       for (const e of entries) read.add(e.id)
       if (state.version) read.add('installed' + state.version)
-      localStorage.readItems = JSON.stringify([...read])
+      savePreference('readItems', JSON.stringify([...read]))
     }
-    localStorage.newsBaselineV1 = '1'
+    savePreference('newsBaselineV1', '1')
   }
   for (const alert of storedArray('slotAlerts'))
     entries.push({ ...alert, kind: 'bell', open: () => navigate('servers') })
@@ -119,7 +119,7 @@ function noticeCount() {
   )
   function mark(items) {
     for (const entry of items) read.add(entry.id)
-    localStorage.readItems = JSON.stringify([...read].slice(-100))
+    savePreference('readItems', JSON.stringify([...read].slice(-100)))
     noticeCount()
   }
   const count = entries.filter((e) => !read.has(e.id)).length
@@ -150,7 +150,7 @@ function noticeCount() {
   if (summary == null) {
     const previousView = new Set(storedArray('lastNoticeView'))
     summary = entries.filter(e => !read.has(e.id) && !previousView.has(e.id)).slice(0,3).map(e => e.id)
-    localStorage.lastNoticeView = JSON.stringify(entries.map(e => e.id))
+    savePreference('lastNoticeView', JSON.stringify(entries.map(e => e.id)))
   }
   const important = e => !read.has(e.id) && summary.includes(e.id)
   entries.sort((a,b) => Number(important(b)) - Number(important(a)))
@@ -225,7 +225,7 @@ function failure(message, source = '', eventId) {
     desc: message,
     kind: 'circle-alert',
   })
-  localStorage.failures = JSON.stringify(groups)
+  savePreference('failures', JSON.stringify(groups))
   noticeCount()
   toast(code + ' · ' + message)
   if (!dialog.open && !state.inTray && ['install', 'launch', 'timeout', 'close'].includes(source))

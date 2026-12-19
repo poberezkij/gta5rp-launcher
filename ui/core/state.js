@@ -15,6 +15,7 @@ export const state = {
   desktop: {},
   hardware: {},
   rage: false,
+  rageRepair: false,
   pendingServer: '',
   launchChecking: false,
   launchElapsed: 0,

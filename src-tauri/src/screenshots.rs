@@ -15,6 +15,7 @@ pub(crate) fn capture(window: Window, name: String) {
                 | "reports"
                 | "direct"
                 | "rageSetup"
+                | "rageRepair"
                 | "settings"
                 | "launcher"
                 | "paths"

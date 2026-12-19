@@ -6,6 +6,7 @@ import { post } from '../core/bridge.js'
 import { animatePage } from './desktop.js'
 import { noticeCount } from './notifications.js'
 import { current } from '../core/select.js'
+import { preference } from '../core/storage.js'
 import { counter, serverBadge, showServers } from '../screens/servers.js'
 import { launchStatus } from './launch.js'
 import { num } from '../core/format.js'
@@ -67,7 +68,7 @@ function render(chromeOnly = false) {
   const control = focused && [...focused.querySelectorAll('button,input')].indexOf(document.activeElement)
   noticeCount()
   const s = current()
-  $('name').textContent = s?.name || (localStorage.server && state.servers.length ? 'Недоступен' : '—')
+  $('name').textContent = s?.name || (preference('server') && state.servers.length ? 'Недоступен' : '—')
   const hasData = !!state.servers.length && !state.offline
   const key = s && JSON.stringify([s.id,s.name,s.icon])
   if (key !== badgeKey) {

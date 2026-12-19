@@ -122,7 +122,7 @@ impl Setup {
             .read(true)
             .share_mode(1)
             .open(self.dir.join("updater.exe"))?;
-        verified(&mut file)?;
+        verified(&mut file).context("Локальный updater.exe не прошёл проверку. Выберите другую папку RAGE MP или повторите запуск для восстановления.")?;
         Ok(file)
     }
 
@@ -183,7 +183,8 @@ mod tests {
     #[test]
     fn rejects_short_oversized_and_modified_downloads() {
         for size in [0, LENGTH - 1, LENGTH, LENGTH + 1] {
-            assert!(verified(vec![0u8; size as usize].as_slice()).is_err());
+            let err = verified(vec![0u8; size as usize].as_slice()).unwrap_err();
+            assert!(err.to_string().contains("Изменился установщик RAGE MP"));
         }
     }
     #[test]

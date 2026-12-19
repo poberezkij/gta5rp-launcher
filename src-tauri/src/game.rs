@@ -35,12 +35,15 @@ pub fn initial(games: &[Game]) -> Value {
         .map(|g| g.edition)
         .unwrap_or_default();
     let p = processes().unwrap_or_default();
-    json!({"pid":p.game,"rageRunning":p.rage != 0,"rage":rage().is_some(),"edition":active,"game":p.edition,"version":VERSION})
+    let client = rage();
+    json!({"pid":p.game,"rageRunning":p.rage != 0,"rage":client.path().is_some(),
+        "rageRepair":client.needs_repair(),"edition":active,"game":p.edition,"version":VERSION})
 }
 
 pub fn paths() -> Value {
-    let rage_path = rage();
-    json!({"games":scan(),"rage":rage_path.is_some(),"paths":{"ragePath":rage_path}})
+    let client = rage();
+    json!({"games":scan(),"rage":client.path().is_some(),"rageRepair":client.needs_repair(),
+        "paths":{"ragePath":client.path()}})
 }
 
 pub fn action(w: &Window, cmd: &str) -> Result<()> {
@@ -55,17 +58,23 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
             }
             send(w, desktop()?);
         }
-        "pickGame" => {
+        "pickGame" | "pickGame:Legacy" | "pickGame:Enhanced" => {
+            let expected = cmd.strip_prefix("pickGame:");
             if let Some(dir) = rfd::FileDialog::new()
-                .set_title("Папка GTA V")
+                .set_title(format!("Папка GTA V {}", expected.unwrap_or_default()))
                 .pick_folder()
             {
-                ensure!(
-                    local(&dir) && edition(&dir).is_some(),
-                    "В локальной папке не найдена GTA V"
-                );
+                ensure!(local(&dir), "Выберите локальную папку GTA V");
+                let version =
+                    edition(&dir).ok_or_else(|| anyhow::anyhow!("В папке не найдена GTA V"))?;
+                if let Some(name) = expected {
+                    ensure!(
+                        version == name,
+                        "В этой папке GTA V {version}. Выберите папку GTA V {name}."
+                    );
+                }
                 fs::write(
-                    folder().join("game-directory.txt"),
+                    folder().join(library::game_config(version)),
                     dir.display().to_string(),
                 )?;
                 send(w, paths());
@@ -78,7 +87,10 @@ pub fn action(w: &Window, cmd: &str) -> Result<()> {
                 .add_filter(name, &["exe"])
                 .pick_file()
             {
-                ensure!(valid(&p, name), "Выберите локальный {name}");
+                ensure!(
+                    valid(&p, name) && p.metadata()?.len() > 0,
+                    "Выберите локальный {name}"
+                );
                 setup::Setup::existing(&p)?.lock()?;
                 fs::write(folder().join("rage-client.txt"), p.display().to_string())?;
                 send(w, paths());

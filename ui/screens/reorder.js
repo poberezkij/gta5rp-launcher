@@ -1,4 +1,5 @@
 import { state } from '../core/state.js'
+import { savePreference } from '../core/storage.js'
 import { button, icon } from '../core/dom.js'
 import { reorder } from '../domain/population.js'
 import { render } from '../core/navigation.js'
@@ -12,7 +13,7 @@ export function grip(item, row, list) {
     if (!target || target === row) return
     const next = reorder(state.favorites, item.id, target.dataset.favorite)
     if (next === state.favorites) return
-    localStorage.favorites = JSON.stringify([...next])
+    savePreference('favorites', JSON.stringify([...next]))
     state.favorites = next
     render()
     const active = [...document.querySelectorAll('.row[data-favorite]')].find(el => el.dataset.favorite === item.id)

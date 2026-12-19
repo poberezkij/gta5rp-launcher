@@ -1,5 +1,6 @@
 import { button, icon, node } from '../core/dom.js'
 import { post } from '../core/bridge.js'
+import { savePreference } from '../core/storage.js'
 
 const documents = {
   terms: ['Соглашение', 'scroll-text'],
@@ -196,11 +197,13 @@ export function askReporting(firstRun = false) {
 export function confirmDirect(proceed, install = null) {
   if (!install && localStorage.directNoticeV1 === 'updater') return proceed()
   const cancel = () => panel.close()
-  const title = install ? 'Установить RAGE MP?' : 'Прямой запуск'
+  const title = install?.repair ? 'Восстановить RAGE MP?' : install ? 'Установить RAGE MP?' : 'Прямой запуск'
   const panel = surface(title, 'legalDirect', cancel)
   heading(panel, 'gamepad-2', install ? install.server + ' · GTA V ' + install.edition : 'RAGE Multiplayer', title, cancel)
   if (install) {
-    panel.append(node('p', 'Проверим установщик RAGE MP. Если его нет, скачаем с сервера RAGE MP. Клиент продолжит установку и подключение.', 'legalLead'))
+    panel.append(node('p', install.repair
+      ? 'Файлы RAGE MP неполные или загрузчик не прошёл проверку. Скачаем и проверим новый загрузчик в отдельной папке. Старая папка останется без изменений. Может потребоваться повторная загрузка ресурсов.'
+      : 'Проверим установщик RAGE MP. Если его нет, скачаем с сервера RAGE MP. Клиент продолжит установку и подключение.', 'legalLead'))
     summary(panel, 'download', 'Общие файлы GTA5RP', 'Для первого входа может потребоваться несколько десятков гигабайт. Файлы подходят для всех серверов проекта.')
   }
   summary(panel, 'shield-check', 'Подтверждение Windows', 'RAGE MP запускает updater.exe с правами администратора. Windows может показать неизвестного издателя.')
@@ -209,12 +212,12 @@ export function confirmDirect(proceed, install = null) {
     'Разрешение на такой способ входа не подтверждено. Возможны ограничения аккаунта.')
   const bar = node('div', '', 'legalActions')
   bar.append(button('Отмена', cancel, 'legalPlain'))
-  if (install) bar.append(button('Уже установлен', () => {
+  if (install) bar.append(button(install.repair ? 'Выбрать другую папку' : 'Уже установлен', () => {
     panel.close()
     post('pickRage')
   }, 'legalPlain'))
-  bar.append(button(install ? 'Установить и играть' : 'Продолжить через RAGE MP', () => {
-    localStorage.directNoticeV1 = 'updater'
+  bar.append(button(install?.repair ? 'Восстановить и играть' : install ? 'Установить и играть' : 'Продолжить через RAGE MP', () => {
+    savePreference('directNoticeV1', 'updater')
     panel.close()
     proceed()
   }, 'legalPrimary'))

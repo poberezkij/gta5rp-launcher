@@ -70,7 +70,7 @@ export function importedSettings(values, systemLight) {
   current.skin ??= legacyTheme(values,systemLight)
   return current
 }
-export function repairPreferences(storage) {
+export function repairPreferences(storage, save = (key, value) => storage.setItem(key, value)) {
   const invalid = [...settingKeys,...legacyKeys].filter(
     (k) => storage.getItem(k) !== null && !validPreference(k, storage.getItem(k)),
   )
@@ -92,7 +92,7 @@ export function repairPreferences(storage) {
     try { list = JSON.parse(raw) } catch {}
     const clean = Array.isArray(list) ? [...new Set(list.filter(v => typeof v === 'string' && id.test(v)))] : []
     if (!Array.isArray(list) || list.length !== clean.length) {
-      storage.setItem(key, JSON.stringify(clean))
+      save(key, JSON.stringify(clean))
       invalid.push(key)
     }
   }

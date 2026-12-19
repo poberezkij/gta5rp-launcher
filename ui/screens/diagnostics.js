@@ -1,10 +1,10 @@
 import { attempts, recordUpdate, resultNames } from '../domain/updateHistory.js'
 import { button, dialog, icon, node, popup } from '../core/dom.js'
-import { selectedGame } from '../core/select.js'
+import { preferredEdition, selectedGame } from '../core/select.js'
 import { state } from '../core/state.js'
 import { assess } from '../domain/hardware.js'
 import { post } from '../core/bridge.js'
-import { storedArray } from '../core/storage.js'
+import { savePreference, storedArray } from '../core/storage.js'
 import { updateNote } from './releases.js'
 
 function gauge(label, percent, info, color) {
@@ -21,7 +21,7 @@ function gauge(label, percent, info, color) {
   wrap.append(chart, details)
   return wrap
 }
-function diagnostics(edition = selectedGame()?.edition || 'Legacy') {
+function diagnostics(edition = selectedGame()?.edition || preferredEdition() || 'Legacy') {
   const wrap = node('div', '', 'diagnostics')
   if (!state.hardware.volumes) {
     wrap.append(node('small', 'Проверяем оборудование…'))
@@ -111,9 +111,7 @@ function journal(area, message, eventId) {
     log = storedArray('journal').filter((x) => x?.at && typeof x.message === 'string')
   if (!eventId && log[0]?.message === message && now - log[0].at < 60000) return
   log.unshift({ area, at: now, version: state.version, eventId, message: String(message).slice(0, 350) })
-  try {
-    localStorage.journal = JSON.stringify(log.slice(0, 40))
-  } catch {}
+  savePreference('journal', JSON.stringify(log.slice(0, 40)))
 }
 function showJournal() {
   const report = [

@@ -63,13 +63,57 @@ fn candidates() -> impl Iterator<Item = PathBuf> {
     })
 }
 
-pub(super) fn rage() -> Option<PathBuf> {
-    candidates().find(|p| p.is_file() && p.with_file_name("updater.exe").is_file())
+pub(super) enum Rage {
+    Ready(PathBuf),
+    Resume(PathBuf),
+    Repair,
+    Missing,
 }
 
-// After a cancelled first install the updater and shared assets may already be present.
-pub(super) fn incomplete() -> Option<PathBuf> {
-    candidates().find(|p| p.with_file_name("updater.exe").is_file())
+impl Rage {
+    pub fn path(&self) -> Option<&Path> {
+        match self {
+            Self::Ready(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    pub fn needs_repair(&self) -> bool {
+        matches!(self, Self::Repair)
+    }
+}
+
+// A stale manual path or registry entry must not shadow a working installation.
+fn discover(paths: impl Iterator<Item = PathBuf>, verified: impl Fn(&Path) -> bool) -> Rage {
+    let mut seen = std::collections::HashSet::new();
+    let mut fallback = Rage::Missing;
+    for client in paths {
+        if !seen.insert(client.clone()) {
+            continue;
+        }
+        let full = client.metadata().is_ok_and(|m| m.is_file() && m.len() > 0);
+        let updater = client.with_file_name("updater.exe").is_file();
+        if updater && verified(&client) {
+            if full {
+                return Rage::Ready(client);
+            }
+            if !matches!(fallback, Rage::Resume(_)) {
+                fallback = Rage::Resume(client);
+            }
+        } else if (updater || full) && matches!(fallback, Rage::Missing) {
+            fallback = Rage::Repair;
+        }
+    }
+    fallback
+}
+
+pub(super) fn rage() -> Rage {
+    // Discovery is advisory. Setup rechecks and locks the file again at launch.
+    discover(candidates(), |client| {
+        super::setup::Setup::existing(client)
+            .and_then(|s| s.lock())
+            .is_ok()
+    })
 }
 #[derive(Clone, serde::Serialize, Debug)]
 pub struct Game {
@@ -91,6 +135,14 @@ pub(super) fn edition(dir: &Path) -> Option<&'static str> {
         None
     }
 }
+pub(super) fn game_config(edition: &str) -> &'static str {
+    match edition {
+        "Legacy" => "game-directory-legacy.txt",
+        "Enhanced" => "game-directory-enhanced.txt",
+        _ => unreachable!("only detected GTA V editions have a config"),
+    }
+}
+
 pub fn scan() -> Vec<Game> {
     let mut games = vec![];
     let active = reg(HKEY_CURRENT_USER, RAGE, "game_v_path").unwrap_or_default();
@@ -188,13 +240,25 @@ pub fn scan() -> Vec<Game> {
         active.clone().into(),
         &reg(HKEY_CURRENT_USER, RAGE, "type").unwrap_or_default(),
     );
-    let manual = config("game-directory.txt");
-    if let Some(dir) = &manual {
-        add(dir.clone(), "")
+    let mut manual = vec![];
+    for version in ["Legacy", "Enhanced"] {
+        if let Some(dir) = config(game_config(version)).filter(|dir| edition(dir) == Some(version))
+        {
+            add(dir.clone(), "");
+            manual.push(dir);
+        }
+    }
+    // Keep the pre-0.8.68 manual path as a fallback for either edition.
+    if let Some(dir) = config("game-directory.txt") {
+        add(dir.clone(), "");
+        manual.push(dir);
     }
     games.sort_by_key(|g| {
         (
-            manual.as_ref() != Some(&g.dir),
+            manual
+                .iter()
+                .position(|p| p == &g.dir)
+                .unwrap_or(usize::MAX),
             !g.active,
             std::cmp::Reverse(g.edition),
         )
@@ -208,6 +272,47 @@ pub fn scan() -> Vec<Game> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn discovery_skips_old_installers_and_prefers_a_complete_verified_client() -> std::io::Result<()>
+    {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().simple().to_string());
+        fs::create_dir(&root)?;
+        let old = root.join("ragemp_v.exe");
+        let updater = root.join("updater.exe");
+        fs::write(&updater, b"old")?;
+        let verify = |p: &Path| {
+            super::super::setup::Setup::existing(p)
+                .and_then(|s| s.lock())
+                .is_ok()
+        };
+        assert!(discover([old.clone()].into_iter(), verify).needs_repair());
+        fs::write(&old, b"old client")?;
+        assert!(discover([old.clone()].into_iter(), verify).needs_repair());
+        let good = root.join("second").join("ragemp_v.exe");
+        fs::create_dir(good.parent().unwrap())?;
+        fs::write(good.with_file_name("updater.exe"), b"fixture")?;
+        let scan = || discover([old.clone(), good.clone()].into_iter(), |p| p == good);
+        assert!(matches!(scan(), Rage::Resume(p) if p == good));
+        fs::write(&good, b"client")?;
+        assert_eq!(scan().path(), Some(good.as_path()));
+        fs::remove_file(&old)?;
+        assert_eq!(
+            discover([old, good.clone()].into_iter(), |_| true).path(),
+            Some(good.as_path())
+        );
+        assert_eq!(fs::read(&updater)?, b"old");
+        fs::remove_file(updater)?;
+        fs::remove_file(good.with_file_name("updater.exe"))?;
+        fs::remove_file(&good)?;
+        fs::remove_dir(good.parent().unwrap())?;
+        fs::remove_dir(root)
+    }
+
+    #[test]
+    fn manual_game_directories_are_independent() {
+        assert_ne!(game_config("Legacy"), game_config("Enhanced"));
+    }
+
     #[test]
     fn protocol_handles_spaces_and_args() {
         for value in [

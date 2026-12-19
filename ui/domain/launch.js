@@ -4,11 +4,12 @@ export function resolveServer(servers, id) {
 }
 
 export function gameForServer(games, preferred, fallback) {
-  return games.find((g) => g.edition === preferred) ||
-    games.find((g) => g.edition === fallback) || games.find((g) => g.active) || games[0]
+  const choice = preferred || fallback
+  if (choice === 'Legacy' || choice === 'Enhanced') return games.find(g => g.edition === choice)
+  return games.find(g => g.active) || games[0]
 }
 
-export function launchView(s, choice, ready, missing = false) {
+export function launchView(s, choice, ready, missing = false, preferred = '') {
   if (s.runningEdition)
     return {
       label: 'GTA V ' + s.runningEdition + ' запущена',
@@ -47,10 +48,10 @@ export function launchView(s, choice, ready, missing = false) {
       action: 'Открыть RAGE MP',
       phase: 'waiting',
     }
-  if (!choice)
+  if (!choice && !s.games?.length)
     return {
       label: 'Настроить игру',
-      hint: 'GTA V не найдена',
+      hint: preferred ? 'GTA V ' + preferred + ' не найдена' : 'GTA V не найдена',
       action: 'Указать папку',
       phase: 'setup',
     }
@@ -68,6 +69,18 @@ export function launchView(s, choice, ready, missing = false) {
       action: 'Обновить',
       phase: 'refresh',
     }
+  if (!choice) return {
+    label: 'GTA V ' + preferred + ' не найдена',
+    hint: 'Укажите папку или запустите другую версию один раз',
+    action: 'Выбрать версию',
+    phase: 'edition',
+  }
+  if (!s.rage && s.rageRepair) return {
+    label: 'Проверьте RAGE MP',
+    hint: 'Выберите другую папку или восстановите клиент',
+    action: 'Восстановить',
+    phase: 'ready',
+  }
   return {
     label: s.rage ? 'Готово к запуску' : 'Нужен RAGE MP',
     hint: 'GTA V ' + choice.edition + (s.rage ? ' · RAGE MP' : ' · установим при запуске'),
@@ -76,10 +89,11 @@ export function launchView(s, choice, ready, missing = false) {
   }
 }
 
-export function launchChecks(s, game) {
+export function launchChecks(s, game, preferred = '') {
   return [
-    { name: 'GTA V', file: game ? game.edition : 'GTA5.exe или GTA5_Enhanced.exe',
-      ok: !!game, command: 'pickGame' },
-    { name: 'RAGE MP', file: 'ragemp_v.exe и updater.exe', ok: !!s.rage, command: 'pickRage' },
+    { name: 'GTA V', file: game?.edition || preferred || 'GTA5.exe или GTA5_Enhanced.exe',
+      ok: !!game, command: preferred ? 'pickGame:' + preferred : 'pickGame' },
+    { name: 'RAGE MP', file: s.rageRepair ? 'Требуется восстановление клиента' : 'ragemp_v.exe и updater.exe',
+      ok: !!s.rage, command: 'pickRage' },
   ]
 }

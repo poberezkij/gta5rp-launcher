@@ -1,7 +1,7 @@
 import { measure } from '../core/probes.js'
 import { confirmDirect } from '../screens/legal.js'
 import { launchView } from '../domain/launch.js'
-import { current, selectedGame, rememberEdition } from '../core/select.js'
+import { current, preferredEdition, selectedGame, rememberEdition } from '../core/select.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { $, icon, node, segments, toast, popup, button, dialog } from '../core/dom.js'
@@ -23,7 +23,6 @@ function selectEdition(value) {
   if (state.pendingServer) return toast('Дождитесь запуска игры')
   if (!state.games.some((g) => g.edition === value)) return
   rememberEdition(value)
-  localStorage.edition = value
   render()
   if (state.runningEdition) toast(value + ' выбрана для следующего запуска')
 }
@@ -31,7 +30,7 @@ function launchStatus() {
   const ready = current()?.online && !state.offline,
     choice = selectedGame()
   const missing = !state.offline && state.servers.length > 0 && !current()
-  const view = launchView(state, choice, ready, missing)
+  const view = launchView(state, choice, ready, missing, preferredEdition())
   const dock = $('editions'),
     play = $('play')
   const waiting = view.phase === 'pending' && !!state.waitId
@@ -68,6 +67,7 @@ function launchStatus() {
   const glyph = {
     ready: 'play',
     setup: 'folder',
+    edition: 'gamepad-2',
     running: 'square',
     refresh: 'refresh-cw',
     pending: 'refresh-cw',
@@ -84,7 +84,7 @@ function launchStatus() {
     ping.dataset.tip = 'ICMP · время ответа узла сервера'
     $('mode').lastChild.append(ping)
   }
-  if (!state.runningEdition && view.phase === 'ready' && state.reconnect === current()?.name) {
+  if (!state.runningEdition && state.rage && view.phase === 'ready' && state.reconnect === current()?.name) {
     $('mode').firstChild.textContent = 'Игра завершена'
     play.lastChild.textContent = 'Снова играть'
   }
@@ -111,6 +111,44 @@ function confirmExit() {
 
 export { launchStatus, refreshPing, selectEdition }
 
+function startLaunch(target, edition, onceFor = null) {
+  const install = !state.rage
+  const unchanged = () =>
+    target.id === current()?.id && current()?.online && !state.offline &&
+    !state.runningEdition && !state.pendingServer && !state.launchChecking &&
+    !state.rageRunning && !state.rageInstalling && install === !state.rage &&
+    state.games.some(g => g.edition === edition) &&
+    (onceFor ? preferredEdition() === onceFor && !selectedGame() : selectedGame()?.edition === edition)
+  const changed = () => toast('Параметры изменились. Проверьте выбор перед запуском.')
+  if (!unchanged()) return changed()
+  confirmDirect(() => {
+    if (!unchanged()) return changed()
+    state.launchChecking = true
+    state.launchElapsed = 0
+    state.pendingServer = target.name
+    launchStatus()
+    post(target.id + ':' + edition + (install ? ':setup' : ''))
+  }, install ? { server: target.name, edition, repair: state.rageRepair } : null)
+}
+
+function missingEdition(target) {
+  const preferred = preferredEdition()
+  const alternate = state.games[0].edition
+  popup('GTA V ' + preferred + ' не найдена', [
+    node('p', 'Проверьте подключение диска или укажите папку игры. Для сервера ' +
+      target.name + ' останется выбрана ' + preferred + '.'),
+    button('Указать папку', () => {
+      dialog.close()
+      post('pickGame:' + preferred)
+    }),
+    button('Играть один раз в ' + alternate, () => {
+      dialog.close()
+      startLaunch(target, alternate, preferred)
+    }, 'installRelease'),
+    button('Отмена', () => dialog.close()),
+  ])
+}
+
 export function bindLaunch() {
   $('mode').onclick = settings
   $('focusRage').onclick = () => post('focusRage')
@@ -129,21 +167,10 @@ export function bindLaunch() {
       post('refresh')
       return toast('Обновляем список серверов…')
     }
-    if (!selectedGame()) return post('pickGame')
+    if (!state.games.length) return post('pickGame')
     if (!current()?.online || state.offline) return toast('Нет актуального адреса доступного сервера')
-    const target = current()
-    const edition = selectedGame().edition
-    const install = !state.rage
-    confirmDirect(() => {
-      if (target.id !== current()?.id || edition !== selectedGame()?.edition || !current()?.online || state.offline ||
-          state.runningEdition || state.pendingServer || state.rageRunning || state.rageInstalling)
-        return toast('Параметры изменились. Проверьте выбор перед запуском.')
-      rememberEdition(edition)
-      state.launchChecking = true
-      state.launchElapsed = 0
-      state.pendingServer = target.name
-      launchStatus()
-      post(target.id + ':' + edition + (install ? ':setup' : ''))
-    }, install ? { server: target.name, edition } : null)
+    const choice = selectedGame()
+    if (!choice) return missingEdition(current())
+    startLaunch(current(), choice.edition)
   }
 }

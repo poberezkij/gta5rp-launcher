@@ -10,7 +10,8 @@ import { noticeCount } from '../shell/notifications.js'
 import { launchStatus, refreshPing, selectEdition } from '../shell/launch.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
-import { selectedGame } from '../core/select.js'
+import { preferredEdition, selectedGame } from '../core/select.js'
+import { forgetTemporaryPreferences } from '../core/storage.js'
 import { render } from '../core/navigation.js'
 import { opening } from '../shell/intro.js'
 
@@ -61,17 +62,25 @@ function togglePref(name, def = false) {
 function gameSettings(pane) {
   const game = rows(card(pane))
   const choice = selectedGame()
+  const preferred = preferredEdition()
   if (!choice) {
-    game('GTA V не найдена', 'Выберите папку с GTA5.exe или GTA5_Enhanced.exe',
-      button('Указать папку', () => post('pickGame')), 'gamepad-2')
+    game(preferred ? 'GTA V ' + preferred + ' не найдена' : 'GTA V не найдена',
+      preferred ? 'Проверьте подключение диска или укажите папку игры.' : 'Выберите папку с GTA5.exe или GTA5_Enhanced.exe',
+      button('Указать папку', () => post(preferred ? 'pickGame:' + preferred : 'pickGame')), 'gamepad-2')
+    if (state.games.length === 1) {
+      const available = state.games[0].edition
+      game('GTA V ' + available, 'Сменить издание для этого сервера',
+        button('Выбрать ' + available, () => selectEdition(available)), 'gamepad-2')
+    }
   } else {
     const editions = Object.fromEntries(state.games.map(g => [g.edition, g.edition]))
+    const missing = choice.edition === 'Legacy' ? 'Enhanced' : 'Legacy'
     game(
-      'Версия GTA V',
+      state.games.length === 1 ? 'GTA V ' + choice.edition : 'Версия GTA V',
       state.runningEdition ? 'Для следующего запуска игры' : 'Запоминается отдельно для каждого сервера',
       Object.keys(editions).length > 1
         ? segments(editions, choice.edition, selectEdition)
-        : node('small', choice.edition),
+        : button('Добавить ' + missing, () => post('pickGame:' + missing)),
       'gamepad-2',
     )
   }
@@ -84,10 +93,13 @@ function gameSettings(pane) {
     : game
   for (const g of state.games) {
     const platform = { steam: 'Steam', egs: 'Epic Games', rgl: 'Rockstar' }[g.platform]
-    paths('GTA V ' + g.edition + (platform ? ' · ' + platform : ''), g.dir)
+    paths('GTA V ' + g.edition + (platform ? ' · ' + platform : ''), g.dir,
+      button('Изменить', () => post('pickGame:' + g.edition)))
   }
   const rage = state.rage ? paths : game
-  const hint = state.rage ? state.hardware.ragePath || 'Установлен' : 'Установится по кнопке «Играть». Можно выбрать готовый клиент.'
+  const hint = state.rage ? state.hardware.ragePath || 'Установлен'
+    : state.rageRepair ? 'Проверьте папку клиента или нажмите «Восстановить» в панели запуска.'
+      : 'Установится по кнопке «Играть». Можно выбрать готовый клиент.'
   rage('RAGE Multiplayer', hint,
     button(state.rage ? 'Изменить' : 'Выбрать', () => post('pickRage')), 'folder')
 }
@@ -279,6 +291,7 @@ function resetPreferences() {
     ),
     button('Восстановить', () => {
       for (const k of settingKeys) localStorage.removeItem(k)
+      forgetTemporaryPreferences(settingKeys)
       for (const k of Object.keys(localStorage)) if (/^gameFor\.server\d+$/.test(k)) localStorage.removeItem(k)
       if (state.desktop.startup) post('autoOff')
       localStorage.skin = 'original'

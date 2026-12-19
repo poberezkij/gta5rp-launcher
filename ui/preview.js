@@ -226,7 +226,14 @@ function runPreview() {
         setupDialog.scrollWidth > setupDialog.clientWidth + 1)
       throw Error('RAGE MP installation prompt missing or overflowing')
     await capturePreview('rageSetup')
-    document.querySelector('.legalDirect .legalPlain').click()
+    setupDialog.querySelector('.legalPlain').click()
+    confirmDirect(() => { throw Error('Unexpected repair') }, { server: 'Mirror', edition: 'Legacy', repair: true })
+    const repair = document.querySelector('.legalDirect[open]')
+    if (repair?.querySelector('.legalPrimary')?.textContent !== 'Восстановить и играть' ||
+        !repair.textContent.includes('Выбрать другую папку') || repair.scrollWidth > repair.clientWidth + 1)
+      throw Error('RAGE MP recovery prompt missing or overflowing')
+    await capturePreview('rageRepair')
+    repair.querySelector('.legalPlain').click()
     delete localStorage.directNoticeV1
     navigate('servers')
     const historyButtons = content.querySelectorAll('.serverHistory')
