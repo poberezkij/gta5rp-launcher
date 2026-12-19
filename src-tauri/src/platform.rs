@@ -12,6 +12,24 @@ pub fn reg(h: winreg::HKEY, path: &str, key: &str) -> Option<String> {
         .get_value(key)
         .ok()
 }
+// The updater replaces the executable in place. Invalidate this item only.
+pub fn refresh_launcher_icon() {
+    use windows_sys::Win32::UI::Shell::{
+        SHChangeNotify, SHCNE_UPDATEITEM, SHCNF_FLUSHNOWAIT, SHCNF_PATHW,
+    };
+    if let Ok(path) = std::env::current_exe() {
+        let path = wide(path);
+        unsafe {
+            SHChangeNotify(
+                SHCNE_UPDATEITEM as i32,
+                SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+                path.as_ptr().cast(),
+                std::ptr::null(),
+            );
+        }
+    }
+}
+
 pub struct Handle(pub HANDLE);
 impl Drop for Handle {
     fn drop(&mut self) {
@@ -26,24 +44,16 @@ impl Drop for Handle {
 // Windows owns presentation and quiet hours. The in-app notification remains available
 // even if Explorer is absent or notification banners are disabled.
 pub fn slot_notice(window: &crate::Window, names: &str) {
-    notice(window, 0x5250, &format!("Есть свободные места · {names}"));
+    notice(window, &format!("Есть свободные места · {names}"));
 }
 
-pub fn event_notice(window: &crate::Window) {
-    notice(
-        window,
-        0x5251,
-        "Новые события по подпискам. Откройте уведомления в лаунчере.",
-    );
-}
-
-fn notice(window: &crate::Window, id: u32, message: &str) {
+fn notice(window: &crate::Window, message: &str) {
     use windows_sys::Win32::UI::Shell::*;
     let Ok(hwnd) = window.hwnd() else { return };
     let mut data = NOTIFYICONDATAW {
         cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: hwnd.0,
-        uID: id,
+        uID: 0x5250,
         uFlags: NIF_INFO | NIF_TIP,
         dwInfoFlags: NIIF_INFO | NIIF_RESPECT_QUIET_TIME,
         ..Default::default()
@@ -68,7 +78,7 @@ fn notice(window: &crate::Window, id: u32, message: &str) {
         let icon = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: handle as _,
-            uID: id,
+            uID: 0x5250,
             ..Default::default()
         };
         unsafe {

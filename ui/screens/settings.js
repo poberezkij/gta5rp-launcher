@@ -1,9 +1,9 @@
 import { askReporting, documentsButton } from './legal.js'
 import { card, settingsView, hideDeveloperSettings } from './settingsView.js'
-import { afterLaunch, setAfterLaunch, settingKeys, validPreference } from '../domain/preferences.js'
+import { afterLaunch, setAfterLaunch, settingKeys, importedSettings } from '../domain/preferences.js'
 import { $, button, content, dialog, icon, node, popup, segments, toast } from '../core/dom.js'
 import { diagnostics, showJournal, showServices, versionHistory } from './diagnostics.js'
-import { appearance, themePanel, clearThemeHistory } from './appearance.js'
+import { appearance, themePanel } from './appearance.js'
 import { checkUpdates, syncReleaseMonitor, updateNote } from './releases.js'
 import { noticeCount } from '../shell/notifications.js'
 import { launchStatus, refreshPing, selectEdition } from '../shell/launch.js'
@@ -166,18 +166,6 @@ function launcherSettings(pane) {
 }
 
 function developerSettings(pane) {
-  const forum = rows(card(pane))
-  const login = button('Войти на форум ↗', () => post('forumLogin'))
-  login.id = 'forumLogin'
-  forum('Вход на форум GTA5RP',
-    'Вход откроется на gta5rp.com в браузере. Лаунчер не получает пароль и файлы cookie.',
-    login, 'shield-check')
-  forum('Проверить вход',
-    'Статус входа виден на форуме. Раздел «Жизнь сервера» доступен без авторизации.',
-    button('Открыть форум ↗', () => post('forum')), 'messages-square')
-  if (state.ownerInbox) forum('Сверка составов на этом ПК',
-    'Сохраните свежую страницу списка в формате «Только HTML» с именем сервера, например mirror.html. Пока открыт лаунчер, на VPS отправляются только данные состава.',
-    button('Открыть папку', () => post('ownerInbox')), 'folder')
   const dev = rows(card(pane))
   dev('Предпросмотр заставки', 'Нажмите Esc, чтобы пропустить', button('Показать', () => opening(true)), 'eye')
   dev('Связь с сервисами', 'Серверы GTA5RP, новости, Dev Blog и обновления', button('Проверить', showServices), 'globe')
@@ -312,7 +300,7 @@ function resetPreferences() {
       for (const k of settingKeys) localStorage.removeItem(k)
       for (const k of Object.keys(localStorage)) if (/^gameFor\.server\d+$/.test(k)) localStorage.removeItem(k)
       if (state.desktop.startup) post('autoOff')
-      clearThemeHistory()
+      localStorage.skin = 'original'
       state.settingsQuery = ''
       localStorage.removeItem('developerSettings')
       state.settingsPane = 'launcher'
@@ -373,13 +361,10 @@ function transfer() {
           Array.isArray(data.values)
         )
           throw Error()
-        for (const [k, v] of Object.entries(data.values)) {
-          if (!validPreference(k, v)) throw Error()
-        }
+        const values = importedSettings(data.values, matchMedia('(prefers-color-scheme:light)').matches)
         for (const k of settingKeys)
-          if (k in data.values) localStorage[k] = data.values[k]
+          if (k in values) localStorage[k] = values[k]
           else localStorage.removeItem(k)
-        clearThemeHistory()
         dialog.close()
         appearance()
         syncReleaseMonitor()

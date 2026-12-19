@@ -187,15 +187,7 @@ fn prune(dir: &Path, extension: &str, limit: u64) {
         }
     }
 }
-// The map uses two immutable 16×16 sheets for all faction markers.
-const MAP_SHEETS: [&str; 2] = [
-    "https://wiki.gta5rp.com/_next/static/media/blip_sheet_1.038_jp-glg74g.webp",
-    "https://wiki.gta5rp.com/_next/static/media/blip_sheet_2.217a7995fhq1s.webp",
-];
 fn valid_image(url: &str) -> bool {
-    if MAP_SHEETS.contains(&url) {
-        return true;
-    }
     if let Some(path) = url.strip_prefix("https://i.ytimg.com/vi/") {
         return path.split_once('/').is_some_and(|(id, size)| {
             valid_video(id)
@@ -220,9 +212,6 @@ fn picture(url: &str) -> Result<Vec<u8>> {
     }
     let res = client().get(url).send()?.error_for_status()?;
     ensure!(valid_image(res.url().as_str()));
-    if MAP_SHEETS.contains(&url) {
-        ensure!(res.url().as_str() == url);
-    }
     let bytes = bounded(res, 5 * MB)?;
     ensure!(
         bytes.starts_with(&[255, 216, 255])
@@ -241,12 +230,7 @@ fn response(query: &str) -> Option<tauri::http::Response<Vec<u8>>> {
     }
     let parsed = reqwest::Url::parse(&format!("https://covers.localhost/?{query}")).ok()?;
     let (_, url) = parsed.query_pairs().find(|(k, _)| k == "src")?;
-    let url = match url.as_ref() {
-        "wiki-map-1" => MAP_SHEETS[0],
-        "wiki-map-2" => MAP_SHEETS[1],
-        src => src,
-    };
-    if !valid_image(url) {
+    if !valid_image(&url) {
         return None;
     }
     {
@@ -255,8 +239,8 @@ fn response(query: &str) -> Option<tauri::http::Response<Vec<u8>>> {
             return None;
         }
     }
-    let result = picture(url);
-    ACTIVE.lock().unwrap().remove(url);
+    let result = picture(&url);
+    ACTIVE.lock().unwrap().remove(url.as_ref());
     let bytes = result.ok()?;
     let mime = if bytes.starts_with(&[255, 216, 255]) {
         "image/jpeg"
@@ -339,19 +323,6 @@ mod tests {
         assert!(cache_file(
             Path::new(&format!("{}.article", "a".repeat(64))),
             "article"
-        ));
-    }
-    #[test]
-    fn only_known_wiki_sheets_are_images() {
-        for sheet in MAP_SHEETS {
-            assert!(valid_image(sheet));
-            assert!(!valid_image(&format!("{sheet}?other=1")));
-            assert!(!valid_image(
-                &sheet.replace("wiki.gta5rp.com", "example.com")
-            ));
-        }
-        assert!(!valid_image(
-            "https://wiki.gta5rp.com/_next/static/media/other.webp"
         ));
     }
     #[test]

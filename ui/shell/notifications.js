@@ -9,9 +9,6 @@ import { journal, showJournal } from '../screens/diagnostics.js'
 import { remedy } from '../domain/remedies.js'
 import { recordFailure } from '../domain/feed.js'
 import { checkUpdates } from '../screens/releases.js'
-import { subscriptionItems, unsubscribe } from '../core/bulletins.js'
-import { category, eventKey, eventTitle, highlights, serverName, types } from '../domain/bulletins.js'
-import { observed } from '../domain/roster.js'
 
 let unreadOnly = false
 let summary
@@ -91,13 +88,6 @@ function noticeCount() {
     }
     localStorage.newsBaselineV1 = '1'
   }
-  for (const item of subscriptionItems()) {
-    entries.push({
-      id:'event-' + eventKey(item), date:item.published_at, title:eventTitle(item), item, kind:'bell',
-      desc:item.starts_at ? observed(item.starts_at) : item.deadline_at ? 'До ' + observed(item.deadline_at) : '',
-      open:() => post('bulletin:' + (item.topic_url || item.source_url)),
-    })
-  }
   for (const alert of storedArray('slotAlerts'))
     entries.push({ ...alert, kind: 'bell', open: () => navigate('servers') })
   const latest = state.availableVersion || state.version
@@ -158,7 +148,8 @@ function noticeCount() {
   tray.replaceChildren(top, filter, list)
   entries.sort((a,b) => Date.parse(b.date || 0) - Date.parse(a.date || 0))
   if (summary == null) {
-    summary = highlights(entries.filter(e => !read.has(e.id)), storedArray('lastNoticeView'))
+    const previousView = new Set(storedArray('lastNoticeView'))
+    summary = entries.filter(e => !read.has(e.id) && !previousView.has(e.id)).slice(0,3).map(e => e.id)
     localStorage.lastNoticeView = JSON.stringify(entries.map(e => e.id))
   }
   const important = e => !read.has(e.id) && summary.includes(e.id)
@@ -173,7 +164,6 @@ function noticeCount() {
         ? 'Сегодня'
         : date.toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })
     const type =
-      entry.item ? serverName(entry.item.server) + ' · ' + types[category(entry.item)] :
       entry.kind === 'bell'
         ? 'Серверы'
         : entry.kind === 'download'
@@ -216,15 +206,6 @@ function noticeCount() {
     row.append(icon(entry.kind), text, time)
     if (entry.kind === 'circle-alert') row.classList.add('noticeError')
     list.append(row)
-    if (entry.item) {
-      const label = 'Отписаться от категории «' + types[category(entry.item)] + '»'
-      const off = button(label, () => {
-        toast(unsubscribe(entry.item) ? 'Подписка на эту категорию отключена на всех серверах' :
-          'Не удалось сохранить подписку')
-      },'stopFollowing')
-      off.title = 'На всех выбранных серверах'
-      list.append(off)
-    }
   }
   list.scrollTop = previous
   if (focused) {

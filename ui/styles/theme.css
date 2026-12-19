@@ -3,10 +3,10 @@ body header{background:var(--bg)}
 body :is(aside,footer),body.light :is(aside,footer){background:var(--side)}
 body :is(.block,.summary,#latest,.social button,.fresh button,details){background:var(--surface);border-color:var(--line)}
 body :is(.block,.summary,#latest,details,#play,dialog,#noticeTray,output){border-radius:var(--radius)}
-body :is(aside button,.subnav button,.pref button,.segments,.segments button,.themes button,.notice,.meter,.pcStatus span,.pcAdvice,.social button,.fresh button,.article,#updateNow,.topic,.changes>div,.quick,.subnav input,.read,.themeActions button,.themeActions input){border-radius:min(var(--radius),9px)}
-body :is(.caption,aside button,header button:not(#updateNow),.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode,.topic>b,.themeEditor input,.themeEditor button){color:var(--text)}
-body :is(.caption small,#status,aside .links button,.subnav button:not(.chosen),.pref small,.quick span,.notice small,#noticeTray .line button,.segments button:not(.chosen),.themeEditor small,.themeRange span){color:var(--hint)}
-body :is(.segments,.changes>div,.topic,.themeEditor .themes button,.pref>button,.themeEditor input:not([type=color],[type=range]),.themeActions button,.accentPicker button){background:color-mix(in srgb,var(--text) 5%,var(--surface))}
+body :is(aside button,.subnav button,.pref button,.segments,.segments button,.themes button,.notice,.meter,.pcStatus span,.pcAdvice,.social button,.fresh button,.article,#updateNow,.topic,.changes>div,.quick,.subnav input,.read){border-radius:min(var(--radius),9px)}
+body :is(.caption,aside button,header button:not(#updateNow),.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode,.topic>b){color:var(--text)}
+body :is(.caption small,#status,aside .links button,.subnav button:not(.chosen),.pref small,.quick span,.notice small,#noticeTray .line button,.segments button:not(.chosen)){color:var(--hint)}
+body :is(.segments,.changes>div,.topic,.pref>button){background:color-mix(in srgb,var(--text) 5%,var(--surface))}
 body :is(.segments button.chosen,.subnav button.chosen){background:color-mix(in srgb,var(--text) 12%,var(--surface));color:var(--text)!important}
 body :is(aside button.active,.quick.selected){background:var(--soft)}
 body :is(aside button.active,.quick.selected b,.notice.unread i){color:var(--accent)}
@@ -17,78 +17,57 @@ body .track.high i{background:var(--warn)}
 body #play.running:disabled,body .pref>small{color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}
 body #noticeTray .noticeError i,body #dismiss:hover{color:var(--bad)}
 body .headline{color:white}
-.themeEditor{font-size:13px}
-.themeTop,.themeActions,.themeRange{display:flex;align-items:center;gap:10px}
-.themeTop,.themeActions{flex-wrap:wrap;padding:14px 0}
-.themeTop{justify-content:space-between}
-.themeTop small{font-size:12px}
-.themeTop .segments button{height:27px}
-.themeEditor .themes{padding-top:0;grid-template-columns:repeat(6,minmax(0,1fr))}
-@container (min-width:1230px){.themeEditor .themes{grid-template-columns:repeat(12,minmax(0,1fr))}}
-@container (max-width:605px){.themeEditor .themes{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@container (max-width:386px){.themeEditor .themes{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.themeEditor .themes .picked{border-color:var(--accent)}
-.themeEditor .accentPicker{border:0;border-top:1px solid var(--line);padding:10px 0;cursor:default}
-.themeEditor .accentPicker div{margin-right:auto}
-.themeEditor .hexValue,.themeActions input,.themeActions button,.accentPicker button{padding:8px 10px;border:1px solid var(--line);border-radius:min(6px,var(--radius));font-size:12px}
-.themeEditor .hexValue{width:90px;text-align:center;font-family:Consolas,monospace}
-.themeEditor .themeRange{padding:10px 0}
-.themeRange input{margin-left:auto;width:min(34%,230px);cursor:pointer;height:5px;padding:0}
-.themeRange span{width:55px;text-align:right}
-.themeEditor .fineTune{padding:0;border:0;border-block:1px solid var(--line);margin:0;border-radius:0}
-.themeEditor .fineTune summary{display:flex;align-items:center;gap:10px;padding:15px 0;color:var(--text);cursor:pointer;font-size:13px}
-.themeEditor .fineTune summary i:first-child{color:var(--hint)}
-.themeEditor .fineTune summary i:last-child{margin-left:auto;color:var(--hint)}
-.themeEditor .fineTune[open] summary i:last-child{transform:rotate(180deg)}
-.themeEditor .fineTune+.fineTune{border-top:0;margin-top:0}
-.themeEditor .fineTune summary:hover i{color:var(--accentText)}
-.themeEditor{container-type:inline-size}
-.themeTools{display:flex;gap:4px;margin-left:auto}
-.themeTools button{font-size:12px;padding:8px;color:var(--hint);border-radius:min(7px,var(--radius))}
-.themeTools button:enabled:hover{background:var(--soft)}
-.themeTools button:disabled{display:none}
-.themeTop>b{font-size:15px}
-.colorGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,268px),1fr));gap:8px}
-.themeEditor .colorGrid .accentPicker{border:1px solid var(--line);border-radius:min(var(--radius),10px);gap:9px;padding:10px;font-size:13px}
-.themeEditor .colorGrid .hexValue{border:none;background:transparent;width:72px;color:var(--hint);padding:6px 4px}
-.themeEditor .colorGrid .hexValue:focus{color:var(--text)}
-.themeEditor .colorGrid button:not(.colorButton){padding:5px;font-size:11px}
-.themeEditor .colorGrid button:disabled{display:none}
-.themeEditor .colorGrid .colorButton{width:28px;height:28px}
-.themeEditor .themeRange{font-size:13px;padding:15px 0}
-.themeEditor .themeRange+.themeRange{padding-top:0}
-.themeEditor .themeActions{padding-top:0}
-@container (min-width:852px){.themeEditor .colorGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@container (max-width:851px){.themeEditor .colorGrid:not(.fineTune .colorGrid){grid-template-columns:repeat(3,minmax(0,1fr))}
-.themeEditor>.colorGrid .accentPicker{display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
-.themeEditor>.colorGrid .colorButton{grid-row:span 2}
-.themeEditor>.colorGrid .hexValue{text-align:left;padding:0}}
-@container (max-width:510px){.themeEditor>.colorGrid .accentPicker{display:flex;flex-wrap:wrap}.themeEditor .themeTop .segments{width:100%;justify-content:center}}
-.themeActions input{flex:1;min-width:145px;user-select:text}
-.themeActions button:hover,.accentPicker button:enabled:hover{border-color:var(--accent)}
-.themeEditor button:disabled{opacity:.55}
-body .themeEditor .themeSharing .themeActions button:first-child{background:var(--accent);color:var(--ink)}
-.contrastWarning{display:none}
-.lowContrast .contrastWarning{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#22242a;color:white;padding:10px 12px;border-radius:6px}
-body.lowContrast .themeEditor .contrastWarning button{color:#101114;background:white;padding:8px;border-radius:5px}
-body.lowContrast aside #settings{color:white;background:#25262c}
 body:not(.light) aside nav button.active{color:var(--accent)}
-.themeEditor button.colorButton{width:32px;height:32px;padding:0;flex:none}
-.colorPanel{display:grid;gap:16px}
-.colorSample,.colorPanel label{display:grid;align-items:center;gap:12px;grid-template-columns:85px 1fr 32px}
-.colorSample span{height:42px;border-radius:min(8px,var(--radius));border:1px solid var(--line)}
-.colorPanel label span:last-child{text-align:right}
-.colorActions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
-#body .colorActions button{border-radius:min(8px,var(--radius));border:1px solid var(--line)}
-#body .colorActions button:last-child{background:var(--accent);color:var(--ink,#101114)}
-#body .colorActions button:hover{filter:brightness(1.12)}
-body :is(.themeEditor,.colorPanel) input[type=range]{appearance:none;height:20px;cursor:pointer;background:transparent;padding:0;border:0;min-width:0}
-input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:4px;background:linear-gradient(to right,var(--track,var(--accent)) var(--fill),var(--line) var(--fill))}
-input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:var(--text);border-radius:50%;margin-top:-5px;box-shadow:0 1px 5px #0004}
-input[type=range]:disabled{opacity:.4}
-
-.themeEditor .themes button:hover{border-color:var(--accent)}
-
+.themeEditor{container-type:inline-size;padding-block:18px;font-size:14px}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+body .themeEditor .themes button{
+  display:grid;gap:12px;justify-content:stretch;min-width:0;padding:10px;
+  background:var(--tile);border:1px solid var(--line);border-radius:var(--radius);
+  font-size:13px;font-weight:650;color:var(--text)
+}
+body .themeEditor .themes button:hover{background:var(--hover-fill)}
+body .themeEditor .themes button[aria-pressed=true]{
+  background:var(--soft);border-color:var(--accentText);box-shadow:inset 0 0 0 1px var(--accentText)
+}
+.themeCaption{display:flex;align-items:center;justify-content:space-between;padding:0 3px 2px}
+.themeCaption i{visibility:hidden;border-radius:50%;padding:3px;background:var(--accent);color:var(--ink)}
+.themeCaption svg{width:13px;height:13px;stroke-width:3}
+.themes [aria-pressed=true] .themeCaption i{visibility:visible}
+.themeSample{display:grid;grid-template-columns:15% 1fr 24%;grid-template-rows:1fr 21%;
+  height:clamp(92px,15cqi,165px);background:var(--mini-bg);overflow:hidden;
+  border-radius:6px;border:1px solid var(--mini-line);pointer-events:none}
+.sampleMenu{grid-row:span 2;display:flex;flex-direction:column;align-items:center;gap:10%;padding-top:12px;
+  color:var(--mini-hint);background:var(--mini-side);border-right:1px solid var(--mini-line)}
+.sampleMenu i:first-child{color:var(--mini-accent)}
+.sampleMenu svg{width:clamp(11px,1.35cqi,16px);height:auto}
+.sampleBanner,.sampleList{margin:8px;border-radius:4px;padding:8%;display:flex;flex-direction:column}
+.sampleBanner{justify-content:flex-end;gap:7%;
+  background:linear-gradient(115deg,#10111499,transparent 65%),linear-gradient(145deg,#32251d,#b7591f 65%,#ffab60)}
+.sampleBanner span{background:#fff;width:68%;height:6%;border-radius:4px}
+.sampleBanner span:nth-child(2){width:48%}
+.sampleBanner span:last-child{width:30%;height:13%;background:#fff5}
+.sampleList{margin-left:0;background:var(--mini-surface);justify-content:space-evenly}
+.sampleList span{height:5%;width:70%;border-radius:4px;background:var(--mini-hint)}
+.sampleList span:first-child{background:var(--mini-accent);width:85%}
+.sampleFooter{grid-column:span 2;display:flex;align-items:center;justify-content:space-between;
+  background:var(--mini-side);border-top:1px solid var(--mini-line);padding:0 5%}
+.sampleFooter::before,.sampleFooter::after{content:'';border-radius:3px}
+.sampleFooter::before{width:25%;height:15%;background:var(--mini-text)}
+.sampleFooter::after{width:27%;height:55%;background:var(--mini-accent)}
+@container(max-width:570px){
+  .themes{gap:7px}
+  body .themeEditor .themes button{padding:6px;font-size:12px;gap:8px}
+  .sampleList{display:none}
+  .themeSample{grid-template-columns:23% 1fr;height:78px}
+  .sampleFooter{grid-column:2}
+  .themeCaption{padding-inline:1px}
+}
+@container(max-width:360px){
+  .themes{grid-template-columns:1fr}
+  body .themeEditor .themes button{grid-template-columns:90px 1fr;align-items:center}
+  .themeSample{height:60px}
+  .sampleMenu{padding-top:7px}
+}
 /* The mask and the light share a centre moving from -110vw to 20vw. */
 html.themeSweep{--sweep-time:680ms cubic-bezier(.38,.06,.23,1) both}
 html.themeSweep body *,html.themeSweep body *::before,html.themeSweep body *::after{transition:none!important}

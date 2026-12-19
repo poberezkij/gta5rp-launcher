@@ -14,7 +14,6 @@ pub fn link(k: &str) -> Option<&'static str> {
         "download" => "https://gta5rp.com/download",
         "wiki" => "https://wiki.gta5rp.com",
         "forum" => "https://forum.gta5rp.com",
-        "forumLogin" => "https://gta5rp.com/login-forum",
         "discord" => "https://discord.gg/gta5roleplay",
         "vk" => "https://vk.com/gta5rp",
         "telegram" => "https://t.me/gta5rp",
@@ -117,7 +116,7 @@ pub fn fetch(state: &State, project: bool) -> Result<Value> {
                 .lock()
                 .unwrap()
                 .insert(id.clone(), format!("https://gta5rp.com/news/{alias}"));
-            articles.insert(id.clone(),json!({"id":id,"title":n["title"],"date":n["published_at"],"url":format!("https://gta5rp.com/news/{alias}"),"image":n["img_link"],"large":n["game_img_link"]}));
+            articles.insert(id.clone(),json!({"id":id,"title":n["title"],"date":n["published_at"],"image":n["img_link"],"large":n["game_img_link"]}));
         }
     }
     let news: Vec<_> = articles.values().collect();

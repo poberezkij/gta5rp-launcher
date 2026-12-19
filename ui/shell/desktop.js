@@ -1,11 +1,11 @@
+import { storedArray } from '../core/storage.js'
 import { probe } from '../screens/servers.js'
 import { pingAge } from '../domain/population.js'
 import { $, content, dialog, node } from '../core/dom.js'
 import { saveSession } from '../domain/sessions.js'
-import { configureExtras } from '../screens/appearance.js'
 import { state } from '../core/state.js'
 import { switchSlide } from '../screens/news.js'
-import { launchStatus, refreshPing } from './launch.js'
+import { launchStatus, refreshPing, syncSessionClock } from './launch.js'
 import { render } from '../core/navigation.js'
 import { post } from '../core/bridge.js'
 
@@ -76,33 +76,22 @@ function initTips() {
 function initDesktop() {
   window.addEventListener('pagehide', saveSession)
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && state.runningEdition) launchStatus()
+    document.body.classList.toggle('backgrounded', document.hidden)
+    syncSessionClock()
   })
-  matchMedia('(prefers-color-scheme:light)').addEventListener('change', configureExtras)
-  initTips()
-  $('status').dataset.tip = 'Общий онлайн GTA5RP'
-  $('mode').dataset.tip = 'Настройки запуска. ICMP показывает время ответа хоста, если оно доступно.'
-  content.addEventListener('animationend', (event) => {
-    if (event.animationName !== 'bannerTime' || !event.target.matches('.dots .current')) return
-    const n = event.target.parentElement.childElementCount
-    if (n > 1) switchSlide((state.slide + 1) % n, 1)
-  })
-  document.addEventListener('visibilitychange', () =>
-    document.body.classList.toggle('backgrounded', document.hidden),
-  )
+  let lastPoll = Date.now()
   setInterval(() => {
-    if (!state.inTray && !document.hidden) {
-      if (state.page === 'servers') probe()
-      else refreshPing()
+    const now = Date.now()
+    if (now - lastPoll >= 119000 && now - state.lastRefresh >= 110000 &&
+        (!state.inTray || storedArray('watchSlots').length)) {
+      lastPoll = now
+      post('refresh')
     }
-  }, 30000)
-  setInterval(() => {
-    if (
-      !state.inTray &&
-      state.page === 'profile' &&
-      !document.hidden &&
-      (state.runningEdition || content.querySelector('.heat')?.dataset.day !== new Date().toDateString())
-    )
+    if (state.inTray || document.hidden) return
+    if (state.page === 'servers') probe()
+    else refreshPing()
+    if (state.page === 'profile' &&
+        (state.runningEdition || content.querySelector('.heat')?.dataset.day !== new Date().toDateString()))
       render()
   }, 30000)
   let lastScan = Date.now()

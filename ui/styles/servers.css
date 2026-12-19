@@ -10,14 +10,10 @@
   align-items:center;
 }
 .serverHead {gap:8px;color:var(--hint);font-size:12px}
-.worldTabs {display:flex;align-items:center;margin-right:auto;gap:clamp(12px,2.1cqi,30px)}
-.serverHead .worldTabs button,.serverHead .worldTabs button:last-child {
-  width:auto;height:42px;padding:0 0 5px;color:var(--hint);border-radius:0;
-  letter-spacing:-.03em;font-size:clamp(15px,2.5cqi,23px);font-weight:700;
-  border-bottom:3px solid transparent;white-space:nowrap;
+.serverHead h1 {
+  margin:0 auto 0 0;
+  color:var(--text);font-size:26px;letter-spacing:-.03em;
 }
-.serverPage .worldTabs button[aria-pressed=true] {border-color:var(--accent);color:var(--text);cursor:default}
-.serverPage .worldTabs button:hover {background:none}
 .serverHead button,.serverActions button {
   height:34px;width:34px;padding:0;
   color:var(--hint);border-radius:var(--control-radius);
@@ -153,7 +149,7 @@ body dialog:has(.populationPanel) {width:min(810px,91vw);padding:24px}
   .serverTable {--columns:minmax(125px,1.25fr) 1.4fr 1fr var(--trend-col,) var(--ping-col,) var(--actions)}
   .serverTable.withPing {--ping-col:.75fr}
   .serverTable.withTrend {--trend-col:1fr}
-  .serverHead>span {display:none}
+  .serverHead h1 {font-size:22px}
   .serverTable .trend,.serverColumns,.serverCount,.serverTable .watchServer {font-size:11px}
   .serverTable .watchServer {padding:6px 4px}
   .serverTable .latency,.serverTable .row,.serverCount strong {font-size:12px}

@@ -10,7 +10,7 @@ import { $, dialog, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
 import { startupProgress } from './shell/intro.js'
 import { journal, observeService, rememberVersion } from './screens/diagnostics.js'
-import { launchStatus, refreshPing } from './shell/launch.js'
+import { launchStatus, refreshPing, syncSessionClock } from './shell/launch.js'
 import { failure, noticeCount } from './shell/notifications.js'
 import { fillGame } from './screens/updates.js'
 import { updateBar, updateNote, whatsNew, checkDeferred } from './screens/releases.js'
@@ -31,7 +31,6 @@ function receive(d) {
     state.duplicate = document.querySelector('output').textContent.includes('Лаунчер уже запущен')
     return
   }
-  if ('ownerInbox' in d) state.ownerInbox = d.ownerInbox === true
   if ('reporting' in d) {
     state.reporting = d.reporting
     if (!d.reporting) state.reportsPending = 0
@@ -47,8 +46,13 @@ function receive(d) {
   }
   if ('inTray' in d) {
     state.inTray = d.inTray
+    syncSessionClock()
     if (d.inTray) stopPlayback()
-    else resumeBanner()
+    else {
+      resumeBanner()
+      if (state.page === 'home') render(true)
+      refreshPing()
+    }
     document.body.classList.toggle('asleep', state.inTray)
     if (!state.inTray && Date.now() - state.lastRefresh > 110000) {
       state.offline = true

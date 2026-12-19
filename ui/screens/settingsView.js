@@ -134,7 +134,7 @@ function highlightMatches(panels, query) {
   CSS.highlights.delete('match')
   if (!query) return
   const ranges = new Highlight()
-  for (const el of panels.querySelectorAll('.pref b,.pref small,h3,summary')) {
+  for (const el of panels.querySelectorAll('.pref b,.pref small,.themeCaption,.themeEditor>b,h3,summary')) {
     for (const text of el.childNodes) {
       if (text.nodeType !== Node.TEXT_NODE) continue
       const at = text.data.toLowerCase().indexOf(query)

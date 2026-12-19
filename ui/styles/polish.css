@@ -76,7 +76,6 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   #mode b,#mode small{font-size:11px}
   #editions .segments button{min-width:0;padding:0 6px;font-size:11px}
   .prefs{grid-template-columns:125px minmax(0,1fr)}
-  .themeActions{gap:5px}
 }
 @media(max-width:850px){
   body{grid-template-columns:142px minmax(0,1fr)}

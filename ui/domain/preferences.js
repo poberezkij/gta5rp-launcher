@@ -1,4 +1,4 @@
-import { decode, hex } from './themes.js'
+import { decode, hex, legacyKeys, legacyTheme, presets } from './themes.js'
 // The two existing flags remain compatible with imported preferences and previous versions.
 export function afterLaunch(storage) {
   if (storage.minimize !== 'true') return 'open'
@@ -32,13 +32,9 @@ export const settingKeys = [
   'check',
   'intro',
   'covers',
-  'themeDark',
-  'themeLight',
-  'tint',
-  'accent',
+  'skin',
   'season',
   'snowDensity',
-  'scheme',
   'glass',
   'scale',
   'alerts',
@@ -59,13 +55,21 @@ const choices = {
   onClose: 'tray exit',
 }
 export function validPreference(key, value) {
-  if (!settingKeys.includes(key) || typeof value !== 'string') return false
+  if ((!settingKeys.includes(key) && !legacyKeys.includes(key)) || typeof value !== 'string') return false
+  if (key === 'skin') return presets.some(p => p.id === value)
   if (key.startsWith('theme')) return !!decode(value)
   if (['accent', 'tint'].includes(key)) return hex.test(value)
   return (choices[key] || 'true false').split(' ').includes(value)
 }
+export function importedSettings(values, systemLight) {
+  if (!values || typeof values !== 'object' || Array.isArray(values) ||
+      Object.entries(values).some(([k,v]) => !validPreference(k,v))) throw Error('Invalid settings')
+  const current = Object.fromEntries(Object.entries(values).filter(([k]) => settingKeys.includes(k)))
+  current.skin ??= legacyTheme(values,systemLight)
+  return current
+}
 export function repairPreferences(storage) {
-  const invalid = settingKeys.filter(
+  const invalid = [...settingKeys,...legacyKeys].filter(
     (k) => storage.getItem(k) !== null && !validPreference(k, storage.getItem(k)),
   )
   const id = /^server\d+$/

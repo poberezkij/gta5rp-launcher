@@ -5,14 +5,13 @@ import { clean, stamp } from '../core/format.js'
 import { bindBanner, bindFreshStrip } from './carousel.js'
 import { cover, hasCover, showBannerArt, thumbnail, videoPoster, zoomCover } from './newsMedia.js'
 import { navigate } from '../core/navigation.js'
-import { bulletins } from '../core/bulletins.js'
-import { projectStories } from '../domain/bulletins.js'
-import { activeNewsTab, newsBar, projectTab, sameBulletins, showBulletins } from './bulletins.js'
 
 import { storedArray } from '../core/storage.js'
 import { bannerOrder, newsMatches, recentNewsIds } from '../domain/feed.js'
 
 let stripLeft = 0
+let selectedSlide
+let coverTimer
 export function rememberStrip() {
   const strip = content.querySelector('.fresh')
   if (strip) stripLeft = strip.scrollLeft
@@ -29,13 +28,9 @@ function bannerPage(pick) {
   const page = node('div', '', 'bannerPage')
   if (localStorage.covers !== 'false') {
     const art = node('div', '', 'bannerArt')
+    art.dataset.article = pick.id
     art.dataset.pending = pick.id
     page.append(art)
-    // Keep a slow article lookup or video host from leaving a blank banner.
-    setTimeout(() => {
-      if (art.isConnected && !art.childElementCount && !state.inTray && localStorage.covers !== 'false')
-        art.append(cover(pick))
-    }, 1500)
   }
   page.append(node('b', (state.cacheNews ? 'Сохранено · ' : 'Новости, ') + stamp(pick.date)),
     node('h1', clean(pick.title)), button('Читать новость', () => openArticle(pick), 'read'))
@@ -45,10 +40,13 @@ function bannerPage(pick) {
 function populateBanner(hero, items) {
   const slides = items.slice(0, 4)
   const count = slides.length
-  state.slide %= count
+  const previous = slides.findIndex(item => item.id === selectedSlide)
+  state.slide = previous < 0 ? state.slide % count : previous
+  selectedSlide = slides[state.slide].id
   const dots = node('div', '', 'dots')
   bindBanner(hero, count, state.slide, i => bannerPage(slides[i]), i => {
     state.slide = i
+    selectedSlide = slides[i].id
     for (const [k, el] of [...dots.children].entries()) {
       el.classList.toggle('current', i === k)
       el.setAttribute('aria-pressed', String(i === k))
@@ -69,6 +67,19 @@ function populateBanner(hero, items) {
 export function resumeBanner() {
   if (state.inTray || localStorage.covers === 'false') return
   const slots = content.querySelectorAll('.bannerArt')
+  if (!slots.length) return
+  // One fallback for the whole carousel, cancelled on navigation and in the tray.
+  if (!coverTimer && [...slots].some(slot => !slot.childElementCount)) {
+    coverTimer = setTimeout(() => {
+      coverTimer = undefined
+      if (state.inTray || localStorage.covers === 'false') return
+      for (const art of slots) {
+        if (!art.isConnected || art.childElementCount) continue
+        const pick = articles().find(item => item.id === art.dataset.article)
+        if (pick) art.append(cover(pick))
+      }
+    }, 1500)
+  }
   for (const index of bannerOrder(slots.length, state.slide)) {
     const art = slots[index]
     if (!art?.dataset.pending) continue
@@ -133,21 +144,22 @@ function requestArticle(id) {
 }
 
 function openArticle(article) {
-  projectTab()
   selected = article.id
   navigate('news')
 }
 function articles() {
   return state.projectNews?.length ? state.projectNews : state.news
 }
-function readerKey(items) {
-  return JSON.stringify(items.map(a => [a.id,a.title,a.bulletin?.revision,a.bulletin?.source_url]))
-}
 function sameReader() {
-  if (activeNewsTab() !== 'project') return sameBulletins()
   const view = content.querySelector('.newsReader')
-  return view && view.dataset.selected === selected &&
-    view.dataset.ids === readerKey(projectStories(articles(),bulletins().news))
+  return (
+    view &&
+    view.dataset.selected === selected &&
+    view.dataset.ids ===
+      articles()
+        .map((a) => a.id)
+        .join(',')
+  )
 }
 function receiveArticle(id, video, cached) {
   if (cached) saved.add(id)
@@ -165,16 +177,6 @@ function fillReader(article) {
   const pane = content.querySelector('.newsStory')
   if (!pane) return
   const { id } = article
-  if (article.bulletin) {
-    const r = article.bulletin
-    const column = node('div','','newsColumn')
-    column.append(heading(stamp(article.date), r.source === 'discord' ? 'Discord ↗' : 'На сайте ↗',
-      () => post('bulletin:' + r.source_url)), node('h1',clean(r.title)),
-      button('Читать в источнике ↗',() => post('bulletin:' + (r.primary_url || r.source_url)),'lifeAction'))
-    pane.replaceChildren(column)
-    pane.scrollTop = 0
-    return
-  }
   const lines = state.excerpts[id]
   const video = videos.get(id)
   const showCover = localStorage.covers !== 'false'
@@ -272,9 +274,8 @@ function markRead(row) {
   row.append(mark)
 }
 function showNews() {
-  newsBar()
-  if (activeNewsTab() !== 'project') return showBulletins()
-  const items = projectStories(articles(),bulletins().news)
+  const items = articles()
+  content.append(heading('Новости проекта', 'Все новости ↗', () => post('news')))
   if (!items.length) {
     content.append(
       node(
@@ -286,7 +287,7 @@ function showNews() {
     return
   }
   const view = node('div', '', 'newsReader')
-  view.dataset.ids = readerKey(items)
+  view.dataset.ids = items.map((a) => a.id).join(',')
   const list = node('div', '', 'newsList')
   const pane = node('article', '', 'newsStory')
   const index = node('div', '', 'newsIndex')
@@ -328,8 +329,7 @@ function showNews() {
     row.dataset.id = article.id
     const text = node('div')
     text.append(node('b', clean(article.title)), node('small', stamp(article.date)))
-    if (article.bulletin) row.append(icon(article.bulletin.source === 'discord' ? 'discord' : 'newspaper'))
-    else if (localStorage.covers !== 'false') row.append(thumbnail(article))
+    if (localStorage.covers !== 'false') row.append(thumbnail(article))
     row.append(text)
     if (read.has(article.id)) markRead(row)
     list.append(row)
@@ -338,7 +338,13 @@ function showNews() {
   list.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
 }
 
+export function stopCoverTimer() {
+  clearTimeout(coverTimer)
+  coverTimer = undefined
+}
+
 export function stopPlayback() {
+  stopCoverTimer()
   content.querySelector('.newsStory iframe')?.restorePoster?.()
 }
 export { feedKey, homepage, showNews, switchSlide, openArticle, receiveArticle, sameReader }

@@ -1,4 +1,4 @@
-// The share format carries colours and bounded numbers only. Keep the key order stable.
+// The old colour format is read only for migration and importing previous settings.
 const defaults = {
   dark: ['#101114', '#f6f6f8', '#58d4a2', '#ffba63', '#fa8787'],
   light: ['#f2f3f6', '#20232b', '#11744e', '#90520c', '#ba3434'],
@@ -25,23 +25,40 @@ export function base(light = false, accent = '#ff8a36') {
 }
 
 export const presets = [
-  ['GTA5RP', '#ff8a36', '#101114'],
-  ['OLED', '#ffbe32', '#000000'],
-  ['Лёд', '#74cfff', '#0c151e'],
-  ['Мята', '#53d4aa', '#0d1917'],
-  ['Сирень', '#b395ff', '#151220'],
-  ['Сакура', '#ff81ad', '#20131b'],
-  ['Океан', '#569aff', '#0b1121'],
-  ['Коралл', '#ff7166', '#1b1012'],
-  ['Лайм', '#bcdf59', '#12170f'],
-  ['Песок', '#e6c691', '#191611'],
-  ['Графит', '#eeeeef', '#141415'],
-  ['Бумага', '#e3a328', '#f7f5ef'],
-].map(([name, accent, bg]) => {
-  const theme = { ...base(name === 'Бумага', accent), bg }
-  if (name === 'OLED') theme.depth = 40
-  return { name, theme }
+  ['original', 'Оригинал', '#ff8a36', '#101114'],
+  ['oled', 'OLED', '#ffbe32', '#000000'],
+  ['white', 'Белая', '#ff8a36', '#f3f5f8'],
+].map(([id, name, accent, bg]) => {
+  const theme = { ...base(id === 'white', accent), bg }
+  if (id === 'oled') theme.depth = 40
+  if (id === 'white') theme.surface = '#ffffff'
+  return { id, name, theme }
 })
+
+export const themeFor = id => presets.find(p => p.id === id) || presets[0]
+export const legacyKeys = ['scheme','themeLight','themeDark','tint','accent']
+
+export function legacyTheme(values, systemLight) {
+  const light = values.scheme === 'light' || (values.scheme === 'auto' && systemLight)
+  const old = decode(values[light ? 'themeLight' : 'themeDark'])
+  if (!old) return light ? 'white' : 'original'
+  if (old.bg === '#000000') return 'oled'
+  return lightBackground(old.bg) ? 'white' : 'original'
+}
+
+// Keep the previous settings together for rollback. Never export the backup.
+export function migrateTheme(storage, systemLight) {
+  const saved = storage.getItem('skin')
+  if (saved && themeFor(saved).id === saved) return saved
+  const old = Object.fromEntries(legacyKeys.map(k => [k,storage.getItem(k)]).filter(([,v]) => v !== null))
+  const skin = legacyTheme(old,systemLight)
+  try {
+    if (Object.keys(old).length && storage.getItem('appearanceBefore852') === null)
+      storage.setItem('appearanceBefore852',JSON.stringify(old))
+    storage.setItem('skin',skin)
+  } catch { /* Leave old values intact if the local store is full. */ }
+  return skin
+}
 
 function luminance(color) {
   const [r, g, b] = color

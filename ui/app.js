@@ -1,8 +1,6 @@
 import { welcome } from './screens/legal.js'
 import { bindSettingsShortcut } from './screens/settingsView.js'
-import { readyIcons, noticeCount } from './shell/notifications.js'
-import { pollSubscriptions, refreshBulletins } from './core/bulletins.js'
-import { activeNewsTab, redrawBulletins } from './screens/bulletins.js'
+import { readyIcons } from './shell/notifications.js'
 import { connect, post } from './core/bridge.js'
 import { $, brand, dialog, button, node, popup, toast } from './core/dom.js'
 import { bindCommunity } from './shell/community.js'
@@ -18,6 +16,7 @@ import { navigate, render } from './shell/layout.js'
 import { receive } from './events.js'
 
 import { repairPreferences } from './domain/preferences.js'
+import { migrateTheme } from './domain/themes.js'
 
 function recoveryNotice(repaired) {
   if (!window.safeMode && !repaired.length) return
@@ -60,17 +59,11 @@ export async function start() {
   bindNavigation({ navigate, render })
   if (!(await connect(receive))) return
   await welcome(window.orbitPreview ? await import('./preview.js') : null)
+  if (!window.safeMode) migrateTheme(localStorage,matchMedia('(prefers-color-scheme:light)').matches)
   const repaired = repairPreferences(localStorage)
   if (!localStorage.server && localStorage.lastServer) localStorage.server = localStorage.lastServer
   state.favorites = new Set(storedArray('favorites'))
   readyIcons()
-  window.addEventListener('bulletins-changed', () => {
-    if (state.page === 'news') {
-      redrawBulletins()
-      if (activeNewsTab() === 'project') render()
-    }
-    noticeCount()
-  })
   document
     .querySelectorAll('[data-go]')
     .forEach(
@@ -106,13 +99,7 @@ export async function start() {
   updateBar()
   render()
   post('ready')
-  pollSubscriptions()
   syncReleaseMonitor()
-  setInterval(() => {
-    if (state.page === 'news' && !state.inTray) refreshBulletins()
-    else pollSubscriptions()
-    if (!state.inTray || storedArray('watchSlots').length) post('refresh')
-  }, 120000)
 
   brand
     .decode()

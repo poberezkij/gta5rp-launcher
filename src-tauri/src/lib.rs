@@ -20,7 +20,6 @@ use tauri::{
 mod cache;
 mod commands;
 mod game;
-mod hub;
 mod legal;
 mod masterlist;
 mod migration;
@@ -132,8 +131,6 @@ fn start(w: &Window) -> Result<()> {
         initial["previousPatch"] = json!(updates::previous_patch());
     }
     initial["reporting"] = json!(reporting::enabled());
-    let notify_owner = !preview() && !state.recovery && hub::inbox().is_some();
-    initial["ownerInbox"] = json!(notify_owner);
     if state.upgraded {
         initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
     }
@@ -141,9 +138,6 @@ fn start(w: &Window) -> Result<()> {
     send(w, json!({"games":games}));
     let desktop = game::desktop()?;
     if !state.started.swap(true, Ordering::AcqRel) {
-        if notify_owner {
-            hub::notify_owner();
-        }
         if preview() && std::env::args().any(|a| a == "--soak") {
             // Hidden WebView2 windows can throttle JavaScript timers during a long run.
             let window = w.clone();
@@ -297,6 +291,9 @@ fn run() {
 
     let accepted = legal::accepted();
     let upgraded = updates::restarting();
+    if upgraded && !preview() {
+        platform::refresh_launcher_icon();
+    }
     if accepted {
         reporting::start()
     }
@@ -312,7 +309,6 @@ fn run() {
         .manage(State{recovery,upgraded,accepted:AtomicBool::new(accepted),..State::default()})
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
-            hub::roster_page,
             masterlist::population,
             legal::agreement,
             screenshots::report,

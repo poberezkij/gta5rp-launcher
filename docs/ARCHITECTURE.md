@@ -15,7 +15,7 @@
 | Изменить историю игры | `ui/domain/sessions.js`, `ui/screens/profile.js` | Состояние запущенной игры передаёт ядро |
 | Изменить новости и Dev Blog | `ui/screens/news.js`, `ui/screens/updates.js` | `portal.rs`, `cache.rs` |
 | Изменить обновление самого лаунчера | `ui/screens/releases.js`, `ui/domain/changelog.js` | `updates.rs` проверяет релиз, подпись, устанавливает и откатывает |
-| Изменить оформление | `ui/screens/appearance.js`, `ui/domain/themes.js` (палитры и формат обмена), `ui/styles/theme.css` | `theme.rs` читает ресурсы клиента |
+| Изменить оформление | `ui/screens/appearance.js`, `ui/domain/themes.js` (три палитры и перенос прежних настроек), `ui/styles/theme.css` | `theme.rs` читает ресурсы клиента |
 | Изменить снегопад | `ui/shell/winter.js`, `ui/styles/desktop.css` | Работает в WebView2 |
 
 ## Восстановление и диагностика

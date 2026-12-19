@@ -1,3 +1,4 @@
+import { measure } from '../core/probes.js'
 import { checkSlots, watchButton, watching } from './slotWatch.js'
 import { pingSummary } from '../domain/serverInsights.js'
 import { lastSuccess, historyButton } from './serverHistory.js'
@@ -11,7 +12,6 @@ import { $, button, content, icon, node, toast, segments } from '../core/dom.js'
 import { refreshPing } from '../shell/launch.js'
 import { navigate, render, toggle } from '../core/navigation.js'
 import { current } from '../core/select.js'
-import { mountLife } from './serverLife.js'
 
 function counter(el, value, suffix = ' онлайн') {
   const from = Number(el.dataset.count)
@@ -92,15 +92,6 @@ function starFor(item) {
   star.setAttribute('aria-label', active ? 'Убрать из избранного' : 'В избранное')
   return star
 }
-function track(item) {
-  const percent =
-    state.offline || !item.online ? 0 : Math.min(100, (item.players / Math.max(1, item.max)) * 100)
-  const el = node('div', '', percent >= 80 ? 'track high' : 'track')
-  const bar = node('i')
-  bar.style.width = percent + '%'
-  el.append(bar)
-  return el
-}
 let order = 'favorites'
 let lastProbe = 0
 const wantsPing = () => order === 'ping' || localStorage.ping === 'true'
@@ -127,10 +118,10 @@ export function collect(list) {
   checkSlots(list)
 }
 export function probe() {
-  if (!wantsPing() || state.inTray || state.page !== 'servers' || state.serverLife || !state.servers.length ||
+  if (!wantsPing() || state.inTray || state.page !== 'servers' || !state.servers.length ||
       Date.now() - lastProbe < 29000 || state.offline) return
   lastProbe = Date.now()
-  Promise.all(state.servers.filter((s) => s.online).map((s) => post('ping:' + s.id))).then(() => {
+  Promise.all(state.servers.filter((s) => s.online).map((s) => measure(s.id))).then(() => {
     if (state.page === 'servers' && order === 'ping') render()
   })
 }
@@ -193,29 +184,15 @@ function serverRow(item, selected, rows, draw, history) {
   return row
 }
 
-function serverHeader(refreshLife) {
+function serverHeader() {
   const head = node('div', '', 'serverHead')
-  const refresh = button('', refreshLife || (() => $('refresh').click()))
+  const refresh = button('', () => $('refresh').click())
   refresh.append(icon('refresh-cw'))
-  refresh.setAttribute('aria-label', refreshLife ? 'Обновить состав' : 'Обновить список серверов')
+  refresh.setAttribute('aria-label', 'Обновить список серверов')
   const back = button('Назад', () => toggle(false))
   back.append(node('kbd', 'Esc'))
-  const tabs = node('div', '', 'worldTabs')
-  tabs.setAttribute('role','group')
-  tabs.setAttribute('aria-label','Серверы')
-  for (const [life, label] of [[false, 'Выбор сервера'], [true, 'Жизнь сервера']]) {
-    const tab = button(label, () => {
-      if (state.serverLife === life) return
-      state.serverLife = life
-      render()
-      content.scrollTop = 0
-      content.querySelector('.worldTabs [aria-pressed=true]').focus({ preventScroll: true })
-    })
-    tab.setAttribute('aria-pressed', String(life === state.serverLife))
-    tabs.append(tab)
-  }
-  const status = node('span', refreshLife ? '' : lastSuccess())
-  head.append(tabs, status, refresh, back)
+  const status = node('span', lastSuccess())
+  head.append(node('h1', 'Выбор сервера'), status, refresh, back)
   return head
 }
 
@@ -230,7 +207,6 @@ function serverColumns(hasChanges) {
 }
 
 function showServers() {
-  if (state.serverLife) return mountLife(serverHeader, serverBadge, choose)
   const page = node('section', '', 'serverPage')
   const table = node('div', '', 'serverTable')
   table.classList.toggle('withPing', wantsPing())
@@ -324,4 +300,4 @@ function showServers() {
   draw()
 }
 
-export { choose, counter, serverBadge, showServers, track }
+export { choose, counter, serverBadge, showServers }
