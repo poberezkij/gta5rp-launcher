@@ -161,7 +161,26 @@ fn setup() -> io::Result<bool> {
         }
         return Ok(true);
     }
-    let status = cmd.status()?;
+    // Hold a read-only share on the exact multi-size ICO while setup copies it.
+    // Avoid the Windows environment variable length limit and clean up on cancel.
+    let icon_path = env::temp_dir().join(format!("GTA5RP-star-{}.ico", std::process::id()));
+    cmd.env_remove("GTA5RP_ICON_FILE");
+    let icon = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .share_mode(1)
+        .open(&icon_path);
+    if let Ok(mut file) = icon.as_ref() {
+        if file.write_all(include_bytes!("../launcher.ico")).is_ok() {
+            cmd.env("GTA5RP_ICON_FILE", &icon_path);
+        }
+    }
+    let status = cmd.status();
+    if let Ok(file) = icon {
+        drop(file);
+        let _ = fs::remove_file(icon_path);
+    }
+    let status = status?;
     if status.code() == Some(2) {
         return Ok(true);
     }

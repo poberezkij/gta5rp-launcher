@@ -58,16 +58,19 @@ if($seed){Copy-Item out/v0.8.11/GTA5RP-Launcher.exe "$archive\$old"}
 Set-Content "$archive\previous.exe.bak" "keep"
 Set-Content "$archive\unknown.bak" "keep"
 $dest="$test\Programs\GTA5RP Launcher\GTA5RP-Launcher.exe"
+$iconSource=Join-Path $test.FullName 'star.ico'
+Copy-Item -LiteralPath 'launcher.ico' -Destination $iconSource
 function Invoke-SetupTest([string]$stage) {
  $p=[Diagnostics.ProcessStartInfo]::new('powershell.exe')
  $p.Environment['LOCALAPPDATA']=$test.FullName
  $p.Environment['GTA5RP_SOURCE']=$source
+ $p.Environment['GTA5RP_ICON_FILE']=$iconSource
  $p.Environment['GTA5RP_INSTALL_UI']=Get-Content src-tauri/installer.xaml -Raw
  foreach($file in 'terms','privacy','rights'){
     $p.Environment['GTA5RP_'+$file.ToUpperInvariant()]=Get-Content "ui/legal/$file.txt" -Raw
  }
  $p.Environment.Remove('GTA5RP_REMOVE')|Out-Null
- if($source -eq $dest){$p.Environment['GTA5RP_REMOVE']='99999999'}
+ if($stage -eq 'uninstall'){$p.Environment['GTA5RP_REMOVE']='99999999'}
  $p.Environment['GTA5RP_SETUP']=if($source -eq $dest){'quiet'}else{'interactive'}
  $p.UseShellExecute=$false
  $p.CreateNoWindow=$true
@@ -98,6 +101,47 @@ foreach ($folder in $test,$desk) {
 }
 if((Test-Path "$archive\$old") -or (Get-ChildItem $archive).Count -ne 2){throw 'backups'}
 $source=$dest
+$hash=(Get-FileHash launcher.ico).Hash
+$icon=Join-Path (Split-Path $dest) ('launcher-'+$hash.Substring(0,16).ToLowerInvariant()+'.ico')
+if ((Get-FileHash -LiteralPath $icon).Hash -ne $hash) { throw 'Incorrect icon installed' }
+$desktopFile=(Get-ChildItem $desk -Filter '*.lnk').FullName
+$startFile=(Get-ChildItem $test -Filter '*.lnk').FullName
+function Get-TestLink($file) {
+    $shell.NameSpace((Split-Path $file)).ParseName((Split-Path $file -Leaf)).GetLink
+}
+function Assert-TestIcon($file, $expected) {
+    $path=''
+    $link=Get-TestLink $file
+    $index=$link.GetIconLocation([ref]$path)
+    if ($index -ne 0 -or $path -ne $expected) { throw "Unexpected shortcut icon in $file ($path, $index)" }
+}
+# Simulate the old EXE-backed shortcuts and a user-defined launch option.
+foreach ($file in $desktopFile,$startFile) {
+    $edit=Get-TestLink $file
+    $edit.SetIconLocation($dest,0)
+    $edit.Arguments='--tray'
+    $edit.Save()
+}
+# Match the write handle and FILE_SHARE_READ used by portable.rs.
+$writer=[IO.File]::Open($iconSource,'Open','Write','Read')
+try { Invoke-SetupTest 'silent update' } finally { $writer.Dispose() }
+foreach ($file in $desktopFile,$startFile) {
+    Assert-TestIcon $file $icon
+    if ((Get-TestLink $file).Arguments -ne '--tray') { throw 'Lost shortcut arguments' }
+}
+$edit=Get-TestLink $desktopFile
+$edit.SetIconLocation($iconSource,0)
+$edit.Save()
+Invoke-SetupTest 'update with user icon'
+Assert-TestIcon $desktopFile $iconSource
+$otherIcon=Join-Path (Split-Path $dest) 'launcher-0000000000000000.ico'
+Set-Content -LiteralPath $otherIcon -Value 'keep'
+$held=Join-Path $test.FullName 'held.lnk'
+Move-Item -LiteralPath $desktopFile -Destination $held
+Invoke-SetupTest 'update without desktop link'
+if (Test-Path -LiteralPath $desktopFile) { throw 'Deleted desktop shortcut was recreated' }
+Move-Item -LiteralPath $held -Destination $desktopFile
 Invoke-SetupTest 'uninstall'
+if ((Test-Path -LiteralPath $icon) -or !(Test-Path -LiteralPath $otherIcon)) { throw 'Wrong icon cleanup' }
 if((Get-ChildItem $desk -Filter '*.lnk') -or (Test-Path $dest) -or (Test-Path "HKCU:\Software\GTA5RP-Test-$id") -or (Get-ChildItem $test -Filter '*.lnk')){throw 'uninstall'}
-'install, repair, link, cleanup, uninstall passed'
+'install, repair, silent icon update, shortcut preferences, cleanup, uninstall passed'

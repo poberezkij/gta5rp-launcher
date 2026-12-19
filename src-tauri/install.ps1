@@ -61,17 +61,85 @@ public static class LauncherLink {
         } finally { Marshal.ReleaseComObject(link); }
     }
 
-    public static void Save(string file, string exe) {
+    [DllImport("shell32.dll", CharSet=CharSet.Unicode)]
+    private static extern void SHChangeNotify(int what, uint flags, string path, IntPtr other);
+    [DllImport("shell32.dll", CharSet=CharSet.Unicode)]
+    private static extern void SHUpdateImageW(string source, int index, uint flags, int slot);
+    [DllImport("shell32.dll", CharSet=CharSet.Unicode)]
+    private static extern IntPtr SHGetFileInfoW(string path, uint attr, out ShellInfo info, int size, uint flags);
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    private struct ShellInfo {
+        public IntPtr handle;
+        public int index;
+        public uint attributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=260)] public string name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=80)] public string type;
+    }
+    public static void Refresh(string path) {
+        ShellInfo info;
+        if (SHGetFileInfoW(path, 0, out info, Marshal.SizeOf(typeof(ShellInfo)), 0x4000) != IntPtr.Zero && info.index > 0)
+            SHUpdateImageW(path, 0, 0, info.index);
+        Changed(path);
+    }
+    private static void Changed(string path) {
+        // SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT. No global cache reset.
+        SHChangeNotify(0x2000, 0x2005, path, IntPtr.Zero);
+    }
+
+    public static void Save(string file, string exe, string icon) {
         var link = (IShellLinkW)new ShellLink();
         try {
-            link.SetPath(exe);
-            link.SetWorkingDirectory(Path.GetDirectoryName(exe));
-            link.SetIconLocation(exe, 0);
-            ((IPersistFile)link).Save(file, true);
+            var store = (IPersistFile)link;
+            if (File.Exists(file)) {
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0 || !PointsTo(file, exe)) return;
+                // Keep hotkey, description, flags and command-line arguments on upgrade.
+                store.Load(file, 0);
+                var location = new StringBuilder(32768);
+                int index;
+                link.GetIconLocation(location, location.Capacity, out index);
+                if (index != 0) return; // User-selected resource in an icon library.
+                string old = location.ToString();
+                if (old.Length > 0 && !String.Equals(old, exe, StringComparison.OrdinalIgnoreCase) &&
+                    !(String.Equals(Path.GetDirectoryName(old), Path.GetDirectoryName(exe), StringComparison.OrdinalIgnoreCase) &&
+                      System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(old), @"^launcher-[a-f0-9]{16}\.ico$"))) return;
+            } else {
+                link.SetPath(exe);
+                link.SetWorkingDirectory(Path.GetDirectoryName(exe));
+            }
+            link.SetIconLocation(icon, 0);
+            store.Save(file, true);
+            Changed(file);
         } finally { Marshal.ReleaseComObject(link); }
     }
 }
 '@
+# Windows caches shell icons by path. Use a new path only when the artwork changes.
+function Get-LauncherIconPath([byte[]]$bytes) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    Join-Path $root ('launcher-' + $hash.Substring(0,16) + '.ico')
+}
+function Install-LauncherIcon {
+    if (!$env:GTA5RP_ICON_FILE) { return $exe }
+    try {
+        $file = [IO.File]::Open($env:GTA5RP_ICON_FILE,'Open','Read','ReadWrite')
+        try {
+            if ($file.Length -lt 22 -or $file.Length -gt 1MB) { return $exe }
+            $bytes = [IO.BinaryReader]::new($file).ReadBytes([int]$file.Length)
+        } finally { $file.Dispose() }
+        $dest = Get-LauncherIconPath $bytes
+        if (Test-Path -LiteralPath $dest) {
+            $item = Get-Item -LiteralPath $dest
+            if (($item.Attributes -band 1024) -or $item.Length -ne $bytes.Length -or
+                (Get-LauncherIconPath ([IO.File]::ReadAllBytes($dest))) -ne $dest) { return $exe }
+        } else {
+            $out = [IO.File]::Open($dest,'CreateNew','Write','None')
+            try { $out.Write($bytes,0,$bytes.Length) } finally { $out.Dispose() }
+        }
+        return $dest
+    } catch { return $exe }
+}
 $registered = (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).DisplayIcon
 $version = (Get-Item -LiteralPath $source).VersionInfo.ProductVersion
 if ((Test-Path -LiteralPath $root) -and ((Get-Item -LiteralPath $root).Attributes -band 1024)) { throw 'Invalid install folder' }
@@ -132,6 +200,12 @@ if ($env:GTA5RP_REMOVE) {
     if ((Get-ItemProperty -LiteralPath $run -ErrorAction SilentlyContinue).$entry -eq ('"'+$exe+'" --tray')) {
         Remove-ItemProperty -LiteralPath $run -Name $entry
     }
+    foreach ($item in Get-ChildItem -LiteralPath $root -File -Filter 'launcher-*.ico') {
+        if ($item.Name -cmatch '^launcher-[a-f0-9]{16}\.ico$' -and !($item.Attributes -band 1024) -and
+            $item.Length -le 1MB -and (Get-LauncherIconPath ([IO.File]::ReadAllBytes($item.FullName))) -eq $item.FullName) {
+            Remove-Item -LiteralPath $item.FullName
+        }
+    }
     Remove-Item -LiteralPath $key
     if (!(Get-ChildItem -Force -LiteralPath $root)) { Remove-Item -LiteralPath $root }
     exit 0
@@ -157,15 +231,21 @@ New-Item -Path $key -Force | Out-Null
 @{DisplayName='GTA5RP Launcher (Неофициальный)'; DisplayIcon=$exe; DisplayVersion=$version; InstallLocation=$root; UninstallString=('"'+$exe+'" --uninstall')}.GetEnumerator() | ForEach-Object {
     Set-ItemProperty -LiteralPath $key -Name $_.Key -Value $_.Value
 }
-[LauncherLink]::Save($link, $exe)
+$icon = if ($source -eq $exe -or (Get-LauncherDigest $source) -eq (Get-LauncherDigest $exe)) { Install-LauncherIcon } else { $exe }
+[LauncherLink]::Refresh($exe)
+[LauncherLink]::Save($link, $exe, $icon)
 if ($interactive) {
     $managedDesktop = [LauncherLink]::PointsTo($desktopLink, $exe)
     if ($wantDesktop -and ($managedDesktop -or !(Test-Path -LiteralPath $desktopLink))) {
-        [LauncherLink]::Save($desktopLink, $exe)
+        [LauncherLink]::Save($desktopLink, $exe, $icon)
     } elseif (!$wantDesktop -and $managedDesktop) {
         Remove-Item -LiteralPath $desktopLink
     }
+} elseif ($wantDesktop -and [LauncherLink]::PointsTo($desktopLink, $exe)) {
+    # Never recreate a removed desktop shortcut during silent updates.
+    try { [LauncherLink]::Save($desktopLink, $exe, $icon) } catch { Write-Warning 'Desktop shortcut is not writable' }
 }
+if ($icon -ne $exe) { [LauncherLink]::Refresh($icon) }
 if ([LauncherLink]::PointsTo($legacy, $source)) { Remove-Item -LiteralPath $legacy }
 if ((Get-ItemProperty -LiteralPath $run -ErrorAction SilentlyContinue).$entry -eq ('"'+$source+'" --tray')) {
     Set-ItemProperty -LiteralPath $run -Name $entry -Value ('"'+$exe+'" --tray')
