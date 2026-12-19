@@ -10,10 +10,10 @@ body dialog.legalPanel{
   color:var(--text,#f7f8fa);font:500 14px/1.48 Inter,'Segoe UI',sans-serif;
   box-shadow:0 24px 76px #0005;overscroll-behavior:contain
 }
-body.light dialog.legalPanel,.light .privacyStrip{--mark:color-mix(in srgb,var(--accent) 52%,#121212)}
+body.light dialog.legalPanel{--mark:color-mix(in srgb,var(--accent) 52%,#121212)}
 body dialog.legalFirst::backdrop{background:radial-gradient(ellipse at 50% 20%,#201c1a,#0e0f12 70%)}
 body dialog.legalPanel:not(.legalFirst)::backdrop{background:#05060ac2}
-.legalHeading,.legalPoint,.legalChoice,.legalActions,.legalLinks,.legalTabs,.privacyStrip,.privacyStrip>span{display:flex;align-items:center}
+.legalHeading,.legalPoint,.legalChoice,.legalActions,.legalLinks,.legalTabs{display:flex;align-items:center}
 .legalHeading{gap:15px;-webkit-app-region:no-drag}
 .legalHeading>i{background:color-mix(in srgb,var(--action) 12%,transparent);color:var(--mark);border-radius:13px;width:50px;height:50px;justify-content:center;flex:none}
 .legalHeading>i svg{width:26px;height:26px}
@@ -28,9 +28,9 @@ body dialog.legalPanel:not(.legalFirst)::backdrop{background:#05060ac2}
 .legalPoint b{font-size:14px}
 .legalLinks{flex-wrap:wrap;justify-content:space-between;margin:9px 0 13px;gap:4px}
 .legalReports .legalLinks{justify-content:flex-start;gap:14px}
-body .legalPanel button.legalLink,.privacyStrip button.legalLink{font-size:12px;padding:0 3px;color:var(--note,var(--hint));gap:6px;min-height:30px}
-.legalPanel button.legalLink i svg,.privacyStrip button.legalLink i svg{width:15px;height:15px}
-body .legalPanel .legalLink:hover,.privacyStrip .legalLink:hover{color:var(--text,#fff);background:var(--tile)}
+body .legalPanel button.legalLink{font-size:12px;padding:0 3px;color:var(--note,var(--hint));gap:6px;min-height:30px}
+.legalPanel button.legalLink i svg{width:15px;height:15px}
+body .legalPanel .legalLink:hover{color:var(--text,#fff);background:var(--tile)}
 .legalChoice{gap:12px;font-weight:650;cursor:pointer;font-size:13px;border-top:1px solid var(--rule);padding:18px 0 0}
 body .legalPanel .legalChoice input[type=checkbox]{flex:none;appearance:none;margin:0;width:19px;height:19px;background:var(--bg,#111317);border:1.5px solid var(--note);border-radius:5px;cursor:pointer;display:grid;place-items:center}
 body .legalPanel .legalChoice input:checked{background:var(--action);border-color:var(--action)}
@@ -59,11 +59,7 @@ body .legalPanel .legalTabs button{color:var(--note);padding:0 10px;font-size:12
 .legalText p{font-size:14px;color:var(--note);white-space:pre-line}
 .legalText pre{white-space:pre-wrap;font:13px/1.55 Consolas,monospace}
 .legalReader .legalActions{margin-top:14px}
-.privacyStrip{color:var(--hint);border-block:1px solid var(--line);margin:0 0 18px;gap:8px 24px;padding:9px 0;flex-wrap:wrap;font-size:12px;--mark:var(--accent)}
-.privacyStrip span{gap:7px}
-.privacyStrip span i{color:var(--mark)}
-.privacyStrip span svg{width:16px;height:16px}
-.privacyStrip .legalLink{margin-left:auto}
+
 @media(max-height:680px){
   body dialog.legalPanel{padding:18px 22px}
   .legalPanel p.legalLead,.legalPanel .legalLinks{margin:11px 0}

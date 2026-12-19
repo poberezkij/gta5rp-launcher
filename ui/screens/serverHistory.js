@@ -20,7 +20,6 @@ export function historyButton(item) {
   const open = button('', () => showHistory(item), 'serverHistory')
   open.setAttribute('aria-label', 'График онлайна · ' + item.name)
   open.append(icon('chart-column'))
-  open.dataset.noTip = ''
   return open
 }
 

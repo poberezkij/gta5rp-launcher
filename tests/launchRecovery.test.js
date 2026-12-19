@@ -267,3 +267,106 @@ test('Play can start a second game mid-download but not during EXE replacement',
     assert.deepEqual(requests(), [])
   }
 })
+
+test('a combined startup snapshot and repeated game polls never hide the launcher twice', () => {
+  ready()
+  Object.assign(state, {page:'home', runningEdition:'', updateProgress:null, updatePhase:'',
+    lastLaunchTarget:null, cancelledWait:'', requestedExit:false, afterGame:''})
+  disk.set('minimize', 'true')
+  disk.set('tray', 'true')
+  receive({version:'0.8.72', game:'Legacy', pid:7, reporting:true})
+  assert.equal(state.reporting, true)
+  assert.equal(state.runningEdition, 'Legacy')
+  assert.deepEqual(commands, [])
+  receive({game:''})
+  assert.equal(state.reconnect, null)
+  receive({game:'', pending:'Mirror', waitId:'live'})
+  receive({game:'Legacy', pid:21})
+  receive({game:'Legacy', pid:21, elapsed:1})
+  assert.deepEqual(commands, ['tray'])
+  receive({game:''})
+  assert.equal(state.reconnect, 'Mirror')
+  receive({game:'', pending:'Mirror', waitId:'next'})
+  receive({game:'Legacy', pid:22})
+  state.requestedExit = true
+  receive({game:''})
+  assert.equal(state.reconnect, null)
+  assert.equal(state.requestedExit, false)
+})
+
+test('an idle poll cannot interrupt checks or resume a cancelled wait', () => {
+  ready()
+  Object.assign(state, {runningEdition:'', launchChecking:true, pendingServer:'Mirror'})
+  receive({rageSetupStage:'download'})
+  receive({game:''})
+  assert.equal(state.launchChecking, true)
+  assert.equal(state.rageSetupStage,'download')
+  receive({game:'', pending:'Mirror', waitId:'w1'})
+  receive({game:'', cancelled:'w1'})
+  receive({game:'', pending:'Mirror', waitId:'w1'})
+  assert.equal(state.pendingServer,'')
+  assert.equal(state.retry,true)
+  receive({game:'', pending:'Eclipse', waitId:'w2'})
+  assert.equal(state.pendingServer,'Eclipse')
+  receive({game:''})
+})
+
+test('cancellation and repair clear progress, speed, ETA and the previous download token', async t => {
+  ready()
+  const timer = globalThis.setTimeout
+  t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
+  const {startMaintenance} = await import('../ui/screens/releases.js')
+  receive({progress:42, downloadId:'a', bytes:42, total:100, speed:3, eta:19, source:'mirror'})
+  get('cancelDownload').onclick()
+  assert.equal(state.cancelling, true)
+  receive({downloadCancelled:true})
+  assert.equal(state.updateProgress, null)
+  assert.equal(state.downloadId, '')
+  assert.equal(state.cancelling, false)
+  assert.equal(state.updatePhase, '')
+  assert.equal(get('cancelDownload').hidden, true)
+  startMaintenance('repair')
+  assert.equal(state.updatePhase, 'repair')
+  assert.equal(state.updateSpeed + state.downloadSize + state.updateBytes + state.updateEta, 0)
+  assert.equal(state.downloadSource, '')
+  receive({integrity:true})
+  assert.equal(state.updateProgress, null)
+  assert.equal(state.updatePhase, '')
+  assert.equal(get('play').disabled, false)
+  assert.deepEqual(commands, ['cancelDownload:a','repair'])
+})
+
+test('an unavailable news or blog response keeps the last usable content', () => {
+  ready()
+  state.page = 'servers'
+  const posts = [{id:'article72', title:'Example'}]
+  const patches = [{id:'change72', lines:['Fix']}]
+  receive({project:posts})
+  receive({patches})
+  receive({unavailable:'project',portalIssue:'network',project:[]})
+  receive({unavailable:'blog',portalIssue:'network',patches:[]})
+  assert.equal(state.projectNews, posts)
+  assert.equal(state.patches, patches)
+  assert.deepEqual(state.excerpts.change72, ['Fix'])
+  assert.equal(state.newsIssue, 'network')
+  assert.equal(state.blogIssue, 'network')
+})
+
+test('a failed install restores Play for native errors and rejected commands', t => {
+  ready()
+  const timer = globalThis.setTimeout
+  t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
+  state.inTray = true
+  try {
+    for (const error of [{installError:'Error'}, {command:'installAfter:0.8.72', error:'Error'}]) {
+      receive({progress:100, phase:'install'})
+      assert.equal(get('play').disabled, true)
+      receive(error)
+      assert.equal(state.updateProgress, null)
+      assert.equal(state.updatePhase, '')
+      assert.equal(get('play').disabled, false)
+    }
+  } finally {
+    state.inTray = false
+  }
+})

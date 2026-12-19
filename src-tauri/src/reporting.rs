@@ -19,6 +19,8 @@ use uuid::Uuid;
 const DSN:&str="https://cd2d0fb6027c50556306d1e4b1e5a3c5@o4512620814401536.ingest.de.sentry.io/4512620830851152";
 const FILES: &[&str] = &[
     "src-tauri/src/cache.rs",
+    "src-tauri/src/cache/covers.rs",
+    "src-tauri/src/cache/servers.rs",
     "src-tauri/src/commands.rs",
     "src-tauri/src/game.rs",
     "src-tauri/src/game/close.rs",
@@ -49,14 +51,17 @@ const FILES: &[&str] = &[
     "ui/domain/preferences.js",
     "ui/domain/remedies.js",
     "src-tauri/src/startup.rs",
-    "ui/domain/sessions.js",
     "ui/domain/themes.js",
+    "ui/domain/gameStatus.js",
+    "ui/domain/transfer.js",
     "ui/events.js",
+    "ui/events/game.js",
+    "ui/events/news.js",
+    "ui/events/updates.js",
     "ui/icons.js",
     "ui/main.js",
     "ui/preview.js",
     "ui/screens/appearance.js",
-    "ui/screens/color.js",
     "ui/screens/diagnostics.js",
     "ui/screens/news.js",
     "ui/screens/profile.js",
@@ -134,13 +139,6 @@ pub fn launch(command: &str, error: &str) -> Option<String> {
         capture_id(classify(command, error))
     } else {
         None
-    }
-}
-pub fn pending() -> usize {
-    if enabled() {
-        files().len()
-    } else {
-        0
     }
 }
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Debug)]
@@ -540,6 +538,20 @@ pub fn start() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diagnostic_paths_name_existing_sources_once() {
+        let project = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let mut seen = std::collections::HashSet::new();
+        for &path in FILES {
+            assert!(seen.insert(path), "duplicate diagnostic path: {path}");
+            assert!(
+                project.join(path).is_file(),
+                "missing diagnostic source: {path}"
+            );
+        }
+    }
+
     #[test]
     fn migration_and_revocation_discard_only_local_reports() -> anyhow::Result<()> {
         let base = std::env::temp_dir().join(format!("launcher-diag-{}", Uuid::new_v4()));

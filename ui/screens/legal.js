@@ -53,7 +53,7 @@ export function documentsButton(key, label) {
   return b
 }
 
-export function showDocuments(key = 'terms') {
+function showDocuments(key = 'terms') {
   const close = () => panel.close()
   const panel = surface('Документы', 'legalReader', close)
   heading(panel, 'scroll-text', 'GTA5RP Launcher', 'Документы', close)

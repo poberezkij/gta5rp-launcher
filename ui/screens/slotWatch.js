@@ -106,6 +106,6 @@ export function watchButton(item, refresh, load) {
   bell.classList.toggle('hasRoom', !!remaining)
   bell.setAttribute('aria-pressed', String(!!active))
   bell.setAttribute('aria-label', (remaining ? 'Свободно мест ' : '') + label + ' · ' + title)
-  bell.dataset.tip = title
+  bell.title = title
   return bell
 }

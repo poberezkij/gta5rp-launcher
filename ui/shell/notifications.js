@@ -186,7 +186,7 @@ function noticeCount() {
     )
     const text = node('div'),
       label = node('b', entry.title)
-    label.dataset.tip = entry.title
+    label.title = entry.title
     row.dataset.notice = entry.id
     text.append(node('small', entry.count > 1 ? type + ' · ×' + entry.count : type, 'noticeType'), label)
     if (entry.desc) text.append(node('small', entry.desc))

@@ -115,7 +115,6 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         }
         "system" => {
             let mut data = game::system();
-            data["reportsPending"] = json!(crate::reporting::pending());
             data["cacheBytes"] = json!(crate::cache::manage(false).ok());
             send(w, data)
         }

@@ -85,7 +85,7 @@ function render(chromeOnly = false) {
   time.textContent = state.offline ? 'Копия' : checkedAt || ''
   if (state.offline && !state.servers.length) time.textContent = 'Нет данных'
   time.classList.toggle('lost', state.offline)
-  time.dataset.tip = lastSuccess()
+  time.title = lastSuccess()
   const total = hasData ? state.servers.reduce((sum, item) => sum + item.players, 0) : 0
   const oldCount = $('status').textContent
   $('status').textContent = state.offline

@@ -310,7 +310,7 @@ function runPreview() {
       openChart.dispatchEvent(new PointerEvent('pointerenter'))
       openChart.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
       await new Promise(resolve => setTimeout(resolve, 350))
-      if (document.querySelector('.hintBubble:not([hidden])') || dialog.open || !openChart.getAttribute('aria-label'))
+      if (openChart.hasAttribute('title') || dialog.open || !openChart.getAttribute('aria-label'))
         throw Error('Graph button should stay quiet until activated')
       openChart.click()
       const plot = document.querySelector('dialog[open] canvas.populationPlot')

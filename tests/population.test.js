@@ -9,7 +9,6 @@ import {
   free,
   byFavorite,
   moveFavorite,
-  pingAge,
   occupancy,
 } from '../ui/domain/population.js'
 test('occupancy distinguishes a full server from a last available slot and missing data', () => {
@@ -75,9 +74,4 @@ test('favorites keep their order and unknown servers retain theirs', () => {
     ['b', 'a', 'c', 'd'],
   )
   assert.equal(moveFavorite(ids, 'c', 'b'), ids)
-})
-test('ping age uses seconds or minutes and handles missing samples', () => {
-  assert.equal(pingAge(0, 62000), '1 мин назад')
-  assert.equal(pingAge(5500, 7000), '1 с назад')
-  assert.equal(pingAge(undefined, 7000), 'Нет замера')
 })

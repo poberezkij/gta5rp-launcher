@@ -32,12 +32,10 @@ aside button.active i,.subnav button.chosen i{color:var(--accent)}
 .panels h3{margin:8px 0 10px;font-size:13px}
 .pref>small{font-size:11px;color:#44c58e;border:1px solid #2a5a45;border-radius:3px;padding:1px 6px}
 .diagnostics{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:18px 0}
-.machine,.component{display:flex;align-items:center;gap:12px}
-.machine{grid-column:1/3;padding-bottom:12px}
+.machine{display:flex;align-items:center;gap:12px;grid-column:1/3;padding-bottom:12px}
 .machine svg{width:42px;height:42px;color:var(--accent);stroke-width:1.35}
 .machine b{font-size:16px}
 .machine button{margin-left:auto;background:#242427;padding:8px 14px}
-.component{background:#1c1c1f;padding:14px;border-radius:5px;align-items:start}
-.component svg{color:#a7a7ae;width:16px;height:16px}
-.component small,.machine small{display:block;color:var(--muted);margin-top:5px;font-size:12px}
+
+.machine small{display:block;color:var(--muted);margin-top:5px;font-size:12px}
 @media(max-width:980px){.prefs{gap:12px}.diagnostics{display:flex;flex-direction:column}}

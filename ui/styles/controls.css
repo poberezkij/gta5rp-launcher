@@ -41,7 +41,6 @@ body .pref .segments{max-width:100%;flex-wrap:wrap}
 body :is(.tools,.profileHead,.pref) .segments button{padding-inline:9px}
 body #content .row button.dragFavorite:hover{color:var(--accentText)}
 body .row .trend{font-weight:600}
-body .hintBubble{max-width:min(310px,calc(100vw - 24px))}
 body :is(.noticeList,.newsList,.newsStory,.legalText,#body .logText,#content,.summary,dialog,.subnav){scrollbar-color:auto;scrollbar-width:auto}
 body ::-webkit-scrollbar{width:10px;height:10px}
 body ::-webkit-scrollbar-track,body ::-webkit-scrollbar-corner{background:transparent}
@@ -58,7 +57,7 @@ body ::-webkit-scrollbar-button{display:none;width:0;height:0}
 @media(max-width:950px){
   body .playerProfile>.line{gap:6px}
 }
-@media(prefers-reduced-motion:reduce){body:not(.motionOverride) :is(.pref input,.pref input:before){transition:none}}
+@media(prefers-reduced-motion:reduce){body :is(.pref input,.pref input:before){transition:none}}
 body header{justify-content:flex-end}
 body #cancelDownload:enabled:hover{background:color-mix(in srgb,var(--bad) 14%,var(--surface));color:var(--bad)}
 body .settingActions{display:flex;flex-wrap:wrap;gap:8px}

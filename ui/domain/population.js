@@ -33,11 +33,6 @@ export function moveFavorite(ids, id, other) {
   ;[order[i], order[j]] = [order[j], order[i]]
   return new Set(order)
 }
-export function pingAge(timestamp, now) {
-  if (!Number.isFinite(timestamp)) return 'Нет замера'
-  const seconds = Math.max(0, Math.floor((now - timestamp) / 1000))
-  return seconds < 60 ? seconds + ' с назад' : Math.floor(seconds / 60) + ' мин назад'
-}
 export function occupancy(item) {
   if (!item.online || !(item.max > 0) || !Number.isFinite(item.players)) return null
   const ratio = item.players / item.max

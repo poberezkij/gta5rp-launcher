@@ -9,6 +9,8 @@ export const state = {
   favoritesOnly: false,
   slotsOnly: false,
   inTray: false,
+  reporting: false,
+  cacheBytes: null,
 
   // Game library, machine and connection
   games: [],
@@ -27,6 +29,9 @@ export const state = {
   gamePid: 0,
   runningEdition: '',
   retry: false,
+  lastLaunchTarget: null,
+  requestedExit: false,
+  reconnect: null,
 
   // Servers and feeds
   servers: [],
@@ -76,4 +81,8 @@ export const state = {
   releaseRetryAt: 0,
   releaseSource: '',
   manualUpdateCheck: false,
+
+  // Preview assertions
+  duplicate: false,
+  previewUpdate: false,
 }

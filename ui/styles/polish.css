@@ -54,9 +54,6 @@ body .curtain{background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,va
 body .boot{color:var(--hint);line-height:1.5;gap:14px}
 body .boot progress{width:clamp(170px,19vw,260px);height:3px}
 #intro[data-active] .boot{animation-delay:.75s}
-body .hintBubble{font-size:12px;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 6px 24px #0003;border-radius:min(8px,var(--radius))}
-body:not(.still) .hintBubble:not([hidden]){animation:tipIn .14s ease-out}
-@keyframes tipIn{from{opacity:0;transform:translateY(3px)}}
 output:not([hidden]){display:flex;align-items:center;gap:10px;max-width:min(580px,85vw);text-align:left;line-height:1.45}
 output i{color:var(--accent)}
 #noticeTray .notice{border-radius:min(var(--radius),9px)}
@@ -95,14 +92,12 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   #play{height:44px}
 }
 
-
 body section{scrollbar-width:auto;scrollbar-color:auto}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--hint) 45%,transparent);border:2px solid transparent;background-clip:padding-box;border-radius:6px}
 ::-webkit-scrollbar-thumb:hover{background-color:var(--hint)}
 ::-webkit-scrollbar-button{display:none}
 ::-webkit-scrollbar-corner{background:transparent}
-
 
 dialog:has(.releasePrompt){width:min(484px,92vw);padding:22px 24px 24px;background:var(--surface);color:var(--text)}
 dialog:has(.releasePrompt) #title{font-size:20px;letter-spacing:-.45px;outline:none}

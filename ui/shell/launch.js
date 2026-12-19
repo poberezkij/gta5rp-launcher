@@ -1,3 +1,4 @@
+import { blocksLaunch } from '../domain/transfer.js'
 import { measure } from '../core/probes.js'
 import { confirmDirect } from '../screens/legal.js'
 import { launchView } from '../domain/launch.js'
@@ -54,7 +55,7 @@ function launchStatus() {
       dock.append(picker)
     } else dock.append(node('b', choice.edition))
   }
-  play.disabled = !!view.disabled || (['install', 'restart'].includes(state.updatePhase) && state.updateProgress !== null)
+  play.disabled = !!view.disabled || blocksLaunch(state)
   play.classList.toggle('running', view.phase === 'running')
   play.dataset.phase = view.phase
   play.dataset.step = state.launchChecking ? 'check' : state.rageRunning ? 'game' : 'client'
@@ -80,15 +81,14 @@ function launchStatus() {
     if (ms != null)
       ping.style.color =
         ms < 70 ? 'var(--good, #42bc8d)' : ms < 140 ? 'var(--warn, #eda945)' : 'var(--bad, #ed6767)'
-    ping.dataset.measured = state.measuredAt[current()?.id] || ''
-    ping.dataset.tip = 'ICMP · время ответа узла сервера'
+    ping.title = 'ICMP · время ответа узла сервера'
     $('mode').lastChild.append(ping)
   }
   if (!state.runningEdition && state.rage && view.phase === 'ready' && state.reconnect === current()?.name) {
     $('mode').firstChild.textContent = 'Игра завершена'
     play.lastChild.textContent = 'Снова играть'
   }
-  $('mode').dataset.tip = view.label + ' · ' + view.hint
+  $('mode').title = view.label + ' · ' + view.hint
 }
 function confirmExit() {
   const pid = state.gamePid
@@ -159,7 +159,7 @@ export function bindLaunch() {
     finally { $('stopWait').disabled = false }
   }
   $('play').onclick = () => {
-    if (state.updateProgress !== null && ['install', 'restart'].includes(state.updatePhase)) return
+    if (blocksLaunch(state)) return
     if (state.runningEdition && state.gamePid) return confirmExit()
     if (state.runningEdition || state.pendingServer || state.launchChecking || (state.rageInstalling && !state.rageRunning)) return
     if ($('play').dataset.phase === 'waiting') return post('focusRage')

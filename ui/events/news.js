@@ -1,0 +1,46 @@
+import { state } from '../core/state.js'
+import { $, toast } from '../core/dom.js'
+import { render } from '../core/navigation.js'
+import { portalMessage } from '../domain/portalStatus.js'
+import { journal } from '../screens/diagnostics.js'
+import { receiveArticle } from '../screens/news.js'
+import { fillGame } from '../screens/updates.js'
+import { noticeCount } from '../shell/notifications.js'
+
+export function receiveNews(d) {
+  if (d.unavailable)
+    journal(
+      'Сеть',
+      (d.unavailable === 'project' ? 'Новости · ' : 'Dev Blog · ') + portalMessage(d.portalIssue),
+    )
+  if ('patches' in d) {
+    state.blogIssue = d.unavailable ? d.portalIssue : ''
+    if (d.patches.length) state.cacheBlog = d.cached || ''
+    if (d.patches.length || !state.patches?.length) state.patches = d.patches
+    else toast('Не удалось обновить Dev Blog. Показаны предыдущие записи.')
+    for (const item of state.patches) state.excerpts[item.id] = item.lines
+    if (['home', 'updates', 'servers'].includes(state.page)) render()
+    return true
+  }
+  if ('project' in d) {
+    state.newsIssue = d.unavailable ? d.portalIssue : ''
+    if (d.project.length) state.cacheNews = d.cached || ''
+    if (d.project.length || !state.projectNews?.length) state.projectNews = d.project
+    if (
+      state.page === 'home' ||
+      state.page === 'news' ||
+      (state.page === 'updates' && state.updatesTab === 'game' && !state.patches?.length)
+    )
+      render()
+    else noticeCount()
+    return true
+  }
+  if ('articleId' in d) {
+    state.excerpts[d.articleId] = d.lines
+    receiveArticle(d.articleId, d.video, d.savedStory)
+    const p = $('excerpt' + d.articleId)
+    if (p) fillGame(p, d.articleId)
+    return true
+  }
+  return false
+}

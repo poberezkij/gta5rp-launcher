@@ -20,9 +20,13 @@ test('UI modules are local, reachable and acyclic', () => {
       assert.match(specifier, /^\.\.?\//)
       const next = resolve(dirname(file), specifier)
       assert.ok(!relative(ui, next).startsWith('..'), specifier)
-      if (/^(core|domain)[\\/]/.test(relative(ui, file))) {
-        assert.doesNotMatch(relative(ui, next), /^(screens|shell)[\\/]/)
+      const owner = relative(ui, file).split(/[\\/]/)[0]
+      const target = relative(ui, next).split(/[\\/]/)[0]
+      if (owner === 'domain') assert.equal(target, 'domain', relative(ui, file) + ' → ' + specifier)
+      if (owner === 'core' || owner === 'screens' || owner === 'shell') {
+        assert.ok(!['events', 'events.js'].includes(target), relative(ui, file) + ' → ' + specifier)
       }
+      if (owner === 'core') assert.ok(['core', 'domain', 'icons.js', 'brands.js'].includes(target), specifier)
       visit(next)
     }
     stack.delete(file)

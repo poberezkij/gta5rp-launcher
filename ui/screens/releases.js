@@ -1,3 +1,4 @@
+import { startTransfer } from '../domain/transfer.js'
 import { canDefer, deferredReady, recordUpdate, transferLabel } from '../domain/updateHistory.js'
 import { changes } from '../domain/changelog.js'
 import { post } from '../core/bridge.js'
@@ -32,9 +33,7 @@ export function startMaintenance(command) {
   state.afterGame = ''
   state.heldVersion = ''
   state.integrity = ''
-  state.updatePhase = command === 'repair' ? 'repair' : 'check'
-  state.updateSpeed = state.updateBytes = state.downloadSize = 0
-  state.updateProgress = 0
+  startTransfer(state, command)
   updateBar()
   if (state.page === 'settings') render()
   post(command)
@@ -76,20 +75,20 @@ function updateBar() {
   btn.disabled = state.updateProgress !== null
   btn.classList.toggle('available', !!state.availableVersion)
   btn.textContent = state.availableVersion ? 'Обновить до ' + state.availableVersion : ''
-  delete btn.dataset.tip
+  btn.removeAttribute('title')
   btn.removeAttribute('aria-label')
   if (state.updateProgress !== null) {
     const { text, detail } = transferLabel(state)
     btn.textContent = text
     if (detail) {
       btn.append(node('span', detail, 'transferDetail'))
-      btn.dataset.tip = [state.downloadSource, detail].filter(Boolean).join(' · ')
+      btn.title = [state.downloadSource, detail].filter(Boolean).join(' · ')
       btn.setAttribute('aria-label', text + ' · ' + detail)
     }
   }
   if (state.afterGame) {
     btn.textContent = 'После игры · ' + state.afterGame
-    btn.dataset.tip = 'Изменить время установки'
+    btn.title = 'Изменить время установки'
   }
   if (btn.hidden) return
   btn.prepend(icon('download'))

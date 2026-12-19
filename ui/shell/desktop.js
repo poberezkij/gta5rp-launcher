@@ -2,8 +2,7 @@ import { journal } from '../screens/diagnostics.js'
 import { observeDelays } from '../domain/responsiveness.js'
 import { storedArray } from '../core/storage.js'
 import { probe } from '../screens/servers.js'
-import { pingAge } from '../domain/population.js'
-import { $, content, dialog, node } from '../core/dom.js'
+import { content } from '../core/dom.js'
 import { state } from '../core/state.js'
 import { refreshPing } from './launch.js'
 import { post } from '../core/bridge.js'
@@ -18,59 +17,6 @@ function animatePage() {
     ],
     { duration: 165, easing: 'cubic-bezier(.2,.8,.2,1)' },
   )
-}
-function initTips() {
-  const tip = node('div', '', 'hintBubble')
-  tip.hidden = true
-  tip.setAttribute('aria-hidden', 'true')
-  document.body.append(tip)
-  let target = null,
-    delay
-  function hide() {
-    clearTimeout(delay)
-    tip.hidden = true
-    target = null
-  }
-  function show(el) {
-    if (el === target) return
-    hide()
-    if (!el || dialog.open || el.hasAttribute('data-no-tip')) return
-    target = el
-    delay = setTimeout(() => {
-      if (!el.isConnected || dialog.open) return hide()
-      tip.textContent = el.dataset.tip || el.getAttribute('aria-label') || el.textContent
-      if (el.dataset.measured)
-        tip.textContent += ' · ' + pingAge(Number(el.dataset.measured), Date.now())
-      tip.hidden = false
-      const rect = el.getBoundingClientRect()
-      tip.style.left =
-        Math.max(
-          8,
-          Math.min(innerWidth - tip.offsetWidth - 8, rect.left + (rect.width - tip.offsetWidth) / 2),
-        ) + 'px'
-      tip.style.top =
-        Math.max(
-          8,
-          rect.bottom + tip.offsetHeight + 12 < innerHeight
-            ? rect.bottom + 7
-            : rect.top - tip.offsetHeight - 7,
-        ) + 'px'
-    }, 260)
-  }
-  const selector = 'button[aria-label],[data-tip],.path small'
-  document.addEventListener('pointerover', (e) => show(e.target.closest(selector)))
-  new MutationObserver(() => {
-    if (target && !target.isConnected) hide()
-  }).observe(content, { childList: true, subtree: true })
-  document.addEventListener('pointerout', (e) => {
-    if (target && !target.contains(e.relatedTarget)) hide()
-  })
-  document.addEventListener('focusin', (e) =>
-    show(e.target.matches(':focus-visible') ? e.target.closest(selector) : null),
-  )
-  document.addEventListener('focusout', hide)
-  for (const event of ['pointerdown', 'keydown', 'blur', 'resize', 'scroll'])
-    window.addEventListener(event, hide, true)
 }
 function initDesktop() {
   observeDelays(window.PerformanceObserver, () => ({

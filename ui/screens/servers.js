@@ -101,10 +101,9 @@ function pingFor(item) {
 }
 function setLatency(badge, item) {
   const value = pingFor(item)
-  badge.dataset.tip = pingSummary(item.id)
+  badge.title = pingSummary(item.id)
   badge.textContent = value == null ? '—' : value + ' мс'
   badge.style.color = value == null ? 'var(--hint)' : value < 70 ? 'var(--good)' : value < 140 ? 'var(--warn)' : 'var(--bad)'
-  badge.dataset.measured = value == null ? '' : state.measuredAt[item.id]
 }
 export function displayLatency(id) {
   const item = state.servers.find(s => s.id === id)
@@ -151,7 +150,7 @@ function trendCell(delta) {
   if (delta === 0) label = 'Без изменений'
   if (delta) label = (delta > 0 ? '+' : '−') + num(Math.abs(delta))
   const trend = node('span', label, 'trend')
-  trend.dataset.tip = delta == null ? 'Нет данных для сравнения' : 'Изменение онлайна за 15 минут'
+  trend.title = delta == null ? 'Нет данных для сравнения' : 'Изменение онлайна за 15 минут'
   if (delta) trend.style.color = delta > 0 ? 'var(--good)' : 'var(--warn)'
   return trend
 }
@@ -256,7 +255,7 @@ function showServers() {
     order = key
     render()
   })
-  sort.firstChild.dataset.tip = 'Избранные сверху'
+  sort.firstChild.title = 'Избранные сверху'
   probe()
   sort.setAttribute('aria-label', 'Сортировка серверов')
   search.append(icon('search'), input)
