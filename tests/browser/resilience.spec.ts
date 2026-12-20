@@ -76,8 +76,12 @@ for (const stage of ['listen', 'status', 'shown']) {
       await expect(alert).toBeVisible()
       expect(await page.evaluate(() => [sessionStorage.recovered, !!sessionStorage.ready])).toEqual(['1', false])
       await page.evaluate(() => { sessionStorage.retried = '1' })
-      await alert.getByText('Повторить').click()
+      await Promise.all([
+        page.waitForEvent('domcontentloaded'),
+        alert.getByText('Повторить').click(),
+      ])
       if (stage === 'shown') {
+        await expect(page.getByRole('button', { name: 'Соглашение' })).toBeVisible()
         await expect(alert).toHaveCount(0)
         await page.clock.fastForward(60_000)
         expect(await page.evaluate(() => !!sessionStorage.ready)).toBe(false)
