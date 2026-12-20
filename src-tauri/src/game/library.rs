@@ -20,7 +20,7 @@ fn config(file: &str) -> Option<PathBuf> {
 pub(super) fn valid(p: &Path, name: &str) -> bool {
     local(p) && p.file_name().is_some_and(|s| s.eq_ignore_ascii_case(name)) && p.is_file()
 }
-fn protocol_path(s: &str) -> Option<PathBuf> {
+pub(super) fn protocol_path(s: &str) -> Option<PathBuf> {
     let s = s.trim();
     let path = if let Some(inner) = s.strip_prefix('"') {
         inner.split_once('"')?.0
@@ -41,7 +41,7 @@ fn steam_directory(manifest: &str) -> Option<&str> {
     (!dir.is_empty() && !dir.contains(['\\', '/', ':', '"']) && dir != ".." && dir != ".")
         .then_some(dir)
 }
-fn candidates() -> impl Iterator<Item = PathBuf> {
+pub(super) fn candidates() -> impl Iterator<Item = PathBuf> {
     let protocol =
         reg(HKEY_CLASSES_ROOT, r"rage\shell\open\command", "").and_then(|s| protocol_path(&s));
     [
@@ -84,7 +84,7 @@ impl Rage {
 }
 
 // A stale manual path or registry entry must not shadow a working installation.
-fn discover(paths: impl Iterator<Item = PathBuf>, verified: impl Fn(&Path) -> bool) -> Rage {
+fn discover(paths: impl Iterator<Item = PathBuf>, mut verified: impl FnMut(&Path) -> bool) -> Rage {
     let mut seen = std::collections::HashSet::new();
     let mut fallback = Rage::Missing;
     for client in paths {
@@ -108,11 +108,20 @@ fn discover(paths: impl Iterator<Item = PathBuf>, verified: impl Fn(&Path) -> bo
 }
 
 pub(super) fn rage() -> Rage {
+    rage_from(candidates(), |_| {})
+}
+
+pub(super) fn rage_from(
+    paths: impl Iterator<Item = PathBuf>,
+    mut inaccessible: impl FnMut(&Path),
+) -> Rage {
     // Discovery is advisory. Setup rechecks and locks the file again at launch.
-    discover(candidates(), |client| {
-        super::setup::Setup::existing(client)
-            .and_then(|s| s.lock())
-            .is_ok()
+    discover(paths, |client| {
+        let result = super::setup::Setup::existing(client).and_then(|s| s.lock());
+        if result.as_ref().is_err_and(|e| e.is::<std::io::Error>()) {
+            inaccessible(client);
+        }
+        result.is_ok()
     })
 }
 #[derive(Clone, serde::Serialize, Debug)]
@@ -144,13 +153,26 @@ pub(super) fn game_config(edition: &str) -> &'static str {
 }
 
 pub fn scan() -> Vec<Game> {
+    scan_with(|_, _, _| {})
+}
+
+// Only the explicit diagnostic command needs hints about broken installations.
+pub(super) fn scan_with(mut unresolved: impl FnMut(&Path, &str, &'static str)) -> Vec<Game> {
     let mut games = vec![];
     let active = reg(HKEY_CURRENT_USER, RAGE, "game_v_path").unwrap_or_default();
-    let mut add = |dir: PathBuf, platform: &str| {
+    let mut manual = vec![];
+    let mut add = |dir: PathBuf, platform: &str, expected: Option<&'static str>| {
         if !local(&dir) {
             return;
         }
         if let Some(edition) = edition(&dir) {
+            if let Some(version) = expected.filter(|_| platform.is_empty()) {
+                if version != edition {
+                    unresolved(&dir, platform, version);
+                    return;
+                }
+                manual.push(dir.clone());
+            }
             let selected = dir
                 .to_string_lossy()
                 .trim_end_matches(['\\', '/'])
@@ -162,6 +184,8 @@ pub fn scan() -> Vec<Game> {
                 platform: platform.into(),
                 active: selected,
             });
+        } else if let Some(version) = expected {
+            unresolved(&dir, platform, version);
         }
     };
     let names = [
@@ -169,16 +193,18 @@ pub fn scan() -> Vec<Game> {
         "Grand Theft Auto V Enhanced",
         "Grand Theft Auto V Legacy",
     ];
-    if let Some(steam) =
-        reg(HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath").or_else(|| {
+    if let Some(steam) = reg(HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath")
+        .or_else(|| {
             reg(
                 HKEY_LOCAL_MACHINE,
                 r"SOFTWARE\WOW6432Node\Valve\Steam",
                 "InstallPath",
             )
         })
+        .map(PathBuf::from)
+        .filter(|path| local(path))
     {
-        let mut libs = vec![PathBuf::from(steam)];
+        let mut libs = vec![steam];
         if let Ok(vdf) = fs::read_to_string(libs[0].join(r"steamapps\libraryfolders.vdf")) {
             static PATH: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
                 regex::Regex::new(r#""path"\s*"([^"]+)""#).expect("Steam library path pattern")
@@ -193,18 +219,22 @@ pub fn scan() -> Vec<Game> {
             if !local(&l) {
                 continue;
             }
-            for app in [271590, 3240220] {
+            for (app, version) in [(271590, "Legacy"), (3240220, "Enhanced")] {
                 let file = l.join(format!(r"steamapps\appmanifest_{app}.acf"));
                 if file.metadata().is_ok_and(|m| m.len() <= 1_048_576) {
                     if let Ok(data) = fs::read_to_string(file) {
                         if let Some(dir) = steam_directory(&data) {
-                            add(l.join(r"steamapps\common").join(dir), "steam");
+                            add(
+                                l.join(r"steamapps\common").join(dir),
+                                "steam",
+                                Some(version),
+                            );
                         }
                     }
                 }
             }
             for n in names {
-                add(l.join(r"steamapps\common").join(n), "steam")
+                add(l.join(r"steamapps\common").join(n), "steam", None)
             }
         }
     }
@@ -220,7 +250,12 @@ pub fn scan() -> Vec<Game> {
                     .ok()
             }) {
                 if let Some(dir) = item["InstallLocation"].as_str() {
-                    add(dir.into(), "egs")
+                    let version = match item["LaunchExecutable"].as_str() {
+                        Some("GTA5_Enhanced.exe") => Some("Enhanced"),
+                        Some("GTA5.exe") => Some("Legacy"),
+                        _ => None,
+                    };
+                    add(dir.into(), "egs", version)
                 }
             }
         }
@@ -232,25 +267,28 @@ pub fn scan() -> Vec<Game> {
                 &format!(r"{hive}\Rockstar Games\{name}"),
                 "InstallFolder",
             ) {
-                add(dir.into(), "rgl")
+                let version = if name.ends_with("Enhanced") {
+                    "Enhanced"
+                } else {
+                    "Legacy"
+                };
+                add(dir.into(), "rgl", Some(version))
             }
         }
     }
     add(
         active.clone().into(),
         &reg(HKEY_CURRENT_USER, RAGE, "type").unwrap_or_default(),
+        None,
     );
-    let mut manual = vec![];
     for version in ["Legacy", "Enhanced"] {
-        if let Some(dir) = config(game_config(version)).filter(|dir| edition(dir) == Some(version))
-        {
-            add(dir.clone(), "");
-            manual.push(dir);
+        if let Some(dir) = config(game_config(version)) {
+            add(dir, "", Some(version));
         }
     }
     // Keep the pre-0.8.68 manual path as a fallback for either edition.
     if let Some(dir) = config("game-directory.txt") {
-        add(dir.clone(), "");
+        add(dir.clone(), "", None);
         manual.push(dir);
     }
     games.sort_by_key(|g| {

@@ -97,3 +97,13 @@ it('retries failed persistence, skips redundant writes and still updates the ver
   expect(appStorage.releaseCache).toBe(JSON.stringify(corrected))
   expect(state.availableVersion).toBe('')
 })
+
+it('keeps condensed headings out of the reader and invalidates a revised blog body', () => {
+  const summary = { ...patch, lines: ['Зима'], bodyRevision: 'a'.repeat(64) }
+  receiveNews({ patches: [summary] })
+  expect(state.excerpts[summary.id]).toBeUndefined()
+  receiveNews({ patches: [structuredClone(summary)] })
+  expect(render).toHaveBeenCalledTimes(1)
+  receiveNews({ patches: [{ ...summary, bodyRevision: 'b'.repeat(64) }] })
+  expect(render).toHaveBeenCalledTimes(2)
+})

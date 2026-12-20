@@ -4,7 +4,7 @@ import { receiveUpdate } from './events/updates.ts'
 import { receiveGame } from './events/game.ts'
 import { receiveNews } from './events/news.ts'
 import { portalMessage, portalRetries, serverStatus } from './domain/portalStatus.ts'
-import { pathResults } from './screens/maintenance.ts'
+import { pathResults, skipPathResult } from './screens/maintenance.ts'
 import { recordPing } from './domain/serverInsights.ts'
 import { refreshHistory } from './screens/serverHistory.ts'
 import { collect, displayLatency } from './screens/servers.ts'
@@ -38,6 +38,7 @@ export function bindPortalRecovery() {
 }
 
 function receive(d: OrbitEvent) {
+  if (skipPathResult(d)) return
   if (d.list || d.offline || (d.error && d.command === 'refresh')) runtime.finishRefresh?.()
   observeService(d)
   if (receiveUpdate(d)) return
@@ -113,7 +114,7 @@ function receive(d: OrbitEvent) {
     state.games = d.games
     state.scanned = true
     state.hardware.games = state.games
-    if (d.checkedPaths) pathResults(null, d.stores)
+    if (d.checkedPaths) pathResults(d)
     if (state.page === 'settings' || state.page === 'profile') render()
     else launchStatus()
     return
@@ -140,7 +141,6 @@ function receive(d: OrbitEvent) {
       const [, articleId, articleRequest] = d.command.split(':')
       return receiveNews({ articleId, articleRequest, lines: [] })
     }
-    if (d.command === 'checkPaths') return pathResults(d.error)
     if (d.command === 'focusRage' || d.command?.startsWith('revealLaunch:')) return toast(d.error)
     if (d.command?.startsWith('server')) {
       state.launchChecking = false

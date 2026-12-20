@@ -6,6 +6,7 @@ export interface GameEntry {
   title: string
   date: string
   lines?: string[]
+  bodyRevision?: string
   count?: number
 }
 
@@ -38,6 +39,7 @@ export interface ArchiveModel {
   toggle: (id: string, value: boolean) => void
   lines: (id: string) => string[] | undefined
   request: (id: string) => void
+  readBody: (id: string, revision: string) => Promise<string[]>
   open: (id: string) => void
 }
 

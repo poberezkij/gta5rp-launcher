@@ -53,7 +53,7 @@ main.wide>:not(#content){display:none}
 .bannerPage:after{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at bottom left,#08090df2,transparent 68%)}
 .headline b{font-size:12px;color:var(--accent)}
 .headline h1{font-size:clamp(26px,2.35vw,38px);letter-spacing:-1px;max-width:min(100%,clamp(265px,47%,510px));margin:9px 0 20px;text-wrap:balance}
-.read{background:#242426d9;border:1px solid #ffffff25;font-weight:600;padding:12px 18px;backdrop-filter:blur(16px)}
+.read{border:1px solid;font-weight:600;padding:12px 18px}
 .dots{display:flex;position:absolute;bottom:38px;right:calc(var(--peek,0px) + var(--gap,0px) + 30px);gap:5px}
 .headline .dots:has(:only-child){display:none}
 .dots button{padding:10px 0}

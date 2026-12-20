@@ -2,7 +2,7 @@ import { archiveView } from '../domain/catalog.ts'
 import type { Entry, GameEntry } from '../../src/features/updates/archive.ts'
 import { requestArticle } from './newsFeed.ts'
 import { portalMessage } from '../domain/portalStatus.ts'
-import { runtime } from '../core/runtime.ts'
+import { runtime, invoke } from '../core/runtime.ts'
 import { state } from '../core/state.ts'
 import { content } from '../core/dom.ts'
 import { render } from '../core/navigation.ts'
@@ -78,6 +78,7 @@ export function showUpdates() {
     toggle: (key, value) => state.expanded.set(key, value),
     lines: id => state.excerpts[id],
     request: requestArticle,
+    readBody: (id, revision) => invoke('blog_lines', { id, revision }),
     open: command => command === 'history' ? checkUpdates() : post(command),
   })
 }

@@ -1,3 +1,4 @@
+import type { GameReport, PathTarget } from './game'
 import type { HardwareAssessment } from '../../../ui/domain/hardware.ts'
 
 export type Machine = {
@@ -41,6 +42,7 @@ export type ServiceCheck = {
 
 export type DialogModel =
   | { kind: 'notice'; text: string; note?: string; id?: string; actions: NoticeAction[] }
+  | { kind: 'game'; report: GameReport; select: (target: PathTarget) => void; retry: Action; close: Action }
   | { kind: 'paths'; text: string; button?: NoticeAction; checks?: PathCheck[] }
   | { kind: 'transfer'; copy: Action; apply: (text: string) => string | undefined }
   | { kind: 'journal'; text: string; clear: Action }

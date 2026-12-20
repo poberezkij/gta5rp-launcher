@@ -22,7 +22,7 @@ function reconcile<T>(
 
 export function blogSnapshot(previous: Patch[] | null, incoming: Patch[]) {
   return reconcile(previous, incoming, row => row.id, (a, b) =>
-    a.id === b.id && a.title === b.title && a.date === b.date && a.count === b.count &&
+    a.id === b.id && a.title === b.title && a.date === b.date && a.count === b.count && a.bodyRevision === b.bodyRevision &&
     a.lines.length === b.lines.length && a.lines.every((line, i) => line === b.lines[i]),
   )
 }

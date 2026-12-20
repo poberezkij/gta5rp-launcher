@@ -67,6 +67,14 @@ fn save_diagnostic(w: &Window, flags: &str) -> Result<()> {
     Ok(())
 }
 
+fn path_request(cmd: &str) -> Result<Option<&str>> {
+    let Some(token) = cmd.strip_prefix("checkPaths:") else {
+        return Ok(None);
+    };
+    ensure!((1..=10).contains(&token.len()) && token.bytes().all(|b| b.is_ascii_digit()));
+    Ok(Some(token))
+}
+
 fn handle(w: &Window, cmd: &str) -> Result<()> {
     let state = w.state::<State>();
     ensure!(
@@ -97,11 +105,21 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         "focusRage" => game::focus_rage()?,
         s if s.starts_with("revealLaunch:") => game::reveal(&state, &s[13..])?,
         s if s.starts_with("stopWait:") => send(w, game::stop_waiting(&state, &s[9..])?),
-        "scan" | "checkPaths" => {
+        "scan" => {
             let mut paths = game::paths();
-            paths["checkedPaths"] = json!(cmd == "checkPaths");
-            if cmd == "checkPaths" && !preview() {
-                paths["stores"] = json!(game::store_status());
+            paths["checkedPaths"] = json!(false);
+            send(w, paths);
+        }
+        s if s == "checkPaths" || s.starts_with("checkPaths:") => {
+            let token = path_request(s)?;
+            let mut paths = if preview() {
+                game::paths()
+            } else {
+                game::checked_paths()
+            };
+            paths["checkedPaths"] = json!(true);
+            if let Some(id) = token {
+                paths["pathRequest"] = json!(id);
             }
             send(w, paths);
         }
@@ -253,4 +271,23 @@ pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), Stri
     .await
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::path_request;
+
+    #[test]
+    fn path_checks_allow_only_short_numeric_correlations() {
+        assert_eq!(path_request("checkPaths").unwrap(), None);
+        assert_eq!(path_request("checkPaths:000231").unwrap(), Some("000231"));
+        for cmd in [
+            "checkPaths:",
+            "checkPaths:12345678901",
+            "checkPaths:3:4",
+            "checkPaths:abc",
+        ] {
+            assert!(path_request(cmd).is_err());
+        }
+    }
 }

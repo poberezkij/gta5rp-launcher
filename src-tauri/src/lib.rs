@@ -18,6 +18,7 @@ use tauri::{
     Emitter, Manager, WebviewUrl, WebviewWindow as Window, WebviewWindowBuilder,
 };
 mod background;
+mod blog;
 mod cache;
 mod commands;
 mod game;
@@ -65,6 +66,7 @@ struct State {
     low_memory: AtomicBool,
     refreshing: [AtomicBool; 3],
     portal: portal::Requests,
+    blog: blog::Archive,
 }
 fn preview() -> bool {
     std::env::args().any(|a| a == "--preview")
@@ -110,7 +112,7 @@ fn refresh(w: &Window, cmd: &str) {
         return;
     }
     match portal::refresh(&state, key) {
-        Ok(value) => send(w, value),
+        Ok(value) => send(w, state.blog.index(value)),
         Err(error) => {
             let issue = portal::issue(&error);
             if index == 0 {
@@ -122,7 +124,7 @@ fn refresh(w: &Window, cmd: &str) {
                 let mut data = cache::load(key, &state).unwrap_or_else(|| json!({(key):[]}));
                 data["unavailable"] = json!(key);
                 data["portalIssue"] = json!(issue);
-                send(w, data);
+                send(w, state.blog.index(data));
             }
         }
     }
@@ -320,6 +322,7 @@ fn run() {
         .manage(State{recovery,upgraded,start_in_tray,accepted:AtomicBool::new(accepted),..State::default()})
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
+            blog::blog_lines,
             settings::settings_read,
             settings::settings_save,
             masterlist::population,
@@ -465,5 +468,11 @@ mod tests {
         assert!(!projects["project"].as_array().unwrap().is_empty());
         let blog = portal::blog(&state).unwrap();
         assert!(blog["patches"].as_array().unwrap().len() > 400);
+        let raw_len = serde_json::to_vec(&blog).unwrap().len();
+        let index = state.blog.index(blog);
+        let index_len = serde_json::to_vec(&index).unwrap().len();
+        println!("Dev Blog IPC: {raw_len} -> {index_len} bytes");
+        assert!(index_len < raw_len);
+        assert!(index["patches"][1]["bodyRevision"].is_string());
     }
 }

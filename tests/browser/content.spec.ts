@@ -18,6 +18,13 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       event: { async listen(_, receive) { send = receive; return () => {} } },
       core: { async invoke(name, args) {
         if (name === 'agreement') return true
+        if (name === 'blog_lines') {
+          const { id, revision } = args as { id: string; revision: string }
+          if (id !== 'p-20' || revision !== 'a'.repeat(64)) throw Error('Wrong blog request')
+          sessionStorage.readCount = String(1 + Number(sessionStorage.readCount || 0))
+          if (sessionStorage.readCount === '1') return [null]
+          return ['Тема', '- Полное описание']
+        }
         if (name === 'settings_read') return null
         if (name === 'settings_save') return 1
         const command = (args as { message?: string })?.message
@@ -28,6 +35,7 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
           }))
           const patches = Array.from({ length: 24 }, (_, i) => ({
             ...project[i % project.length], id: 'p-' + i, lines: ['Тема', '- Исправлено ' + 'Б'.repeat(140)],
+            ...(i === 20 && { lines: ['Тема'], bodyRevision: 'a'.repeat(64) }),
           }))
           send({ payload: { games: [{ edition: 'Legacy' }], rage: true } })
           send({ payload: { list, news: [] } })
@@ -116,5 +124,15 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
   await expect(entries).toHaveCount(24)
   await expect(entries.nth(20)).toBeFocused()
   await expect(entries.nth(20)).toBeInViewport()
+  const detail = page.locator('#excerptp-20')
+  expect(await page.evaluate(() => sessionStorage.readCount)).toBeUndefined()
+  await entries.nth(20).press('Enter')
+  await detail.getByRole('button', { name: 'Повторить' }).click()
+  await expect(detail).toContainText('Полное описание')
+  await entries.nth(20).press('Enter')
+  await expect(detail).not.toContainText('Полное описание')
+  await entries.nth(20).press('Enter')
+  await expect(detail).toContainText('Полное описание')
+  expect(await page.evaluate(() => sessionStorage.readCount)).toBe('3')
   expect(errors).toEqual([])
 })

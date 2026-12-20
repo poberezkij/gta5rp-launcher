@@ -8,6 +8,33 @@ export type Values = Record<string, string>
 export type Snapshot = { schema: 1; revision: number; values: Values; recovered?: true }
 export type Sample = { time: number; players: number }
 
+const stores = ['Steam', 'Epic', 'Rockstar'] as const
+const checks = ['ready', 'missing', 'incomplete', 'unknown'] as const
+type Store = typeof stores[number]
+export type ComponentCheck = typeof checks[number]
+export interface GameDiagnostics {
+  games: { edition: GameInstallation['edition']; store: Store | 'Unknown'; status: ComponentCheck }[]
+  stores: { name: Store; status: ComponentCheck }[]
+  rage: ComponentCheck
+  updater: ComponentCheck
+}
+
+function componentStatus(value: unknown): value is ComponentCheck {
+  return checks.some(status => status === value)
+}
+
+function diagnosticReport(value: unknown): value is GameDiagnostics {
+  if (!record(value) || !componentStatus(value.rage) || !componentStatus(value.updater)) return false
+  const { games, stores: clients } = value
+  return Array.isArray(games) && games.length === 2 && games.every(game =>
+    record(game) && isEdition(game.edition) && componentStatus(game.status) &&
+    (game.store === 'Unknown' || stores.some(store => store === game.store))) &&
+    games[0].edition !== games[1].edition &&
+    Array.isArray(clients) && clients.length === stores.length &&
+    stores.every(name => clients.some(client =>
+      record(client) && client.name === name && componentStatus(client.status)))
+}
+
 // A single startup message can update multiple domains. Optional fields are
 // absent until the corresponding command completes. Null clears an old value.
 type SavedServer = Pick<Server, 'id' | 'name' | 'players' | 'max'>
@@ -26,6 +53,8 @@ export type OrbitEvent = Partial<GameStatusEvent> & {
   paths?: { ragePath?: string | null }
   stores?: { steam: boolean; egs: boolean; rgl: boolean } | null
   checkedPaths?: boolean
+  gameDiagnostics?: GameDiagnostics
+  pathRequest?: string
   cacheBytes?: number | null
   cacheSize?: number | null
   system?: Hardware
@@ -117,6 +146,9 @@ function isEvent(value: unknown): value is OrbitEvent {
   const stores = value.stores
   if (stores != null && !(record(stores) &&
     ['steam', 'egs', 'rgl'].every(key => typeof stores[key] === 'boolean'))) return false
+  if ('pathRequest' in value && (typeof value.pathRequest !== 'string' || !/^\d{1,10}$/.test(value.pathRequest))) return false
+  if ('gameDiagnostics' in value &&
+    (value.checkedPaths !== true || !Array.isArray(value.games) || !diagnosticReport(value.gameDiagnostics))) return false
   if ('system' in value && !record(value.system)) return false
   if ('list' in value && !(Array.isArray(value.list) && value.list.every(row =>
     record(row) && savedServer(row) && typeof row.online === 'boolean' &&
@@ -136,13 +168,15 @@ function isEvent(value: unknown): value is OrbitEvent {
     const rows = value[key]
     if (key in value && !(Array.isArray(rows) && rows.every(row => record(row) &&
       typeof row.id === 'string' && typeof row.title === 'string' && typeof row.date === 'string' &&
-      (key === 'patches' ? strings(row.lines) && (!('count' in row) || count(row.count)) :
+      (key === 'patches' ? strings(row.lines) && (!('count' in row) || count(row.count)) &&
+        (!('bodyRevision' in row) || (typeof row.bodyRevision === 'string' && /^[a-f0-9]{64}$/.test(row.bodyRevision))) :
         ['image', 'large', 'video'].every(field => row[field] == null || typeof row[field] === 'string'))))) return false
   }
   return true
 }
 
 type Commands = {
+  blog_lines: [{ id: string; revision: string }, string[]]
   settings_read: [undefined, Snapshot | null]
   settings_save: [{ expectedRevision: number; values: Values }, number]
   agreement: [{ action: 'accept' | 'shown' | 'status' }, boolean]
@@ -174,6 +208,7 @@ function validate(name: keyof Commands, value: unknown): boolean {
         record(value.values) && Object.values(value.values).every(item => typeof item === 'string') &&
         (value.recovered === undefined || value.recovered === true))
     case 'settings_save': return Number.isSafeInteger(value) && Number(value) > 0
+    case 'blog_lines': return strings(value)
     case 'population':
       return Array.isArray(value) && value.every(item => record(item) &&
         Number.isSafeInteger(item.time) && Number.isSafeInteger(item.players) && Number(item.players) >= 0)
@@ -192,7 +227,11 @@ export function desktop(native: Native) {
   function listen(receive: (data: OrbitEvent) => void) {
     return native.event.listen('orbit', ({ payload }) => {
       if (isEvent(payload)) receive(payload)
-      else if (record(payload) && 'history' in payload) receive({ releaseError: true })
+      else if (record(payload) && payload.checkedPaths === true) {
+        const id = typeof payload.pathRequest === 'string' && /^\d{1,10}$/.test(payload.pathRequest)
+          ? ':' + payload.pathRequest : ''
+        receive({ error: 'invalid', command: 'checkPaths' + id })
+      } else if (record(payload) && 'history' in payload) receive({ releaseError: true })
     })
   }
   return {

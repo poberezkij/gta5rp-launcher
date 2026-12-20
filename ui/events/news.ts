@@ -32,9 +32,10 @@ export function receiveNews(d: OrbitEvent) {
       const next = blogSnapshot(previous, d.patches)
       if (next !== previous) {
         const removed = new Set(previous?.map(item => item.id))
-        for (const { id, lines } of next) {
+        for (const { id, lines, bodyRevision } of next) {
           removed.delete(id)
-          if (state.excerpts[id] !== lines) state.excerpts[id] = lines
+          if (bodyRevision) delete state.excerpts[id]
+          else if (state.excerpts[id] !== lines) state.excerpts[id] = lines
         }
         // Only evict entries from this blog, never the reader's news excerpts.
         for (const id of removed) {

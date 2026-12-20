@@ -78,10 +78,13 @@ function row(title: string, description: string, controls: Control | Control[], 
 
 function gamePane(m: SettingsModel, ping: Switch): Block[] {
   const { choice, preferred, games, post, edition } = m
+  const diagnostic = row('Проверка запуска', 'GTA V Legacy и Enhanced, RAGE MP, Steam, Epic Games и Rockstar',
+    { ...button('Проверить', m.action.checkPaths, 'refresh-cw'), className: 'checkPaths' }, 'package-check')
   const rows: Row[] = []
   if (!m.scanned) {
     return [{ rows: [
       row('Проверяем GTA V и RAGE MP…', 'Ищем установленные компоненты', [], 'gamepad-2'),
+      diagnostic,
       row('Пинг сервера', 'Показывать время ответа сервера в миллисекундах', ping, 'activity'),
     ] }]
   }
@@ -100,8 +103,7 @@ function gamePane(m: SettingsModel, ping: Switch): Block[] {
       Object.keys(editions).length > 1 ? tabs(editions, choice.edition, edition)
         : button('Добавить ' + missing, () => post('pickGame:' + missing)), 'gamepad-2'))
   }
-  rows.push(row('Проверка запуска', 'Файлы GTA V, RAGE MP и состояние игрового магазина',
-    button('Проверить', m.action.checkPaths, 'refresh-cw'), 'package-check'),
+  rows.push(diagnostic,
     row('Пинг сервера', 'Показывать время ответа сервера в миллисекундах', ping, 'activity'))
 
   const stores: Record<string, string> = { steam: 'Steam', egs: 'Epic Games', rgl: 'Rockstar' }

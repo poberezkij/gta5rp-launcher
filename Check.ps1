@@ -22,7 +22,7 @@ try {
     $options = @()
     if ($Live) {
         $options += '--include-ignored'
-        if (!$InstalledGames) { $options += '--skip','mirror_installations_read_only' }
+        if (!$InstalledGames) { $options += '--skip','mirror_installations_read_only','--skip','installed_steam_and_rage_read_only' }
         if (!$env:GTA5RP_TEST_INDEX) {
             Write-Warning 'Skipped staged mirror check. Set GTA5RP_TEST_INDEX to the index next to the version folders.'
             $options += '--skip','verify_local_mirror_when_staged'

@@ -35,6 +35,9 @@ async function openLauncher(page: Page, width: number) {
           const [, id, token] = input.message.split(':')
           if (id && token) sessionStorage.setItem(id, token)
         }
+        if (name === 'dispatch' && input.message?.startsWith('checkPaths:'))
+          sessionStorage.pathRequest = input.message.slice('checkPaths:'.length)
+        if (name === 'dispatch' && input.message?.startsWith('pick')) sessionStorage.picked = input.message
         if (name === 'dispatch' && input.message === 'refresh')
           sessionStorage.refreshes = String(Number(sessionStorage.refreshes || 0) + 1)
         if (name === 'dispatch' && input.message === 'manualHistory')
@@ -239,7 +242,8 @@ test('community, notices and toast across shell navigation and resize', async ({
   expect(errors).toEqual([])
 })
 
-test('home prioritises the selected cover, then prepares neighbours and reuses an identical feed', async ({ page }) => {
+test('home keeps only the selected cover and one upcoming slide, and reuses the feed', async ({ page }) => {
+  await page.clock.install()
   const errors = await openLauncher(page, 1320)
   await page.locator('#servers').click()
   await page.locator('#home').click()
@@ -256,8 +260,16 @@ test('home prioritises the selected cover, then prepares neighbours and reuses a
   await expect(page.locator('.bannerArt [data-preview]')).toHaveCount(4)
   const hero = page.locator('.headline')
   await hero.evaluate(element => element.setAttribute('data-test-home', 'mounted'))
-  await expect(page.locator('.bannerArt img:not([data-preview])')).toHaveCount(4)
-  expect(await publish()).toBe(4)
+  const full = page.locator('.bannerArt img:not([data-preview])')
+  await page.clock.fastForward(2500)
+  await expect(full).toHaveCount(1)
+  await page.clock.fastForward(5600)
+  await expect(full).toHaveCount(2)
+  expect(await publish()).toBe(2)
+  await page.locator('.dots button').nth(3).click()
+  await expect(page.locator('.bannerPage:not([inert]) .bannerArt')).toHaveAttribute('data-article', 'article4')
+  await expect(full).toHaveCount(1)
+  await expect(page.locator('.bannerPage:not([inert]) img:not([data-preview])')).toHaveCount(1)
   await expect(hero).toHaveAttribute('data-test-home', 'mounted')
   expect(errors).toEqual([])
 })
@@ -519,5 +531,68 @@ test('release notes wait in tray and appear once after returning', async ({ page
   await page.keyboard.press('Escape')
   await page.clock.fastForward(5000)
   await expect(page.locator('dialog[open]')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('manual game checks isolate retries and show local files separately from running stores', async ({ page }) => {
+  await page.clock.install()
+  const errors = await openLauncher(page, 880)
+  const reply = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  const request = () => page.evaluate(() => String(sessionStorage.pathRequest))
+  const diagnostic = {
+    checkedPaths: true, games: [{ edition: 'Legacy', active: true, platform: 'steam' }], rage: true,
+    stores: { steam: false, egs: false, rgl: true },
+    gameDiagnostics: {
+      games: [{ edition: 'Legacy', store: 'Steam', status: 'ready' },
+        { edition: 'Enhanced', store: 'Unknown', status: 'missing' }],
+      stores: [{ name: 'Steam', status: 'ready' }, { name: 'Epic', status: 'missing' },
+        { name: 'Rockstar', status: 'ready' }],
+      rage: 'ready', updater: 'ready',
+    },
+  }
+  await page.locator('#settings').click()
+  const start = page.getByRole('button', { name: 'Проверить · Проверка запуска' })
+  await start.press('Enter')
+  const first = await request()
+  expect(first).toMatch(/^\d+$/)
+  const dialog = page.locator('dialog')
+  await expect(dialog).toContainText('Проверяем файлы')
+  await page.clock.fastForward(20_001)
+  await dialog.getByRole('button', { name: 'Повторить' }).click()
+  const second = await request()
+  expect(second).not.toEqual(first)
+  await reply({ ...diagnostic, pathRequest: first, games: [] })
+  await expect(dialog).toContainText('Проверяем файлы')
+  await reply({ ...diagnostic, pathRequest: second })
+  await expect(dialog.locator('.serviceRow')).toHaveCount(7)
+  await expect(dialog.locator('#pathChecks p')).toBeFocused()
+  await expect(dialog).toContainText('Контрольная сумма совпадает')
+  await expect(dialog).toContainText('Для Legacy не требуется')
+  await dialog.locator('summary').press('Enter')
+  await expect(dialog.locator('.serviceRow').filter({ hasText: 'Steam' }).last()).toContainText('Не запущен')
+  expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+  await dialog.getByRole('button', { name: 'Проверить ещё раз' }).click()
+  await reply({ ...diagnostic, pathRequest: await request(), gameDiagnostics: { rage: 'ready' } })
+  await expect(dialog).toContainText('Не удалось проверить компоненты')
+  await dialog.getByRole('button', { name: 'Повторить' }).click()
+  await reply({ ...diagnostic, pathRequest: await request(), rage: false, rageRepair: true,
+    gameDiagnostics: { ...diagnostic.gameDiagnostics, updater: 'incomplete' } })
+  await expect(dialog).toContainText('Восстановить')
+  await dialog.getByRole('button', { name: 'Указать путь к RAGE MP' }).click()
+  await expect(dialog).not.toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.picked)).toBe('pickRage')
+  await start.click()
+  await reply({ ...diagnostic, pathRequest: await request() })
+  await dialog.getByRole('button', { name: 'Указать путь к GTA V Enhanced' }).click()
+  expect(await page.evaluate(() => sessionStorage.picked)).toBe('pickGame:Enhanced')
+  await expect(start).toBeFocused()
+  await start.press('Enter')
+  const closed = await request()
+  await page.keyboard.press('Escape')
+  await reply({ ...diagnostic, pathRequest: closed, games: [], rage: false })
+  await expect(dialog).not.toBeVisible()
+  await expect(page.locator('#settings-game')).not.toContainText('GTA V Legacy не найдена')
   expect(errors).toEqual([])
 })

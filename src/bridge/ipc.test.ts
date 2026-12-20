@@ -62,3 +62,26 @@ it('validates native server, game and download events without dropping nullable 
   await ipc.listen(receive)
   expect(receive.mock.calls).toEqual(valid.map(event => [event]))
 })
+
+it('validates each diagnostic result and surfaces a safe retry for corrupted reports', async () => {
+  const games = [{ edition: 'Legacy', store: 'Steam', status: 'ready' },
+    { edition: 'Enhanced', store: 'Unknown', status: 'missing' }]
+  const stores = ['Steam', 'Epic', 'Rockstar'].map(name => ({ name, status: 'unknown' }))
+  const report = { games, stores, rage: 'ready', updater: 'incomplete' }
+  const base = { pathRequest: '123', checkedPaths: true, games: [] }
+  const invalid = [{ games: games.slice(1) }, { games: [games[0], games[0]] },
+    { stores: [stores[0], stores[0], stores[2]] }, { rage: false }, { updater: 'verified' },
+    { games: [{ ...games[0], store: 'Unsupported' }, games[1]] }]
+  const receive = vi.fn()
+  const valid = { ...base, gameDiagnostics: report }
+  const ipc = desktop({ core: { invoke: vi.fn() }, event: { async listen(_, cb) {
+    for (const change of invalid) cb({ payload: { ...base, gameDiagnostics: { ...report, ...change } } })
+    cb({ payload: valid })
+    cb({ payload: base })
+    return () => {}
+  } } })
+  await ipc.listen(receive)
+  expect(receive.mock.calls).toEqual([
+    ...invalid.map(() => [{ error: 'invalid', command: 'checkPaths:123' }]), [valid], [base],
+  ])
+})

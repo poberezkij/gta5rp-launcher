@@ -1,4 +1,5 @@
 //! Game and RAGE MP selection, startup settings and desktop actions.
+mod diagnostics;
 mod hardware;
 pub use windows::focus_rage;
 mod launch;
@@ -56,8 +57,13 @@ pub fn initial(games: &[Game]) -> Value {
 }
 
 pub fn paths() -> Value {
-    let client = rage();
-    json!({"games":scan(),"rage":client.path().is_some(),"rageRepair":client.needs_repair(),
+    path_info(&scan(), &rage())
+}
+
+pub use diagnostics::checked_paths;
+
+fn path_info(games: &[Game], client: &library::Rage) -> Value {
+    json!({"games":games,"rage":client.path().is_some(),"rageRepair":client.needs_repair(),
         "paths":{"ragePath":client.path()}})
 }
 

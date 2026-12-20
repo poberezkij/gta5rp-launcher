@@ -3,7 +3,9 @@ import { bannerSlot, swipeStep } from '../../../ui/domain/feed.ts'
 const minimal = () => document.body.classList.contains('still')
 
 interface Drag { id: number; x: number; y: number; width: number; from: number }
-export function bindBanner(hero: HTMLElement, count: number, initial: number, onChange: (slide: number) => void) {
+// Positions are physical slots. For two stories the track has two copies of each.
+export function bindBanner(hero: HTMLElement, count: number, initial: number,
+  onChange: (slot: number) => void, onTarget: (slot: number) => void) {
   const track = hero.querySelector<HTMLElement>('.bannerTrack')!
   const pages = Array.from(track.querySelectorAll<HTMLElement>('.bannerPage'))
   const size = pages.length
@@ -20,7 +22,8 @@ export function bindBanner(hero: HTMLElement, count: number, initial: number, on
     position = x
     const center = Math.round(x)
     const fraction = x - center
-    track.style.transform = 'translate3d(' + -100 * fraction + '%,0,0)'
+    // At rest the card offsets already place the track. Only slide fractional steps.
+    track.style.transform = fraction ? 'translateX(' + -100 * fraction + '%)' : ''
     pages.forEach((page, i) => {
       const slot = bannerSlot(i, center, size)
       const left = slot * 100 + '%'
@@ -44,11 +47,12 @@ export function bindBanner(hero: HTMLElement, count: number, initial: number, on
     active = pages[goal]!
     active.inert = false
     if (reading) active.querySelector<HTMLElement>('.read')?.focus({ preventScroll: true })
-    onChange(wrap(goal))
+    onChange(goal)
   }
   function settle(target: number) {
     cancelAnimationFrame(frame)
     goal = target
+    onTarget(wrap(goal, size))
     const from = position
     if (minimal() || from === goal) return finish()
     hero.classList.add('sliding')

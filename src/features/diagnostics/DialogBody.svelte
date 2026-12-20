@@ -1,6 +1,7 @@
 <script lang="ts">
   import { flushSync } from 'svelte'
   import { Button, Icon } from '../../components/ui'
+  import GameChecks from './GameChecks.svelte'
   import Services from './Services.svelte'
   import type { DialogModel } from './model'
 
@@ -44,6 +45,8 @@
     placeholder="Вставьте код настроек" bind:this={field}></textarea>
   <small id="settingsNote" role="status">{note || 'Импорт заменит текущие настройки.'}</small>
   <Button onclick={apply}>Импортировать</Button>
+{:else if view.kind === 'game'}
+  <GameChecks {view} />
 {:else if view.kind === 'paths'}
   <div class="serviceList pathChecks" id="pathChecks" aria-live="polite">
     <p>{view.text}</p>

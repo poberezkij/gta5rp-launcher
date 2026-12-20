@@ -18,13 +18,33 @@
   let expanded = $state(untrack(() => model.isOpen(key, first)))
   let showNotes = $state(untrack(() => expanded && !!preview))
   const notes = $derived(showNotes && 'tag' in item ? releaseChanges(item.body) : undefined)
-  const lines = $derived('id' in item && expanded ? replies.get(key) ?? item.lines ?? model.lines(key) : undefined)
+  const revision = $derived('id' in item ? item.bodyRevision : undefined)
+  let body = $state.raw<string[] | undefined>()
+  let failed = $state(false)
+  let retry = $state(0)
+  $effect(() => {
+    body = undefined
+    failed = false
+    if (!expanded || !revision) return
+    // Release closed bodies and ignore replies from an earlier row or revision.
+    let active = true
+    void retry
+    void model.readBody(key, revision).then(value => {
+      if (active) body = value
+    }, () => {
+      if (active) failed = true
+    })
+    return () => { active = false }
+  })
+  const lines = $derived('id' in item && expanded
+    ? revision ? body : replies.get(key) ?? item.lines ?? model.lines(key)
+    : undefined)
   const patch = $derived(lines && groupPatch(key, lines))
   const count = $derived(patch?.count ?? preview?.count)
   function load() {
-    if (expanded && !preview && !lines) model.request(key)
+    if (expanded && !revision && !preview && !lines) model.request(key)
   }
-  if (untrack(() => expanded && !preview && !lines)) onMount(load)
+  if (untrack(() => expanded && !revision && !preview && !lines)) onMount(load)
   function toggle(event: Event & {currentTarget: HTMLDetailsElement}) {
     if (!event.currentTarget.isConnected) return
     expanded = event.currentTarget.open
@@ -104,6 +124,9 @@
           <button class="source" onclick={() => model.open(key)}>
             {patch.blog ? 'Открыть в Dev Blog' : 'Открыть на GTA5RP'}<Icon name="external-link" />
           </button>
+        {:else if expanded && failed}
+          <p role="status">Не удалось открыть запись. Проверьте обновления журнала.</p>
+          <button class="source" onclick={() => retry++}>Повторить</button>
         {:else if expanded}
           Загружаем изменения…
         {/if}

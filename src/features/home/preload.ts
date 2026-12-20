@@ -1,9 +1,9 @@
 import { bannerOrder } from '../../../ui/domain/feed.ts'
 
-// Start the active banner immediately. Stagger the rest so a quick visit doesn't
-// compete with the first image or start several full-size decodes at once.
+// The automatic rotation is 11 seconds. Prepare just its destination, leaving
+// three seconds to load the article and decode the image before the slide.
 export function prepareBanners(
-  count: number, current: () => number, prepared: Set<number>, request?: (index: number) => void,
+  count: number, current: number, request: (slot: number) => void,
 ) {
   let timer: ReturnType<typeof setTimeout>
   const observer = new MutationObserver(resume)
@@ -25,14 +25,9 @@ export function prepareBanners(
       document.addEventListener('visibilitychange', resume)
       return
     }
-    const selected = current()
-    const pending = bannerOrder(count, selected).filter(i => i !== selected && !prepared.has(i))
-    if (pending[0] !== undefined) {
-      prepared.add(pending[0])
-      request?.(pending[0])
-    }
-    if (pending.length > 1) timer = setTimeout(prepare, 180)
+    const next = bannerOrder(count, current)[1]
+    if (next !== undefined) request(next)
   }
-  timer = setTimeout(prepare, 1200)
+  timer = setTimeout(prepare, 8000)
   return stop
 }

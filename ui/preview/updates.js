@@ -8,6 +8,27 @@ import { capture } from './common.js'
 export async function checkArchive() {
   navigate('updates')
   if (state.patches.length) {
+    const older = state.patches[1]
+    if (older?.bodyRevision) {
+      const row = document.getElementById('excerpt' + older.id)
+      const summary = row?.closest('details')?.querySelector('summary')
+      if (!summary) throw Error('Missing archived post')
+      summary.click()
+      await new Promise((resolve, reject) => {
+        const deadline = setTimeout(() => {
+          observer.disconnect()
+          reject(Error('Archived post did not load'))
+        }, 4000)
+        const observer = new MutationObserver(() => {
+          if (!row.querySelector('p') || row.querySelector('[role=status]')) return
+          clearTimeout(deadline)
+          observer.disconnect()
+          resolve()
+        })
+        observer.observe(row, { childList: true, subtree: true })
+      })
+      summary.click()
+    }
     const year = content.querySelector('.archiveBar button:last-of-type')
     year.click()
     if (!state.archiveYear || content.querySelector('select')) throw Error('Year filter failed')

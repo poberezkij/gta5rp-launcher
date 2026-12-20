@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { SvelteSet } from 'svelte/reactivity'
   import { prepareBanners } from './preload'
   import { Icon } from '../../components/ui'
   import { clean, stamp } from '../../../ui/core/format.ts'
@@ -20,8 +19,10 @@
   let strip = $state<HTMLDivElement>()
   let sliding: ReturnType<typeof bindBanner> | undefined
   let selected = $state<number>()
-  const prepared = new SvelteSet<number>()
-  const current = $derived(selected ?? model.initial)
+  let prepared = $state<number>()
+  let incoming = $state<number>()
+  const active = $derived(selected ?? model.initial)
+  const current = $derived(items.length ? active % items.length : 0)
   let ready = $state.raw(new Map<string, string | undefined>())
   export function covers(next: Map<string, string | undefined>) {
     if (ready.size === next.size && [...next].every(([id, url]) => ready.has(id) && ready.get(id) === url)) return
@@ -33,7 +34,8 @@
   $effect(() => {
     if (!$mediaVisible) {
       model.suspend()
-      prepared.clear()
+      prepared = undefined
+      incoming = undefined
       suspended = true
       return
     }
@@ -41,7 +43,12 @@
       suspended = false
       queueMicrotask(() => { if (hero?.isConnected) model.prepare(current) })
     }
-    if (items.length > 1) return prepareBanners(items.length, () => current, prepared, model.prepare)
+    if (items.length > 1 && incoming === undefined) {
+      return prepareBanners(pages.length, active, slot => {
+        prepared = slot
+        model.prepare(slot % items.length)
+      })
+    }
   })
 
   function rotate(event: AnimationEvent) {
@@ -53,13 +60,23 @@
 
   onMount(() => {
     if (items.length < 2 || !hero || !dots || !strip) return
-    sliding = bindBanner(hero, items.length, model.initial, index => {
-      prepared.add(current)
-      selected = index
+    sliding = bindBanner(hero, items.length, model.initial, slot => {
+      selected = slot
+      prepared = undefined
+      incoming = undefined
+      const index = slot % items.length
       model.changed(index)
       model.prepare(index)
       if (dots?.contains(document.activeElement))
         dots.querySelectorAll('button')[index]?.focus({ preventScroll:true })
+    }, slot => {
+      // Keep the outgoing artwork until the track settles, even on a direct jump.
+      if (!$mediaVisible || slot === active) {
+        incoming = undefined
+        return
+      }
+      incoming = slot
+      if (slot !== prepared) model.prepare(slot % items.length)
     })
     bindFreshStrip(strip)
     strip.scrollLeft = model.left
@@ -88,7 +105,7 @@
               <img alt="" data-preview decoding="async" referrerpolicy="no-referrer"
                 {@attach image => loadCover(image, pick, true)} />
             {/if}
-            {#if $mediaVisible && ready.has(pick.id) && (position % items.length === current || prepared.has(position % items.length))}
+            {#if $mediaVisible && ready.has(pick.id) && (position === active || position === (incoming ?? prepared))}
               <Artwork article={pick} video={ready.get(pick.id)} />
             {/if}
           </div>

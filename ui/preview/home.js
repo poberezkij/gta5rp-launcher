@@ -26,8 +26,12 @@ export async function checkHome() {
   navigate('home')
   if (!content.querySelector('.bannerArt') || !content.querySelector('.fresh .newsThumb'))
     throw Error('Old preferences suppressed covers')
-  for (let n = 0; n < 30 && content.querySelector('.bannerArt:not(:has(img:not([data-preview])))'); n++)
+  for (let n = 0; n < 30 && !content.querySelector('.bannerPage:not([inert]) img:not([data-preview])'); n++)
     await pause(100)
+  if (!content.querySelector('.bannerPage:not([inert]) img:not([data-preview])'))
+    throw Error('Selected banner was not prepared')
+  if (new Set([...content.querySelectorAll('.bannerArt:has(img:not([data-preview]))')].map(img => img.dataset.article)).size > 2)
+    throw Error('Too many full-size banners')
   const strip = content.querySelector('.fresh')
   const stripOffset = strip && Math.min(37, strip.scrollWidth - strip.clientWidth)
   if (strip) {
