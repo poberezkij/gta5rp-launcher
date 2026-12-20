@@ -8,6 +8,8 @@ async function openLauncher(page: Page, width: number) {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
     ? route.continue() : route.abort())
   await page.addInitScript(() => {
+    // Playwright also runs init scripts inside embedded players with isolated storage.
+    if (window !== window.top) return
     let send: (event: { payload: unknown }) => void
     window.addEventListener('test-reply', event => send({ payload: (event as CustomEvent).detail }))
     if (!sessionStorage.snapshot) {
@@ -302,6 +304,22 @@ test('failed cancellation can be retried without resetting another download', as
   await expect(cancel).toBeDisabled()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', { detail: { downloadCancelled: true } })))
   await expect(cancel).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('the simulated desktop bridge stays in the launcher window', async ({ page }) => {
+  const errors = await openLauncher(page, 1320)
+  const nested = await page.evaluate(async () => {
+    const frame = document.createElement('iframe')
+    frame.srcdoc = '<p>Embedded player</p>'
+    const ready = new Promise<void>(resolve => { frame.onload = () => resolve() })
+    document.body.append(frame)
+    await ready
+    const injected = typeof frame.contentWindow?.__TAURI__ !== 'undefined'
+    frame.remove()
+    return injected
+  })
+  expect(nested).toBe(false)
   expect(errors).toEqual([])
 })
 

@@ -7,6 +7,8 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
     ? route.continue() : route.abort())
   await page.addInitScript(() => {
+    // Playwright also runs init scripts inside embedded players with isolated storage.
+    if (window !== window.top) return
     const list = ['Mirror', 'Eclipse', 'Rockford', 'Blaine', 'Downtown', 'Chiliad', 'Redwood', 'Murrieta']
       .map((name, i) => ({ id: 'server' + (i + 1), name, players: 2943 + i, max: 3500, online: true }))
     Object.assign(localStorage, { intro: 'false', motion: 'false', check: 'false',
@@ -57,7 +59,10 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
     const pixels = () => Array.from(document.querySelectorAll<HTMLCanvasElement>('.headline .snow canvas'))
       .reduce((sum, canvas) => sum + canvas.width * canvas.height, 0)
     try {
-      body.classList.remove('still')
+      // A resize keeps the old textures until the debounce fires. Mount the
+      // idle and playing layers at the same final viewport, even in December.
+      body.classList.remove('still', 'winter')
+      await Promise.resolve()
       body.classList.add('winter')
       await Promise.resolve()
       const idle = pixels()
