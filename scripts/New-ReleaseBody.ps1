@@ -5,7 +5,7 @@ $exe = Get-Item -LiteralPath $File
 $version = $exe.VersionInfo.ProductVersion.Split('+')[0]
 $expected = (Get-Content -LiteralPath "$root/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
 $notes = (Get-Content -LiteralPath "$root/release-notes.md" -Raw -Encoding utf8).Trim()
-if ($version -cne $expected -or !$notes.StartsWith("GTA5RP Launcher $version ")) {
+if ($version -cne $expected -or !$notes.StartsWith("5RP Launcher $version · Неофициальный ")) {
     throw 'The launcher, configuration and release notes must use the same version'
 }
 $readme = (Get-Content -LiteralPath "$root/README.md" -Raw -Encoding utf8).Replace("`r",'')

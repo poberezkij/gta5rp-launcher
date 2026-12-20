@@ -42,6 +42,7 @@ $exercise = @'
         if ($box.ActualWidth -ne 19 -or $box.ActualHeight -ne 19 -or $box.TranslatePoint([Windows.Point]::new(0,0),$control).X -ne 0) { throw "checkbox layout: $name" }
     }
     Save-SetupView 'setup'
+    if ($window.Title -cne '5RP Launcher · Неофициальный' -or $window.FindName('Brand').Source.PixelWidth -lt 128) { throw 'Missing setup identity' }
     if (!$window.FindName('Agree').IsChecked -or !$window.FindName('Install').IsEnabled) { throw 'default agreement' }
     if ($env:SETUP_STAGE -eq 'upgrade') {
         if ($window.FindName('Heading').Text -ne 'Обновление лаунчера' -or
@@ -95,7 +96,7 @@ if($seed){Copy-Item out/v0.8.11/GTA5RP-Launcher.exe "$archive\$old"}
 Set-Content "$archive\previous.exe.bak" "keep"
 Set-Content "$archive\unknown.bak" "keep"
 $dest="$test\Programs\GTA5RP Launcher\GTA5RP-Launcher.exe"
-$iconSource=Join-Path $test.FullName 'star.ico'
+$iconSource=Join-Path $test.FullName 'launcher.ico'
 Copy-Item -LiteralPath 'launcher.ico' -Destination $iconSource
 function Invoke-SetupTest([string]$stage) {
  $p=[Diagnostics.ProcessStartInfo]::new('powershell.exe')
@@ -136,6 +137,10 @@ if ($Fixture -or !(Test-Path -LiteralPath $oldExe)) {
     $oldExe=Join-Path $test.FullName 'previous.exe'
     New-LauncherFixture $oldExe '0.8.31'
 }
+$settingsFiles=@("$test\GTA5RP Launcher\settings.json","$test\OrbitGTA5RP\settings.json")
+$settings=@{schema=1;revision=12;values=@{server='server26';favorites='["server26","server2"]';skin='oled'}} | ConvertTo-Json -Compress
+foreach($path in $settingsFiles) {Set-Content -LiteralPath $path -Value $settings -NoNewline -Encoding utf8NoBOM}
+$settingsHash=(Get-FileHash -LiteralPath $settingsFiles[0]).Hash
 Copy-Item -LiteralPath $oldExe -Destination $dest -Force
 Invoke-SetupTest 'upgrade'
 if (!$Fixture) {
@@ -144,8 +149,11 @@ if (!$Fixture) {
 if(!(Get-ChildItem $desk -Filter '*.lnk')){throw 'desktop shortcut'}
 if((Get-FileHash $dest).Hash -ne (Get-FileHash $source).Hash){throw 'hash'}
 $shell=New-Object -ComObject Shell.Application
+$shortcutName='5RP Launcher · Неофициальный.lnk'
+$oldName='GTA5RP Launcher (Неофициальный).lnk'
+if ((Get-ItemProperty "HKCU:\Software\GTA5RP-Test-$id").DisplayName -cne '5RP Launcher · Неофициальный') {throw 'App display name'}
 foreach ($folder in $test,$desk) {
-    $shortcut=$shell.NameSpace($folder.FullName).ParseName('GTA5RP Launcher (Неофициальный).lnk')
+    $shortcut=$shell.NameSpace($folder.FullName).ParseName($shortcutName)
     if (!$shortcut -or $shortcut.GetLink.Path -ne $dest) { throw "Invalid shortcut in $folder" }
 }
 if((Test-Path "$archive\$old") -or (Get-ChildItem $archive).Count -ne 2){throw 'backups'}
@@ -170,15 +178,28 @@ foreach ($file in $desktopFile,$startFile) {
     $edit.SetIconLocation($dest,0)
     $edit.Arguments='--tray'
     $edit.Save()
+    Rename-Item -LiteralPath $file -NewName $oldName
 }
 # Match the write handle and FILE_SHARE_READ used by portable.rs.
 $writer=[IO.File]::Open($iconSource,'Open','Write','Read')
 $active=[Threading.EventWaitHandle]::new($false,'AutoReset',$eventName)
 try { Invoke-SetupTest 'silent update' } finally { $active.Dispose(); $writer.Dispose() }
 foreach ($file in $desktopFile,$startFile) {
+    if (Test-Path -LiteralPath (Join-Path (Split-Path $file) $oldName)) {throw 'Stale shortcut after upgrade'}
     Assert-TestIcon $file $icon
     if ((Get-TestLink $file).Arguments -ne '--tray') { throw 'Lost shortcut arguments' }
 }
+Rename-Item -LiteralPath $desktopFile -NewName $oldName
+Copy-Item -LiteralPath $startFile -Destination $desktopFile
+$edit=Get-TestLink $desktopFile
+$edit.Path=(Resolve-Path -LiteralPath $oldExe).Path
+$edit.Save()
+$foreign=(Get-FileHash -LiteralPath $desktopFile).Hash
+Invoke-SetupTest 'shortcut name collision'
+if ((Get-FileHash -LiteralPath $desktopFile).Hash -ne $foreign) { throw 'Unrelated shortcut replaced' }
+Assert-TestIcon (Join-Path $desk $oldName) $icon
+Rename-Item -LiteralPath $desktopFile -NewName 'conflict.fixture'
+Rename-Item -LiteralPath (Join-Path $desk $oldName) -NewName $shortcutName
 $edit=Get-TestLink $desktopFile
 $edit.SetIconLocation($iconSource,0)
 $edit.Save()
@@ -191,6 +212,9 @@ Move-Item -LiteralPath $desktopFile -Destination $held
 Invoke-SetupTest 'update without desktop link'
 if (Test-Path -LiteralPath $desktopFile) { throw 'Deleted desktop shortcut was recreated' }
 Move-Item -LiteralPath $held -Destination $desktopFile
+foreach($path in $settingsFiles) {
+    if((Get-FileHash -LiteralPath $path).Hash -ne $settingsHash) {throw 'Update changed settings or favorites'}
+}
 Invoke-SetupTest 'uninstall'
 if ((Test-Path -LiteralPath $icon) -or !(Test-Path -LiteralPath $otherIcon)) { throw 'Wrong icon cleanup' }
 if((Get-ChildItem $desk -Filter '*.lnk') -or (Test-Path $dest) -or (Test-Path "HKCU:\Software\GTA5RP-Test-$id") -or (Get-ChildItem $test -Filter '*.lnk')){throw 'uninstall'}

@@ -16,8 +16,8 @@ export async function checkAssets() {
   }
   const headingFont = getComputedStyle($('play')).fontFamily.split(',')[0].trim()
   for (const weight of [500, 700, 900]) {
-    const faces = await document.fonts.load(weight + ' 20px ' + headingFont, 'GTA5RP')
-    if (!faces.length) throw Error('Missing bundled font ' + weight)
+    const faces = await document.fonts.load(weight + ' 20px ' + headingFont, '5RP Играть')
+    if (faces.length < 2) throw Error('Missing Latin or Cyrillic font ' + weight)
   }
 }
 

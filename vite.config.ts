@@ -12,7 +12,7 @@ export default defineConfig({
       name: 'launcher-local-assets',
       generateBundle(_, bundle) {
         // Keep document and intro URLs stable. Never copy untracked files from the UI directory.
-        for (const name of ['star.svg', 'letters.svg', 'letters-light.svg', 'logo-light.svg',
+        for (const name of ['star.svg', 'letters.svg', 'letters-light.svg',
           'legal/terms.txt', 'legal/rights.txt', 'legal/privacy.txt', 'legal/licenses.txt']) {
           let source = readFileSync(resolve('ui', name), 'utf8')
           if (name === 'legal/licenses.txt') {
@@ -43,7 +43,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: false,
     rollupOptions: {
-      output: { assetFileNames: asset => asset.names.includes('logo.svg') ? 'logo.svg' : 'assets/[name]-[hash][extname]' },
+      output: { assetFileNames: asset => asset.names.find(name => name === 'logo.svg' || name === 'logo-light.svg') ?? 'assets/[name]-[hash][extname]' },
     },
   },
 })

@@ -45,8 +45,11 @@ test('Accepted terms do not initiate any additional requests', async () => {
 
 test('Windows notices include embedded components and versioned crate archives from the lock file', () => {
   const notices = text('ui/legal/licenses.txt')
-  for (const component of ['WebView2Loader.dll', 'Inter', 'Simple Icons', 'Lucide', 'Feather'])
+  for (const component of ['WebView2Loader.dll', 'Inter', 'Montserrat', 'Simple Icons', 'Lucide', 'Feather'])
     assert.ok(notices.includes(component), component)
+  for (const font of ['INTER', 'MONTSERRAT']) {
+    assert.ok(notices.includes(text('ui/' + font + '-LICENSE.txt').trim()), 'Missing license for ' + font)
+  }
   const lock = text('src-tauri/Cargo.lock')
   const sources = [...notices.matchAll(/^https:\/\/static\.crates\.io\/crates\/([^/]+)\/(.+)\.crate$/gm)]
   assert.ok(sources.length > 0)

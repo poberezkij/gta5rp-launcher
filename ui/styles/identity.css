@@ -1,11 +1,16 @@
 #intro{position:fixed;inset:0;z-index:99;display:grid;place-items:center;overflow:hidden}
 .curtain{position:absolute;inset:0;background:radial-gradient(ellipse at center,#1d1816,#101012 54%)}
 .light .curtain{background:radial-gradient(ellipse at center,#fff9f3,#f2f3f6 60%)}
-#introLogo{width:min(32vw,420px,95vh);aspect-ratio:125/41;position:relative}
-#introLogo>*{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;font:800 min(7vw,92px) Inter;color:var(--accent);letter-spacing:-.055em}
-#introLogo .sweep{mask-image:linear-gradient(90deg,black 50%,transparent 57%);mask-size:200% 100%;mask-position:0 0;mask-repeat:no-repeat}
-#introLogo .star{transform-origin:16.75% 51%}
+#introLogo{width:min(32vw,420px,95vh);aspect-ratio:125/41;position:relative;display:grid;place-items:center;font:700 min(4vw,48px) var(--font-display);color:var(--accentText);letter-spacing:-.035em}
+#introLogo>img{position:absolute;inset:0;width:100%;height:100%}
+#introLogo .numeral{transform-origin:7.4% 50%}
+#introLogo .initials{clip-path:inset(0 53% 0 0)}
+#introLogo .word{clip-path:inset(0 0 0 47%)}
 #intro[data-active]+aside strong{visibility:hidden}
+aside strong{position:relative}
+.compactStatus{display:none;position:absolute;top:calc(50% + 15px);left:0;color:var(--hint);font:500 11px/1.2 var(--font-body)}
+@media(max-width:1110px){.compactStatus{display:block}}
+@media(min-width:1111px) and (max-width:1180px){body:has(#updateNow.downloading) .compactStatus{display:block}}
 #notices{position:relative;border-right:1px solid var(--border);width:56px;margin-left:6px;border-radius:0}
 #badge:empty{display:none}
 #badge:not(:empty){

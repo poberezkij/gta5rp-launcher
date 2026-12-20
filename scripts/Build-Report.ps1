@@ -25,8 +25,7 @@ try {
     # from the signed v0.8.70 EXE, its runtime and the UI blobs at that tag.
     if(!$prior -and $PreviousTag -eq 'v0.8.70'){
         $prior=@{'GTA5RP-Launcher.exe'=19012096; 'orbit_core.dll'=17838080; 'WebView2Loader.dll'=160880
-            'ui/legal/licenses.txt'=693609; 'ui/preview.js'=49133; 'ui/inter-latin-wght-normal.woff2'=48368
-            'ui/fonts/Gotham-Black.woff2'=32664; 'ui/fonts/Gotham-Medium.woff2'=32312}
+            'ui/legal/licenses.txt'=693609; 'ui/preview.js'=49133; 'ui/inter-latin-wght-normal.woff2'=48368}
     }
     $sizes=[ordered]@{'GTA5RP-Launcher.exe'=$exe.Length}
     foreach($name in 'orbit_core.dll','WebView2Loader.dll'){
@@ -43,11 +42,12 @@ try {
         $sizes[$path]=$n
     }
     $top=$sizes.Keys | Where-Object { $_ -match '^(ui|src)/' } | Sort-Object -Property @{Expression={$sizes[$_]};Descending=$true},@{Expression={$_}} | Select-Object -First 5
-    $lines=@("## GTA5RP Launcher $version",'')
+    $fonts=@($sizes.Keys | Where-Object { $_ -match '^ui/(fonts/)?[^/]+\.woff2$' } | Sort-Object)
+    $lines=@("## 5RP Launcher $version · Неофициальный",'')
     if($prior){$lines+="Сравнение с $PreviousTag. Размеры в байтах. Для ресурсов указаны размеры до упаковки."}
     else{$lines+="Сравнение пропущено. Нет сохранённых замеров для $PreviousTag."}
     $lines+=@('','| Файл | Текущая сборка | Предыдущая | Изменение |','| --- | ---: | ---: | ---: |')
-    foreach($file in @('GTA5RP-Launcher.exe','orbit_core.dll','WebView2Loader.dll')+$top){
+    foreach($file in @('GTA5RP-Launcher.exe','orbit_core.dll','WebView2Loader.dll')+@($top | Where-Object {$_ -notin $fonts})+$fonts){
         $n=$sizes[$file]
         $before='—'
         $delta='—'

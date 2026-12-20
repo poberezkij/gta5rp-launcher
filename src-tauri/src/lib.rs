@@ -19,6 +19,7 @@ use tauri::{
 };
 mod background;
 mod blog;
+mod branding;
 mod cache;
 mod commands;
 mod desktop;
@@ -360,7 +361,7 @@ fn run() {
             let menu = Menu::with_items(app, &[&show, &exit])?;
             let tray = TrayIconBuilder::with_id("orbit")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("GTA5RP Launcher")
+                .tooltip(branding::TITLE)
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -418,7 +419,7 @@ fn run() {
             Ok(())
         })
         .build(context)
-        .expect("GTA5RP Launcher")
+        .expect(branding::TITLE)
         .run(|_, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 startup::finish()

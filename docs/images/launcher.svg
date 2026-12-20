@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="210" viewBox="0 0 1040 210" role="img" aria-labelledby="name">
-  <title id="name">GTA5RP Launcher · Неофициальный проект 5RP Hub для Windows</title>
+  <title id="name">5RP Launcher · Неофициальный лаунчер для GTA5RP от 5RP Hub</title>
   <defs>
     <radialGradient id="sun" cx="76%" cy="92%" r="57%">
       <stop stop-color="#ab522b"/>
@@ -37,11 +37,45 @@
     <path d="M628 59l78-12m-21 1 21-1-20 5" stroke="#ffab61" stroke-width="1.2" fill="#ffab61"/>
     <rect width="1040" height="210" fill="url(#fade)"/>
     <g font-family="Segoe UI,Arial,sans-serif">
-      <rect x="45" y="33" width="27" height="27" rx="6" fill="#ff8a36"/>
-      <path transform="translate(47.5 33) scale(.84375) skewX(-10)" fill="#101114" d="M8 5h16v5H13v3h4c5 0 8 2 8 7 0 4-3 7-8 7H7v-5h10c2 0 3-.7 3-2s-1-2-3-2H8Z"/>
-      <text x="84" y="53" font-size="16" font-weight="700" fill="#f3f4f6" letter-spacing="2">5RP HUB</text>
-      <text x="43" y="128" font-size="58" font-weight="800" letter-spacing="-2" fill="#fff">GTA5RP <tspan fill="#ff8a36">Launcher</tspan></text>
-      <text x="46" y="171" font-size="19" font-weight="500" fill="#cdcdd2">Неофициальный лаунчер для Windows 10 и 11</text>
+      <svg x="45" y="24" width="27" height="27" viewBox="0 0 32 32">
+        <defs>
+          <linearGradient id="five-app" x1="13%" y1="97%" x2="95%" y2="2%">
+            <stop stop-color="#FF701B"/>
+            <stop offset=".48" stop-color="#FF8E16"/>
+            <stop offset="1" stop-color="#FFC322"/>
+          </linearGradient>
+        </defs>
+        <rect width="32" height="32" rx="7" fill="url(#five-app)"/>
+        <path fill="#101114" transform="matrix(.066 0 0 .06748 6.1 5)" d="M71 0H300L284 73H144L134 117C146 114 160 112 177 112C251 112 296 148 296 211C296 281 243 326 157 326H0L17 249H149C179 249 196 237 196 217C196 198 180 188 152 188H30Z"/>
+      </svg>
+      <text x="83" y="44" font-size="16" font-weight="700" fill="#f3f4f6" letter-spacing="2">5RP HUB</text>
+      <svg x="44" y="65" width="432" height="80" viewBox="0 9 125 23">
+        <defs>
+          <linearGradient id="five-logo" x1="13%" y1="97%" x2="95%" y2="2%">
+            <stop stop-color="#FF701B"/>
+            <stop offset=".48" stop-color="#FF8E16"/>
+            <stop offset="1" stop-color="#FFC322"/>
+          </linearGradient>
+        </defs>
+        <g transform="matrix(.06 0 0 .06441718 .24 10)">
+          <path d="M71 0H300L284 73H144L134 117C146 114 160 112 177 112C251 112 296 148 296 211C296 281 243 326 157 326H0L17 249H149C179 249 196 237 196 217C196 198 180 188 152 188H30Z" fill="url(#five-logo)"/>
+          <g fill="#ECEDF0" fill-rule="evenodd">
+            <path transform="translate(322 0)" d="M0 0H172C260 0 305 40 305 109C305 161 278 196 231 212L310 326H194L121 219H98V326H0ZM98 76V144H159C188 144 205 132 205 110C205 88 188 76 159 76Z"/>
+            <path transform="translate(654 0)" d="M0 0H147C235 0 286 43 286 118C286 195 232 241 143 241H98V326H0ZM98 76V164H140C170 164 188 147 188 120C188 92 170 76 140 76Z"/>
+            <g transform="translate(1004 137) scale(.93 1)">
+              <path transform="translate(0 0)" d="M0 0H32V160H124V189H0Z"/>
+              <path transform="translate(142 0)" d="M7 62C23 51 46 45 68 45C110 45 131 66 131 105V189H101V172C90 185 73 192 52 192C20 192 0 175 0 148C0 119 22 102 58 102C75 102 89 105 101 109V106C101 83 88 72 64 72C48 72 32 77 17 85ZM101 130C91 126 78 123 64 123C42 123 30 132 30 147C30 160 41 168 58 168C82 168 101 155 101 135Z"/>
+              <path transform="translate(298 0)" d="M0 48H31V128C31 151 43 164 64 164C85 164 100 149 100 125V48H131V189H100V170C90 184 75 192 55 192C20 192 0 171 0 134Z"/>
+              <path transform="translate(456 0)" d="M0 48H31V67C41 53 56 45 76 45C111 45 131 66 131 103V189H100V109C100 86 88 73 67 73C46 73 31 88 31 112V189H0Z"/>
+              <path transform="translate(607 0)" d="M132 72L112 93C102 81 91 73 74 73C49 73 31 93 31 118.5C31 144 49 164 75 164C91 164 103 156 113 145L132 164C118 181 100 192 73 192C31 192 0 160 0 118.5C0 77 32 45 74 45C100 45 118 55 132 72Z"/>
+              <path transform="translate(757 0)" d="M0 -7H31V67C41 53 56 45 76 45C111 45 131 66 131 103V189H100V109C100 86 88 73 67 73C46 73 31 88 31 112V189H0Z"/>
+              <path transform="translate(908 0)" d="M140 129H31C35 152 51 165 75 165C91 165 104 159 115 148L134 166C120 183 100 192 74 192C31 192 0 161 0 119C0 77 30 45 71 45C113 45 141 76 141 120C141 123 141 126 140 129ZM31 107H110C107 85 93 71 71 71C51 71 35 85 31 107Z"/>
+              <path transform="translate(1070 0)" d="M0 48H31V75C40 56 57 44 82 45V77H79C49 77 31 97 31 132V189H0Z"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+      <text x="46" y="179" font-size="19" font-weight="500" fill="#cdcdd2">Неофициальный лаунчер для GTA5RP</text>
     </g>
   </g>
 </svg>

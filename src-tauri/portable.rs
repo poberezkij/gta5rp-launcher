@@ -6,6 +6,8 @@ use std::{
     os::windows::{ffi::OsStrExt, fs::OpenOptionsExt},
     path::Path,
 };
+#[path = "src/branding.rs"]
+mod branding;
 mod runtime_file;
 type Module = *mut std::ffi::c_void;
 #[link(name = "kernel32")]
@@ -142,7 +144,12 @@ fn setup() -> io::Result<bool> {
     if remove {
         if from_install
             && unsafe {
-                MessageBoxW(std::ptr::null_mut(),wide("Удалить GTA5RP Launcher? Настройки и история сохранятся. Сначала закройте лаунчер в трее.").as_ptr(),wide("GTA5RP Launcher").as_ptr(),36)
+                MessageBoxW(
+                    std::ptr::null_mut(),
+                    wide("Удалить лаунчер? Настройки и история сохранятся. Сначала закройте лаунчер в трее.").as_ptr(),
+                    wide(branding::TITLE).as_ptr(),
+                    36,
+                )
             } == 6
         {
             cmd.env("GTA5RP_REMOVE", std::process::id().to_string())
@@ -152,7 +159,7 @@ fn setup() -> io::Result<bool> {
     }
     // Hold a read-only share on the exact multi-size ICO while setup copies it.
     // Avoid the Windows environment variable length limit and clean up on cancel.
-    let icon_path = env::temp_dir().join(format!("GTA5RP-star-{}.ico", std::process::id()));
+    let icon_path = env::temp_dir().join(format!("5RP-Launcher-{}.ico", std::process::id()));
     cmd.env_remove("GTA5RP_ICON_FILE");
     let icon = fs::OpenOptions::new()
         .write(true)
@@ -174,7 +181,7 @@ fn setup() -> io::Result<bool> {
         return Ok(true);
     }
     if !status.success() {
-        return Err(io::Error::other("Не удалось установить GTA5RP Launcher в локальную папку программ. Проверьте доступ к папке и закройте запущенный лаунчер."));
+        return Err(io::Error::other("Не удалось установить лаунчер в локальную папку программ. Проверьте доступ к папке и закройте запущенный лаунчер."));
     }
     if from_install {
         return Ok(false);
@@ -260,7 +267,7 @@ fn main() {
             MessageBoxW(
                 std::ptr::null_mut(),
                 wide(error.to_string()).as_ptr(),
-                wide("GTA5RP Launcher").as_ptr(),
+                wide(branding::TITLE).as_ptr(),
                 16,
             );
         }

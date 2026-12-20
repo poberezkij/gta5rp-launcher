@@ -64,6 +64,8 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   .newsList button{padding:7px;gap:8px}
 }
 @media(max-width:960px){
+  .summary .line h2{font-size:14px;padding-left:4px;white-space:nowrap}
+  body .summary .line{gap:4px}
   #mode{display:flex;min-width:0}
   footer{padding-inline:9px;gap:5px}
   #select{width:116px}

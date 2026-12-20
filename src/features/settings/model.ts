@@ -1,4 +1,5 @@
 import type { Machine } from '../diagnostics/model'
+import { disclaimer, launcherName, projectStatus } from '../../../ui/domain/identity.ts'
 import type { Choice } from '../../components/ui/choices'
 
 export type PaneId = 'game' | 'launcher' | 'appearance' | 'interface' | 'computer' | 'about' | 'developer'
@@ -183,9 +184,9 @@ export function panes(m: SettingsModel): Pane[] {
     ] }] },
     { id: 'computer', title: 'Компьютер', icon: 'monitor', blocks: [{ rows: [], extra: 'hardware' }] },
     { id: 'about', title: 'О лаунчере', icon: 'info', blocks: [{ rows: [
-      row('GTA5RP Launcher ' + m.version, 'Неофициальный проект · poberezkij · Windows x64',
+      row(launcherName + ' ' + m.version, projectStatus + ' проект · poberezkij · Windows x64',
         { ...button('GitHub', () => post('release')), arrow: true }, 'info'),
-      row('Документы и права', 'Соглашение, конфиденциальность, лицензии и контакты разработчика',
+      row('Документы и права', 'Соглашение, конфиденциальность, лицензии и контакты разработчика. ' + disclaimer,
         { ...button('Документы', action.documents, 'scroll-text'), className: 'legalLink' }, 'shield-check'),
     ] }] },
   ]

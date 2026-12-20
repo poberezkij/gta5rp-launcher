@@ -1,4 +1,5 @@
 import { clean, stamp } from '../../../ui/core/format.ts'
+import { launcherName } from '../../../ui/domain/identity.ts'
 import { changes, changePreview } from '../../../ui/domain/changelog.ts'
 
 export interface GameEntry {
@@ -63,7 +64,7 @@ export function releaseChanges(body: string) {
 function summarize(item: Entry) {
   return {
     date: stamp(item.date),
-    title: 'tag' in item ? 'GTA5RP Launcher ' + item.tag.slice(1) : gameTitle(item),
+    title: 'tag' in item ? launcherName + ' ' + item.tag.slice(1) : gameTitle(item),
     preview: 'id' in item && item.lines ? clean(item.title) : undefined,
     notes: 'tag' in item ? changePreview(item.body) : undefined,
   }

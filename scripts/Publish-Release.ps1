@@ -95,7 +95,7 @@ if ([version]$latest.Substring(1) -gt [version]$version) { throw 'Refusing to pu
 $release = Invoke-ReleaseApi 'releases?per_page=30' | ForEach-Object { $_ } | Where-Object tag_name -CEQ $Tag | Select-Object -First 1
 if (!$release) {
     $release = Invoke-ReleaseApi 'releases' Post @{
-        tag_name=$Tag; target_commitish=$commit; name="GTA5RP Launcher $version"; body=$notes; draft=$true; prerelease=$false
+        tag_name=$Tag; target_commitish=$commit; name="5RP Launcher $version · Неофициальный"; body=$notes; draft=$true; prerelease=$false
     }
 }
 $id = [long]$release.id

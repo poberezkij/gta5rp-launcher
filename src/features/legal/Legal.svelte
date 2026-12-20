@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flushSync } from 'svelte'
+  import { disclaimer, launcherName, launcherTitle, projectStatus } from '../../../ui/domain/identity.ts'
   import { Icon } from '../../components/ui'
   import { legalUi, type Prompt } from './index'
   import Reader from './Reader.svelte'
@@ -10,7 +11,7 @@
   const install = $derived(prompt.kind === 'direct' ? prompt.install : undefined)
   const title = $derived(terms ? 'Перед началом работы' : reader ? 'Документы'
     : install?.repair ? 'Восстановить RAGE MP?' : install ? 'Установить RAGE MP?' : 'Прямой запуск')
-  const label = $derived(terms ? 'Неофициальный проект' : reader ? 'GTA5RP Launcher'
+  const label = $derived(terms ? projectStatus + ' проект' : reader ? launcherTitle
     : install ? install.server + ' · GTA V ' + install.edition : 'RAGE Multiplayer')
 
   let panel: HTMLDialogElement
@@ -56,7 +57,7 @@
   {#if prompt.kind === 'documents'}
     <Reader initial={prompt.key} {close} />
   {:else if prompt.kind === 'terms'}
-    <p class="legalLead">GTA5RP Launcher — независимый проект игрока. Автор не представляет GTA5RP, RAGE Multiplayer, Rockstar Games или Take-Two Interactive.</p>
+    <p class="legalLead">{launcherName} — независимый проект. {disclaimer}</p>
     {@render point('triangle-alert', 'Риск для игрового аккаунта',
       'Сторонние программы могут привести к ограничению доступа или блокировке аккаунта. Решение принимает администрация сервиса.')}
     {@render point('lock', 'Безопасность аккаунта',

@@ -14,7 +14,8 @@
   import Community from './Community.svelte'
   import { pages, links, buttons, type Frame, type ShellActions } from './frame'
   import { observeDialogs } from './dialog'
-  import logo from '../../ui/logo.svg'
+  import Logo from '../branding/Logo.svelte'
+  import { launcherName, launcherTitle, projectStatus } from '../../ui/domain/identity.ts'
 
   let boot = $state.raw({ step: 0, label: 'Подготовка лаунчера' })
   export function bootProgress(step: number, label: string) { boot = { step, label } }
@@ -57,6 +58,7 @@
   }
 </script>
 
+<svelte:head><title>{launcherTitle}</title></svelte:head>
 <svelte:window onkeydown={keydown} />
 <div id="intro">
   <div class="curtain"></div><div id="introLogo"></div>
@@ -66,7 +68,7 @@
   </div>
 </div>
 <aside>
-  <strong><img id="brand" src={logo} alt="GTA5RP" hidden /><span id="fallback">GTA5<span>RP</span></span></strong>
+  <Logo sidebar />
   <nav aria-label="Разделы лаунчера">
     {#each pages as [id, glyph, name]}
       <button {id} class={{ active: id === current }} aria-current={id === current ? 'page' : undefined}
@@ -84,7 +86,7 @@
   <Snow />
 </aside>
 <header>
-  <span class="caption">GTA5RP Launcher <small>Неофициальный</small></span>
+  <span class="caption"><span>{launcherName}</span><small>{projectStatus}</small></span>
   <span id="status" title={frame?.title} class={{on:frame?.hasData}}
     {@attach node => paintCount(node, refreshing ? undefined : frame?.total, ' онлайн', refreshing ? 'Обновляем…' : frame?.status ?? 'Получаем данные…')}></span>
   <ReleaseControls />

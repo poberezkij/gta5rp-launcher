@@ -2,7 +2,11 @@
 @font-face{font-family:Inter;src:url(../inter-latin-wght-normal.woff2);font-weight:100 900}
 body{--surface:#19191c;background:#101012;font-family:var(--font-body)}
 header{background:inherit}
-h2,h3,.headline b,#play{font-family:var(--font-display)}
+h1,h2,h3,.headline b,#play,.caption>span{font-family:var(--font-display)}
+h1,h2,h3{min-width:0;overflow-wrap:anywhere}
+.headline h1{font-weight:900}
+.caption>span{font-weight:700}
+.caption small{font:500 11px/1.35 var(--font-display)}
 [hidden]{display:none!important}
 .quick span{font-size:11px;font-variant-numeric:tabular-nums}
 .subnav input{width:100%;margin:0 0 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:10px}
@@ -33,8 +37,7 @@ body.light{color-scheme:light;--surface:#fff;--line:#17192218;--border:#dadddf;-
 .light :is(aside button,header button,.caption,.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode){color:#292d36}
 .light :is(small,#status,.quick span,.notice p,.changes p,.topic p){color:var(--hint)}
 .light :is(.headline,.headline button,.headline small,#intro){color:white}
-.light #brand{content:url(../logo-light.svg)}
-.light #fallback{color:#20232b}
+.light .launcherLogo{content:url(../logo-light.svg)}
 .light .themes label{background:#eff0f4;color:#292d36}
 body header button:not(#updateNow):is(:hover,:active,[aria-expanded=true]),body #notices[aria-expanded=true]{background:transparent;box-shadow:none;color:var(--accent)}
 body header button[data-go=close]:hover{color:#ef5959}
@@ -102,7 +105,7 @@ details[open] .previewPatch{display:none}
 .boot progress::-webkit-progress-bar{background:color-mix(in srgb,currentColor 15%,transparent)}
 .boot progress::-webkit-progress-value{background:var(--accent);transition:width .18s ease;border-radius:4px}
 .still .boot{display:none}
-#intro[data-active] .boot{animation:bootAway .25s ease .97s forwards}
+#intro[data-active] .boot{animation:bootAway .18s ease .46s forwards}
 @keyframes bootAway{to{opacity:0}}
 body:is(.asleep,.backgrounded) *,body:is(.asleep,.backgrounded)::after,
 body:is(.asleep,.backgrounded) *::before,body:is(.asleep,.backgrounded) *::after{animation-play-state:paused!important}

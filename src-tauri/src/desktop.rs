@@ -45,7 +45,7 @@ pub(crate) fn open_if_deferred(app: &tauri::AppHandle) -> bool {
         handle.state::<State>().window_gate.complete(ok);
         if !ok && !preview() {
             rfd::MessageDialog::new()
-                .set_title("GTA5RP Launcher")
+                .set_title(crate::branding::TITLE)
                 .set_level(rfd::MessageLevel::Error)
                 .set_description(
                     "Не удалось открыть интерфейс. Повторите попытку через значок в трее.",
@@ -74,7 +74,7 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
         })
         .unwrap_or((1200., 760.));
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("GTA5RP Launcher · Неофициальный")
+        .title(crate::branding::TITLE)
         .decorations(false)
         .visible(false)
         .inner_size(width, height)

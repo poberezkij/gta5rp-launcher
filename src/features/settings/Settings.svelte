@@ -6,6 +6,7 @@
   import { flushSync, onDestroy, untrack } from 'svelte'
   import { Button, Icon, Input } from '../../components/ui'
   import Snow from '../../app/Snow.svelte'
+  import Logo from '../../branding/Logo.svelte'
   import Computer from '../diagnostics/Computer.svelte'
   import ThemePanel from './ThemePanel.svelte'
   import Field from './Field.svelte'
@@ -76,6 +77,7 @@
       <div class="settingsPane" id={'settings-' + group.id} hidden={query ? !group.visible : active !== group.id}>
         <div class="paneTitle">
           <h3>{group.title}</h3>
+          {#if group.id === 'about' && (active === group.id || query)}<Logo />{/if}
           {#if group.id === 'developer'}
             <Button variant="quiet" onclick={model.action.hide}>Скрыть раздел</Button>
           {/if}

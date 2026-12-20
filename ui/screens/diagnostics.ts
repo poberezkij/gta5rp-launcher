@@ -1,4 +1,5 @@
 import type { OrbitEvent } from '../../src/bridge/ipc.ts'
+import { launcherTitle } from '../domain/identity.ts'
 import type { Machine, Probe, Result } from '../../src/features/diagnostics/model.ts'
 import type { Edition } from '../domain/gameStatus.ts'
 import { portalMessage } from '../domain/portalStatus.ts'
@@ -73,7 +74,7 @@ export function journal(area: string, message: string) {
 
 export function showJournal() {
   const report = [
-    'GTA5RP Launcher ' + state.version + ' · Windows x64',
+    launcherTitle + ' · ' + state.version + ' · Windows x64',
     'GTA V · ' + (!state.scanned ? 'проверяем' : state.games.map((g) => g.edition).join(', ') || 'не найдена'),
     'RAGE MP · ' + (!state.scanned ? 'проверяем' : state.rage ? 'найден' : state.rageRepair ? 'нужно восстановление' : 'не найден'),
     'Серверы · ' + (state.offline ? portalMessage(state.serverIssue) : state.servers.length),

@@ -58,7 +58,7 @@ fn notice(window: &crate::Window, message: &str) {
         dwInfoFlags: NIIF_INFO | NIIF_RESPECT_QUIET_TIME,
         ..Default::default()
     };
-    let title = wide("GTA5RP Launcher");
+    let title = wide(crate::branding::TITLE);
     data.szInfoTitle[..title.len()].copy_from_slice(&title);
     data.szTip[..title.len()].copy_from_slice(&title);
     for (slot, unit) in data.szInfo.iter_mut().zip(message.encode_utf16().take(127)) {

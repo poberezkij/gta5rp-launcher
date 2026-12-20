@@ -9,7 +9,10 @@ $source = $env:GTA5RP_SOURCE
 $root = Join-Path $env:LOCALAPPDATA 'Programs\GTA5RP Launcher'
 $exe = Join-Path $root 'GTA5RP-Launcher.exe'
 $apps = [Environment]::GetFolderPath('Programs')
-$link = Join-Path $apps 'GTA5RP Launcher (Неофициальный).lnk'
+$launcherName = '5RP Launcher · Неофициальный'
+$previousName = 'GTA5RP Launcher (Неофициальный).lnk'
+$link = Join-Path $apps "$launcherName.lnk"
+$previousLink = Join-Path $apps $previousName
 $legacy = Join-Path $apps 'GTA5RP Launcher (Orbit).lnk'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GTA5RP-Community-Launcher'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -52,11 +55,16 @@ public static class LauncherLink {
         if (!File.Exists(file)) return false;
         var link = (IShellLinkW)new ShellLink();
         try {
+            if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) return false;
             ((IPersistFile)link).Load(file, 0);
             var path = new StringBuilder(32768);
             link.GetPath(path, path.Capacity, IntPtr.Zero, 4); // SLGP_RAWPATH, no search or prompts
             return String.Equals(path.ToString(), exe, StringComparison.OrdinalIgnoreCase);
         } catch (COMException) {
+            return false;
+        } catch (IOException) {
+            return false;
+        } catch (UnauthorizedAccessException) {
             return false;
         } finally { Marshal.ReleaseComObject(link); }
     }
@@ -113,6 +121,13 @@ public static class LauncherLink {
     }
 }
 '@
+function Update-LauncherLinkName($oldPath, $newPath) {
+    if (![LauncherLink]::PointsTo($oldPath, $exe)) { return $newPath }
+    if ([LauncherLink]::PointsTo($newPath, $exe)) { return $newPath }
+    try { [IO.File]::Move($oldPath, $newPath) }
+    catch { return $oldPath }
+    return $newPath
+}
 # Windows caches shell icons by path. Use a new path only when the artwork changes.
 function Get-LauncherIconPath([byte[]]$bytes) {
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -143,13 +158,24 @@ function Install-LauncherIcon {
 $registered = (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).DisplayIcon
 $version = (Get-Item -LiteralPath $source).VersionInfo.ProductVersion
 if ((Test-Path -LiteralPath $root) -and ((Get-Item -LiteralPath $root).Attributes -band 1024)) { throw 'Invalid install folder' }
-$desktopLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'GTA5RP Launcher (Неофициальный).lnk'
+$desktop = [Environment]::GetFolderPath('DesktopDirectory')
+$desktopLink = Join-Path $desktop "$launcherName.lnk"
+$previousDesktop = Join-Path $desktop $previousName
 $interactive = $env:GTA5RP_SETUP -eq 'interactive' -and $source -ne $exe
-$wantDesktop = [LauncherLink]::PointsTo($desktopLink, $exe)
+$wantDesktop = [LauncherLink]::PointsTo($desktopLink, $exe) -or [LauncherLink]::PointsTo($previousDesktop, $exe)
 if ($interactive) {
     Add-Type -AssemblyName PresentationFramework
     [xml]$template = $env:GTA5RP_INSTALL_UI
     $window = [Windows.Markup.XamlReader]::Load([Xml.XmlNodeReader]::new($template))
+    if ($env:GTA5RP_ICON_FILE) {
+        try {
+            $stream = [IO.File]::Open($env:GTA5RP_ICON_FILE,'Open','Read','ReadWrite')
+            try {
+                $decoder = [Windows.Media.Imaging.IconBitmapDecoder]::new($stream,'None','OnLoad')
+                $window.Icon = $decoder.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1
+            } finally { $stream.Dispose() }
+        } catch { Write-Warning 'Cannot load setup icon' }
+    }
     $window.FindName('PathText').Text = $root
     $window.FindName('Build').Text = "Версия $version"
     $window.FindName('Desktop').IsChecked = $wantDesktop
@@ -223,8 +249,9 @@ if ($env:GTA5RP_REMOVE) {
     Wait-Process -Id ([int]$env:GTA5RP_REMOVE) -ErrorAction SilentlyContinue
     if ((Get-LauncherDigest $exe) -ne $hash) { throw 'Installation changed' }
     Remove-Item -LiteralPath $exe
-    if ($wantDesktop) { Remove-Item -LiteralPath $desktopLink }
-    if ([LauncherLink]::PointsTo($link, $exe)) { Remove-Item -LiteralPath $link }
+    foreach ($shortcut in $desktopLink, $previousDesktop, $link, $previousLink) {
+        if ([LauncherLink]::PointsTo($shortcut, $exe)) { Remove-Item -LiteralPath $shortcut }
+    }
     if ((Get-ItemProperty -LiteralPath $run -ErrorAction SilentlyContinue).$entry -eq ('"'+$exe+'" --tray')) {
         Remove-ItemProperty -LiteralPath $run -Name $entry
     }
@@ -256,11 +283,13 @@ if ($source -ne $exe) {
 }
 $version = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
 New-Item -Path $key -Force | Out-Null
-@{DisplayName='GTA5RP Launcher (Неофициальный)'; DisplayIcon=$exe; DisplayVersion=$version; InstallLocation=$root; UninstallString=('"'+$exe+'" --uninstall')}.GetEnumerator() | ForEach-Object {
+@{DisplayName=$launcherName; DisplayIcon=$exe; DisplayVersion=$version; InstallLocation=$root; UninstallString=('"'+$exe+'" --uninstall')}.GetEnumerator() | ForEach-Object {
     Set-ItemProperty -LiteralPath $key -Name $_.Key -Value $_.Value
 }
 $icon = if ($source -eq $exe -or (Get-LauncherDigest $source) -eq (Get-LauncherDigest $exe)) { Install-LauncherIcon } else { $exe }
 [LauncherLink]::Refresh($exe)
+$link = Update-LauncherLinkName $previousLink $link
+$desktopLink = Update-LauncherLinkName $previousDesktop $desktopLink
 [LauncherLink]::Save($link, $exe, $icon)
 if ($interactive) {
     $managedDesktop = [LauncherLink]::PointsTo($desktopLink, $exe)

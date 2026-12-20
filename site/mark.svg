@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#ff8a36"/>
-  <path transform="translate(3) skewX(-10)" fill="#101114" d="M8 5h16v5H13v3h4c5 0 8 2 8 7 0 4-3 7-8 7H7v-5h10c2 0 3-.7 3-2s-1-2-3-2H8Z"/>
+  <title>5RP Launcher</title>
+  <defs>
+    <linearGradient id="five-app" x1="13%" y1="97%" x2="95%" y2="2%">
+      <stop stop-color="#FF701B"/>
+      <stop offset=".48" stop-color="#FF8E16"/>
+      <stop offset="1" stop-color="#FFC322"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="url(#five-app)"/>
+  <path fill="#101114" transform="matrix(.066 0 0 .06748 6.1 5)" d="M71 0H300L284 73H144L134 117C146 114 160 112 177 112C251 112 296 148 296 211C296 281 243 326 157 326H0L17 249H149C179 249 196 237 196 217C196 198 180 188 152 188H30Z"/>
 </svg>

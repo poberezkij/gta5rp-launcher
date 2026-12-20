@@ -1,3 +1,5 @@
+import { launcherName } from '../../ui/domain/identity.ts'
+
 const $ = (id: string) => document.getElementById(id)!
 
 export async function opening(skipIntro: boolean) {
@@ -12,10 +14,12 @@ export async function opening(skipIntro: boolean) {
   const light = document.body.classList.contains('light')
   const curtain = veil.querySelector('.curtain')!
   const animations: Animation[] = []
+  let deadline: ReturnType<typeof setTimeout> | undefined
   let done = false
   function end() {
     if (done) return
     done = true
+    clearTimeout(deadline)
     veil.hidden = true
     delete veil.dataset.active
     document.removeEventListener('keydown', skip, true)
@@ -24,7 +28,9 @@ export async function opening(skipIntro: boolean) {
     scene.replaceChildren()
   }
   function skip(e: KeyboardEvent) {
-    if (['Escape', 'Enter', ' '].includes(e.key)) {
+    if (e.key === 'Tab') {
+      end()
+    } else if (['Escape', 'Enter', ' '].includes(e.key)) {
       e.preventDefault()
       e.stopImmediatePropagation()
       end()
@@ -50,40 +56,22 @@ export async function opening(skipIntro: boolean) {
   }
   try {
     const suffix = light ? '-light' : ''
-    const star = imageLayer('star', 'sweep star')
-    const letters = imageLayer('letters' + suffix, 'sweep')
+    const numeral = imageLayer('star', 'numeral')
+    const initials = imageLayer('letters' + suffix, 'initials')
+    const word = imageLayer('letters' + suffix, 'word')
     const full = imageLayer('logo' + suffix)
-    const loaded = await Promise.race([
-      Promise.allSettled([star.decode(), letters.decode(), full.decode(), brand.decode()]),
-      new Promise((resolve) => setTimeout(resolve, 450)),
-    ])
+    deadline = setTimeout(end, 1200)
+    await Promise.allSettled([numeral.decode(), initials.decode(), word.decode(), full.decode(), brand.decode()])
     if (done) return
-    const layers = loaded && star.naturalWidth && letters.naturalWidth
+    const layers = numeral.naturalWidth && initials.naturalWidth && word.naturalWidth
     if (layers) {
-      scene.append(star, letters)
-      // Keep the star centred during its entrance. Its two arcs lead the wordmark.
-      run(
-        star,
-        [
-          { opacity: 0, transform: 'translateY(4%) scale(.86)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        410,
-        80,
-      )
-      run(star, [{ maskPosition: '76% 0%' }, { maskPosition: '0% 0%' }], 390, 160, glide)
-      run(letters, [{ maskPosition: '90% 0%' }, { maskPosition: '0% 0%' }], 430, 330, glide)
-      run(
-        letters,
-        [
-          { opacity: 0, transform: 'translateX(-2%)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        320,
-        350,
-      )
+      scene.append(numeral, initials, word)
+      run(numeral, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'scale(1)' }], 230)
+      const reveal = [{ opacity: 0, transform: 'translateX(-1%)' }, { opacity: 1, transform: 'none' }]
+      run(initials, reveal, 225, 180)
+      run(word, reveal, 225, 330)
     } else {
-      scene.append(full.naturalWidth ? full : 'GTA5RP')
+      scene.append(full.naturalWidth ? full : launcherName)
     }
     const dest = (brand.hidden ? $('fallback') : brand).getBoundingClientRect()
     const src = scene.getBoundingClientRect()
@@ -92,22 +80,21 @@ export async function opening(skipIntro: boolean) {
       const dy = dest.top + dest.height / 2 - src.top - src.height / 2
       const dock = 'translate(' + dx + 'px,' + dy + 'px) scale(' + dest.width / src.width + ')'
       const center = 'translate(0%,0%) scale(1)'
-      if (!layers) run(scene, [{ opacity: 0 }, { opacity: 1 }], 400, 120)
-      run(
+      if (!layers) run(scene, [{ opacity: 0 }, { opacity: 1 }], 260)
+      run(curtain, [{ opacity: 1 }, { opacity: 0 }], 300, 680, 'ease-in-out')
+      await run(
         scene,
         [
-          { offset: 0, transform: layers ? 'translate(33.25%,0%) scale(1)' : center, easing: glide },
-          { offset: 0.21, transform: layers ? 'translate(33.25%,0%) scale(1)' : center, easing: glide },
-          { offset: 0.56, transform: center },
-          { offset: 0.77, transform: center, easing: glide },
+          { offset: 0, transform: layers ? 'translate(42.6%,0%) scale(1)' : center },
+          { offset: 0.12, transform: layers ? 'translate(42.6%,0%) scale(1)' : center, easing: glide },
+          { offset: 0.54, transform: center },
+          { offset: 0.66, transform: center, easing: glide },
           { offset: 1, transform: dock },
         ],
-        1320,
+        1000,
         0,
         'linear',
-      )
-      run(curtain, [{ opacity: 1 }, { opacity: 0 }], 320, 1000, 'ease-in-out')
-      await animations.at(-1)!.finished
+      ).finished
     } else {
       await run(veil, [{ opacity: 1 }, { opacity: 0 }], 160, 420).finished
     }

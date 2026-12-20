@@ -41,7 +41,7 @@ fn save_diagnostic(w: &Window, flags: &str) -> Result<()> {
     ensure!(!preview() && matches!(flags, "00" | "01" | "10" | "11"));
     let Some(path) = rfd::FileDialog::new()
         .set_title("Сохранить сводку диагностики")
-        .set_file_name("GTA5RP-Launcher-diagnostics.json")
+        .set_file_name("5RP-Launcher-diagnostics.json")
         .add_filter("JSON", &["json"])
         .save_file()
     else {
