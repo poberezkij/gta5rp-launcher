@@ -5,6 +5,7 @@ import { appStorage as localStorage } from '../core/storage.ts'
 import { blocksLaunch } from '../domain/transfer.ts'
 import { measure } from '../core/probes.ts'
 import { measuredPing } from '../domain/serverInsights.ts'
+import { hasFreshServers } from '../domain/serverFreshness.ts'
 import { confirmDirect } from '../screens/legal.ts'
 import { checkPaths } from '../screens/maintenance.ts'
 import { gameForServer, launchView, type LaunchView } from '../domain/launch.ts'
@@ -22,10 +23,10 @@ function ui(): typeof launchUi {
 
 function refreshPing() {
   const selected = current()
-  if (localStorage.ping === 'true' && selected?.online && !state.offline) measure(selected.id)
+  if (localStorage.ping === 'true' && selected?.online && hasFreshServers(state)) measure(selected.id)
 }
 function pingText(value: number | null) {
-  return localStorage.ping !== 'true' || state.offline
+  return localStorage.ping !== 'true' || !hasFreshServers(state)
     ? ''
     : value == null
       ? ' · ICMP —'
@@ -40,10 +41,11 @@ function selectEdition(value: string) {
 }
 function launchContext() {
   const target = current()
-  const ready = !!target?.online && !state.offline
+  const fresh = hasFreshServers(state)
+  const ready = !!target?.online && fresh
   const preferred: Edition | '' = preferredEdition()
   const choice = gameForServer(state.games, preferred)
-  const missing = !state.offline && state.servers.length > 0 && !target
+  const missing = fresh && !target
   const view: LaunchView = !state.scanned && !state.runningEdition && !state.gameStarting && !state.pendingServer
     ? { phase: 'scanning', action: 'Проверка…', label: 'Проверяем установку', hint: 'Ищем GTA V и RAGE MP', disabled: true }
     : launchView(state, choice, ready, missing, preferred)
@@ -52,7 +54,7 @@ function launchContext() {
 
 function launchStatus() {
   const { view, target, choice } = launchContext()
-  const latency: number | null = measuredPing(state, target)
+  const latency = hasFreshServers(state) ? measuredPing(state, target) : null
   const reconnect = !state.runningEdition && state.rage && view.phase === 'ready' && state.reconnect === target?.name
   const status = {
     ...view,
@@ -84,7 +86,7 @@ function startLaunch(target: Server, edition: Edition, onceFor?: Edition) {
   const install = !state.rage
   const unchanged = () =>
     state.scanned && !blocksLaunch(state) &&
-    target.id === current()?.id && current()?.online && !state.offline &&
+    target.id === current()?.id && current()?.online && hasFreshServers(state) &&
     !state.runningEdition && !state.gameStarting && !state.pendingServer && !state.launchChecking &&
     !state.rageRunning && !state.rageInstalling && install === !state.rage &&
     state.games.some(g => g.edition === edition) &&
@@ -140,7 +142,7 @@ export function bindLaunch() {
       return toast('Обновляем список серверов…')
     }
     if (view.phase === 'setup') return post('pickGame')
-    if (!target?.online || state.offline) return toast('Нет актуального адреса доступного сервера')
+    if (!target?.online || !hasFreshServers(state)) return toast('Нет актуального адреса доступного сервера')
     if (!choice) return preferred ? missingEdition(target, preferred) : post('pickGame')
     startLaunch(target, choice.edition)
   }

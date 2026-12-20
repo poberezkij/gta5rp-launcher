@@ -38,11 +38,14 @@ async function openLauncher(page: Page, width: number) {
         if (name === 'dispatch' && input.message?.startsWith('checkPaths:'))
           sessionStorage.pathRequest = input.message.slice('checkPaths:'.length)
         if (name === 'dispatch' && input.message?.startsWith('pick')) sessionStorage.picked = input.message
+        if (name === 'dispatch' && (input.message === 'projects' || input.message === 'devRefresh'))
+          sessionStorage[input.message] = String(Number(sessionStorage[input.message] || 0) + 1)
         if (name === 'dispatch' && input.message === 'refresh')
           sessionStorage.refreshes = String(Number(sessionStorage.refreshes || 0) + 1)
         if (name === 'dispatch' && input.message === 'manualHistory')
           sessionStorage.manualChecks = String(Number(sessionStorage.manualChecks || 0) + 1)
         if (name === 'dispatch' && input.message === 'wiki') sessionStorage.openedWiki = '1'
+        if (name === 'dispatch' && input.message?.startsWith('article')) sessionStorage.openedArticle = input.message
         if (name === 'dispatch' && sessionStorage.failCommand && sessionStorage.failCommand === input.message) {
           delete sessionStorage.failCommand
           throw Error('test IPC failure')
@@ -63,6 +66,62 @@ async function openLauncher(page: Page, width: number) {
   await page.goto('/')
   return errors
 }
+
+test('active feeds refresh independently and do not poll in the tray', async ({ page }) => {
+  await page.clock.install()
+  const errors = await openLauncher(page, 1100)
+  await expect(page.locator('#status')).toHaveText('666 онлайн')
+  const reply = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  const checks = () => page.evaluate(() => [Number(sessionStorage.projects || 0), Number(sessionStorage.devRefresh || 0)])
+  const project = [{ id: 'article1', title: 'Проверка', date: '2026-12-19' }]
+  await reply({ project })
+  await reply({ patches: [{ id: 'p-1', title: 'Проверка', date: '2026-12-19', lines: ['Тест'] }] })
+  await page.clock.fastForward(9 * 60_000)
+  expect(await checks()).toEqual([0, 0])
+  await page.clock.fastForward(91_000)
+  expect(await checks()).toEqual([1, 0])
+  await reply({ project })
+  await reply({ inTray: true })
+  await page.clock.fastForward(16 * 60_000)
+  expect(await checks()).toEqual([1, 0])
+  await reply({ inTray: false })
+  await page.locator('#news').click()
+  expect(await checks()).toEqual([2, 1])
+  expect(errors).toEqual([])
+})
+
+test('returning from the tray expires old counts without an offline event and allows a live refresh', async ({ page }) => {
+  await page.clock.install()
+  const errors = await openLauncher(page, 1100)
+  const reply = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  const status = page.locator('#status')
+  await expect(status).toHaveText('666 онлайн')
+  await page.locator('#servers').click()
+  await page.locator('.availableSlots').click()
+  await expect(page.locator('.pickServer')).toHaveCount(2)
+  await reply({ inTray: true })
+  await page.clock.fastForward(180_001)
+  await reply({ inTray: false })
+  await expect(status).toHaveText(/Устарело.*\d\d:\d\d/)
+  await expect(page.locator('.serverEmpty')).toContainText('Без свежих данных')
+  await expect(page.locator('#play')).toContainText('Обновить')
+  await page.locator('#profile').click()
+  await expect(page.locator('.profileServer')).toContainText(/123.*Устарело/)
+  await page.locator('#home').click()
+  await expect(page.locator('#serverTime')).toContainText('Было')
+  await expect(page.locator('#short .quick').first()).toContainText('123')
+  await reply({ list: [
+    { id: 'server26', name: 'Mirror', players: 231, max: 4000, online: true },
+    { id: 'server2', name: 'Eclipse', players: 543, max: 3000, online: false },
+  ] })
+  await expect(status).toHaveText('231 онлайн')
+  await expect(page.locator('#play')).toContainText('Играть')
+  expect(errors).toEqual([])
+})
 
 for (const width of [1100, 1600]) test('profile migration and navigation at ' + width, async ({ page }) => {
   const errors = await openLauncher(page, width)
@@ -449,6 +508,52 @@ test('portal covers bypass old WebView entries and compact articles keep their f
   await page.setViewportSize({ width: 1100, height: 760 })
   await expect(box).toHaveCSS('float', 'none')
   await expect(cover).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('long article keeps the first poster, plays only the selected clip and links to the original', async ({ page }) => {
+  const errors = await openLauncher(page, 1100)
+  const embeds: string[] = []
+  await page.route('http://covers.localhost/**', route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>',
+  }))
+  await page.route('https://www.youtube-nocookie.com/embed/**', route => {
+    embeds.push(new URL(route.request().url()).pathname)
+    return route.fulfill({ contentType: 'text/html', body: '<p>Player</p>' })
+  })
+  const send = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  await page.locator('#home').click()
+  await send({ project: [{ id: 'article1', title: 'Видеоновость', date: '2026-12-19' }] })
+  const articleRequest = await page.evaluate(() => sessionStorage.article1)
+  const lines = ['Раздел первый', ...Array(350).fill('Абзац'), 'Второй раздел', 'Заключение']
+  await send({ articleId: 'article1', articleRequest, lines, video: '0gOSGfqpLfU',
+    moreVideos: ['123456789_-'], truncated: true })
+  const poster = 'http://covers.localhost/?src=' + encodeURIComponent('https://i.ytimg.com/vi/0gOSGfqpLfU/maxresdefault.jpg')
+  await expect(page.locator('.bannerArt img:not([data-preview])')).toHaveAttribute('src', poster)
+  await page.locator('.bannerPage .read').click()
+  const story = page.locator('.newsStory')
+  await expect(story.locator('.newsMovie img')).toHaveAttribute('src', poster)
+  await expect(story.locator('.newsText p')).toHaveCount(lines.length)
+  await expect(story.locator('.newsText p').first()).toHaveText('Раздел первый')
+  await expect(story.locator('.newsText p').nth(351)).toHaveText('Второй раздел')
+  await expect(story.locator('iframe')).toHaveCount(0)
+  expect(embeds).toEqual([])
+  await story.locator('.newsMovie').click()
+  await expect.poll(() => embeds).toEqual(['/embed/0gOSGfqpLfU'])
+  const clips = story.locator('.movieList button')
+  await expect(clips.first()).toHaveAttribute('aria-pressed', 'true')
+  await clips.last().click()
+  await expect.poll(() => embeds).toEqual(['/embed/0gOSGfqpLfU', '/embed/123456789_-'])
+  await expect(story.locator('iframe')).toHaveCount(1)
+  await expect(clips.last()).toHaveAttribute('aria-pressed', 'true')
+  await expect(story.locator('.newsText p').last()).toHaveText('Заключение')
+  await story.getByRole('button', { name: 'Читать полностью на сайте' }).click()
+  expect(await page.evaluate(() => sessionStorage.openedArticle)).toBe('article1')
+  await send({ inTray: true })
+  await expect(story.locator('iframe')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

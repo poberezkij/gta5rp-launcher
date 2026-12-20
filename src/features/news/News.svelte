@@ -14,13 +14,15 @@
   let story = $state.raw<Story>()
   const read = new SvelteSet(untrack(() => model.read))
   let query = $state('')
-  let playing = $state(false)
+  let playing = $state('')
+  const clips = $derived(story?.video ? [story.video, ...(story.moreVideos ?? [])] : [])
   let list = $state<HTMLDivElement>()
   let pane = $state<HTMLElement>()
   const hits = $derived(model.items.map(item => newsMatches(item.title, query)))
 
   function display(next: Story) {
     story = next
+    if (playing && !clips.includes(playing)) stop()
     if (article && (next.lines?.length || next.video) && !read.has(article.id)) {
       read.add(article.id)
       model.markRead(article.id)
@@ -36,13 +38,13 @@
   export function refresh(id: string, value: Story) {
     if (article?.id === id) display(value)
   }
-  export function stop() { playing = false }
+  export function stop() { playing = '' }
 
   function select(item: Article) {
     if (item.id === article?.id) return
     flushSync(() => {
       article = item
-      playing = false
+      stop()
       display(model.select(item.id))
     })
     if (pane) pane.scrollTop = 0
@@ -129,14 +131,23 @@
           </div>
           <h1 id="storyTitle">{clean(article.title)}</h1>
           {#if story?.video}
+            {#if clips.length > 1}
+              <div class="movieList" role="group" aria-label="Видео в публикации">
+                {#each clips as id, i}
+                  <button aria-pressed={playing === id} onclick={() => { playing = id }}>
+                    <Icon name="play" /> Видео {i + 1}
+                  </button>
+                {/each}
+              </div>
+            {/if}
             {#if playing}
               <iframe title={clean(article.title)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                 sandbox="allow-scripts allow-same-origin allow-presentation"
                 referrerpolicy="strict-origin-when-cross-origin"
-                src={'https://www.youtube-nocookie.com/embed/' + story.video + (model.preview ? '?autoplay=0' : '?autoplay=1&playsinline=1')}></iframe>
+                src={'https://www.youtube-nocookie.com/embed/' + playing + (model.preview ? '?autoplay=0' : '?autoplay=1&playsinline=1')}></iframe>
             {:else}
               <button class="newsMovie" aria-label={'Смотреть видео на YouTube · ' + clean(article.title)}
-                onclick={() => { playing = true }}>
+                onclick={() => { playing = clips[0] ?? '' }}>
                 <div class="movieCover"><Artwork {article} video={story.video} movie /></div>
                 <span><Icon name="youtube" /><b>Смотреть видео</b></span>
               </button>
@@ -149,6 +160,14 @@
             </button>
           {/if}
           <div class="newsText">
+            {#if story?.truncated}
+              <div class="storyStatus" role="status">
+                <Icon name="info" /><span>Показана только часть публикации.</span>
+                <button onclick={() => article && model.open(article.id)}>
+                  Читать полностью на сайте<Icon name="arrow-up-right" />
+                </button>
+              </div>
+            {/if}
             {#if story?.cached}
               <div class="storyStatus">
                 <Icon name="info" /><span>Сохранённая копия · сайт недоступен</span>
@@ -175,3 +194,9 @@
 {:else}
   <p role="status" class="waiting">Загрузка…</p>
 {/if}
+
+<style>
+  .movieList { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px }
+  .movieList button { gap:6px; padding:8px 12px; background:var(--tile); border-radius:var(--radius) }
+  .movieList button[aria-pressed=true] { color:var(--accentText); background:var(--soft) }
+</style>

@@ -33,8 +33,8 @@
       {/each}
     </div>
     <div class="populationMetrics">
-      {#each [data.players, series.average, series.peak] as reading, i}
-        <div><span>{['Сейчас', 'В среднем', 'Пик'][i]}</span><strong>{reading == null ? '—' : num(reading)}</strong></div>
+      {#each [data.players ?? data.previous, series.average, series.peak] as reading, i}
+        <div><span>{[data.previous == null ? 'Сейчас' : 'Было', 'В среднем', 'Пик'][i]}</span><strong>{reading == null ? '—' : num(reading)}</strong></div>
       {/each}
     </div>
     <Plot bind:this={plot} {series} loading={data.loading} failed={data.failed} />

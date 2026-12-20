@@ -4,9 +4,9 @@ import { appStorage as localStorage, savePreference } from '../core/storage.ts'
 import { canRefresh, measure } from '../core/probes.ts'
 import { checkSlots, configureSlots, threshold } from './slotWatch.ts'
 import { measuredPing, pingSummary } from '../domain/serverInsights.ts'
-import { lastSuccess, localPopulation, showHistory } from './serverHistory.ts'
+import { localPopulation, showHistory } from './serverHistory.ts'
 import { post } from '../core/bridge.ts'
-import { portalMessage } from '../domain/portalStatus.ts'
+import { hasFreshServers, serverReading } from '../domain/serverFreshness.ts'
 import { sample, reorder } from '../domain/population.ts'
 import { state } from '../core/state.ts'
 import { $, content, toast } from '../core/dom.ts'
@@ -41,36 +41,36 @@ let order: Sort = 'favorites'
 let lastProbe = -Infinity
 const wantsPing = () => order === 'ping' || localStorage.ping === 'true'
 function latency(item: Server) {
-  return { value: measuredPing(state, item), summary: pingSummary(item.id) }
+  return { value: hasFreshServers(state) ? measuredPing(state, item) : null, summary: pingSummary(item.id) }
 }
 export function displayLatency(id: string) {
   const item = state.servers.find(s => s.id === id)
   if (item && wantsPing()) runtime?.serversUi.latency(id, latency(item))
 }
 export function collect(list: readonly Server[]) {
+  if (!hasFreshServers(state) || list !== state.servers) return
   try {
     savePreference('population', JSON.stringify(sample(localPopulation(), list, Date.now())))
   } catch {}
   void checkSlots(list)
 }
 export function probe() {
-  if (!wantsPing() || !canRefresh() || state.page !== 'servers' || !state.servers.length ||
-      performance.now() - lastProbe < 29000 || state.offline) return
+  if (!wantsPing() || !canRefresh() || state.page !== 'servers' || !hasFreshServers(state) ||
+      performance.now() - lastProbe < 29000) return
   lastProbe = performance.now()
   for (const server of state.servers) if (server.online) void measure(server.id)
 }
 function showServers() {
   probe()
+  const { checked, previous, snapshot, issue } = serverReading(state)
   runtime.serversUi.show(content, {
     servers: state.servers,
     selected: current()?.id,
     favorites: state.favorites,
     order,
     ping: wantsPing(),
-    checked: lastSuccess(),
-    offline: state.offline,
+    checked, previous, snapshot, issue,
     loading: !state.offline && !state.lastRefresh && !state.servers.length,
-    issue: state.offline ? portalMessage(state.serverIssue) : '',
     history: localPopulation(),
     query: state.serverFilter,
     slotsOnly: state.slotsOnly,

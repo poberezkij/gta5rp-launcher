@@ -1,7 +1,7 @@
 //! Short-lived sharing for the portal only. Nothing here can supply an
 //! offline connection target or cache a failed result as a successful poll.
-use super::{cache, parse_page, State};
-use anyhow::{Context, Result};
+use super::{cache, ServerList, State};
+use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -11,6 +11,9 @@ use std::{
 
 const REUSE: Duration = Duration::from_secs(3);
 const MAX_SUMMARY: usize = 64 * 1024;
+const HOME: &str = "https://gta5rp.com/";
+const STATS: &str = "https://api.gta5rp.com/api/V2/servers/stats?v=2";
+const BASELINE: usize = 8;
 type Story = OnceLock<Option<Value>>;
 
 #[derive(Default)]
@@ -88,9 +91,88 @@ fn server_list(
     Ok(value)
 }
 
+fn server_document(url: &str) -> Result<String> {
+    let (timeout, limit) = match url {
+        HOME => (8, 12 * 1024 * 1024),
+        STATS => (5, 256 * 1024),
+        _ => anyhow::bail!("Неизвестный источник серверов"),
+    };
+    let response = crate::client()
+        .get(url)
+        .timeout(Duration::from_secs(timeout))
+        .send()?
+        .error_for_status()?;
+    ensure!(response.url().as_str() == url, "Адрес источника изменился");
+    let size = response.content_length();
+    Ok(String::from_utf8(cache::bounded_with_size(
+        response, limit, size,
+    )?)?)
+}
+
+fn known_servers(state: &State) -> Vec<String> {
+    let live = state.servers.lock().unwrap();
+    if !live.is_empty() {
+        return live.keys().cloned().collect();
+    }
+    drop(live);
+    // Older launchers could cache truncated lists. Disk IDs are hints only.
+    cache::saved_servers()
+        .and_then(|saved| {
+            let rows = saved["rows"]
+                .as_array()
+                .filter(|rows| rows.len() >= BASELINE)?;
+            rows.iter()
+                .map(|row| row["id"].as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub(crate) fn load_servers(
+    state: &State,
+    known: &[String],
+    mut load: impl FnMut(&str) -> Result<String>,
+) -> Result<Value> {
+    let values = load(HOME)
+        .and_then(|html| super::page(&html))
+        .ok()
+        .filter(Value::is_object)
+        .unwrap_or_else(|| Value::Object(Default::default()));
+    let complete = |candidate: &ServerList| {
+        if known.is_empty() {
+            candidate.rows.len() >= BASELINE
+        } else {
+            known.iter().all(|id| candidate.endpoints.contains_key(id))
+        }
+    };
+    let home = ServerList::from_page(&values).ok();
+    let servers = match home {
+        Some(list) if complete(&list) => list,
+        suspect => {
+            let rows: Vec<Value> = serde_json::from_str(&load(STATS)?)?;
+            let stats = ServerList::parse(&rows)?;
+            // A smaller or reshuffled roster needs two matching live ID sets.
+            // Never mix addresses from separate polls, snapshots or charts.
+            let confirmed = suspect.is_some_and(|list| {
+                list.rows.len() == stats.rows.len()
+                    && list
+                        .endpoints
+                        .keys()
+                        .all(|id| stats.endpoints.contains_key(id))
+            });
+            ensure!(
+                complete(&stats) || confirmed,
+                "Неполный список серверов GTA5RP"
+            );
+            stats
+        }
+    };
+    super::publish(state, &values, Some(servers))
+}
+
 pub(super) fn servers(state: &State, require_live: bool) -> Result<Value> {
     server_list(state, require_live, || {
-        let value = parse_page(state, false, &cache::text("https://gta5rp.com")?)?;
+        let value = load_servers(state, &known_servers(state), server_document)?;
         cache::save_servers(&value["list"]);
         Ok(value)
     })
@@ -154,6 +236,124 @@ mod tests {
     use super::*;
     use crate::portal::Endpoint;
     use serde_json::json;
+
+    fn roster(count: usize) -> Vec<Value> {
+        (1..=count)
+            .map(|id| {
+                json!({
+                    "id": id, "name": format!("Server {id}"), "status": true,
+                    "host": format!("s{id}.gta5rp.com"), "port": 22005,
+                    "players": 132, "max_players": 100
+                })
+            })
+            .collect()
+    }
+
+    fn homepage(rows: &[Value]) -> String {
+        let body = json!({"props":{"pageProps":{"values":{
+            "dynamic-key":rows,
+            "feed":{"data":[{"alias":"update","id":123,"title":"Новость","published_at":"2026-01-03"}]}
+        }}}});
+        format!(r#"<script id="__NEXT_DATA__">{body}</script>"#)
+    }
+
+    fn poll(state: &State, known: &[String], html: &str, stats: &[Value]) -> Result<Value> {
+        server_list(state, true, || {
+            load_servers(state, known, |url| match url {
+                HOME => Ok(html.to_owned()),
+                STATS => Ok(json!(stats).to_string()),
+                _ => panic!("unexpected source"),
+            })
+        })
+    }
+
+    #[test]
+    #[ignore = "Reads the public GTA5RP stats feed with the main page unavailable"]
+    fn live_stats_without_html() -> Result<()> {
+        let state = State::default();
+        let data = load_servers(&state, &[], |url| match url {
+            HOME => Ok("<html/>".into()),
+            STATS => server_document(STATS),
+            _ => panic!("unexpected source"),
+        })?;
+        let rows = data["list"].as_array().context("missing list")?;
+        assert!(!rows.is_empty());
+        assert_eq!(state.servers.lock().unwrap().len(), rows.len());
+        assert!(rows
+            .iter()
+            .all(|row| row.get("host").is_none() && row.get("port").is_none()));
+        Ok(())
+    }
+
+    #[test]
+    fn complete_home_with_growth_does_not_query_stats() -> Result<()> {
+        let state = State::default();
+        let data = load_servers(&state, &[], |url| {
+            assert_eq!(url, HOME);
+            Ok(homepage(&roster(9)))
+        })?;
+        assert_eq!(data["list"].as_array().unwrap().len(), 9);
+        assert_eq!(data["news"][0]["id"], "article123");
+        Ok(())
+    }
+
+    #[test]
+    fn incomplete_home_is_replaced_atomically_without_losing_news() -> Result<()> {
+        let state = State::default();
+        let mut bad = roster(9);
+        bad[8]["port"] = json!(65536);
+        let mut stats = roster(8);
+        stats[0]["players"] = json!(42);
+        for html in [homepage(&roster(4)), homepage(&bad)] {
+            let data = poll(&state, &[], &html, &stats)?;
+            assert_eq!(data["list"].as_array().unwrap().len(), 8);
+            assert_eq!(data["list"][0]["players"], 42);
+            assert_eq!(data["news"][0]["id"], "article123");
+            assert_eq!(state.servers.lock().unwrap().len(), 8);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_stats_clear_addresses_and_recovery_only_publishes_live_servers() -> Result<()> {
+        let state = State::default();
+        poll(&state, &[], &homepage(&roster(8)), &[])?;
+        let known = known_servers(&state);
+        let mut duplicate = roster(8);
+        duplicate[7]["id"] = json!(1);
+        let mut untrusted = roster(8);
+        untrusted[3]["host"] = json!("s4.gta5rp.com.invalid");
+        for broken in [roster(7), duplicate, untrusted] {
+            assert!(poll(&state, &known, "<html/>", &broken).is_err());
+            assert!(state.servers.lock().unwrap().is_empty());
+            let data = poll(&state, &known, "<html/>", &roster(8))?;
+            assert!(data.get("news").is_none());
+            assert!(data["list"][0].get("host").is_none());
+            let live = state.servers.lock().unwrap();
+            let restored = &live["server4"];
+            assert_eq!(restored.host, "s4.gta5rp.com");
+            assert_eq!(restored.port, 22005);
+            assert!(restored.online && restored.timestamp.elapsed().as_secs() < 120);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn roster_changes_require_confirmation_when_known_ids_disappear() -> Result<()> {
+        let state = State::default();
+        poll(&state, &[], &homepage(&roster(9)), &[])?;
+        let known = known_servers(&state);
+        let html = homepage(&roster(8));
+        let mut other = roster(8);
+        other[0]["id"] = json!(10);
+        assert!(poll(&state, &known, &html, &other).is_err());
+        assert!(state.servers.lock().unwrap().is_empty());
+        let mut confirmed = roster(8);
+        confirmed.reverse();
+        poll(&state, &known, &html, &confirmed)?;
+        assert!(!state.servers.lock().unwrap().contains_key("server9"));
+        Ok(())
+    }
 
     fn sample(state: &State, players: u32) -> Value {
         state.servers.lock().unwrap().insert(

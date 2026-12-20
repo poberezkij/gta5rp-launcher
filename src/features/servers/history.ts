@@ -1,7 +1,8 @@
 import { flushSync } from 'svelte'
 import { writable, type Readable } from 'svelte/store'
 import { apiRange, chartSeries, periods } from '../../../ui/domain/populationChart.ts'
-import { currentPlayers, freshness } from './chart'
+import { currentPlayers } from './chart'
+import { SERVER_FRESH_MS, type serverReading } from '../../../ui/domain/serverFreshness.ts'
 import { pingSummary, weekdays } from '../../../ui/domain/serverInsights.ts'
 import type { Sample } from '../../bridge/ipc'
 import type { Model, Server } from './model'
@@ -22,7 +23,7 @@ interface Source {
   local(): Model['history']
   lastRefresh(): number
   paused(): boolean
-  lastSuccess(): string
+  reading(now: number): ReturnType<typeof serverReading>
 }
 export interface Line {
   id: string
@@ -43,6 +44,7 @@ export interface Series extends Line { lines: Line[] }
 export interface Chart {
   series: Series
   players: number | null
+  previous: number | null
   updated: string
   ping: string
   days: (number | null)[]
@@ -106,17 +108,19 @@ function createHistory(source: Source) {
     const data = lines[0]!
     const series: Series = { ...data, lines, points: lines.find(line => line.points.length)?.points ?? [] }
     const current = source.current()
-    const refreshed = source.lastRefresh()
+    const reading = source.reading(now)
+    const refreshed = reading.fresh ? source.lastRefresh() : 0
     const players = currentPlayers(current, refreshed, now)
+    const previous = reading.previous && current && (current.online || reading.snapshot) ? current.players : null
     const summary = lines.map(line => line.external
       ? 'GTA Master List' + (line.feed.stale ? ' · сохранено' : '')
       : line.points.length ? 'Замеры на ПК' : line.feed.pending ? 'Загрузка…' : line.feed.stale ? 'Источник недоступен' : 'Нет данных')
     const caption = new Set(summary).size === 1 ? summary[0]!
       : summary.map((s, i) => lines[i]!.name + ' · ' + s).join('   /   ')
-    const days = ['7d', '30d'].includes(period) && current?.max ? weekdays(data.points, current.max) : []
+    const days = players != null && ['7d', '30d'].includes(period) && current?.max ? weekdays(data.points, current.max) : []
     flushSync(() => value.set({
-      series, days, source: caption, players,
-      updated: source.lastSuccess(), ping: pingSummary(item.id),
+      series, days, source: caption, players, previous,
+      updated: reading.checked, ping: pingSummary(item.id),
       loading: lines.some(line => line.feed.pending),
       failed: lines.some(line => line.feed.stale),
     }))
@@ -125,7 +129,7 @@ function createHistory(source: Source) {
     next.setHours(next.getHours() + 1, 0, 0, 0)
     const retry = source.paused() ? ttl : Math.min(...lines.map(({ feed }) =>
       feed.pending || !feed.retryAt ? ttl : feed.retryAt - now))
-    const expires = players == null ? Infinity : refreshed + freshness - now
+    const expires = players == null ? Infinity : refreshed + SERVER_FRESH_MS - now
     timer = setTimeout(refresh, Math.max(1, Math.min(+next - now, retry, expires)))
   }
 

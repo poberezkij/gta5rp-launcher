@@ -10,6 +10,8 @@ export interface Article {
 export interface Story {
   lines?: string[]
   video?: string
+  moreVideos?: string[]
+  truncated?: boolean
   cached: boolean
   loading: boolean
 }

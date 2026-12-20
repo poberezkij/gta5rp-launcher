@@ -148,6 +148,9 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
   expect(snow.tray).toEqual([])
   await page.setViewportSize({ width: 850, height: 620 })
   const active = page.locator('.bannerPage:not([inert])')
+  // The animation can advance during the resize and snow checks on a slow host.
+  await page.locator('.dots button').first().click()
+  await expect(active.locator('h1')).toContainText('Публикация')
   await expect(active.locator('b')).toBeInViewport()
   await active.locator('.read').press('ArrowRight')
   await expect(active.locator('.read')).toBeFocused()

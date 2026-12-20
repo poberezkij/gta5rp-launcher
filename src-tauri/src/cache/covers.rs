@@ -1,5 +1,5 @@
 //! Allowed cover URLs and the bounded image cache.
-use super::{bounded_with_size, prune, put, root, valid_video, MB};
+use super::{bounded_with_size, prune, root, valid_video, write_if_changed, MB};
 use crate::client;
 use anyhow::{ensure, Result};
 use sha2::{Digest, Sha256};
@@ -7,7 +7,7 @@ use std::{
     collections::HashMap,
     fs,
     sync::{Arc, LazyLock, Mutex, OnceLock, Weak},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 type Load = OnceLock<Option<Vec<u8>>>;
@@ -96,16 +96,51 @@ fn cached_image(file: impl std::io::Read, size: Option<u64>) -> Option<Vec<u8>> 
         .filter(|bytes| image_mime(bytes).is_some())
 }
 
+const PICTURE_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+
+fn read_through(
+    path: &std::path::Path,
+    now: SystemTime,
+    refresh: impl FnOnce() -> Result<Vec<u8>>,
+) -> Result<Vec<u8>> {
+    let read = || {
+        let file = fs::File::open(path).ok()?;
+        let size = file.metadata().ok()?.len();
+        cached_image(file, Some(size))
+    };
+    let fresh = fs::metadata(path)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|modified| now.duration_since(modified).ok())
+        .is_some_and(|age| age < PICTURE_AGE);
+    if fresh {
+        if let Some(bytes) = read() {
+            return Ok(bytes);
+        }
+    }
+    // A successful network read needs no second copy of the previous picture.
+    refresh().or_else(|error| read().ok_or(error))
+}
+
 fn picture(url: &str) -> Result<Vec<u8>> {
     let digest = Sha256::digest(url.as_bytes());
     let file = root().join(format!("{digest:x}.img"));
-    if let Some(bytes) = fs::File::open(&file).ok().and_then(|f| {
-        let size = f.metadata().ok().map(|m| m.len());
-        cached_image(f, size)
-    }) {
-        return Ok(bytes);
-    }
-    let key: [u8; 32] = digest.into();
+    read_through(&file, SystemTime::now(), || {
+        let bytes = fetch_picture(url, digest.into())?;
+        match write_if_changed(&file, &bytes) {
+            Ok(true) => prune(&root(), "img", 32 * MB),
+            Ok(false) => {
+                if let Ok(existing) = fs::OpenOptions::new().write(true).open(&file) {
+                    let _ = existing.set_modified(SystemTime::now());
+                }
+            }
+            Err(_) => {}
+        }
+        Ok(bytes)
+    })
+}
+
+fn fetch_picture(url: &str, key: [u8; 32]) -> Result<Vec<u8>> {
     ensure!(!MISSING.lock().is_ok_and(|misses| misses
         .get(&key)
         .is_some_and(|expiry| *expiry > Instant::now())));
@@ -120,9 +155,6 @@ fn picture(url: &str) -> Result<Vec<u8>> {
     let size = res.content_length();
     let bytes = bounded_with_size(res, 5 * MB, size)?;
     ensure!(image_mime(&bytes).is_some());
-    if put(&file, &bytes).is_ok() {
-        prune(&root(), "img", 32 * MB);
-    }
     Ok(bytes)
 }
 fn response(
@@ -160,6 +192,34 @@ pub fn cover(query: &str) -> tauri::http::Response<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn expired_picture_is_rechecked_and_only_a_valid_copy_survives_offline() {
+        let path = std::env::temp_dir().join(format!("{}.img", uuid::Uuid::new_v4()));
+        let old = [255, 216, 255, 1];
+        let new = [255, 216, 255, 2];
+        fs::write(&path, old).unwrap();
+        let changed = fs::metadata(&path).unwrap().modified().unwrap();
+        let expired = changed + PICTURE_AGE;
+        let offline = || anyhow::bail!("offline");
+        assert_eq!(
+            read_through(&path, changed, || panic!("fresh")).unwrap(),
+            old
+        );
+        assert_eq!(
+            read_through(&path, expired, || Ok(new.into())).unwrap(),
+            new
+        );
+        assert_eq!(read_through(&path, expired, offline).unwrap(), old);
+        assert_eq!(
+            read_through(&path, changed - Duration::from_secs(10), || Ok(new.into())).unwrap(),
+            new
+        );
+        fs::write(&path, b"broken").unwrap();
+        assert!(read_through(&path, expired, offline).is_err());
+        fs::remove_file(&path).unwrap();
+        assert!(read_through(&path, changed, offline).is_err());
+    }
 
     #[test]
     fn concurrent_readers_share_bytes_and_retry_after_failure() {

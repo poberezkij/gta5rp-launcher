@@ -267,18 +267,26 @@ fn transaction(
     }
     result
 }
+fn validate_server(server: &portal::Endpoint) -> Result<()> {
+    ensure!(
+        server.online,
+        "Выбранный сервер сейчас отключён. Обновите список."
+    );
+    ensure!(
+        portal::valid_host(&server.host)
+            && server.port > 0
+            && server.timestamp.elapsed().as_secs() < 180,
+        "Сервер недоступен. Обновите список."
+    );
+    Ok(())
+}
+
 fn settings(
     server: &portal::Endpoint,
     game: &Game,
     exe: &Path,
 ) -> Result<Vec<(&'static str, String)>> {
-    ensure!(
-        server.online
-            && portal::valid_host(&server.host)
-            && server.port > 0
-            && server.timestamp.elapsed().as_secs() < 180,
-        "Сервер недоступен. Обновите список."
-    );
+    validate_server(server)?;
     let mut values = vec![
         // The GTA5RP updater consumes this one-shot address pair. Leave legacy login settings alone.
         ("launch2.ip", server.host.clone()),
@@ -297,6 +305,18 @@ fn settings(
     }
     Ok(values)
 }
+fn launch_server(state: &State, id: &str) -> Result<portal::Endpoint> {
+    let server = state
+        .servers
+        .lock()
+        .unwrap()
+        .get(id)
+        .cloned()
+        .context("Выбранный сервер отсутствует в свежем списке GTA5RP. Выбор сохранён. Обновите список или выберите другой сервер.")?;
+    validate_server(&server)?;
+    Ok(server)
+}
+
 pub fn connect(
     state: &State,
     cmd: &str,
@@ -309,6 +329,7 @@ pub fn connect(
     // Serialise launches using the named gate. Never hold the status lock while
     // scanning disks, writing the registry or waiting for the OS to spawn a client.
     exclusive_launch(|| {
+        launch_server(state, id)?;
         let pending = state.pending.lock().unwrap().is_some();
         processes()?.ready(pending)?;
         ensure!(!setup::installing(state), "Обновление RAGE MP уже запущено");
@@ -316,21 +337,10 @@ pub fn connect(
             .into_iter()
             .find(|g| g.edition == choice)
             .context("Файлы выбранной версии GTA V не найдены. Проверьте папку в настройках.")?;
-        let server = state
-            .servers
-            .lock()
-            .unwrap()
-            .get(id)
-            .cloned()
-            .context("Обновите список серверов")?;
         let mut updater = match rage() {
             Rage::Ready(client) => setup::Setup::existing(&client)?,
             Rage::Resume(client) if install => setup::Setup::existing(&client)?,
             Rage::Missing | Rage::Repair if install => {
-                ensure!(
-                    server.online && portal::valid_host(&server.host) && server.port > 0,
-                    "Сервер недоступен. Обновите список."
-                );
                 stage("download");
                 setup::Setup::prepare()?
             }
@@ -338,6 +348,8 @@ pub fn connect(
                 "Файлы RAGE MP изменились. Снова нажмите «Играть» или выберите другую папку."
             ),
         };
+        // A refresh may have invalidated the destination while downloading RAGE MP.
+        let server = launch_server(state, id)?;
         let values = settings(&server, &game, &updater.dir.join("updater.exe"))?;
         let before = snapshot(true)?;
         before.ready(false)?;
@@ -502,6 +514,36 @@ mod tests {
             assert!(values.contains(&("launch2.port", server.port.to_string())));
             assert!(values.contains(&("game_v_path", game.dir.display().to_string())));
         }
+        Ok(())
+    }
+
+    #[test]
+    fn recovered_stats_only_launch_the_exact_requested_server() -> Result<()> {
+        let state = State::default();
+        assert!(launch_server(&state, "server26").is_err());
+        portal::load_servers(&state, &["server26".into()], |url| match url {
+            "https://gta5rp.com/" => Ok("<html/>".into()),
+            "https://api.gta5rp.com/api/V2/servers/stats?v=2" => Ok(json!([{
+                "id": 26, "host": "mirror.gta5rp.com", "port": 22005,
+                "name": "Mirror", "status": true, "players": 4, "max_players": 100
+            }])
+            .to_string()),
+            _ => panic!("unexpected source"),
+        })?;
+        let server = launch_server(&state, "server26")?;
+        let game = Game {
+            dir: PathBuf::from("Legacy"),
+            edition: "Legacy",
+            platform: "steam".into(),
+            active: false,
+        };
+        let values = settings(&server, &game, Path::new(r"C:\RAGEMP\updater.exe"))?;
+        assert!(values.contains(&("launch2.ip", "mirror.gta5rp.com".into())));
+        assert!(values.contains(&("launch2.port", "22005".into())));
+        let message = launch_server(&state, "server9").unwrap_err().to_string();
+        assert!(message.contains("Выбранный сервер отсутствует"));
+        state.servers.lock().unwrap().clear();
+        assert!(launch_server(&state, "server26").is_err());
         Ok(())
     }
 

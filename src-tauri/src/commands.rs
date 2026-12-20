@@ -217,7 +217,22 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
                 .get(id)
                 .is_none_or(|s| s.timestamp.elapsed().as_secs() >= 120);
             if stale {
-                send(w,portal::fetch(&state,false).context("Не удалось обновить адрес сервера. Проверьте соединение и повторите попытку.")?);
+                let updated = portal::fetch(&state, false).inspect_err(|error| {
+                    send(
+                        w,
+                        json!({
+                            "offline": true,
+                            "portalIssue": portal::issue(error),
+                            "snapshot": crate::cache::saved_servers(),
+                        }),
+                    );
+                });
+                send(
+                    w,
+                    updated.context(
+                        "Не удалось обновить адрес сервера. Обновите список и повторите попытку.",
+                    )?,
+                );
             }
             send(
                 w,

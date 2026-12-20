@@ -22,6 +22,17 @@ fn portal_shapes_and_dates() -> Result<()> {
 }
 
 #[test]
+fn page_data_survives_reordered_script_attributes() -> Result<()> {
+    let alternate = HOME.replace(
+        r#"<script id="__NEXT_DATA__" type="application/json">"#,
+        "<script type='application/json' nonce='abc'\n id = '__NEXT_DATA__'>",
+    );
+    assert_eq!(page(&alternate)?, page(HOME)?);
+    assert!(page(&alternate.replace(" id =", " data-id =")).is_err());
+    Ok(())
+}
+
+#[test]
 fn broken_portal_is_not_a_network_outage() {
     let state = State::default();
     for doc in [
@@ -57,16 +68,57 @@ fn broken_portal_is_not_a_network_outage() {
 #[test]
 fn article_uses_response_body_and_keeps_video() -> Result<()> {
     let url = "https://gta5rp.com/news/update";
-    let (lines, video) = article_content(url, |requested| {
+    let story = article_content(url, |requested| {
         assert_eq!(requested, url);
         let doc = json!({"props":{"pageProps":{"values":{"article":{
             "text":r#"<p> A    &amp;  B </p><p>   </p><p>C</p><iframe src="//www.youtube.com/embed/0gOSGfqpLfU"></iframe>"#
         }}}}});
         Ok(format!(r#"<script id="__NEXT_DATA__">{doc}</script>"#))
     })?;
-    assert_eq!(lines, ["A & B", "C"]);
-    assert_eq!(video.as_deref(), Some("0gOSGfqpLfU"));
+    assert_eq!(story.lines, ["A & B", "C"]);
+    assert_eq!(story.video.as_deref(), Some("0gOSGfqpLfU"));
+    let data = story_data(story, false);
+    assert!(data.get("moreVideos").is_none());
+    assert!(data.get("truncated").is_none());
     assert!(article_content(url, |_| Ok(HOME.to_owned())).is_err());
+    Ok(())
+}
+
+#[test]
+fn article_preserves_long_text_and_distinct_youtube_embeds_in_order() -> Result<()> {
+    let html = "<p>Новости</p>".repeat(350)
+        + r#"<iframe src="//www.youtube.com/embed/0gOSGfqpLfU"></iframe>
+        <iframe src='https://other.example/embed/12345678901'></iframe>
+        <iframe src='//youtube.com/embed/12345678901x'></iframe>
+        <iframe src='//youtube.com/embed/K2345678901'></iframe>
+        <iframe src='https://youtube-nocookie.com/embed/123456789_-?start=5'></iframe>
+        <iframe src='//youtube.com/embed/0gOSGfqpLfU'></iframe>"#;
+    let data = story_data(parse_article(&html)?, false);
+    assert_eq!(data["lines"][349], "Новости");
+    assert_eq!(data["video"], "0gOSGfqpLfU");
+    assert_eq!(data["moreVideos"], json!(["123456789_-"]));
+    assert!(data.get("truncated").is_none());
+    Ok(())
+}
+
+#[test]
+fn article_reports_limits_without_splitting_utf8() -> Result<()> {
+    let mut html = "<p>а</p>".repeat(cache::MAX_ARTICLE_LINES);
+    assert_eq!(parse_article(&html)?.truncated, Some(false));
+    html.push_str("ещё");
+    let story = parse_article(&html)?;
+    assert_eq!(story.lines.len(), cache::MAX_ARTICLE_LINES);
+    assert_eq!(story.truncated, Some(true));
+    let text = "a".repeat(cache::MAX_ARTICLE_BYTES - 1) + "🙂";
+    let story = parse_article(&text)?;
+    assert_eq!(story.lines[0].len(), cache::MAX_ARTICLE_BYTES - 1);
+    assert_eq!(story_data(story, false)["truncated"], true);
+    let embeds: String = (0..=cache::MAX_ARTICLE_VIDEOS)
+        .map(|n| format!("<iframe src='//youtube.com/embed/{n:011}'></iframe>"))
+        .collect();
+    let story = parse_article(&embeds)?;
+    assert_eq!(story.more_videos.len() + 1, cache::MAX_ARTICLE_VIDEOS);
+    assert_eq!(story.truncated, Some(true));
     Ok(())
 }
 

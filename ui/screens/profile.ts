@@ -10,18 +10,15 @@ import { gameForServer } from '../domain/launch.ts'
 import { state } from '../core/state.ts'
 import { choose } from './servers.ts'
 import { toggle, settings, render } from '../core/navigation.ts'
-import { num } from '../core/format.ts'
-
-function online(server: Server) {
-  if (state.offline) return 'Нет данных'
-  if (!server.online) return 'Офлайн'
-  return num(server.players) + (server.max ? ' / ' + num(server.max) : '') + ' онлайн'
-}
-function describe(server: Server) {
-  return { id: server.id, name: server.name, online: online(server), icon: server.icon ?? undefined }
-}
+import { serverCount, serverReading } from '../domain/serverFreshness.ts'
 
 export function showProfile() {
+  const { previous, snapshot, checked } = serverReading(state)
+  function describe(server: Server) {
+    const online = previous ? serverCount(server, snapshot) + ' · ' + checked
+      : server.online ? serverCount(server) + ' онлайн' : 'Офлайн'
+    return { id: server.id, name: server.name, online, icon: server.icon ?? undefined }
+  }
   const server = current()
   const preferred = preferredEdition()
   const saved = state.servers.filter(s => state.favorites.has(s.id)).sort(byFavorite(state.favorites))

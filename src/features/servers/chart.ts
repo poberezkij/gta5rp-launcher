@@ -1,5 +1,6 @@
 import type { Sample } from '../../bridge/ipc'
 import type { Server } from './model'
+import { freshSample } from '../../../ui/domain/serverFreshness.ts'
 
 // A pointer may land in a gap. Take the nearest sample in the requested
 // direction instead of skipping a measurement before the gap.
@@ -19,10 +20,6 @@ export function stepTime(points: Sample[], cursor: number | null, key: string) {
   }
 }
 
-// The server list is normally polled every two minutes. Match the launcher's
-// three-minute freshness window, including just after local midnight.
-export const freshness = 180_000
 export function currentPlayers(server: Server | undefined, refreshed: number, now: number) {
-  const age = now - refreshed
-  return server?.online && refreshed > 0 && age >= 0 && age < freshness ? server.players : null
+  return server?.online && freshSample(refreshed, now) ? server.players : null
 }

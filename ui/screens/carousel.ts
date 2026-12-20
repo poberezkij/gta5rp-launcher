@@ -4,7 +4,7 @@ import { content } from '../core/dom.ts'
 import { post } from '../core/bridge.ts'
 import { navigate } from '../core/navigation.ts'
 import { portalMessage } from '../domain/portalStatus.ts'
-import { articles, openArticle, feedKey, requestArticle, videos } from './newsFeed.ts'
+import { articles, openArticle, feedKey, requestArticle, bannerVideo } from './newsFeed.ts'
 
 let stripLeft = 0
 let selectedSlide: string | undefined
@@ -28,7 +28,7 @@ export function resumeBanner(index = state.slide) {
   let request: string | undefined
   for (const [position, item] of items.entries()) {
     const { id } = item
-    const video = videos.get(id) || item.video || undefined
+    const video = bannerVideo(id) || item.video || undefined
     const timer = fallbacks.get(id)
     if (!video && !state.cacheNews && !state.excerpts[id]) {
       if (position === index) {

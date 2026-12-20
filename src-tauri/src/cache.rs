@@ -197,29 +197,28 @@ pub(super) fn read_feed(key: &str, state: &State, fallback: bool) -> Option<Valu
     Some(result)
 }
 
-const ARTICLE_LIMIT: u64 = 256 * 1024;
+pub(crate) const MAX_ARTICLE_LINES: usize = 2048;
+pub(crate) const MAX_ARTICLE_BYTES: usize = 128 * 1024;
+pub(crate) const MAX_ARTICLE_VIDEOS: usize = 32;
+// Allow JSON escaping, array framing and video IDs in addition to the UTF-8 text.
+const ARTICLE_LIMIT: u64 = (2 * MAX_ARTICLE_BYTES + 16 * 1024) as u64;
 fn article_file(url: &str) -> PathBuf {
     root().join(format!("{:x}.article", Sha256::digest(url.as_bytes())))
 }
-pub fn save_article(url: &str, lines: &[String], video: Option<&str>) {
-    if (lines.is_empty() && video.is_none()) || lines.len() > 300 {
-        return;
-    }
-    #[derive(serde::Serialize)]
-    struct Article<'a> {
-        lines: &'a [String],
-        video: Option<&'a str>,
-    }
-    if let Some(bytes) = encode(&Article { lines, video }, ARTICLE_LIMIT as usize) {
+pub fn save_article(url: &str, article: &SavedArticle) {
+    if let Some(bytes) = encode(article, ARTICLE_LIMIT as usize) {
         if matches!(write_if_changed(&article_file(url), &bytes), Ok(true)) {
             prune(&root(), "article", 4 * MB);
         }
     }
 }
-#[derive(serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct SavedArticle {
     pub lines: Vec<String>,
     pub video: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_videos: Vec<String>,
+    pub truncated: Option<bool>,
 }
 fn valid_video(id: &str) -> bool {
     id.len() == 11
@@ -232,12 +231,24 @@ fn decode_article(file: impl Read) -> Option<SavedArticle> {
     // Older versions saved the lines as a plain array.
     let mut story: SavedArticle = serde_json::from_slice(&bytes)
         .or_else(|_| {
-            serde_json::from_slice(&bytes).map(|lines| SavedArticle { lines, video: None })
+            serde_json::from_slice(&bytes).map(|lines| SavedArticle {
+                lines,
+                video: None,
+                more_videos: Vec::new(),
+                truncated: None,
+            })
         })
         .ok()?;
     story.video = story.video.filter(|id| valid_video(id));
-    ((!story.lines.is_empty() || story.video.is_some()) && story.lines.len() <= 300)
-        .then_some(story)
+    if story.lines.len() > MAX_ARTICLE_LINES
+        || story.lines.iter().map(String::len).sum::<usize>() > MAX_ARTICLE_BYTES
+        || story.more_videos.len() >= MAX_ARTICLE_VIDEOS
+        || (!story.more_videos.is_empty() && story.video.is_none())
+        || !story.more_videos.iter().all(|id| valid_video(id))
+    {
+        return None;
+    }
+    (!story.lines.is_empty() || story.video.is_some()).then_some(story)
 }
 pub fn saved_article(url: &str) -> Option<SavedArticle> {
     decode_article(fs::File::open(article_file(url)).ok()?)
@@ -362,6 +373,29 @@ mod tests {
         assert!(bounded(&b"abc"[..], 2).is_err());
         assert!(bounded(&b"abc"[..], 3).is_ok())
     }
+    #[test]
+    fn article_cache_preserves_long_stories_and_validates_additional_videos() {
+        let mut article = SavedArticle {
+            lines: vec!["Заголовок".into(); 500],
+            video: Some("0gOSGfqpLfU".into()),
+            more_videos: vec!["123456789_-".into()],
+            truncated: Some(true),
+        };
+        let round_trip = |story: &SavedArticle| {
+            let bytes = encode(story, ARTICLE_LIMIT as usize).unwrap();
+            decode_article(bytes.as_slice())
+        };
+        let saved = round_trip(&article).unwrap();
+        assert_eq!(saved.lines.len(), 500);
+        assert_eq!(saved.more_videos, article.more_videos);
+        assert_eq!(saved.truncated, Some(true));
+        article.more_videos.push("not an ID".into());
+        assert!(round_trip(&article).is_none());
+        article.more_videos.clear();
+        article.lines = vec!["x".repeat(MAX_ARTICLE_BYTES + 1)];
+        assert!(round_trip(&article).is_none());
+    }
+
     #[test]
     fn cached_story_is_plain_text_and_bounded() {
         let bytes = br#"["A","B"]"#;

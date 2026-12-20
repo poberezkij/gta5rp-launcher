@@ -17,7 +17,7 @@
   let retrying = $state(false)
   const filtered = $derived(filterRows(list, { query, slotsOnly, favoritesOnly }))
   const withTrend = $derived(list.some(row => row.delta != null))
-  const unavailable = $derived(!list.length || (model.offline && slotsOnly))
+  const unavailable = $derived(!list.length || (model.previous && slotsOnly))
 
   export function latency(id: string, value: Latency) {
     updateLatency(list, id, value, model.order)
@@ -99,7 +99,7 @@
     </div>
     <div>
       {#each filtered as row (row.server.id)}
-        <ServerRow {row} {actions} {withTrend} offline={model.offline} />
+        <ServerRow {row} {actions} {withTrend} />
       {:else}
         <div class="serverEmpty">
           <span role="status">{retrying ? 'Обновляем список…' : emptyMessage(model, { query, slotsOnly, favoritesOnly })}</span>

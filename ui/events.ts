@@ -3,6 +3,8 @@ import { appStorage as localStorage } from './core/storage.ts'
 import { receiveUpdate } from './events/updates.ts'
 import { receiveGame } from './events/game.ts'
 import { receiveNews } from './events/news.ts'
+import { observeContent, refreshContent } from './shell/contentRefresh.ts'
+import { hasFreshServers, SERVER_FRESH_MS } from './domain/serverFreshness.ts'
 import { portalMessage, portalRetries, serverStatus } from './domain/portalStatus.ts'
 import { pathResults, skipPathResult } from './screens/maintenance.ts'
 import { recordPing } from './domain/serverInsights.ts'
@@ -22,17 +24,33 @@ import { checkUpdates, whatsNew } from './screens/releases.ts'
 import { resumeChecks } from './domain/updateHistory.ts'
 
 const resumeUpdates = resumeChecks(() => checkUpdates())
-const retryPortal = portalRetries(post, () => state.inTray || document.hidden || window.navigator?.onLine === false)
+let recoveryBound = false
+let expires: ReturnType<typeof setTimeout> | undefined
+function redrawOldCounts() {
+  if (state.inTray || document.hidden || !state.servers.length || hasFreshServers(state)) return
+  render(state.page !== 'servers' && state.page !== 'profile')
+  refreshHistory()
+}
+const retryPortal = portalRetries(command => {
+  if (command !== 'refresh') observeContent({ command })
+  return post(command)
+}, () => state.inTray || document.hidden || window.navigator?.onLine === false)
 function resumeNetwork() {
   if (state.inTray || document.hidden || window.navigator?.onLine === false) return
   retryPortal.resume()
+  refreshContent()
   resumeUpdates(state, localStorage.check !== 'false')
 }
 export function bindPortalRecovery() {
+  if (recoveryBound) return
+  recoveryBound = true
   window.addEventListener('online', resumeNetwork)
   document.addEventListener('visibilitychange', () => {
     // The article and cover deadline can both arrive during the short hide grace period.
-    if (!document.hidden) resumeBanner()
+    if (!document.hidden) {
+      resumeBanner()
+      redrawOldCounts()
+    }
     resumeNetwork()
   })
 }
@@ -55,8 +73,10 @@ function receive(d: OrbitEvent) {
       resumeNetwork()
       if (window.startInTray) {
         window.startInTray = false
-        post('projects')
-        post('devRefresh')
+        for (const command of ['projects', 'devRefresh']) {
+          observeContent({ command })
+          void post(command)
+        }
         if (localStorage.check !== 'false') checkUpdates()
       }
       resumeBanner()
@@ -65,9 +85,7 @@ function receive(d: OrbitEvent) {
     }
     document.body.classList.toggle('asleep', state.inTray)
     if (!state.inTray && Date.now() - state.lastRefresh > 110000) {
-      state.offline = true
-      render()
-      $('status').textContent = 'Обновляем…'
+      redrawOldCounts()
       if (!retryPortal.waitingForServers()) post('refresh')
     }
     return
@@ -75,6 +93,7 @@ function receive(d: OrbitEvent) {
   runtime.startupProgress(d, state.offline)
   if (!window.orbitPreview) retryPortal(d)
   if (d.command === 'refresh' && d.error) d = { offline: true, portalIssue: 'request' }
+  observeContent(d)
   if (receiveNews(d)) return
   if (d.desktop) {
     state.desktop = d.desktop
@@ -163,12 +182,14 @@ function receive(d: OrbitEvent) {
   if (d.started) return toast(d.started)
   if (d.list || d.offline) {
     if (d.list && d.news && !state.projectNews?.length) invalidateArticles(d.news)
+    clearTimeout(expires)
     if (!serverStatus(state, d)) {
       $('refresh').title = 'Повторить запрос списка серверов'
       state.timings = {}
       state.measuredAt = {}
       journal('Серверы', portalMessage(state.serverIssue))
     } else {
+      if (recoveryBound) expires = setTimeout(redrawOldCounts, SERVER_FRESH_MS)
       $('refresh').title =
         'Обновить серверы · данные на ' + new Date(state.lastRefresh).toLocaleTimeString('ru')
       if (d.list) collect(d.list)

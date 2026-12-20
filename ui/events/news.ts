@@ -67,7 +67,7 @@ export function receiveNews(d: OrbitEvent) {
   }
   if (d.articleId !== undefined) {
     if (!acceptsArticle(d.articleId, d.articleRequest)) return true
-    receiveArticle(d.articleId, d.video, !!d.savedStory, d.lines ?? [])
+    receiveArticle(d.articleId, d.video, !!d.savedStory, d.lines ?? [], d)
     return true
   }
   return false

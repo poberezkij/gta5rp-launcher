@@ -76,6 +76,8 @@ export type OrbitEvent = Partial<GameStatusEvent> & {
   lines?: string[]
   savedStory?: boolean
   video?: string | null
+  moreVideos?: string[]
+  truncated?: boolean
   releaseNotes?: string
   history?: ReleaseEntry[]
   releaseSource?: string
@@ -125,7 +127,7 @@ function isEvent(value: unknown): value is OrbitEvent {
     if (key in value && typeof value[key] !== 'string') return false
   }
   for (const key of ['rage', 'inTray', 'gameStarting', 'alreadyRunning', 'shellReady', 'rageRepair',
-    'checkedPaths', 'diagnosticSaved', 'offline', 'savedStory', 'releaseError', 'unsigned', 'localBackup',
+    'checkedPaths', 'diagnosticSaved', 'offline', 'savedStory', 'truncated', 'releaseError', 'unsigned', 'localBackup',
     'packageReady', 'downloadCancelled', 'rageInstalling', 'rageRunning']) {
     if (key in value && typeof value[key] !== 'boolean') return false
   }
@@ -163,7 +165,9 @@ function isEvent(value: unknown): value is OrbitEvent {
     record(row) && typeof row.tag === 'string' && typeof row.date === 'string' &&
     typeof row.body === 'string'))) return false
   if (('articleId' in value || 'lines' in value) && !strings(value.lines)) return false
-  if (value.video != null && typeof value.video !== 'string') return false
+  if (value.video != null && (typeof value.video !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(value.video))) return false
+  if ('moreVideos' in value && (!value.video || !strings(value.moreVideos) ||
+    value.moreVideos.length >= 32 || !value.moreVideos.every(id => /^[A-Za-z0-9_-]{11}$/.test(id)))) return false
   for (const key of ['project', 'news', 'patches']) {
     const rows = value[key]
     if (key in value && !(Array.isArray(rows) && rows.every(row => record(row) &&

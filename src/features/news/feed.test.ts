@@ -1,8 +1,46 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { state } from '../../../ui/core/state.ts'
-import { feedKey, invalidateArticles } from '../../../ui/screens/newsFeed.ts'
+import { bannerVideo, feedKey, invalidateArticles, storeStory, story } from '../../../ui/screens/newsFeed.ts'
+import { desktop } from '../../bridge/ipc'
 import type { Article } from './model'
 import { articlePictures, pictureSources } from '../../../ui/domain/feed.ts'
+
+it('keeps the first clip on the banner and restores all clips and long text for the reader', () => {
+  const id = 'article9010'
+  const snapshot = { ...state }
+  const lines = Array.from({ length: 450 }, (_, i) => String(i))
+  const moreVideos = ['123456789_-', 'ABCDEFGHIJK']
+  try {
+    state.excerpts = {}
+    storeStory(id, '0gOSGfqpLfU', true, lines, { moreVideos, truncated: true })
+    expect(bannerVideo(id)).toBe('0gOSGfqpLfU')
+    expect(story(id)).toMatchObject({ cached: true, lines, moreVideos, truncated: true })
+    storeStory(id, null, false, [])
+    expect(story(id).moreVideos).toEqual(moreVideos)
+    storeStory(id, null, false, ['Новый материал'])
+    expect(story(id).moreVideos).toBeUndefined()
+    expect(story(id).truncated).toBeUndefined()
+    expect(bannerVideo(id)).toBeUndefined()
+  } finally {
+    invalidateArticles()
+    Object.assign(state, snapshot)
+  }
+})
+
+it('accepts a bounded video list over IPC and rejects URLs or malformed IDs', async () => {
+  const valid = { articleId: 'article3', lines: [], video: '0gOSGfqpLfU', moreVideos: ['123456789_-'], truncated: true }
+  const receive = vi.fn()
+  const ipc = desktop({ core: { invoke: vi.fn() }, event: { async listen(_, cb) {
+    cb({ payload: { ...valid, moreVideos: ['https://example.com'] } })
+    cb({ payload: { ...valid, moreVideos: Array(32).fill(valid.video) } })
+    cb({ payload: { ...valid, video: 'invalid' } })
+    cb({ payload: { ...valid, truncated: 'yes' } })
+    cb({ payload: valid })
+    return () => {}
+  } } })
+  await ipc.listen(receive)
+  expect(receive).toHaveBeenCalledExactlyOnceWith(valid)
+})
 
 it('preserves the mounted feed on equivalent snapshots and invalidates on reordering, edits and failures', () => {
   const snapshot = { ...state }

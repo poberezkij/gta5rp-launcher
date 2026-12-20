@@ -5,6 +5,7 @@ import { probe } from '../screens/servers.ts'
 import { state } from '../core/state.ts'
 import { refreshPing } from './launch.ts'
 import { post } from '../core/bridge.ts'
+import { refreshContent } from './contentRefresh.ts'
 import { canRefresh } from '../core/probes.ts'
 
 export function initDesktop() {
@@ -30,12 +31,14 @@ export function initDesktop() {
       void post('refresh')
     }
     if (!refreshVisible) return
+    refreshContent()
     if (state.page === 'servers') probe()
     else refreshPing()
   }, 30000)
   let lastScan = Date.now()
   window.addEventListener('focus', () => {
     if (!canRefresh()) return
+    refreshContent()
     if (state.page === 'servers') probe()
     if (!state.runningEdition && Date.now() - lastScan > 15000) {
       lastScan = Date.now()

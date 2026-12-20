@@ -2,6 +2,7 @@ import type { LaunchState } from '../../src/features/launch/state.ts'
 import type { Server } from '../../src/features/servers/model.ts'
 import { isEdition, type Edition, type GameInstallation, type GameStatusState } from './gameStatus.ts'
 import { portalMessage } from './portalStatus.ts'
+import { freshSample } from './serverFreshness.ts'
 
 export type LaunchView = Pick<LaunchState, 'phase' | 'action' | 'label' | 'hint'> & { disabled?: boolean }
 interface LauncherStatus extends GameStatusState {
@@ -97,6 +98,13 @@ export function launchView(
     return {
       label: 'Получаем список серверов',
       hint: 'Для запуска нужен адрес сервера',
+      action: 'Обновить',
+      phase: 'refresh',
+    }
+  if (!ready && !s.offline && s.servers?.length && !freshSample(s.lastRefresh, Date.now()))
+    return {
+      label: 'Данные серверов устарели',
+      hint: 'Обновите список перед запуском',
       action: 'Обновить',
       phase: 'refresh',
     }

@@ -9,7 +9,7 @@ function model(): Model {
       { id: 'server3', name: 'Blaine', players: 0, max: 500, online: false },
     ],
     favorites: new Set(['server3', 'server1']), selected: 'server2',
-    order: 'favorites', checked: '', offline: false, ping: true,
+    order: 'favorites', checked: '', previous: false, snapshot: false, ping: true,
     query: '', favoritesOnly: false, slotsOnly: false, history: [],
     latency: item => ({ value: item.online ? item.players : null, summary: '' }),
     threshold: id => id === 'server3' ? 8 : undefined,
@@ -32,7 +32,7 @@ it('preserves slot alerts offline without offering stale or over-capacity entrie
   const view = model()
   const available = { ...view, slotsOnly: true }
   expect(names(filterRows(rows(view), available))).toEqual(['Eclipse'])
-  const offline = rows({ ...view, offline: true })
+  const offline = rows({ ...view, previous: true, snapshot: true })
   expect(filterRows(offline, available)).toHaveLength(0)
   expect(offline.find(row => row.threshold === 8)?.server.name).toBe('Blaine')
   expect(offline.every(row => row.load === null && row.delta == null)).toBe(true)
@@ -45,6 +45,17 @@ it('reuses unfiltered rows and keeps the configured order when filtering', () =>
   expect(filterRows(items, { ...view, query: '  ' })).toBe(items)
   expect(names(filterRows(items, { ...view, favoritesOnly: true }))).toEqual(['Blaine', 'Mirror'])
   expect(names(items)).toEqual(['Blaine', 'Mirror', 'Eclipse'])
+})
+
+it('keeps only historical counts after expiry, even if a pending ping arrives', () => {
+  const view = model()
+  const items = rows({ ...view, previous: true })
+  expect(items.find(row => row.server.id === 'server2')?.previous).toBe('75 / 100')
+  expect(items.find(row => row.server.id === 'server3')?.previous).toBe('Недоступен')
+  expect(items.every(row => !row.live && !row.load && row.delta === null)).toBe(true)
+  expect(filterRows(items, { ...view, slotsOnly: true })).toEqual([])
+  updateLatency(items, 'server2', { value: 5, summary: '5' }, 'ping')
+  expect(items.every(row => row.latency?.value === null)).toBe(true)
 })
 
 it('reorders only a ping-sorted list when a single reply changes rank or expires', () => {
@@ -65,7 +76,7 @@ it('distinguishes initial loading, a failed connection, offline filtering and an
   const empty = { ...view, servers: [] }
   expect(emptyMessage({ ...empty, loading: true }, view)).toContain('Получаем')
   expect(emptyMessage({ ...empty, issue: 'Сайт недоступен' }, view)).toBe('Сайт недоступен')
-  expect(emptyMessage({ ...view, offline: true }, { ...view, slotsOnly: true })).toContain('свежих данных')
+  expect(emptyMessage({ ...view, previous: true }, { ...view, slotsOnly: true })).toContain('свежих данных')
   expect(emptyMessage(view, { ...view, query: 'missing' })).toContain('запросу')
   expect(emptyMessage({ ...view, favorites: new Set() }, { ...view, favoritesOnly: true })).toContain('звезды')
 })

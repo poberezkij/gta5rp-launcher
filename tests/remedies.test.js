@@ -18,6 +18,13 @@ test('Failure actions are scoped to the cause and never execute arbitrary comman
     assert.equal(remedy(text, source).at(-1), cmd)
 })
 
+test('A missing selection never masquerades as a lost connection', () => {
+  const [code, , advice, , action] = remedy('Выбранный сервер отсутствует в свежем списке GTA5RP.', 'launch')
+  assert.equal(code, 'NET-02')
+  assert.match(advice, /выбор сохранён/i)
+  assert.equal(action, 'refresh')
+})
+
 test('Current timeout cannot focus a missing client, old explicit notices remain usable', () => {
   const timeout = 'Уже 90 секунд нет активного клиента RAGE MP. Проверьте вход в игровой магазин и пути к игре.'
   const [code, , advice, , action] = remedy(timeout, 'timeout')

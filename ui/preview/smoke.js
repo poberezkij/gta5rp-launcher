@@ -26,11 +26,16 @@ export async function smoke(receive) {
     const server = {id:'server26', name:'Mirror', players:321, max:2000, online:true}
     Object.assign(state, {games:[{edition:'Legacy',active:true}], rage:true, releases:[], patches:[]})
     receive({offline:true, portalIssue:'format', snapshot:{time:Date.now()-60000, rows:[server]}})
-    if (!$('status').textContent.includes('Формат') || !$('play').textContent.includes('Обновить'))
-      throw Error('Stale address offered for play')
+    function checkSaved(reason) {
+      const status = $('status')
+      if (!/Копия.*\d\d:\d\d/.test(status.textContent) || !status.title.includes(reason) || status.classList.contains('on'))
+        throw Error('Missing saved time or reason: ' + status.textContent + ' / ' + status.title)
+      if ($('play').dataset.phase !== 'refresh' || !$('play').textContent.includes('Обновить'))
+        throw Error('Stale address offered for play')
+    }
+    checkSaved('Формат')
     receive({offline:true, portalIssue:'network'})
-    if ($('status').textContent !== 'Сохранённый список' || !$('play').textContent.includes('Обновить'))
-      throw Error('Network failure was not shown as a saved list')
+    checkSaved('Не удалось обновить данные')
     for (const page of pages) {
       navigate(page)
       const start = performance.now()
@@ -38,7 +43,8 @@ export async function smoke(receive) {
       $(page).click()
       if (!first || first !== content.firstElementChild || state.page !== page || !content.clientWidth)
         throw Error('Unstable page ' + page)
-      if (page === 'servers' && !content.querySelector('.serverCount')?.textContent.includes('копия'))
+      if (page === 'servers' && (!content.querySelector('.serverCount')?.textContent.includes('321 / 2 000 · ранее') ||
+          !content.textContent.includes('Копия') || content.querySelector('.capacityBar')))
         throw Error('Missing saved count')
       if (page === 'settings') {
         if (content.querySelector('.settingsPane[hidden] .block')) throw Error('Inactive tabs initialized')
@@ -70,7 +76,8 @@ export async function smoke(receive) {
     }
     navigate('home')
     receive({list:[server],news:[]})
-    if (state.offline || state.savedAt || $('status').title || !$('play').textContent.includes('Играть'))
+    if (state.offline || state.savedAt || !$('status').title.includes('Обновлено в') ||
+        !$('status').classList.contains('on') || !$('play').textContent.includes('Играть'))
       throw Error('Refresh did not restore play')
     const launch = {edition:'Legacy', platform:'steam', already:['steam'], seen:['rage','rockstar','eac']}
     receive({game:'', pending:'Mirror', waitId:'ui-test', elapsed:11, launch, gameStarting:true})

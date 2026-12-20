@@ -4,8 +4,8 @@
   import { trend, type Actions, type Row } from './model'
   import Grip from './Grip.svelte'
 
-  let { row, actions, withTrend, offline }: {
-    row: Row; actions: Actions; withTrend: boolean; offline: boolean
+  let { row, actions, withTrend }: {
+    row: Row; actions: Actions; withTrend: boolean
   } = $props()
   const server = $derived(row.server)
   const watch = $derived(!!row.threshold || !!row.load)
@@ -46,7 +46,7 @@
     <span class="serverName"><ServerBadge name={server.name} icon={server.icon} /><strong>{server.name}</strong></span>
     <span class="serverCount">
       {#if !row.live}
-        {offline ? num(server.players) + ' / ' + num(server.max) + ' · копия' : 'Недоступен'}
+        {row.previous ? row.previous + ' · ранее' : 'Недоступен'}
       {:else}
         <span><strong>{num(server.players)}</strong>{#if row.load}<span>{' / ' + num(server.max)}</span>{/if}</span>
         {#if row.load}

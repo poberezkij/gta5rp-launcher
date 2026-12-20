@@ -1,6 +1,6 @@
 import { runtime } from '../../ui/core/runtime.ts'
-import { portalMessage } from '../../ui/domain/portalStatus.ts'
-import { lastSuccess } from '../../ui/screens/serverHistory.ts'
+import { serverReading } from '../../ui/domain/serverFreshness.ts'
+import { refreshContent } from '../../ui/shell/contentRefresh.ts'
 import { updateSidebar } from '../features/home/summary'
 import { $, content } from '../../ui/core/dom.ts'
 import { state } from '../../ui/core/state.ts'
@@ -10,7 +10,6 @@ import { current } from '../../ui/core/select.ts'
 import { preference } from '../../ui/core/storage.ts'
 import { showServers } from '../../ui/screens/servers.ts'
 import { launchStatus } from '../../ui/shell/launch.ts'
-import { num } from '../../ui/core/format.ts'
 import { showUpdates } from '../../ui/screens/updates.ts'
 import { stopCoverTimer, feedKey, rememberStrip, homepage, showNews, sameReader } from '../../ui/screens/news.ts'
 import { showSettings } from '../../ui/screens/settings.ts'
@@ -36,6 +35,7 @@ export function navigate(value: Page) {
   const previous = $(state.page)!.getBoundingClientRect()
   state.settingsQuery = ''
   state.page = value
+  refreshContent()
   if (value === 'updates' && (!state.releases || state.releaseFailed)) checkUpdates()
   state.serverFilter = ''
   state.favoritesOnly = false
@@ -76,22 +76,15 @@ function restoreSettingsFocus() {
 function updateChrome(navigating: boolean) {
   if (!navigating) noticeCount()
   const s = current()
-  const hasData = !!state.servers.length && !state.offline
-  const total = hasData ? state.servers.reduce((sum, item) => sum + item.players, 0) : 0
+  const { fresh, previous, total, compact, status, checked, issue } = serverReading(state)
   const saved = state.servers.length > 0
-  const last = lastSuccess()
-  const issue = state.offline ? portalMessage(state.serverIssue) : ''
   const oldCount = $('status')!.textContent
-  const status = state.offline
-    ? state.serverIssue === 'network' ? (saved ? 'Сохранённый список' : 'Список недоступен') : issue
-    : hasData ? num(total) + ' онлайн' : 'Получаем данные…'
   runtime.frame({
     page: state.page, server: s,
     serverName: s?.name || (preference('server') && saved ? 'Недоступен' : '—'),
-    hasData, total: hasData ? total : undefined, status, title: state.offline && saved ? issue + ' · ' + last : issue,
-    checkedAt: state.offline ? (saved ? 'Копия' : 'Нет данных') :
-      state.lastRefresh ? new Date(state.lastRefresh).toLocaleTimeString('ru') : '',
-    lastSuccess: last, offline: state.offline,
+    hasData: fresh, total, status, title: previous && issue ? issue + ' · ' + checked : checked,
+    checkedAt: !saved && state.offline ? 'Нет данных' : compact,
+    lastSuccess: checked, offline: state.offline || previous,
   } satisfies Frame)
   launchStatus()
   if (oldCount !== status && !document.body.classList.contains('still'))

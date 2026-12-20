@@ -1,5 +1,6 @@
 import { byFavorite, free, occupancy, recentChange, type PopulationRecord } from '../../../ui/domain/population.ts'
 import { num } from '../../../ui/core/format.ts'
+import { serverCount } from '../../../ui/domain/serverFreshness.ts'
 
 export interface Server {
   id: string
@@ -20,7 +21,8 @@ export interface Model extends Filters {
   order: Sort
   ping: boolean
   checked: string
-  offline: boolean
+  previous: boolean
+  snapshot: boolean
   loading?: boolean
   issue?: string
   history: PopulationRecord[]
@@ -55,19 +57,21 @@ function byPing(a: { latency?: Latency }, b: { latency?: Latency }) {
 export function rows(model: Model) {
   const now = Date.now()
   const list = model.servers.map(server => {
-    const live = !model.offline && server.online
+    const live = !model.previous && server.online
     const load = live ? occupancy(server) : null
     const delta = live ? recentChange(model.history, server.id, server.players, now) : null
     const favorite = model.favorites.has(server.id)
     return {
       server, favorite, live, load, delta,
+      previous: model.previous ? serverCount(server, model.snapshot) : undefined,
       selected: server.id === model.selected,
       draggable: model.order === 'favorites' && favorite && model.favorites.size > 1,
-      latency: model.ping ? model.latency(server) : undefined,
+      latency: model.ping ? live ? model.latency(server) : { value: null, summary: '' } : undefined,
       threshold: model.threshold(server.id),
     }
   })
-  if (model.order === 'online') return list.sort((a, b) => b.server.players - a.server.players)
+  if (model.order === 'online') return list.sort((a, b) =>
+    Number(b.live) - Number(a.live) || b.server.players - a.server.players)
   if (model.order === 'ping') return list.sort(byPing)
   const ranks = byFavorite(model.favorites)
   return list.sort((a, b) => ranks(a.server, b.server))
@@ -77,7 +81,7 @@ export type Row = ReturnType<typeof rows>[number]
 // The selected server can be probed independently of the full batch.
 export function updateLatency(list: Row[], id: string, next: Latency, order: Sort) {
   const row = list.find(item => item.server.id === id)
-  if (!row?.latency) return
+  if (!row?.live || !row.latency) return
   const changed = row.latency.value !== next.value
   if (!changed && row.latency.summary === next.summary) return
   row.latency = next
@@ -103,7 +107,7 @@ export function emptyMessage(model: Model, filters: Filters) {
     if (model.loading) return 'Получаем список серверов…'
     return model.issue || 'Список серверов недоступен'
   }
-  if (model.offline && filters.slotsOnly) return 'Без свежих данных нельзя определить свободные места'
+  if (model.previous && filters.slotsOnly) return 'Без свежих данных нельзя определить свободные места'
   if (filters.query.trim()) return 'Серверы по этому запросу не найдены'
   if (filters.favoritesOnly && !model.servers.some(s => model.favorites.has(s.id)))
     return 'Добавьте сервер в избранное с помощью звезды'

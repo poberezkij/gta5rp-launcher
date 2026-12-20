@@ -6,6 +6,7 @@ import { savePreference, storedArray } from '../core/storage.ts'
 import { post } from '../core/bridge.ts'
 import { state } from '../core/state.ts'
 import { reached } from '../domain/serverInsights.ts'
+import { hasFreshServers } from '../domain/serverFreshness.ts'
 
 const targets = new Map<string, number>()
 function readTargets() {
@@ -32,6 +33,7 @@ function syncWatch() {
 }
 
 export function checkSlots(list: readonly Server[]) {
+  if (!hasFreshServers(state) || list !== state.servers) return
   if (!initialized) readTargets()
   const freed: string[] = []
   for (const item of list) {
@@ -70,7 +72,7 @@ export function configureSlots(item: Server, remaining?: number) {
         const limit = current?.max || item.max || 100000
         if (!Number.isSafeInteger(count) || count < 1 || count > limit)
           return 'Укажите целое число от 1 до ' + limit
-        if (!state.offline && current && reached(current, count)) {
+        if (hasFreshServers(state) && current && reached(current, count)) {
           if (current.players === 0) return 'На сервере уже свободны все места.'
           return 'Уже свободно мест ' + num(current.max - current.players) + '. Укажите больше.'
         }

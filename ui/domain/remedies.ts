@@ -12,7 +12,7 @@ const labels = {
 } as const
 
 type Code =
-  | 'APP-01' | 'NET-01' | 'GTA-01' | 'GTA-02' | 'GTA-04'
+  | 'APP-01' | 'NET-01' | 'NET-02' | 'GTA-01' | 'GTA-02' | 'GTA-04'
   | 'RAGE-01' | 'RAGE-02' | 'RAGE-03' | 'RAGE-04' | 'RAGE-05' | 'RAGE-06' | 'RAGE-07' | 'RAGE-08'
   | 'UPD-01' | 'UPD-02' | 'UPD-03' | 'UPD-04' | 'UPD-05' | 'UPD-06' | 'UPD-07'
 
@@ -94,6 +94,9 @@ export function remedy(raw: unknown, source: unknown = ''): Remedy {
   if (/уже запущен|Идёт запуск (RAGE|клиента)/i.test(message))
     return suggest('RAGE-02', 'Клиент уже запущен',
       'Переключитесь в открытый клиент. Дождитесь запуска или закройте его перед повторной попыткой.', 'close')
+  if (/Выбранный сервер отсутствует в свежем списке/i.test(message))
+    return suggest('NET-02', 'Сервера нет в списке GTA5RP',
+      'Ваш выбор сохранён. Обновите список или выберите другой сервер.', 'refresh')
   if (/сервер|соединение/i.test(message))
     return suggest('NET-01', 'Не удалось подключиться к серверу',
       'Проверьте подключение к интернету и запросите актуальный список серверов.', 'refresh')

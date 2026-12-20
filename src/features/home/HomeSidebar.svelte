@@ -24,7 +24,7 @@
         {#if row.favorite}<Icon name="star" />{/if}
         <span class="quickName" title={row.name}>{row.name}</span>
       </b>
-      <span {@attach node => paintCount(node, row.load ? row.players : undefined, ' / ' + num(row.max))}></span>
+      <span {@attach node => paintCount(node, row.load ? row.players : undefined, ' / ' + num(row.max), row.previous)}></span>
       <div class={['track', {high: row.load && row.load.level !== 'good'}]}>
         <i style="width:100%;transform-origin:left center" {@attach node => fill(node, row.load?.percent ?? 0)}></i>
       </div>

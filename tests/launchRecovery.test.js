@@ -91,7 +91,7 @@ function option(label) {
 }
 function ready() {
   Object.assign(state, { servers: list, games, scanned:true, rage: true, rageRepair: false,
-    pendingServer: '', launchChecking: false, offline: false })
+    pendingServer: '', launchChecking: false, offline: false, savedAt: 0, lastRefresh: Date.now() })
   full = false
   disk.clear()
   commands.length = 0
@@ -231,6 +231,29 @@ test('saved tray subscription is armed before the first free slot and delivered 
     assert.deepEqual(storedArray('watchSlots'), [])
   }
   state.inTray = false
+})
+
+test('expired counts and disk snapshots cannot consume a notification or start the game', async () => {
+  const { initializeSlots, checkSlots } = await import('../ui/screens/slotWatch.ts')
+  const { savePreference } = await import('../ui/core/storage.ts')
+  ready()
+  savePreference('watchSlots', '["server1"]')
+  savePreference('slotAlerts', '[]')
+  await initializeSlots()
+  state.lastRefresh = Date.now() - 180000
+  await checkSlots(list)
+  launchStatus()
+  assert.equal(get('play').dataset.phase, 'refresh')
+  assert.equal(get('play').dataset.label, 'Данные серверов устарели')
+  play()
+  assert.deepEqual(commands, ['watchSlots', 'refresh'])
+  assert.deepEqual(requests(), [])
+  Object.assign(state, { lastRefresh: 0, savedAt: Date.now(), offline: true })
+  await checkSlots(state.servers)
+  assert.deepEqual(storedArray('watchSlots'), ['server1'])
+  assert.deepEqual(storedArray('slotAlerts'), [])
+  ready()
+  await initializeSlots()
 })
 
 test('a deferred package waits for another game, resumes once and can be cancelled', async t => {
@@ -494,14 +517,29 @@ test('temporary disappearance of a saved server never writes another server’s 
 })
 
 test('launch bar expires ICMP after 90 seconds, including time away in the tray', t => {
-  ready()
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
+  ready()
   disk.set('ping','true')
   receive({ping:'server1', ms:28})
   assert.equal(get('play').dataset.ping, ' · 28 мс')
   t.mock.timers.tick(90_000)
   launchStatus()
   assert.equal(get('play').dataset.ping, ' · ICMP —')
+})
+
+test('returning from tray requests fresh counts and restores Play only after a response', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
+  ready()
+  Object.assign(state, { inTray: true, page: 'servers', runningEdition: '', pendingServer: '' })
+  t.mock.timers.tick(180_000)
+  receive({ inTray: false })
+  assert.equal(state.offline, false)
+  assert.equal(get('play').dataset.phase, 'refresh')
+  assert.equal(get('play').dataset.label, 'Данные серверов устарели')
+  assert.ok(commands.includes('refresh'))
+  receive({ list })
+  assert.equal(get('play').dataset.phase, 'ready')
+  state.page = 'home'
 })
 
 test('a late progress event cannot restart a timed out or completed attempt', t => {
