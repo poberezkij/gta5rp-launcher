@@ -4,8 +4,8 @@ import { state } from '../ui/core/state.js'
 import { bindDom } from '../ui/core/dom.js'
 import { current, selectedGame } from '../ui/core/select.js'
 import { prepareStorage, onStorageFailure, storedArray } from '../ui/core/storage.js'
-import { launchChecks } from '../ui/domain/launch.js'
-import { remedy } from '../ui/domain/remedies.js'
+import { launchChecks } from '../ui/domain/launch.ts'
+import { remedy } from '../ui/domain/remedies.ts'
 
 // Drive the real receive, selection and Play handlers. Never dispatch to Windows.
 function element(tag = '') {
@@ -51,7 +51,7 @@ bindDom()
 const { receive } = await import('../ui/events.js')
 const { choose } = await import('../ui/screens/servers.js')
 const { noticeCount } = await import('../ui/shell/notifications.js')
-const { bindLaunch, launchStatus, selectEdition } = await import('../ui/shell/launch.js')
+const { bindLaunch, launchStatus, selectEdition } = await import('../ui/shell/launch.ts')
 // Observe the same presentation model and dispatch the same actions as the Svelte bar.
 const { bindRuntime } = await import('../ui/core/runtime.js')
 let editionDialog, launchPrompt

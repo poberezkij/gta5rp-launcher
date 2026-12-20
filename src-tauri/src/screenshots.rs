@@ -74,7 +74,55 @@ pub(crate) fn capture(window: Window, name: String) {
 #[tauri::command]
 pub(crate) fn report(window: Window, data: Value) {
     if preview() {
+        if std::env::args().any(|arg| arg == "--tray-smoke")
+            && data.get("error").is_none_or(Value::is_null)
+        {
+            // Exercise the real suspension path without creating a visible tray
+            // icon, running the game or accessing the installed user's profile.
+            std::thread::spawn(move || tray_sample(window, data));
+            return;
+        }
         let _ = fs::write("rust-preview.json", data.to_string());
         window.app_handle().exit(0);
     }
+}
+
+fn suspended(window: &Window) -> Option<bool> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+    use windows_core::Interface;
+    let (tx, rx) = std::sync::mpsc::channel();
+    window
+        .with_webview(move |web| unsafe {
+            if let Ok(view) = web
+                .controller()
+                .CoreWebView2()
+                .and_then(|v| v.cast::<ICoreWebView2_3>())
+            {
+                let mut value = windows_core::BOOL::default();
+                if view.IsSuspended(&mut value).is_ok() {
+                    let _ = tx.send(value.as_bool());
+                }
+            }
+        })
+        .ok()?;
+    rx.recv_timeout(std::time::Duration::from_secs(2)).ok()
+}
+
+fn tray_sample(window: Window, mut data: Value) {
+    use std::{sync::atomic::Ordering, thread::sleep, time::Duration};
+    let state = window.state::<crate::State>();
+    state.hidden.store(true, Ordering::Release);
+    state.suspended.store(true, Ordering::Release);
+    crate::background::memory_preference(&window);
+    crate::suspend(&window, true);
+    sleep(Duration::from_secs(2));
+    data["traySuspended"] = Value::Bool(suspended(&window) == Some(true));
+    sleep(Duration::from_secs(24));
+    state.hidden.store(false, Ordering::Release);
+    state.suspended.store(false, Ordering::Release);
+    crate::background::memory_preference(&window);
+    crate::suspend(&window, false);
+    data["trayResumed"] = Value::Bool(suspended(&window) == Some(false));
+    let _ = fs::write("rust-preview.json", data.to_string());
+    window.app_handle().exit(0);
 }

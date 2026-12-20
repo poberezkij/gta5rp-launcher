@@ -9,11 +9,11 @@ import { machine, showJournal, showServices, versionHistory } from './diagnostic
 import { appearance, themeModel } from './appearance.js'
 import { checkUpdates, syncReleaseMonitor, updateNote } from './releases.js'
 import { noticeCount } from '../shell/notifications.js'
-import { launchStatus, refreshPing, selectEdition } from '../shell/launch.js'
+import { launchStatus, refreshPing, selectEdition } from '../shell/launch.ts'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { preferredEdition } from '../core/select.js'
-import { gameForServer } from '../domain/launch.js'
+import { gameForServer } from '../domain/launch.ts'
 import { render } from '../core/navigation.js'
 
 function toggle(name, on) {

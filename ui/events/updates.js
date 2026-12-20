@@ -8,7 +8,7 @@ import { applyProgress, blocksLaunch, resetTransfer } from '../domain/transfer.t
 import { journal } from '../screens/diagnostics.js'
 import { previousResult } from '../screens/maintenance.js'
 import { updateBar, updateNote, checkDeferred } from '../screens/releases.js'
-import { launchStatus } from '../shell/launch.js'
+import { launchStatus } from '../shell/launch.ts'
 import { failure, noticeCount } from '../shell/notifications.js'
 
 function releaseFailed(d) {

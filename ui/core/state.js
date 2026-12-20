@@ -12,6 +12,7 @@ export const state = {
   cacheBytes: null,
 
   // Game library, machine and connection
+  /** @type {import('../domain/gameStatus').GameInstallation[]} */
   games: [],
   scanned: false,
   desktop: {},
@@ -21,16 +22,21 @@ export const state = {
   pendingServer: '',
   launchChecking: false,
   launchElapsed: 0,
+  /** @type {import('../domain/gameStatus').LaunchProgress | null} */
   launchProgress: null,
   gameStarting: false,
   waitId: '',
   cancelledWait: '',
   rageRunning: false,
   rageInstalling: false,
+  /** @type {import('../domain/gameStatus').GameStatusState['rageSetupStage']} */
   rageSetupStage: '',
+  /** @type {import('../domain/gameStatus').GameStatusState['runningEdition']} */
   runningEdition: '',
   retry: false,
+  /** @type {string | null} */
   lastLaunchTarget: null,
+  /** @type {string | null} */
   reconnect: null,
 
   // Servers and feeds

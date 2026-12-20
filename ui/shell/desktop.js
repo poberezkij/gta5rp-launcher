@@ -4,11 +4,13 @@ import { storedArray } from '../core/storage.js'
 import { probe } from '../screens/servers.js'
 import { content } from '../core/dom.js'
 import { state } from '../core/state.js'
-import { refreshPing } from './launch.js'
+import { refreshPing } from './launch.ts'
 import { post } from '../core/bridge.js'
+import { canRefresh } from '../core/probes.js'
 
 function animatePage() {
-  if (document.body.classList.contains('still')) return
+  if (document.body.classList.contains('still') || state.inTray || document.hidden ||
+      (state.runningEdition && !document.hasFocus())) return
   content.getAnimations().forEach((a) => a.cancel())
   content.animate(
     [
@@ -34,8 +36,7 @@ function initDesktop() {
   let lastPoll = Date.now()
   setInterval(() => {
     const now = Date.now()
-    const visible = !state.inTray && !document.hidden
-    const refreshVisible = visible && (!state.runningEdition || state.page === 'servers')
+    const refreshVisible = canRefresh() && (!state.runningEdition || state.page === 'servers')
     if (now - lastPoll >= 119000 && now - state.lastRefresh >= 110000 &&
         (refreshVisible || storedArray('watchSlots').length)) {
       lastPoll = now
@@ -47,7 +48,9 @@ function initDesktop() {
   }, 30000)
   let lastScan = Date.now()
   window.addEventListener('focus', () => {
-    if (!state.pendingServer && !state.runningEdition && Date.now() - lastScan > 15000) {
+    if (!canRefresh()) return
+    if (state.page === 'servers') probe()
+    if (!state.runningEdition && Date.now() - lastScan > 15000) {
       lastScan = Date.now()
       post('scan')
     }

@@ -8,7 +8,7 @@ import { clean } from '../core/format.js'
 import { post } from '../core/bridge.js'
 import { navigate } from '../core/navigation.js'
 import { journal, showJournal, redactPaths } from '../screens/diagnostics.js'
-import { remedy } from '../domain/remedies.js'
+import { remedy } from '../domain/remedies.ts'
 import { recordFailure } from '../domain/feed.js'
 import { checkUpdates } from '../screens/releases.js'
 

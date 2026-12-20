@@ -8,7 +8,7 @@ import { $, brand, dialog, popup, toast, whenWindowReady } from '../../ui/core/d
 import { toggle } from '../../ui/core/navigation.js'
 import { connectSettings, onStorageFailure, savePreference, storedArray } from '../../ui/core/storage.js'
 import { state } from '../../ui/core/state.js'
-import { bindLaunch } from '../../ui/shell/launch.js'
+import { bindLaunch } from '../../ui/shell/launch.ts'
 import { initDesktop } from '../../ui/shell/desktop.js'
 import { appearance } from '../../ui/screens/appearance.js'
 import { opening } from './intro'

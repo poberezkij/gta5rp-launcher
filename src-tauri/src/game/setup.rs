@@ -27,13 +27,18 @@ const SOURCES: [&str; 2] = [
 const SHA256: &str = "e99dc30f5e776d61857e555cc9f2b003f671a8ec4a193faa521219fe8a5c7a6a";
 const LENGTH: u64 = 967680;
 
+fn check_installer(size: u64, hash: impl std::fmt::LowerHex) -> Result<()> {
+    ensure!(
+        size == LENGTH && format!("{hash:x}") == SHA256,
+        "Изменился установщик RAGE MP. Файл не запущен. Проверьте обновления лаунчера."
+    );
+    Ok(())
+}
+
 fn verified(input: impl Read) -> Result<Vec<u8>> {
     let mut bytes = Vec::with_capacity(LENGTH as usize);
     input.take(LENGTH + 1).read_to_end(&mut bytes)?;
-    ensure!(
-        bytes.len() as u64 == LENGTH && format!("{:x}", Sha256::digest(&bytes)) == SHA256,
-        "Изменился установщик RAGE MP. Файл не запущен. Проверьте обновления лаунчера."
-    );
+    check_installer(bytes.len() as u64, Sha256::digest(&bytes))?;
     Ok(bytes)
 }
 
@@ -48,7 +53,12 @@ fn download() -> Result<Vec<u8>> {
     for url in SOURCES {
         if let Ok(response) = http.get(url).send() {
             if response.status() == reqwest::StatusCode::OK {
-                return verified(response);
+                match verified(response) {
+                    // A broken stream can be retried on the other pinned CDN.
+                    // A completed but untrusted payload must fail immediately.
+                    Err(e) if e.is::<std::io::Error>() => continue,
+                    result => return result,
+                }
             }
         }
     }
@@ -127,7 +137,11 @@ impl Setup {
             .read(true)
             .share_mode(1)
             .open(self.dir.join("updater.exe"))?;
-        verified(&mut file).context("Локальный updater.exe не прошёл проверку. Выберите другую папку RAGE MP или повторите запуск для восстановления.")?;
+        // Discovery runs again on focus. Hash the locked file without copying
+        // the entire installer into a temporary buffer on every scan.
+        let mut hash = Sha256::new();
+        let size = std::io::copy(&mut (&mut file).take(LENGTH + 1), &mut hash)?;
+        check_installer(size, hash.finalize()).context("Локальный updater.exe не прошёл проверку. Выберите другую папку RAGE MP или повторите запуск для восстановления.")?;
         Ok(file)
     }
 
@@ -240,8 +254,14 @@ mod tests {
         let bytes = download()?;
         let setup = Setup::stage(&std::env::temp_dir(), &bytes)?;
         setup.lock()?;
+        assert_eq!(fs::read_dir(&setup.dir)?.count(), 2);
+        assert!(fs::read_to_string(setup.dir.join("config.xml"))?
+            .contains("<channel>prerelease</channel>"));
+        let target = setup.dir.clone();
         fs::write(setup.dir.join("updater.exe"), b"modified")?;
         assert!(setup.lock().is_err());
+        drop(setup);
+        assert!(!target.exists());
         Ok(())
     }
 }

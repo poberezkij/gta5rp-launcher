@@ -5,6 +5,6 @@
 </script>
 
 <span class="newsThumb">
-  <img alt="" decoding="async" referrerpolicy="no-referrer" loading="lazy"
+  <img alt="" decoding="async" referrerpolicy="no-referrer" loading="lazy" fetchpriority="low"
     {@attach image => loadCover(image, article, true)} />
 </span>

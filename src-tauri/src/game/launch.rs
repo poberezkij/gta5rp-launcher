@@ -414,6 +414,9 @@ mod tests {
         p.rage = 12;
         assert!(p.ready(false).is_err());
         p.rage = 0;
+        p.starting = true;
+        assert!(p.ready(false).is_err());
+        p.starting = false;
         p.game = 34;
         assert!(p.ready(false).is_err());
     }
@@ -468,6 +471,40 @@ mod tests {
         assert!(key.get_raw_value("launch2.port").is_err());
         root.delete_subkey_all(&path).unwrap();
     }
+    // Opt-in check for a Windows host with both editions. Stops before registry
+    // writes, elevation or process creation. No paths or identifiers are logged.
+    #[test]
+    #[ignore = "requires installed Legacy, Enhanced, RAGE MP and the live server list"]
+    fn mirror_installations_read_only() -> Result<()> {
+        let state = State::default();
+        portal::fetch(&state, false)?;
+        let server = state
+            .servers
+            .lock()
+            .unwrap()
+            .values()
+            .find(|s| s.name.eq_ignore_ascii_case("Mirror"))
+            .cloned()
+            .context("Mirror missing")?;
+        let Rage::Ready(client) = rage() else {
+            anyhow::bail!("RAGE MP unavailable");
+        };
+        let updater = setup::Setup::existing(&client)?;
+        let _verified = updater.lock()?;
+        let games = scan();
+        for edition in ["Legacy", "Enhanced"] {
+            let game = games
+                .iter()
+                .find(|g| g.edition == edition)
+                .with_context(|| format!("{edition} not installed"))?;
+            let values = settings(&server, game, &updater.dir.join("updater.exe"))?;
+            assert!(values.contains(&("launch2.ip", server.host.clone())));
+            assert!(values.contains(&("launch2.port", server.port.to_string())));
+            assert!(values.contains(&("game_v_path", game.dir.display().to_string())));
+        }
+        Ok(())
+    }
+
     #[test]
     fn endpoints() {
         let mut s = portal::Endpoint {

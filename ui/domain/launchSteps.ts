@@ -1,14 +1,18 @@
+import type { LaunchState } from '../../src/features/launch/state.ts'
+import type { GameStatusState } from './gameStatus.ts'
+
+type Step = LaunchState['steps'][number]
 const stores = { steam: 'Steam', egs: 'Epic Games Launcher' }
 
 // Only native observations can mark a component as seen. A timeout is a hint,
 // never proof of a launch, a successful anti-cheat check or a server login.
-export function launchSteps(s) {
+export function launchSteps(s: GameStatusState) {
   const { platform, edition, already = [], seen = [] } = s.launchProgress || {}
-  const rows = []
-  const add = (name, status, tone = 'idle') => rows.push({name, status, tone})
-  const observed = (key, name, live = false) => {
+  const rows: Step[] = []
+  const add = (name: string, status: string, tone: Step['tone'] = 'idle') => rows.push({name, status, tone})
+  const observed = (key: string, name: string) => {
     if (already.includes(key)) add(name, 'Уже открыт', 'done')
-    else if (live || seen.includes(key)) add(name, 'Запущен', 'done')
+    else if (seen.includes(key)) add(name, 'Запущен', 'done')
     else add(name, '—')
   }
   const preparing = s.launchChecking && !s.rageSetupStage
@@ -24,7 +28,7 @@ export function launchSteps(s) {
   else if (client) add('RAGE Multiplayer', 'Запущен', 'done')
   else if (!preparing && !handoff) add('RAGE Multiplayer', s.rageInstalling ? 'Подготовка' : 'Запуск', 'active')
   else add('RAGE Multiplayer', '—')
-  if (Object.hasOwn(stores, platform)) observed(platform, stores[platform])
+  if (platform === 'steam' || platform === 'egs') observed(platform, stores[platform])
   observed('rockstar', 'Rockstar Games Launcher')
   observed('eac', 'Easy Anti-Cheat')
   const game = 'GTA V' + (edition ? ' ' + edition : '')

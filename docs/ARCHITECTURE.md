@@ -13,9 +13,9 @@
 | Изменить таблицу серверов, графики и оповещения о местах | `src/features/servers/`, `ui/screens/serverHistory.js`, `ui/screens/slotWatch.js` | `background.rs` управляет опросом |
 | Изменить главное окно и навигацию | [Оболочка](../src/app/Shell.svelte), `src/app/frame.ts`, `src/app/controls.ts`, `src/app/layout.ts` | `lib.rs` управляет окном и треем |
 | Изменить главную страницу | `src/features/home/`, `ui/screens/carousel.js`, `src/features/home/summary.ts` | `portal.rs` загружает данные, `cache.rs` хранит копии |
-| Изменить запуск и выбор версии GTA V | `src/features/launch/LaunchBar.svelte`, `ui/shell/launch.js`, `ui/domain/gameStatus.js`, `ui/events/game.js` | `game.rs` связывает `game/library.rs` (поиск) и `game/launch.rs` (запуск и откат) |
-| Изменить [этапы запуска](audits/0.8.74.md) | `ui/domain/launchSteps.js` формирует список этапов, `src/features/launch/LaunchPanel.svelte` показывает его над кнопкой «Играть» | `game/progress.rs` сопоставляет наблюдения с текущей попыткой, `game/windows.rs` распознаёт игровое окно и управляет служебными окнами |
-| Проверить требования к ПК | `ui/domain/hardware.js` оценивает, `src/features/diagnostics/Computer.svelte` показывает результат | `game/hardware.rs` собирает показатели |
+| Изменить запуск и выбор версии GTA V | `src/features/launch/LaunchBar.svelte`, `ui/shell/launch.ts`, `ui/domain/gameStatus.ts`, `ui/events/game.js` | `game.rs` связывает `game/library.rs` (поиск) и `game/launch.rs` (запуск и откат) |
+| Изменить [этапы запуска](audits/0.8.74.md) | `ui/domain/launchSteps.ts` формирует список этапов, `src/features/launch/LaunchPanel.svelte` показывает его над кнопкой «Играть» | `game/progress.rs` сопоставляет наблюдения с текущей попыткой, `game/windows.rs` распознаёт игровое окно и управляет служебными окнами |
+| Проверить требования к ПК | `ui/domain/hardware.ts` оценивает, `src/features/diagnostics/Computer.svelte` показывает результат | `game/hardware.rs` собирает показатели |
 | Изменить профиль и избранное | [Профиль на Svelte](../src/features/profile/Profile.svelte), [модель локального профиля](../ui/screens/profile.js) | Ядро сообщает о запущенной GTA V. Подключение к выбранному серверу не отслеживается |
 | Изменить новости и Dev Blog | `src/features/news/`, `src/features/updates/`, `ui/events/news.js`, `ui/screens/newsFeed.js`, `ui/screens/news.js`, `ui/screens/updates.js` | `portal.rs` загружает публикации, `cache.rs` хранит тексты, `cache/covers.rs` проверяет и загружает обложки |
 | Изменить уведомления | `src/features/notifications/`, `ui/shell/notifications.js`, `src/app/dialog.ts` | События `orbit` и локальные действия интерфейса |
@@ -25,6 +25,13 @@
 | Изменить настройки | `src/features/settings/`, `ui/screens/settings.js`, `ui/core/storage.js` | `settings.rs` проверяет и сохраняет локальный снимок |
 | Изменить оформление | `src/features/settings/ThemePanel.svelte`, `ui/screens/appearance.js`, `ui/domain/themes.js` (три палитры и перенос прежних настроек), `ui/styles/theme.css` | Tauri встраивает логотипы из `ui/*.svg` и шрифты из `ui/fonts` при сборке |
 | Изменить снегопад | `src/app/Snow.svelte`, `src/app/snow.ts`, `ui/styles/desktop.css` | Работает в WebView2 |
+
+## Запуск и фоновая работа в 0.9.1
+
+- `ui/domain/gameStatus.ts` проверяет ответы ядра. Состояние попытки, издание и этапы используются в `ui/domain/launch.ts`, `launchSteps.ts` и `ui/shell/launch.ts`. Обратный отсчёт на случай потери события начинается после завершения команды. Повторный запуск требует действия пользователя.
+- `src-tauri/src/background.rs` управляет режимом памяти WebView2 в трее и при потере фокуса во время игры. При смене режима выполняется повторная проверка на потоке окна. При отсутствии поддержки сохраняется стандартный режим.
+- `ui/domain/probes.ts` задаёт условия для фоновых запросов. Уведомления о местах используют список серверов независимо от пинга. `src/features/home/preload.ts` откладывает соседние баннеры до возврата в активное окно и окончания игры.
+- [Приёмка 0.9.1](audits/0.9.1.md) описывает замеры и границу между подготовкой запуска и входом в игру.
 
 ## Границы интерфейса в 0.9.0
 
@@ -48,7 +55,7 @@
 - `ui/domain/portalStatus.js` хранит попытки отдельно для списка серверов, новостей и Dev Blog. Возврат сети и открытие скрытого окна возобновляют только прерванные сетевые запросы. Ответ очищает таймер соответствующего источника.
 - `src/features/settings/Settings.svelte` создаёт содержимое вкладки при первом открытии. Поиск обращается ко всем доступным вкладкам. После очистки запроса восстанавливается состояние раскрываемых групп.
 - `src/app/snow.ts` наблюдает за видимостью окна и размерами слоя. `Snow.svelte` освобождает слои при скрытии окна, отключении эффекта и переходе в режимы `.asleep` или `.backgrounded`. Правила переноса настроек находятся в `ui/domain/preferences.js`.
-- `ui/domain/remedies.js` связывает локальную ошибку с действием. `ui/screens/diagnostics.js` управляет журналом и ручным экспортом, `src/features/diagnostics/` выводит данные. В `retired.rs` находится одноцелевой код очистки старых локальных данных при переходе на 0.8.89.
+- `ui/domain/remedies.ts` связывает локальную ошибку с действием. `ui/screens/diagnostics.js` управляет журналом и ручным экспортом, `src/features/diagnostics/` выводит данные. В `retired.rs` находится одноцелевой код очистки старых локальных данных при переходе на 0.8.89.
 - Выбор сервера на главной вызывает `render(true)`. Переход на другой экран использует `navigate`. В `ui/preview/home.js` тест проверяет, что при быстром выборе серверов не меняются узлы баннера, анимация таймера и координаты.
 
 ## Запуск и обмен данными

@@ -4,6 +4,46 @@ use serde_json::Value;
 use std::{sync::atomic::Ordering, thread, time::Duration};
 use tauri::Manager;
 
+fn low_memory(hidden: bool, playing: bool, focused: bool) -> bool {
+    hidden || (playing && !focused)
+}
+
+// Only request a transition. Recheck on the UI thread in case focus changed
+// before the queued COM call ran. Older WebView2 versions keep their defaults.
+pub(crate) fn memory_preference(window: &Window) {
+    let state = window.state::<State>();
+    let low = low_memory(
+        state.hidden.load(Ordering::Acquire),
+        state.playing.load(Ordering::Acquire),
+        state.focused.load(Ordering::Acquire),
+    );
+    if state.low_memory.swap(low, Ordering::AcqRel) == low {
+        return;
+    }
+    let current = window.clone();
+    let _ = window.with_webview(move |web| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        };
+        use windows_core::Interface;
+        if current.state::<State>().low_memory.load(Ordering::Acquire) != low {
+            return;
+        }
+        if let Ok(view) = web
+            .controller()
+            .CoreWebView2()
+            .and_then(|v| v.cast::<ICoreWebView2_19>())
+        {
+            let _ = view.SetMemoryUsageTargetLevel(if low {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            } else {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+            });
+        }
+    });
+}
+
 fn playing_game(status: &Value) -> bool {
     status["game"].as_str().is_some_and(|s| !s.is_empty())
 }
@@ -26,7 +66,7 @@ pub(crate) fn monitor(window: Window) {
     loop {
         let s = window.state::<State>();
         let pending = s.pending.try_lock().map_or(true, |v| v.is_some());
-        let playing = previous.as_ref().is_some_and(playing_game);
+        let playing = s.playing.load(Ordering::Acquire);
         let foreground = s.focused.load(Ordering::Acquire);
         let hidden = s.hidden.load(Ordering::Acquire);
         let early = previous
@@ -58,6 +98,10 @@ pub(crate) fn monitor(window: Window) {
             && (!playing || s.focused.load(Ordering::Acquire));
         probe.check(&window, active);
         if let Ok(status) = game::game_status(&s) {
+            let now_playing = playing_game(&status);
+            if s.playing.swap(now_playing, Ordering::AcqRel) != now_playing {
+                memory_preference(&window);
+            }
             // Deliver transitions (especially game exit and deferred updates)
             // before suspending a stable, hidden view on the next poll.
             let changed = previous.as_ref() != Some(&status);
@@ -84,6 +128,14 @@ pub(crate) fn monitor(window: Window) {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn memory_budget_follows_visibility_and_game_focus() {
+        assert!(low_memory(true, false, false));
+        assert!(low_memory(true, true, true));
+        assert!(low_memory(false, true, false));
+        assert!(!low_memory(false, true, true));
+        assert!(!low_memory(false, false, false));
+    }
     #[test]
     fn only_a_settled_session_can_sleep() {
         let mut status =

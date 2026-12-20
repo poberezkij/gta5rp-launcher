@@ -14,7 +14,7 @@ import { $, toast } from './core/dom.js'
 import { post } from './core/bridge.js'
 import { runtime } from './core/runtime.js'
 import { journal, observeService, rememberVersion } from './screens/diagnostics.js'
-import { launchStatus, refreshPing } from './shell/launch.js'
+import { launchStatus, refreshPing } from './shell/launch.ts'
 import { failure } from './shell/notifications.js'
 import { checkUpdates, whatsNew } from './screens/releases.js'
 

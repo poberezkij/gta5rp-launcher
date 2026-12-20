@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { launchSteps } from '../ui/domain/launchSteps.js'
-import { launchView } from '../ui/domain/launch.js'
-import { applyGameStatus } from '../ui/domain/gameStatus.js'
+import { launchSteps } from '../ui/domain/launchSteps.ts'
+import { launchView } from '../ui/domain/launch.ts'
+import { applyGameStatus } from '../ui/domain/gameStatus.ts'
 
 const attempt = (extra = {}) => ({game:'', pending:'Mirror', waitId:'trial',
   launch:{platform:'steam', edition:'Legacy', already:['steam'], seen:['rage']}, ...extra})

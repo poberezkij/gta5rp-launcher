@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
+  import { prepareBanners } from './preload'
   import { Icon } from '../../components/ui'
   import { clean, stamp } from '../../../ui/core/format.js'
   import Snow from '../../app/Snow.svelte'
@@ -17,7 +19,7 @@
   let strip = $state<HTMLDivElement>()
   let sliding: ReturnType<typeof bindBanner> | undefined
   let selected = $state<number>()
-  let preload = $state(false)
+  const prepared = new SvelteSet<number>()
   const current = $derived(selected ?? model.initial)
   let ready = $state.raw(new Map<string, string | undefined>())
   export function covers(next: Map<string, string | undefined>) {
@@ -25,6 +27,11 @@
     ready = next
   }
   export function slide(index: number, step?: number) { sliding?.goToSlide(index, step) }
+
+  const primaryReady = $derived(ready.has(items[current]?.id ?? ''))
+  $effect(() => {
+    if (items.length > 1 && primaryReady) return prepareBanners(items.length, () => current, prepared)
+  })
 
   function rotate(event: AnimationEvent) {
     if (event.animationName !== 'bannerTime' || !hero?.isConnected || document.hidden ||
@@ -36,6 +43,7 @@
   onMount(() => {
     if (items.length < 2 || !hero || !dots || !strip) return
     sliding = bindBanner(hero, items.length, model.initial, index => {
+      prepared.add(current)
       selected = index
       model.changed(index)
       if (dots?.contains(document.activeElement))
@@ -43,17 +51,7 @@
     })
     bindFreshStrip(strip)
     strip.scrollLeft = model.left
-    // Prioritise the main picture. A short visit only needs the adjacent thumbnails.
-    const warm = () => { if (!document.hidden) preload = true }
-    const timer = setTimeout(() => {
-      if (document.hidden) document.addEventListener('visibilitychange', warm, { once: true })
-      else warm()
-    }, 1200)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', warm)
-      sliding?.destroy()
-    }
+    return () => sliding?.destroy()
   })
 </script>
 
@@ -78,7 +76,7 @@
               <img alt="" data-preview decoding="async" referrerpolicy="no-referrer"
                 {@attach image => loadCover(image, pick, true)} />
             {/if}
-            {#if ready.has(pick.id) && (preload || position % items.length === current)}
+            {#if ready.has(pick.id) && (position % items.length === current || prepared.has(position % items.length))}
               <Artwork article={pick} video={ready.get(pick.id)} />
             {/if}
           </div>

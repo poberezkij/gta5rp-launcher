@@ -1,18 +1,15 @@
-type Level = 0 | 1 | 2 | null
+import type { HardwareAssessment } from '../../../ui/domain/hardware.ts'
+
 export type Machine = {
-  data?: {
+  data?: HardwareAssessment & {
     edition: string
     scanned: boolean
     rageRepair: boolean
     installed: boolean
     rage: boolean
-    tier: Level
-    rows: [icon: string, label: string, name: string | null, level: Level, target: string][]
     usage: number | null
     usable: number
     available: number
-    disk?: { total: number; free: number; drive: string }
-    advice: string[]
   }
   refresh: () => Promise<void>
   requirements: () => void

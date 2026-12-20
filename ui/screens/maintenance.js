@@ -3,7 +3,7 @@ import { cancel, showDialog } from './settingsView.js'
 import { state } from '../core/state.js'
 import { post } from '../core/bridge.js'
 import { preferredEdition } from '../core/select.js'
-import { gameForServer, launchChecks, storeCheck } from '../domain/launch.js'
+import { gameForServer, launchChecks, storeCheck } from '../domain/launch.ts'
 import { startMaintenance } from './releases.js'
 
 function paths(view) {

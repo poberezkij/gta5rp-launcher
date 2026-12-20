@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveServer, gameForServer, launchView } from '../ui/domain/launch.js'
+import { resolveServer, gameForServer, launchView } from '../ui/domain/launch.ts'
 import { reorder, recentChange } from '../ui/domain/population.js'
-import { remedy } from '../ui/domain/remedies.js'
+import { remedy } from '../ui/domain/remedies.ts'
 test('A missing saved server never silently redirects to Mirror or the first available server', () => {
   const list = [{ name:'Eclipse', id:'server1' }, {name:'Mirror', id:'server2'}]
   assert.equal(resolveServer(list, 'server3'), undefined)

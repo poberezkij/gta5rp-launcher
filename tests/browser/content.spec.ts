@@ -51,6 +51,31 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
     }).map(row => row.textContent))
     expect(collisions, 'server names at ' + width).toEqual([])
   }
+  const snow = await page.evaluate(async () => {
+    const body = document.body
+    const saved = body.className
+    const pixels = () => Array.from(document.querySelectorAll<HTMLCanvasElement>('.headline .snow canvas'))
+      .reduce((sum, canvas) => sum + canvas.width * canvas.height, 0)
+    try {
+      body.classList.remove('still')
+      body.classList.add('winter')
+      await Promise.resolve()
+      const idle = pixels()
+      body.classList.add('playing')
+      await Promise.resolve()
+      const playing = pixels()
+      const canvas = document.querySelector('.headline .snow canvas')!
+      body.classList.add('unfocused')
+      const behindGame = getComputedStyle(canvas).animationPlayState
+      body.classList.add('asleep')
+      await Promise.resolve()
+      return { idle, playing, behindGame, tray: pixels() }
+    } finally { body.className = saved }
+  })
+  expect(snow.playing).toBeGreaterThan(0)
+  expect(snow.playing).toBeLessThan(snow.idle)
+  expect(snow.behindGame).toBe('paused')
+  expect(snow.tray).toBe(0)
   await page.setViewportSize({ width: 850, height: 620 })
   const active = page.locator('.bannerPage:not([inert])')
   await expect(active.locator('b')).toBeInViewport()

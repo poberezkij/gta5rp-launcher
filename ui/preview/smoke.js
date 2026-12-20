@@ -1,6 +1,6 @@
 import { flushSettings, savePreference } from '../core/storage.js'
 import { runtime } from '../core/runtime.js'
-import { launchStatus } from '../shell/launch.js'
+import { launchStatus } from '../shell/launch.ts'
 import { previousResult } from '../screens/maintenance.js'
 import { state } from '../core/state.js'
 import { $, content, dialog } from '../core/dom.js'

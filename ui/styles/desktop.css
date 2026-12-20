@@ -102,6 +102,10 @@ details[open] .previewPatch{display:none}
 @keyframes bootAway{to{opacity:0}}
 body:is(.asleep,.backgrounded) *,body:is(.asleep,.backgrounded)::after,
 body:is(.asleep,.backgrounded) *::before,body:is(.asleep,.backgrounded) *::after{animation-play-state:paused!important}
+body.playing.unfocused *,body.playing.unfocused *::before,body.playing.unfocused *::after{
+  animation-play-state:paused!important;
+  transition-duration:0s!important
+}
 body:not(.still) .headline img{animation:none}
 .headline>.dots{z-index:2}
 .light #noticeTray .line button{color:#555c68}

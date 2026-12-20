@@ -1,6 +1,6 @@
 import { runtime } from '../core/runtime.js'
 import { appStorage as localStorage, savePreference } from '../core/storage.js'
-import { measure } from '../core/probes.js'
+import { canRefresh, measure } from '../core/probes.js'
 import { checkSlots, configureSlots, threshold } from './slotWatch.js'
 import { measuredPing, pingSummary } from '../domain/serverInsights.js'
 import { lastSuccess, localPopulation, showHistory } from './serverHistory.js'
@@ -9,7 +9,7 @@ import { portalMessage } from '../domain/portalStatus.js'
 import { sample, reorder } from '../domain/population.js'
 import { state } from '../core/state.js'
 import { $, content, toast } from '../core/dom.js'
-import { refreshPing } from '../shell/launch.js'
+import { refreshPing } from '../shell/launch.ts'
 import { navigate, render, toggle } from '../core/navigation.js'
 import { current } from '../core/select.js'
 
@@ -53,7 +53,7 @@ export function collect(list) {
   checkSlots(list)
 }
 export function probe() {
-  if (!wantsPing() || state.inTray || state.page !== 'servers' || !state.servers.length ||
+  if (!wantsPing() || !canRefresh() || state.page !== 'servers' || !state.servers.length ||
       performance.now() - lastProbe < 29000 || state.offline) return
   lastProbe = performance.now()
   for (const server of state.servers) if (server.online) measure(server.id)

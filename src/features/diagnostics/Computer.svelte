@@ -40,8 +40,9 @@
 {/snippet}
 
 {#snippet status(label: string, ok: boolean, missing: string)}
-  <span class={{ missing: !ok }}>
-    <Icon name={ok ? 'circle-check' : 'circle-alert'} />{label}<small>{!data?.scanned ? 'Проверяем…' : ok ? 'Установлено' : missing}</small>
+  <span class={{ missing: data?.scanned && !ok }}>
+    {#if data?.scanned}<Icon name={ok ? 'circle-check' : 'circle-alert'} />{/if}
+    {label}<small>{!data?.scanned ? 'Проверяем…' : ok ? 'Установлено' : missing}</small>
   </span>
 {/snippet}
 
@@ -52,14 +53,15 @@
   </div>
 {:else}
   <div class="pcHead">
-    <Icon name={data.tier ? 'circle-check' : 'circle-alert'} />
+    <Icon name={!data.scanned ? 'info' : data.tier ? 'circle-check' : 'circle-alert'} />
     <div>
       <small>GTA V {data.edition} · Оценка оборудования</small>
-      <b class="verdict">{data.tier == null ? 'Нужна дополнительная проверка' : titles[data.tier]}</b>
+      <b class="verdict">{!data.scanned ? 'Проверяем игру и RAGE MP…'
+        : data.tier == null ? 'Нужна дополнительная проверка' : titles[data.tier]}</b>
     </div>
     <Button {busy} onclick={refresh}><Icon name="refresh-cw" />{busy ? 'Проверяем…' : 'Обновить'}</Button>
   </div>
-  <div class="pcStatus">
+  <div class="pcStatus" role="status">
     {@render status('GTA V ' + data.edition, data.installed, 'Не найдено')}
     {@render status('RAGE MP', data.rage, data.rageRepair ? 'Нужно восстановление' : 'Установка при запуске')}
   </div>
@@ -81,7 +83,9 @@
       </div>
     {/each}
   </div>
-  <div class="pcAdvice"><Icon name="circle-alert" /><div>{data.advice.join(' ')}</div></div>
+  {#if data.scanned && data.advice.length}
+    <div class="pcAdvice"><Icon name="info" /><div>{data.advice.join(' ')}</div></div>
+  {/if}
   <div class="pcFoot">
     <small>Оценка по моделям компонентов. Загрузка на диаграммах не влияет на уровень.</small>
     <Button variant="quiet" onclick={machine.requirements}>Требования Rockstar<Icon name="external-link" /></Button>

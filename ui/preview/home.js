@@ -1,7 +1,7 @@
 import { appStorage as localStorage } from '../core/storage.js'
 import { invoke } from '../core/runtime.js'
 import { updateBar } from '../screens/releases.js'
-import { launchStatus } from '../shell/launch.js'
+import { launchStatus } from '../shell/launch.ts'
 import { state } from '../core/state.js'
 import { $, content } from '../core/dom.js'
 import { navigate, render } from '../core/navigation.js'

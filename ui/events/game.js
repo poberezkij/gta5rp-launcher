@@ -3,27 +3,23 @@ import { state } from '../core/state.js'
 import { toast } from '../core/dom.js'
 import { render } from '../core/navigation.js'
 import { post } from '../core/bridge.js'
-import { applyGameStatus } from '../domain/gameStatus.js'
+import { applyGameStatus } from '../domain/gameStatus.ts'
 import { afterLaunch } from '../domain/preferences.js'
 import { checkDeferred } from '../screens/releases.js'
-import { launchStatus } from '../shell/launch.js'
+import { launchStatus } from '../shell/launch.ts'
 import { failure } from '../shell/notifications.js'
 
 export function receiveGame(d) {
   if (d.rageSetupStage) {
-    if (state.launchChecking) {
+    if (state.launchChecking && ['download', 'confirm'].includes(d.rageSetupStage)) {
       state.rageSetupStage = d.rageSetupStage
       launchStatus()
     }
     return true
   }
   if (!('game' in d)) return false
-  const previousWait = state.waitId
   const result = applyGameStatus(state, d)
   if (!result) return true
-  // A progress snapshot already queued by the poller must not reopen a
-  // completed attempt. Use the same token guard as explicit cancellation.
-  if (previousWait && (d.game || d.timedOut)) state.cancelledWait = previousWait
   if (result.rescan) post('scan')
   if (d.cancelled) toast('Ожидание отменено. Запущенные приложения остались открыты.')
   if (d.timedOut) failure(

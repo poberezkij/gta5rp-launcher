@@ -1,7 +1,7 @@
 import { state } from './state.js'
 import { preference, savePreference } from './storage.js'
 
-import { resolveServer, gameForServer } from '../domain/launch.js'
+import { resolveServer, gameForServer } from '../domain/launch.ts'
 
 const current = () => resolveServer(state.servers, preference('server'))
 function editionKey() {

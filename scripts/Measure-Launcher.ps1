@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 # Timings and private memory of disposable WebView2 profiles. Never start the game.
-param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly)
+param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $batch=New-Item -ItemType Directory -Path "$root/out/check/measure-$([guid]::NewGuid().ToString('N'))"
@@ -20,7 +20,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
     $proc=[Diagnostics.Process]::Start($start)
     $points=@()
     try {
-        if ($name -eq 'navigation') {
+        if ($name -in 'navigation','tray') {
             # Include only this EXE and its own WebView2 descendants.
             while(!$proc.WaitForExit(4500) -and $clock.Elapsed.TotalSeconds -lt $seconds){
                 $rows=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -Property ParentProcessId,ProcessId
@@ -41,7 +41,23 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
         if(!$proc.WaitForExit([int][math]::Max(0,1000*$seconds-$clock.ElapsedMilliseconds))){throw "Timeout in $name"}
         $data=Get-Content -LiteralPath "$dir/rust-preview.json" -Raw | ConvertFrom-Json
         if($proc.ExitCode -or $data.error){throw "Preview failed in $name $($data.error)"}
-        [pscustomobject]@{scenario=$name;readyMs=$data.readyMs;elapsedMs=$clock.ElapsedMilliseconds;tree=$points;samples=$data.samples}
+        if ($name -eq 'tray' -and (!$data.traySuspended -or !$data.trayResumed)) {throw "WebView2 suspension or resume was not confirmed"}
+        $elapsed = $clock.ElapsedMilliseconds
+        $feeds = $null
+        if ($name -eq 'navigation') {
+            # No cache is shared between runs. Empty pages can look much faster.
+            $feeds = [ordered]@{}
+            foreach ($feed in 'servers','project','patches') {
+                $filePath = Join-Path $dir "GTA5RP Launcher/PreviewCache/$feed.json"
+                $feeds[$feed] = if (Test-Path -LiteralPath $filePath -PathType Leaf) {
+                    (Get-Item -LiteralPath $filePath).Length
+                } else { 0 }
+            }
+            if ($feeds.Values -contains 0) {
+                Write-Warning 'Incomplete navigation workload. Do not compare CPU or memory to a populated run.'
+            }
+        }
+        [pscustomobject]@{scenario=$name;readyMs=$data.readyMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds}
     } finally {
         if(!$proc.HasExited){$proc.Kill($true)}
         $proc.Dispose()
@@ -49,6 +65,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
 }
 $measurements=@(foreach($i in 1..$Runs){ Measure-Preview "cold-$i" '--ui-smoke' 35 })
 if(!$SmokeOnly){$measurements+=Measure-Preview 'navigation' '--soak --quick-soak' 85}
+if($Tray){$measurements+=Measure-Preview 'tray' '--ui-smoke --tray-smoke' 50}
 $result=[ordered]@{version=$source.VersionInfo.ProductVersion;measurements=$measurements}
 $result|ConvertTo-Json -Depth 7|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM
 Write-Output "$batch/results.json"

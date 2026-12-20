@@ -29,6 +29,10 @@ export async function welcome(preview) {
 }
 
 // Acknowledgement of the local registry change stays on this device.
+/**
+ * @param {() => void} proceed
+ * @param {{server: string, edition: import('../domain/gameStatus').Edition, repair?: boolean} | null} [install]
+ */
 export function confirmDirect(proceed, install = null) {
   if (!install && localStorage.directNoticeV1 === 'updater') return proceed()
   runtime.legalUi.open({

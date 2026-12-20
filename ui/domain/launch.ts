@@ -1,17 +1,36 @@
+import type { LaunchState } from '../../src/features/launch/state.ts'
+import type { Server } from '../../src/features/servers/model.ts'
+import { isEdition, type Edition, type GameInstallation, type GameStatusState } from './gameStatus.ts'
 import { portalMessage } from './portalStatus.js'
 
-export function resolveServer(servers, id) {
+export type LaunchView = Pick<LaunchState, 'phase' | 'action' | 'label' | 'hint'> & { disabled?: boolean }
+interface LauncherStatus extends GameStatusState {
+  games: GameInstallation[]
+  servers: Server[]
+  offline: boolean
+  serverIssue: string
+  lastRefresh: number
+  rageRepair: boolean
+}
+
+export function resolveServer(servers: readonly Server[], id?: string | null) {
   if (id) return servers.find((item) => item.id === id)
   return servers.find((item) => item.name === 'Mirror') || servers.find((item) => item.online) || servers[0]
 }
 
-export function gameForServer(games, preferred, fallback) {
+export function gameForServer(games: readonly GameInstallation[], preferred?: string | null, fallback?: string | null) {
   const choice = preferred || fallback
-  if (choice === 'Legacy' || choice === 'Enhanced') return games.find(g => g.edition === choice)
-  return games.find(g => g.active) || games[0]
+  if (isEdition(choice)) return games.find(g => g.edition === choice)
+  return games.find(g => g.active && isEdition(g.edition)) || games.find(g => isEdition(g.edition))
 }
 
-export function launchView(s, choice, ready, missing = false, preferred = '') {
+export function launchView(
+  s: LauncherStatus,
+  choice: GameInstallation | null | undefined,
+  ready: boolean,
+  missing = false,
+  preferred: Edition | '' = '',
+): LaunchView {
   const slow = s.pendingServer && s.launchElapsed >= 90 && !s.launchChecking && !s.rageSetupStage
   const guidance = 'Проверьте окно RAGE MP, загрузку и вход в магазин'
   if (s.runningEdition)
@@ -41,9 +60,9 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
       disabled: true,
     }
   }
-  if (s.pendingServer)
+  if (s.pendingServer || s.launchChecking)
     return {
-      label: s.pendingServer + ' · ' + (s.launchChecking ? 'Проверка' : s.rageRunning ? 'Ожидание GTA V' : 'Запуск клиента'),
+      label: (s.pendingServer ? s.pendingServer + ' · ' : '') + (s.launchChecking ? 'Проверка' : s.rageRunning ? 'Ожидание GTA V' : 'Запуск клиента'),
       hint: slow ? guidance : s.launchChecking
         ? 'Проверяем файлы и сервер'
         : s.rageRunning
@@ -60,7 +79,7 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
       action: 'Открыть RAGE MP',
       phase: 'waiting',
     }
-  if (!choice && !s.games?.length)
+  if (!choice && !s.games?.some(g => isEdition(g.edition)))
     return {
       label: 'Настроить игру',
       hint: preferred ? 'GTA V ' + preferred + ' не найдена' : 'GTA V не найдена',
@@ -108,10 +127,13 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
   }
 }
 
-export function storeCheck(game, stores) {
+export function storeCheck(
+  game?: Pick<GameInstallation, 'platform'> | null,
+  stores?: Partial<Record<'steam' | 'rgl' | 'egs', boolean>> | null,
+) {
   const platform = game?.platform
   const names = { steam: 'Steam', egs: 'Epic Games Launcher', rgl: 'Rockstar Games Launcher' }
-  if (!Object.hasOwn(names, platform)) return { name: 'Магазин', detail: 'Не определён. Откройте магазин, где куплена GTA V.' }
+  if (platform !== 'steam' && platform !== 'egs' && platform !== 'rgl') return { name: 'Магазин', detail: 'Не определён. Откройте магазин, где куплена GTA V.' }
   const open = stores?.[platform]
   return {
     name: names[platform],
@@ -121,7 +143,11 @@ export function storeCheck(game, stores) {
   }
 }
 
-export function launchChecks(s, game, preferred = '') {
+export function launchChecks(
+  s: Pick<LauncherStatus, 'rage' | 'rageRepair'>,
+  game?: GameInstallation | null,
+  preferred: Edition | '' = '',
+) {
   return [
     { name: 'GTA V', file: game?.edition || preferred || 'GTA5.exe или GTA5_Enhanced.exe',
       ok: !!game, command: preferred ? 'pickGame:' + preferred : 'pickGame' },

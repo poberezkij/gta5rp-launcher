@@ -1,14 +1,18 @@
 import { writable, get } from 'svelte/store'
 import { flushSync } from 'svelte'
 
-export const weather = writable({ active: false, density: 1, light: false })
+export const weather = writable({ active: false, density: 1, light: false, playing: false })
 
-function visibility() {
+function visibility() { refresh() }
+
+function refresh(nextDensity?: number) {
   const active = document.body.matches('.winter:not(.asleep,.backgrounded)') && !document.hidden
   const light = document.body.classList.contains('light')
   const last = get(weather)
-  if (active !== last.active || light !== last.light)
-    flushSync(() => weather.set({ ...last, active, light }))
+  const playing = document.body.classList.contains('playing')
+  const density = nextDensity ?? last.density
+  if (active !== last.active || light !== last.light || playing !== last.playing || density !== last.density)
+    flushSync(() => weather.set({ active, light, density, playing }))
 }
 
 export function observeWeather() {
@@ -23,19 +27,32 @@ export function observeWeather() {
 
 export function syncSnow(mode: string) {
   const density = mode === 'soft' ? 0.55 : mode === 'heavy' ? 1.75 : 1
-  if (get(weather).density !== density)
-    weather.update(last => ({ ...last, density }))
-  visibility()
+  refresh(density)
 }
 
 export function watchSnow(layer: HTMLDivElement, density: number) {
-  const redraw = () => resize(layer, density)
-  const observer = new ResizeObserver(redraw)
+  const { playing, light } = get(weather)
+  let width = layer.clientWidth, height = layer.clientHeight
+  const redraw = () => resize(layer, width + 32, height, density, playing, light)
+  let timer: ReturnType<typeof setTimeout>
+  // CSS stretches the previous texture while dragging the window. Allocate
+  // once the size settles, not twice per animation frame and per layer.
+  const observer = new ResizeObserver(([entry]) => {
+    if (!entry) return
+    const nextWidth = Math.round(entry.contentRect.width), nextHeight = Math.round(entry.contentRect.height)
+    if (width === nextWidth && height === nextHeight) return
+    const first = !width || !height
+    width = nextWidth
+    height = nextHeight
+    clearTimeout(timer)
+    if (first) redraw()
+    else timer = setTimeout(redraw, 100)
+  })
   observer.observe(layer)
   redraw()
   return () => {
+    clearTimeout(timer)
     observer.disconnect()
-    delete layer.dataset.paint
     for (const canvas of layer.querySelectorAll('canvas')) canvas.width = canvas.height = 0
   }
 }
@@ -44,9 +61,7 @@ export function watchSnow(layer: HTMLDivElement, density: number) {
 // is seamless and idle snowfall needs no JS frame callbacks or layout queries.
 const random = (a: number, b: number) => a + Math.random() * (b - a)
 
-function paint(canvas: HTMLCanvasElement, width: number, height: number, count: number, color: string, near: boolean) {
-  // Bound both textures together to ~8 MiB even on high-DPI monitors.
-  const scale = Math.min(devicePixelRatio, 1.25, Math.sqrt(500000 / (width * height)))
+function paint(canvas: HTMLCanvasElement, width: number, height: number, count: number, color: string, near: boolean, scale: number) {
   canvas.width = Math.max(1, Math.round(width * scale))
   canvas.height = Math.max(1, Math.round(height * scale)) * 2
   const ctx = canvas.getContext('2d')
@@ -88,16 +103,14 @@ function paint(canvas: HTMLCanvasElement, width: number, height: number, count: 
   }
 }
 
-function resize(layer: HTMLDivElement, density: number) {
-  const width = layer.clientWidth + 32, height = layer.clientHeight
+function resize(layer: HTMLDivElement, width: number, height: number, density: number, playing: boolean, light: boolean) {
   if (width <= 32 || !height) return
-  const color = document.body.classList.contains('light') && layer.parentElement?.tagName === 'ASIDE'
+  const color = light && layer.parentElement?.tagName === 'ASIDE'
     ? '#4b83ad' : '#f1faff'
-  const key = [width, height, density, color, devicePixelRatio].join('/')
-  if (layer.dataset.paint === key) return
-  layer.dataset.paint = key
-  const count = Math.min(420, Math.ceil((18 + width * height / 3600) * density))
+  // Two double-height textures use at most ~8 MiB, or ~4 MiB during a game.
+  const scale = Math.min(devicePixelRatio, playing ? 0.85 : 1.25, Math.sqrt((playing ? 250000 : 500000) / (width * height)))
+  const count = Math.min(playing ? 220 : 420, Math.ceil((18 + width * height / 3600) * density * (playing ? 0.72 : 1)))
   const near = Math.ceil(count * 0.31)
-  paint(layer.firstElementChild as HTMLCanvasElement, width, height, count - near, color, false)
-  paint(layer.lastElementChild as HTMLCanvasElement, width, height, near, color, true)
+  paint(layer.firstElementChild as HTMLCanvasElement, width, height, count - near, color, false, scale)
+  paint(layer.lastElementChild as HTMLCanvasElement, width, height, near, color, true, scale)
 }

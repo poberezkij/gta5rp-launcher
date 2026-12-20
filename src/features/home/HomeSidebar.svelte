@@ -2,14 +2,16 @@
   import { Icon, ServerBadge } from '../../components/ui'
   import { num } from '../../../ui/core/format.js'
   import { sidebar } from './sidebar'
-  import { paintCount } from './counter'
+  import { animateCounts, paintCount } from './counter'
 
   function fill(node: HTMLElement, value: number) {
-    const from = node.style.width
-    const width = value + '%'
-    node.style.width = width
-    if (from && from !== width && !document.body.classList.contains('still') && !document.hidden)
-      node.animate([{ width: from }, { width }], { duration: 380, easing: 'ease-out' })
+    const from = node.style.transform
+    const to = 'scaleX(' + value / 100 + ')'
+    if (from === to) return
+    node.style.transform = to
+    if (!from || !animateCounts()) return
+    const animation = node.animate([{ transform: from }, { transform: to }], { duration: 380, easing: 'ease-out' })
+    return () => animation.cancel()
   }
 </script>
 
@@ -24,7 +26,7 @@
       </b>
       <span {@attach node => paintCount(node, row.load ? row.players : undefined, ' / ' + num(row.max))}></span>
       <div class={['track', {high: row.load && row.load.level !== 'good'}]}>
-        <i {@attach node => fill(node, row.load?.percent ?? 0)}></i>
+        <i style="width:100%;transform-origin:left center" {@attach node => fill(node, row.load?.percent ?? 0)}></i>
       </div>
     </button>
   {/each}

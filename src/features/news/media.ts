@@ -5,23 +5,32 @@ const cached = (url: string) => 'http://covers.localhost/?src=' + encodeURICompo
 export const hasCover = ({ image, large }: Article) => articlePictures({ image, large }).length > 0
 const wide = (image: HTMLImageElement) => isWideCover(image.naturalWidth, image.naturalHeight)
 
-export function loadCover(img: HTMLImageElement, { image, large }: Article, thumbnail = false) {
+export function loadCover(img: HTMLImageElement, { image, large }: Article, thumbnail = false, settled?: () => void) {
+  let active = true
   const sources: string[] = pictureSources({ image, large }, thumbnail, cached)
   img.className = ''
   img.style.removeProperty('object-position')
   const next = () => {
+    if (!active) return
     const source = sources.shift()
     if (source) img.src = source
-    else img.classList.add('failed')
+    else {
+      img.classList.add('failed')
+      settled?.()
+    }
   }
-  img.onload = () => {
+  const reveal = () => {
+    if (!active) return
     img.classList.toggle('compactCover', !wide(img))
     img.classList.add('loaded')
     if (img.naturalWidth === img.naturalHeight) img.style.objectPosition = 'center 25%'
+    settled?.()
   }
+  // The full-size fade should start only once the decoded pixels can be painted.
+  img.onload = thumbnail ? reveal : () => { void img.decode().then(reveal, next) }
   img.onerror = next
   next()
-  return () => { img.onload = null; img.onerror = null }
+  return () => { active = false; img.onload = null; img.onerror = null }
 }
 
 // Remember only the URL of a validated wide poster. Decoded images belong to WebView.
@@ -32,7 +41,11 @@ function rememberPoster(video: string, url: string) {
   if (posters.size > 16) posters.delete(posters.keys().next().value!)
 }
 
-const pending = new Map<string, Promise<HTMLImageElement | undefined>>()
+interface PosterJob {
+  interest: { viewers: number }
+  result: Promise<HTMLImageElement | undefined>
+}
+const pending = new Map<string, PosterJob>()
 async function decodePoster(video: string) {
   for (const size of ['maxresdefault', 'sddefault', 'mqdefault']) {
     const img = new Image()
@@ -46,6 +59,7 @@ async function decodePoster(video: string) {
         return img
       }
     } catch { /* Continue with a lower resolution. */ }
+    if (!pending.get(video)?.interest.viewers) break
   }
 }
 
@@ -75,29 +89,42 @@ export function loadArtwork(img: HTMLImageElement, article: Article, video: stri
   }
   let task = pending.get(video)
   if (!task) {
-    task = decodePoster(video).finally(() => pending.delete(video))
+    task = { interest: { viewers: 0 }, result: decodePoster(video).finally(() => pending.delete(video)) }
     pending.set(video, task)
   }
+  const { interest, result } = task
+  interest.viewers++
   let alive = true
   let stop: (() => void) | undefined
-  const fallback = () => { stop ??= loadCover(img, article) }
-  const timer = movie || img.classList.contains('loaded') ? undefined : setTimeout(fallback, 1500)
-  void task.then(async poster => {
-    clearTimeout(timer)
-    if (!alive || !img.isConnected) return
-    if (!poster || (!wide(poster) && article.large)) {
-      fallback()
-      if (!poster) return
-      try {
-        await img.decode()
-        if (wide(img) || (!movie && img.naturalWidth >= poster.naturalWidth)) return
-      } catch { /* A smaller poster is still usable. */ }
-    }
+  let compact: HTMLImageElement | undefined
+  function display(poster: HTMLImageElement) {
     if (!alive || !img.isConnected) return
     stop?.()
     img.style.removeProperty('object-position')
     img.className = wide(poster) ? 'loaded' : 'loaded compactCover'
     img.src = poster.src
+  }
+  // Let the entire cover chain finish. A rejected decode of the cached URL
+  // doesn't mean that a direct full-resolution image is also unavailable.
+  let settled = false
+  function choose() {
+    settled = true
+    if (compact && !wide(img) && (movie || img.naturalWidth < compact.naturalWidth)) display(compact)
+    compact = undefined
+  }
+  const fallback = () => { stop ??= loadCover(img, article, false, choose) }
+  const timer = movie || img.classList.contains('loaded') ? undefined : setTimeout(fallback, 1500)
+  void result.then(poster => {
+    clearTimeout(timer)
+    if (!alive || !img.isConnected) return
+    if (!poster) return fallback()
+    if (!wide(poster) && article.large) {
+      compact = poster
+      if (settled) choose()
+      else fallback()
+      return
+    }
+    if (!settled || !wide(img)) display(poster)
   })
-  return () => { alive = false; clearTimeout(timer); stop?.() }
+  return () => { alive = false; interest.viewers--; clearTimeout(timer); stop?.() }
 }

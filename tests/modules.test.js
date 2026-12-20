@@ -1,3 +1,4 @@
+import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -15,7 +16,10 @@ test('UI modules are local, reachable and acyclic', () => {
     if (visited.has(file)) return
     assert.ok(!stack.has(file), 'Cycle: ' + [...stack, file].map(f => relative(ui, f)).join(' → '))
     stack.add(file)
-    const imports = read(file).replace(/\/\*\*[\s\S]*?\*\//g, '').matchAll(/(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)['"]([^'"]+)['"]/g)
+    // Check the runtime graph. Type-only references to the Svelte contracts
+    // are checked by svelte-check and must never become runtime imports.
+    const code = file.endsWith('.ts') ? stripTypeScriptTypes(read(file)) : read(file)
+    const imports = code.replace(/\/\*\*[\s\S]*?\*\//g, '').matchAll(/(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)['"]([^'"]+)['"]/g)
     for (const [, specifier] of imports) {
       assert.match(specifier, /^\.\.?\//)
       const next = resolve(dirname(file), specifier)
@@ -37,7 +41,7 @@ test('UI modules are local, reachable and acyclic', () => {
   for (const name of readdirSync(source, { recursive: true })) {
     if (!/\.(ts|svelte)$/.test(name) || name.includes('.test.')) continue
     const file = resolve(source, name)
-    for (const [, specifier] of read(file).matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)['"](\.[^'"]+\.js)['"]/g)) {
+    for (const [, specifier] of read(file).matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)['"](\.[^'"]+\.(?:js|ts))['"]/g)) {
       const next = resolve(dirname(file), specifier)
       if (!relative(ui, next).startsWith('..')) visit(next)
     }

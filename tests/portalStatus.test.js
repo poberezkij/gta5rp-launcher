@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { portalMessage, portalRetries, serverStatus } from '../ui/domain/portalStatus.js'
-import { launchView } from '../ui/domain/launch.js'
+import { launchView } from '../ui/domain/launch.ts'
 
 test('network, HTTP and page format errors have different labels', () => {
   const labels = ['network','site','format'].map(portalMessage)

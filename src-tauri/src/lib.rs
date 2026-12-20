@@ -61,6 +61,8 @@ struct State {
     start_in_tray: bool,
     poller: OnceLock<thread::Thread>,
     suspended: AtomicBool,
+    playing: AtomicBool,
+    low_memory: AtomicBool,
     refreshing: [AtomicBool; 3],
 }
 fn preview() -> bool {
@@ -255,7 +257,11 @@ fn hide(w: &Window) -> Result<()> {
             .set_visible(true)?;
         w.hide()?;
         w.state::<State>().hidden.store(true, Ordering::Release);
+        background::memory_preference(w);
         send(w, json!({"inTray":true}));
+        if let Some(poller) = w.state::<State>().poller.get() {
+            poller.unpark();
+        }
     }
     Ok(())
 }
@@ -264,6 +270,7 @@ fn restore(app: &tauri::AppHandle) {
         let state = w.state::<State>();
         state.hidden.store(false, Ordering::Release);
         state.suspended.store(false, Ordering::Release);
+        background::memory_preference(&w);
         suspend(&w, false);
         if let Some(thread) = state.poller.get() {
             thread.unpark();
@@ -429,6 +436,11 @@ fn run() {
                 if let tauri::WindowEvent::Focused(focus) = event {
                     let state = app.state::<State>();
                     state.focused.store(*focus, Ordering::Release);
+                    if state.playing.load(Ordering::Acquire) {
+                        if let Some(window) = app.get_webview_window("main") {
+                            background::memory_preference(&window);
+                        }
+                    }
                     if *focus {
                         if let Some(thread) = state.poller.get() {
                             thread.unpark();

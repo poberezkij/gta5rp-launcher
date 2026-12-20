@@ -25,7 +25,8 @@ export function bindBanner(hero: HTMLElement, count: number, initial: number, on
       const slot = bannerSlot(i, center, size)
       const left = slot * 100 + '%'
       if (page.style.left !== left) page.style.left = left
-      page.style.setProperty('--depth', String(Math.min(1, Math.abs(slot - fraction))))
+      const depth = String(Math.min(1, Math.abs(slot - fraction)))
+      if (page.style.getPropertyValue('--depth') !== depth) page.style.setProperty('--depth', depth)
     })
   }
   for (const page of pages) page.inert = page !== active

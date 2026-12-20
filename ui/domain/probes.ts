@@ -1,3 +1,18 @@
+interface Activity {
+  inTray: boolean
+  runningEdition: string
+  pendingServer: string
+  gameStarting: boolean
+  launchChecking: boolean
+  rageInstalling: boolean
+}
+
+// Slot alerts are user-requested. They need server counts, never latency probes.
+export function allowBackgroundRefresh(s: Activity, hidden: boolean, focused: boolean) {
+  return !hidden && !s.inTray && !s.pendingServer && !s.gameStarting &&
+    !s.launchChecking && !s.rageInstalling && (!s.runningEdition || focused)
+}
+
 export function sharedProbe(send: (id: string) => Promise<void>, now = Date.now) {
   const active = new Map<string, Promise<void>>()
   const recent = new Map<string, number>()

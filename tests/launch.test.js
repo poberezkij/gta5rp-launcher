@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { launchView, storeCheck } from '../ui/domain/launch.js'
+import { launchView, storeCheck } from '../ui/domain/launch.ts'
 import { brands } from '../ui/brands.js'
 const game = { edition: 'Legacy' }
 test('Store checks keep unknown, closed and open separate without claiming account access', () => {

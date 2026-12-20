@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "types": ["svelte", "vite/client", "node"]
   },
-  "include": ["ui/domain/**/*.ts", "src/**/*.ts", "src/**/*.svelte", "tests/browser/**/*.ts", "*.config.ts"]
+  "include": ["ui/domain/**/*.ts", "ui/shell/**/*.ts", "src/**/*.ts", "src/**/*.svelte", "tests/browser/**/*.ts", "*.config.ts"]
 }

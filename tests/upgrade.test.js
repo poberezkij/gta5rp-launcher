@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { base, encode, migrateTheme, presets } from '../ui/domain/themes.js'
 import { importedSettings, repairPreferences } from '../ui/domain/preferences.js'
 import { readFileSync } from 'node:fs'
-import { launchView } from '../ui/domain/launch.js'
+import { launchView } from '../ui/domain/launch.ts'
 import { sharedProbe } from '../ui/domain/probes.ts'
 
 function storageOf(data) {
