@@ -5,7 +5,7 @@ import { portalMessage } from '../domain/portalStatus.ts'
 import { runtime, invoke } from '../core/runtime.ts'
 import { state } from '../core/state.ts'
 import { content } from '../core/dom.ts'
-import { render } from '../core/navigation.ts'
+import { navigate, render } from '../core/navigation.ts'
 import { stamp } from '../core/format.ts'
 import { post } from '../core/bridge.ts'
 import { checkUpdates, releaseErrorNote } from './releases.ts'
@@ -17,6 +17,20 @@ export function gameArticles(): GameEntry[] | null | undefined {
   return state.projectNews?.filter(
     item => !/розыгрыш|ч[её]рная пятница|скидк|распродаж|конкурс/i.test(item.title),
   )
+}
+
+export function openLauncherUpdates() {
+  state.updatesTab = 'launcher'
+  navigate('updates')
+}
+
+export function openGameUpdate(id: string) {
+  const item = gameArticles()?.find(row => row.id === id)
+  state.archiveYear = ''
+  state.archivePage = 0
+  state.updatesTab = 'game'
+  if (item?.lines) state.expanded.set(id, true)
+  navigate('updates')
 }
 
 function caption() {

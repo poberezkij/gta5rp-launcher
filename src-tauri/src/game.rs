@@ -9,8 +9,7 @@ mod windows;
 use crate::{executable, folder, platform::reg, preview, send, Window, VERSION};
 use anyhow::{ensure, Result};
 pub use hardware::system;
-pub(crate) use launch::Pending;
-pub use launch::{connect, game_status, stop_waiting};
+pub(crate) use launch::{connect, game_status, stop_waiting, LaunchRequest, Pending};
 pub use library::scan;
 use library::{edition, local, rage, valid, Game};
 use processes::processes;
@@ -44,15 +43,11 @@ pub fn initial(games: &[Game]) -> Value {
         .find(|g| g.active)
         .map(|g| g.edition)
         .unwrap_or_default();
-    let p = if preview() {
-        Default::default()
-    } else {
-        processes().unwrap_or_default()
-    };
+    // Process status belongs to the monitor. Discovery can outlive a game transition.
     let client = rage();
-    json!({"gameStarting":p.starting,"rageRunning":p.rage,"rage":client.path().is_some(),
+    json!({"rage":client.path().is_some(),
         "rageRepair":client.needs_repair(),"paths":{"ragePath":client.path()},
-        "edition":active,"game":p.edition,"version":VERSION})
+        "edition":active,"version":VERSION})
 }
 
 pub fn paths() -> Value {

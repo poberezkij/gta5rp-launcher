@@ -2,8 +2,24 @@ import { flushSync, mount, unmount, type Component, type ComponentProps } from '
 
 import Failure from '../features/notifications/Failure.svelte'
 import Recovery from '../features/notifications/Recovery.svelte'
+import BlockingDialog from '../features/notifications/BlockingDialog.svelte'
+
+function decide(mode: ComponentProps<typeof BlockingDialog>['mode']) {
+  const view = flushSync(() => mount(BlockingDialog, { target: document.body, props: { mode } }))
+  const panel = view.element()
+  return new Promise<'retry' | 'continue' | 'cancel'>(resolve => {
+    panel.addEventListener('close', () => {
+      const action = panel.returnValue
+      void unmount(view)
+      resolve(action === 'retry' || action === 'continue' ? action : 'cancel')
+    }, { once: true })
+    panel.showModal()
+    panel.querySelector<HTMLElement>('.legalPrimary')?.focus()
+  })
+}
 
 export const prompts = {
+  decide,
   failure: (props: ComponentProps<typeof Failure>) => mountDialog(Failure, props, 'dialogActions'),
   recovery: (props: ComponentProps<typeof Recovery>) => mountDialog(Recovery, props, 'dialogActions'),
 }

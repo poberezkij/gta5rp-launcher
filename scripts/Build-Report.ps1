@@ -1,40 +1,40 @@
 #requires -Version 7.0
-param([string]$PreviousTag, [switch]$Smoke)
+param([string]$PreviousTag, [switch]$Smoke, [string]$Measurements)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 Push-Location $root
 try {
+    . ./scripts/Build-Checks.ps1
     $dir=Join-Path $root 'out/check'
     $exe=Get-Item -LiteralPath "$dir/GTA5RP-Launcher.exe"
     $version=$exe.VersionInfo.ProductVersion
     if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid EXE version'}
-    if(!$PreviousTag) {
-        $PreviousTag=git tag --merged HEAD --sort=-v:refname | Where-Object {
-            $_ -match '^v\d+\.\d+\.\d+$' -and [version]$_.Substring(1) -lt [version]$version
-        } | Select-Object -First 1
-    }
+    if(!$PreviousTag) { $PreviousTag=Get-PreviousLauncherTag $version }
     if($PreviousTag -and $PreviousTag -notmatch '^v\d+\.\d+\.\d+$'){throw 'Invalid comparison tag'}
     $cache=Join-Path $root 'obj/build-report'
-    $baseline=Join-Path $cache 'metrics.json'
+    $sha=git rev-parse --verify HEAD
+    if($LASTEXITCODE){throw 'Unable to identify current commit'}
     $prior=$null
-    if(Test-Path -LiteralPath $baseline) {
-        $stored=Get-Content -LiteralPath $baseline -Raw | ConvertFrom-Json -AsHashtable
-        if($stored.tag -eq $PreviousTag){$prior=$stored.sizes}
-    }
-    # The first tracked release predates the metrics cache. Counts in bytes,
-    # from the signed v0.8.70 EXE, its runtime and the UI blobs at that tag.
-    if(!$prior -and $PreviousTag -eq 'v0.8.70'){
-        $prior=@{'GTA5RP-Launcher.exe'=19012096; 'orbit_core.dll'=17838080; 'WebView2Loader.dll'=160880
-            'ui/legal/licenses.txt'=693609; 'ui/preview.js'=49133; 'ui/inter-latin-wght-normal.woff2'=48368}
+    if($PreviousTag) {
+        $previousSha=git rev-parse --verify "refs/tags/$PreviousTag^{commit}"
+        if($LASTEXITCODE){throw 'Unable to resolve comparison tag'}
+        $prior=Read-SizeBaseline "$cache/$previousSha.json" $PreviousTag $previousSha
     }
     $sizes=[ordered]@{'GTA5RP-Launcher.exe'=$exe.Length}
     foreach($name in 'orbit_core.dll','WebView2Loader.dll'){
         $sizes[$name]=(Get-Item -LiteralPath "obj/target/release/$name").Length
     }
+    $sizes['dist/total']=0L
+    foreach($f in Get-ChildItem dist -Recurse -File) {
+        $sizes['dist/total']+=$f.Length
+        $sizes['dist/'+$f.Extension.TrimStart('.')]+=$f.Length
+    }
+    $artifacts=@($sizes.Keys)
     # Compare source sizes before bundling. Normalize CRLF so git checkout
     # options on a Windows runner cannot appear as a size regression.
     foreach($f in Get-ChildItem ui,src -Recurse -File) {
         $path=[IO.Path]::GetRelativePath($root,$f.FullName).Replace('\','/')
+        if($path -match '(^|/)(__tests__|tests?|preview)/|\.(test|spec)\.') { continue }
         $n=$f.Length
         if($f.Extension -in '.js','.ts','.svelte','.css','.txt','.svg','.html','.json'){
             $n=[Text.Encoding]::UTF8.GetByteCount([IO.File]::ReadAllText($f.FullName).Replace([string][char]13,''))
@@ -44,10 +44,13 @@ try {
     $top=$sizes.Keys | Where-Object { $_ -match '^(ui|src)/' } | Sort-Object -Property @{Expression={$sizes[$_]};Descending=$true},@{Expression={$_}} | Select-Object -First 5
     $fonts=@($sizes.Keys | Where-Object { $_ -match '^ui/(fonts/)?[^/]+\.woff2$' } | Sort-Object)
     $lines=@("## 5RP Launcher $version · Неофициальный",'')
-    if($prior){$lines+="Сравнение с $PreviousTag. Размеры в байтах. Для ресурсов указаны размеры до упаковки."}
+    if($prior){$lines+="Сравнение с $PreviousTag ($previousSha). Размеры в байтах."}
     else{$lines+="Сравнение пропущено. Нет сохранённых замеров для $PreviousTag."}
-    $lines+=@('','| Файл | Текущая сборка | Предыдущая | Изменение |','| --- | ---: | ---: | ---: |')
-    foreach($file in @('GTA5RP-Launcher.exe','orbit_core.dll','WebView2Loader.dll')+@($top | Where-Object {$_ -notin $fonts})+$fonts){
+    $table=@('','| Файл | Текущая сборка | Предыдущая | Изменение |','| --- | ---: | ---: | ---: |')
+    $lines+=@('','### EXE, библиотеки и сборка Vite (байт)','','Размеры вложенных файлов с EXE не суммируются.')+$table
+    $sources=@($top | Where-Object {$_ -notin $fonts})+$fonts
+    foreach($file in $artifacts+$sources){
+        if($file -eq $sources[0]) { $lines+=@('','### Исходники и шрифты до сборки (байт)')+$table }
         $n=$sizes[$file]
         $before='—'
         $delta='—'
@@ -55,9 +58,20 @@ try {
             $before=[long]$prior[$file]
             $delta=($n-$before).ToString('+0;-0;0')
         }
-        $label=$file -replace '[^a-zA-Z0-9._/-]','_'
+        $label=$file -replace '[^a-zA-Z0-9._/-]',''
         $lines+="| $label | $n | $before | $delta |"
     }
+    $lines+=@('','### Память дерева процессов (МиБ)','')
+    if($Measurements){
+        $sample=Get-Content -LiteralPath $Measurements -Raw | ConvertFrom-Json
+        if($sample.sha256 -cne (Get-FileHash -LiteralPath $exe.FullName).Hash){throw 'Memory samples are for another EXE'}
+        $lines+=@('| Сценарий | Пик физической памяти (private working set) | Пик выделенной памяти (private bytes) |','| --- | ---: | ---: |')
+        foreach($run in $sample.measurements){
+            $resident=($run.tree.residentMiB | Measure-Object -Maximum).Maximum
+            $private=($run.tree.privateMiB | Measure-Object -Maximum).Maximum
+            $lines+="| $($run.scenario) | $($resident ?? '—') | $($private ?? '—') |"
+        }
+    }else{$lines+='Замеры памяти не приложены. Используйте -Measurements с результатом Measure-Launcher.ps1.'}
     $lines+=@('','### Короткие проверки','')
     if($Smoke){
         $ui=& "$PSScriptRoot/Test-UiSmoke.ps1"
@@ -65,10 +79,20 @@ try {
         $lines+='* Проверены шесть разделов, переход от сохранённых данных к свежим и оба варианта диалога восстановления.'
     }else{$lines+='* Проверка окна пропущена. Запустите скрипт с параметром -Smoke.'}
     if($env:GITHUB_ACTIONS -eq 'true'){
-        $lines+='* Обычная сборка CI пропускает сетевые проверки и два теста выпуска. Для них нужны подписанный индекс с файлами и предыдущий EXE. Эти проверки выполняются при подготовке релиза.'
+        $lines+='* В CI установка, перезапуск и локальный откат проверяются отдельным шагом. Живой игровой сервер и текущая выкладка зеркала здесь не проверяются.'
     }
     New-Item -ItemType Directory -Force -Path $cache | Out-Null
-    @{tag="v$version"; sizes=$sizes} | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $baseline -Encoding utf8NoBOM
+    $changes=git status --porcelain --untracked-files=normal
+    if($LASTEXITCODE){throw 'Unable to check working tree for size report'}
+    $verifiedPath="$dir/verified-build.json"
+    $sameCommit=$env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_SHA -ceq $sha
+    if(!$sameCommit -and (Test-Path -LiteralPath $verifiedPath)){
+        $record=Get-Content -LiteralPath $verifiedPath -Raw | ConvertFrom-Json
+        $sameCommit=$record.commit -ceq $sha -and $record.sha256 -ceq (Get-FileHash -LiteralPath $exe.FullName).Hash
+    }
+    if(!$changes -and $sameCommit){
+        @{tag="v$version";commit=$sha;sizes=$sizes} | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath "$cache/$sha.json" -Encoding utf8NoBOM
+    }else{$lines+='* Базовые замеры сохраняются на чистом дереве после Check.ps1 -Release или в CI.'}
     $lines | Set-Content -LiteralPath "$dir/build-report.md" -Encoding utf8NoBOM
     if($env:GITHUB_STEP_SUMMARY){ $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8NoBOM }
     $lines

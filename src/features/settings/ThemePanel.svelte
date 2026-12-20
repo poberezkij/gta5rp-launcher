@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { flushSync, untrack } from 'svelte'
+  import { flushSync } from 'svelte'
   import { Button, Icon } from '../../components/ui'
   import type { ThemeModel } from './model'
 
   let { theme }: { theme: ThemeModel } = $props()
-  let selected = $state(untrack(() => theme.skin))
+  let selected = $derived(theme.skin)
   function choose(id: string) {
     if (selected !== id) flushSync(() => { selected = theme.select(id) })
   }

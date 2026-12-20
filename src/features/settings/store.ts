@@ -40,7 +40,7 @@ function migrate(storage: Storage, repairs: ReadonlyMap<string, string>): Values
 // One in-flight write. A synchronous group of changes (import/reset) produces one snapshot.
 export class LocalSettings {
   private dirty = false
-  private pending?: Promise<void>
+  private pending?: Promise<boolean>
   private warned = false
   private constructor(
     private backend: Backend,
@@ -77,7 +77,7 @@ export class LocalSettings {
     void this.flush()
   }
 
-  flush(): Promise<void> {
+  flush(): Promise<boolean> {
     if (!this.pending && this.dirty) {
       this.pending = Promise.resolve().then(async () => {
         try {
@@ -88,16 +88,18 @@ export class LocalSettings {
             this.revision = revision
             this.warned = false
           }
+          return true
         } catch {
           this.dirty = true
           if (!this.warned) this.warn(writeWarning)
           this.warned = true
+          return false
         } finally {
           this.pending = undefined
         }
       })
     }
-    return this.pending ?? Promise.resolve()
+    return this.pending ?? Promise.resolve(true)
   }
 
   // Mirror managed preferences into the WebView cache without replacing window.localStorage.

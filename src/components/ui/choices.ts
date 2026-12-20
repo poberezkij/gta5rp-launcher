@@ -9,5 +9,6 @@ export function nextChoice(options: Choice[], current: number, key: string) {
     case 'End': return available.at(-1)
     case 'ArrowLeft': return available.at(position - 1)
     case 'ArrowRight': return available[(position + 1) % available.length]
+    default: return undefined
   }
 }

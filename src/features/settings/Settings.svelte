@@ -13,7 +13,8 @@
   import { panes, type PaneId, type SettingsModel } from './model'
   import { search, highlight } from './filter'
 
-  let { model }: { model: SettingsModel } = $props()
+  let { initial }: { initial: SettingsModel } = $props()
+  let model = $state.raw(untrack(() => initial))
   const groups = $derived(panes(model))
   let active = $state(untrack(() => model.pane))
   let value = $state(untrack(() => model.query))
@@ -33,7 +34,16 @@
     update()
   }
 
-  export function update() {
+  export function update(next?: SettingsModel) {
+    if (next) {
+      visited.add(active)
+      flushSync(() => {
+        model = next
+        active = next.pane
+        value = next.query
+        if (value.trim()) allBuilt = true
+      })
+    }
     highlight(panels, query)
     model.display(active, value)
   }

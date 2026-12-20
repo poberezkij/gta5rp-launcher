@@ -253,6 +253,12 @@ pub fn install(w: &Window, expected: &str, deferred: bool) -> Result<()> {
     } else {
         crate::game::running_pid()?
     };
+    // A long gap between upgrades can put the installed version outside the
+    // latest 30 entries. Never fetch this during polling or inside launch_gate.
+    if s.rollback_receipt.lock().unwrap().is_none() {
+        let proof = backup::exact_receipt(installed(), |tag| feed::github(Some(tag)));
+        *s.rollback_receipt.lock().unwrap() = proof;
+    }
     apply(w, &s, &pkg, Install::Update { allowed_game })
 }
 

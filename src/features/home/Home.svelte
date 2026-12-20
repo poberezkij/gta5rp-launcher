@@ -49,6 +49,7 @@
         model.prepare(slot % items.length)
       })
     }
+    return undefined
   })
 
   function rotate(event: AnimationEvent) {

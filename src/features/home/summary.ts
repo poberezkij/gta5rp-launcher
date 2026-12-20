@@ -4,9 +4,8 @@ import { hasFreshServers, serverCount } from '../../../ui/domain/serverFreshness
 import { runtime } from '../../../ui/core/runtime.ts'
 import { state } from '../../../ui/core/state.ts'
 import { clean, stamp } from '../../../ui/core/format.ts'
-import { navigate } from '../../../ui/core/navigation.ts'
 import { choose } from '../../../ui/screens/servers.ts'
-import { gameArticles } from '../../../ui/screens/updates.ts'
+import { gameArticles, openGameUpdate } from '../../../ui/screens/updates.ts'
 
 export function updateSidebar(selected?: Server) {
   const item = gameArticles()?.[0]
@@ -27,13 +26,7 @@ export function updateSidebar(selected?: Server) {
       title: clean(item.title),
       date: (item.lines ? 'Dev Blog · ' : 'Новости · ') + stamp(item.date),
       caption: item.count ? item.count + ' изм.' : 'История обновлений',
-      open() {
-        state.archiveYear = ''
-        state.archivePage = 0
-        state.updatesTab = 'game'
-        if (item.lines) state.expanded.set(item.id, true)
-        navigate('updates')
-      },
+      open: () => openGameUpdate(item.id),
     },
   })
 }

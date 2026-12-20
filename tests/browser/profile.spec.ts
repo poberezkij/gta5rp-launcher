@@ -20,7 +20,7 @@ async function openLauncher(page: Page, width: number) {
     window.__TAURI__ = {
       event: { async listen(_, receive) { send = receive; return () => {} } },
       core: { async invoke(name, args) {
-        const input = args as { message?: string; expectedRevision?: number; values?: Values }
+        const input = args as { message?: string; expectedRevision?: number; values?: Values; request?: unknown }
         const snapshot: Snapshot | null = JSON.parse(sessionStorage.snapshot || 'null')
         if (name === 'legacy') return false
         if (name === 'agreement') return true
@@ -31,8 +31,8 @@ async function openLauncher(page: Page, width: number) {
           sessionStorage.snapshot = JSON.stringify({ schema: 1, revision, values: input.values })
           return revision
         }
-        if (name === 'dispatch' && input.message && /^(server\d+:|stopWait:|focusRage$|revealLaunch:)/.test(input.message))
-          sessionStorage.launchCommands = JSON.stringify([...JSON.parse(sessionStorage.launchCommands || '[]'), input.message])
+        if (name === 'launch_game' || (name === 'dispatch' && input.message && /^(server\d+:|stopWait:|focusRage$|revealLaunch:)/.test(input.message)))
+          sessionStorage.launchCommands = JSON.stringify([...JSON.parse(sessionStorage.launchCommands || '[]'), name === 'launch_game' ? input.request : input.message])
         if (name === 'dispatch' && input.message?.startsWith('excerpt:')) {
           const [, id, token] = input.message.split(':')
           if (id && token) sessionStorage.setItem(id, token)
@@ -62,6 +62,7 @@ async function openLauncher(page: Page, width: number) {
             { id: 'server2', name: 'Eclipse', players: 543, max: 3000, online: true },
           ], news: [] } })
         }
+        return undefined
       } },
     }
   })
@@ -73,6 +74,7 @@ test('direct play waits once, leaves external windows alone and stays passive du
   const errors = await openLauncher(page, 1100)
   const play = page.locator('#play')
   const stop = page.locator('#stopWait')
+  const request = { serverId: 'server26', edition: 'Legacy', installIfMissing: false }
   const commands = () => page.evaluate(() => JSON.parse(sessionStorage.launchCommands || '[]'))
   const send = (detail: object) => page.evaluate(payload => {
     window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
@@ -101,7 +103,7 @@ test('direct play waits once, leaves external windows alone and stays passive du
   await send({ game: '', cancelled: 'first', rageRunning: true })
   await expect(stop).toBeHidden()
   await passive('RAGE MP открыт')
-  expect(await commands()).toEqual(['server26:Legacy', 'stopWait:first'])
+  expect(await commands()).toEqual([request, 'stopWait:first'])
   await send({ game: '' })
   await expect(play).toBeEnabled()
   await play.click()
@@ -115,7 +117,7 @@ test('direct play waits once, leaves external windows alone and stays passive du
   await send({ games: [{ edition: 'Legacy', active: true }], rage: false })
   await send({ ...pending, waitId: 'setup', rageInstalling: true })
   await passive('Установка RAGE MP…')
-  expect(await commands()).toEqual(['server26:Legacy', 'stopWait:first', 'server26:Legacy'])
+  expect(await commands()).toEqual([request, 'stopWait:first', request])
   expect(errors).toEqual([])
 })
 

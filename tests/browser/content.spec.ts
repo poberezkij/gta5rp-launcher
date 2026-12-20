@@ -46,6 +46,7 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
           const [, articleId, articleRequest] = command.split(':')
           send({ payload: { articleId, articleRequest, lines: ['Текст'] } })
         }
+        return undefined
       } },
     }
   })

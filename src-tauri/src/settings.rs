@@ -142,7 +142,7 @@ pub(crate) fn can_defer_window(dir: &Path) -> bool {
     })
 }
 
-fn replace(path: &Path, snapshot: &Snapshot) -> Result<()> {
+fn replace(path: &Path, snapshot: &Snapshot, overwrite: bool) -> Result<()> {
     let data = serde_json::to_vec(snapshot).map_err(|_| INVALID)?;
     if data.len() > MAX_SIZE {
         return Err(INVALID);
@@ -155,13 +155,19 @@ fn replace(path: &Path, snapshot: &Snapshot) -> Result<()> {
         .map_err(|_| IO_ERROR)?;
     let result = file.write_all(&data).and_then(|_| file.sync_all());
     drop(file);
+    let flags = MOVEFILE_WRITE_THROUGH
+        | if overwrite {
+            MOVEFILE_REPLACE_EXISTING
+        } else {
+            0
+        };
     // Both names are null-terminated and in the same directory on the same volume.
     if result.is_err()
         || unsafe {
             MoveFileExW(
                 platform::wide(&temp).as_ptr(),
                 platform::wide(path).as_ptr(),
-                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+                flags,
             )
         } == 0
     {
@@ -187,20 +193,35 @@ fn next(previous: Option<&Snapshot>, expected: u64, values: Values) -> Result<Sn
 }
 
 fn save(dir: &Path, expected: u64, values: Values) -> Result<u64> {
+    save_with(dir, expected, values, replace)
+}
+
+fn save_with(
+    dir: &Path,
+    expected: u64,
+    values: Values,
+    mut write: impl FnMut(&Path, &Snapshot, bool) -> Result<()>,
+) -> Result<u64> {
     let previous = load(dir)?;
     let snapshot = next(previous.as_ref(), expected, values)?;
     match previous {
         Some(ref old) if !old.recovered => {
             let backup = dir.join(BACKUP);
             match read_file(&backup) {
-                Ok(_) | Err(INVALID) => replace(&backup, old)?,
+                Ok(_) | Err(INVALID) => write(&backup, old, true)?,
                 Err(reason) => return Err(reason),
             }
         }
-        None => replace(&dir.join(BACKUP), &snapshot)?,
+        None => {
+            // Only the primary commits revision one. A failed auxiliary copy
+            // is recreated from this revision before the next change.
+            write(&dir.join(PRIMARY), &snapshot, false)?;
+            let _ = write(&dir.join(BACKUP), &snapshot, false);
+            return Ok(snapshot.revision);
+        }
         _ => {} // Preserve the last known good copy during recovery.
     }
-    replace(&dir.join(PRIMARY), &snapshot)?;
+    write(&dir.join(PRIMARY), &snapshot, true)?;
     Ok(snapshot.revision)
 }
 
@@ -354,6 +375,41 @@ mod tests {
             fs::write(dir.join(BACKUP), b"{").unwrap();
             assert_eq!(save(dir, 1, prefs("white")), Ok(2));
             assert_eq!(fs::read(dir.join(BACKUP)).unwrap(), original);
+        });
+    }
+
+    #[test]
+    fn first_save_failure_can_retry_from_zero() {
+        fixture(|dir| {
+            let primary = dir.join(PRIMARY);
+            let first = save_with(dir, 0, prefs("original"), |path, value, overwrite| {
+                if path == primary {
+                    return Err(IO_ERROR);
+                }
+                replace(path, value, overwrite)
+            });
+            assert_eq!(first, Err(IO_ERROR));
+            assert!(load(dir).unwrap().is_none());
+            assert_eq!(save(dir, 0, prefs("oled")), Ok(1));
+            assert_eq!(load(dir).unwrap().unwrap().values, prefs("oled"));
+            assert!(save(dir, 0, prefs("white")).is_err());
+        });
+    }
+
+    #[test]
+    fn first_backup_failure_preserves_the_committed_revision() {
+        fixture(|dir| {
+            let backup = dir.join(BACKUP);
+            let first = save_with(dir, 0, prefs("white"), |path, value, overwrite| {
+                if path == backup {
+                    return Err(IO_ERROR);
+                }
+                replace(path, value, overwrite)
+            });
+            assert_eq!(first, Ok(1));
+            assert!(!backup.exists());
+            assert_eq!(save(dir, 1, prefs("oled")), Ok(2));
+            assert_eq!(read_file(&backup).unwrap().unwrap().values, prefs("white"));
         });
     }
 

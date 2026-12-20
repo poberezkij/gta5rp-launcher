@@ -140,7 +140,9 @@ $oldExe="out/v$PreviousVersion/GTA5RP-Launcher.exe"
 if ($PSBoundParameters.ContainsKey('PreviousVersion') -and ($Fixture -or !(Test-Path -LiteralPath $oldExe))) {
     throw "Explicit upgrade test requires a real $PreviousVersion installer"
 }
+$previousKind='real EXE'
 if ($Fixture -or !(Test-Path -LiteralPath $oldExe)) {
+    $previousKind='fixture'
     $oldExe=Join-Path $test.FullName 'previous.exe'
     New-LauncherFixture $oldExe $PreviousVersion
 }
@@ -226,4 +228,4 @@ foreach($path in $settingsFiles) {
 Invoke-SetupTest 'uninstall'
 if ((Test-Path -LiteralPath $icon) -or !(Test-Path -LiteralPath $otherIcon)) { throw 'Wrong icon cleanup' }
 if((Get-ChildItem $desk -Filter '*.lnk') -or (Test-Path $dest) -or (Test-Path "HKCU:\Software\GTA5RP-Test-$id") -or (Get-ChildItem $test -Filter '*.lnk')){throw 'uninstall'}
-"install, repair, running launcher guard, $PreviousVersion upgrade, silent icon update, shortcut preferences, cleanup, uninstall passed"
+"install, repair, running launcher guard, $PreviousVersion upgrade ($previousKind), silent icon update, shortcut preferences, cleanup, uninstall passed"

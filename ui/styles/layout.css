@@ -73,9 +73,7 @@ main.wide>:not(#content){display:none}
 }
 footer button{border-radius:0}
 #select{width:clamp(185px,20vw,245px)}
-#play{max-width:255px;font-size:17px}
-#play:disabled{background:#1d1d20;color:white;flex-direction:row}
-#play:disabled:before{content:'';height:7px;width:7px;border-radius:50%;background:#59cb96}
+
 .line.top{align-items:flex-end;margin-bottom:24px}
 #content .top h2,.subnav h2{font-size:27px;letter-spacing:-.85px}
 .top small,.pref small{font-size:12px;line-height:1.55}
@@ -123,7 +121,7 @@ summary small,.changes p,details p{font-size:12px;line-height:1.6}
 .pref small,.fresh small,.top small,summary small{display:block;margin-top:5px}
 .pref small,.fresh small,summary small{color:#98989f}
 .pref>small{white-space:nowrap;color:#63ca9e}
-#play:disabled{gap:9px}
+
 .top{flex-shrink:0}
 .entry{flex-shrink:0}
 .summary{max-height:none}

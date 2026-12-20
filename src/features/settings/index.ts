@@ -7,7 +7,7 @@ import type { SettingsModel } from './model'
 import Settings from './Settings.svelte'
 import PaletteLight from './PaletteLight.svelte'
 
-let page: ReturnType<typeof mount> | undefined
+let page: ReturnType<typeof Settings> | undefined
 let sample: ReturnType<typeof mount> | undefined
 let light: ReturnType<typeof mount> | undefined
 
@@ -21,10 +21,9 @@ function clear() {
 export const settingsUi = {
   clear,
   show(target: HTMLElement, model: SettingsModel) {
-    clear()
-    const view = flushSync(() => mount(Settings, { target, props: { model } }))
-    page = view
-    view.update()
+    if (page) return page.update(model)
+    page = flushSync(() => mount(Settings, { target, props: { initial: model } }))
+    page.update()
   },
   paletteLight(show: boolean) {
     if (light) void unmount(light)

@@ -1,5 +1,7 @@
-/* Theme colours are applied to body by appearance.js, including live preview. */
+/* Theme colours are applied to body by appearance.ts, including live preview. */
 :root {
+  --play-disabled:#27282d;
+  --play-muted:#bbb;
   --space-1:4px;
   --space-2:8px;
   --space-3:12px;

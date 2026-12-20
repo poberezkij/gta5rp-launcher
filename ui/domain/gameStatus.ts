@@ -7,6 +7,7 @@ export interface GameInstallation {
 }
 
 export interface GameStatusState {
+  hasGameStatus?: boolean
   launchChecking: boolean
   pendingServer: string
   launchAttempt: number
@@ -24,6 +25,8 @@ export interface GameStatusState {
 }
 
 export interface GameStatusEvent {
+  initialGame?: boolean
+  gameStatusUnavailable?: boolean
   game: Edition | ''
   pending?: string | null
   waitId?: string | null
@@ -46,7 +49,7 @@ function record(value: unknown): value is Record<string, unknown> {
 // Reject a malformed one as a unit, before changing the current attempt.
 export function isGameStatusEvent(value: unknown): value is GameStatusEvent {
   if (!record(value) || (value.game !== '' && !isEdition(value.game))) return false
-  for (const key of ['gameStarting', 'timedOut', 'rageInstalling', 'rageRunning']) {
+  for (const key of ['initialGame', 'gameStarting', 'timedOut', 'rageInstalling', 'rageRunning']) {
     if (value[key] !== undefined && typeof value[key] !== 'boolean') return false
   }
   if (value.pending != null && typeof value.pending !== 'string') return false
@@ -59,12 +62,15 @@ export function isGameStatusEvent(value: unknown): value is GameStatusEvent {
 
 export function applyGameStatus(s: GameStatusState, d: unknown) {
   if (!isGameStatusEvent(d)) return null
+  // Older startup envelopes include metadata and process state together.
+  if ((d.initialGame || 'version' in d) && s.hasGameStatus) return null
   // Polling and command responses may be delivered in either order. Never let
   // an old response reactivate an ended wait or cancel its replacement.
   if (s.launchChecking && !d.game && !d.pending) return null
   if (s.runningEdition && (d.pending || d.cancelled || d.timedOut)) return null
   if (d.cancelled && s.waitId && d.cancelled !== s.waitId) return null
   if (d.pending && d.waitId && d.waitId === s.cancelledWait) return null
+  s.hasGameStatus = true
 
   const pending = d.pending || ''
   const continuing = pending && pending === s.pendingServer && (!d.waitId || !s.waitId || d.waitId === s.waitId)

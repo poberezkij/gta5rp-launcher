@@ -7,7 +7,7 @@ import { stamp } from '../core/format.ts'
 import { storedArray, savePreference } from '../core/storage.ts'
 import { recentNewsIds } from '../domain/feed.ts'
 import { resumeBanner, stopCoverTimer } from './carousel.ts'
-import { articles, feedKey, selection, selectStory, storeStory, story } from './newsFeed.ts'
+import { articles, feedKey, selection, selectStory, storeStory, refreshStory } from './newsFeed.ts'
 import type { Story } from '../../src/features/news/model.ts'
 
 export { homepage, resumeBanner, switchSlide, stopCoverTimer, rememberStrip } from './carousel.ts'
@@ -23,9 +23,7 @@ export function receiveArticle(id: string, video: string | null | undefined, cac
   details?: Pick<Story, 'moreVideos' | 'truncated'>) {
   storeStory(id, video, cached, lines, details)
   if (state.page === 'home') resumeBanner()
-  if (state.page === 'news' && selection() === id) runtime.newsUi.refresh(id, story(id))
-  if (state.page === 'updates' && state.updatesTab === 'game' && !state.patches?.length)
-    runtime?.updatesUi.receive(id, state.excerpts[id] ?? [])
+  refreshStory(id)
 }
 
 export function showNews() {

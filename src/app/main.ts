@@ -39,4 +39,16 @@ if (window.orbitPreview) {
   window.addEventListener('error', e => report(e.message))
   window.addEventListener('unhandledrejection', e => report(e.reason))
 }
-void start()
+async function startupFailed(error: unknown) {
+  if (window.orbitPreview) {
+    await ipc.invoke('report', { data: { error: String(error) } }).catch(() => {})
+    return
+  }
+  void ipc.invoke('agreement', { action: 'startupError' }).catch(() => {})
+  const choice = await prompts.decide('startup')
+  if (choice === 'continue') {
+    await ipc.invoke('dispatch', { message: 'close' }).catch(() => location.reload())
+  } else location.reload()
+}
+
+void start().catch(startupFailed)

@@ -26,3 +26,6 @@ node_modules/
 /coverage/
 /test-results/
 /playwright-report/
+
+# Working audit notes. Public release reports live in docs/audits/.
+/PROJECT_AUDIT.md

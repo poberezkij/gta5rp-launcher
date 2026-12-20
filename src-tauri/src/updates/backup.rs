@@ -1,4 +1,4 @@
-//! Safe-mode recovery. Only a fixed local backup is eligible. Its receipt uses
+//! Safe-mode recovery. Only two fixed local slots are eligible. Their receipts use
 //! the same public key, version and digest verification as an online update.
 use super::{cache, digest, verify, version, Package, Version};
 use anyhow::{ensure, Context, Result};
@@ -12,6 +12,8 @@ use uuid::Uuid;
 // public release metadata, with the description and unrelated assets stripped.
 const LEGACY: &[u8] = include_bytes!("legacy-receipts.json");
 const RECEIPT: &str = "previous.json";
+const EXE: &str = "previous.exe.bak";
+const ALTERNATE: &str = "alternate";
 const MAX_RECEIPT: u64 = 8192;
 
 pub(super) fn dir() -> PathBuf {
@@ -40,16 +42,16 @@ pub(super) fn receipt(rows: &[Value], current: Version) -> Option<Value> {
     }))
 }
 
-// Called only after successful activation and rotation of previous.exe.bak.
-// A missing, stale or invalid receipt can never authorize a different file.
-pub(super) fn store(dir: &Path, row: Option<&Value>) -> Result<()> {
+pub(super) fn exact_receipt(
+    current: Version,
+    fetch: impl FnOnce(&str) -> Result<Vec<Value>>,
+) -> Option<Value> {
+    let [a, b, c] = current;
+    receipt(&fetch(&format!("v{a}.{b}.{c}")).ok()?, current)
+}
+
+fn store(dir: &Path, row: &Value) -> Result<()> {
     let path = dir.join(RECEIPT);
-    let Some(row) = row else {
-        if path.is_file() {
-            fs::remove_file(path)?;
-        }
-        return Ok(());
-    };
     let tmp = dir.join(format!("receipt-{}.tmp", Uuid::new_v4()));
     let mut file = fs::File::create_new(&tmp)?;
     let result = (|| -> Result<()> {
@@ -85,8 +87,18 @@ fn candidates(dir: &Path) -> Result<Vec<Value>> {
     Ok(serde_json::from_slice(LEGACY)?)
 }
 
-pub(super) fn lookup(dir: &Path, current: Version) -> Result<Package> {
-    let mut file = regular(&dir.join("previous.exe.bak"))?;
+fn check_directory(dir: &Path) -> Result<()> {
+    let meta = dir.symlink_metadata()?;
+    ensure!(
+        meta.is_dir() && meta.file_attributes() & 0x400 == 0,
+        "Недопустимая папка копии"
+    );
+    Ok(())
+}
+
+fn verified_slot(dir: &Path, current: Version) -> Result<Package> {
+    check_directory(dir)?;
+    let mut file = regular(&dir.join(EXE))?;
     let size = file.metadata()?.len();
     ensure!((1..=200_000_000).contains(&size));
     let hash = digest(&mut file)?;
@@ -97,8 +109,90 @@ pub(super) fn lookup(dir: &Path, current: Version) -> Result<Package> {
         .context("Не удалось подтвердить предыдущую версию")
 }
 
+// No pointer file to get out of sync. The highest eligible signed version
+// wins. The original slot stays readable by launchers predating rotation.
+fn latest(dir: &Path, current: Version) -> Option<(PathBuf, Package)> {
+    [dir.to_path_buf(), dir.join(ALTERNATE)]
+        .into_iter()
+        .filter_map(|path| verified_slot(&path, current).ok().map(|pkg| (path, pkg)))
+        .max_by_key(|(_, pkg)| pkg.v)
+}
+
+pub(super) fn lookup(dir: &Path, current: Version) -> Result<Package> {
+    latest(dir, current)
+        .map(|(_, pkg)| pkg)
+        .context("Не удалось подтвердить предыдущую версию")
+}
+
+pub(super) fn rotate(
+    dir: &Path,
+    source: &Path,
+    installed: Version,
+    destination: Version,
+    row: &Value,
+) -> Result<()> {
+    rotate_with(dir, source, installed, destination, row, store)
+}
+
+fn rotate_with(
+    dir: &Path,
+    source: &Path,
+    installed: Version,
+    destination: Version,
+    row: &Value,
+    write_receipt: impl FnOnce(&Path, &Value) -> Result<()>,
+) -> Result<()> {
+    ensure!(installed < destination);
+    fs::create_dir_all(dir)?;
+    check_directory(dir)?;
+    let candidate = dir.join(format!("pending-{}", Uuid::new_v4()));
+    fs::create_dir(&candidate)?;
+    let exe = candidate.join(EXE);
+    let result = (|| {
+        write_receipt(&candidate, row)?;
+        if fs::hard_link(source, &exe).is_err() {
+            let mut input = regular(source)?;
+            let mut output = fs::File::create_new(&exe)?;
+            std::io::copy(&mut input, &mut output)?;
+            output.sync_all()?;
+        }
+        let verified = verified_slot(&candidate, destination)?;
+        ensure!(
+            verified.v == installed,
+            "Версия резервной копии не совпадает"
+        );
+        let active = latest(dir, destination);
+        let target = match active {
+            Some((_, pkg)) if pkg.v == installed && pkg.hash == verified.hash => return Ok(()),
+            Some((slot, _)) if slot == dir => dir.join(ALTERNATE),
+            _ => dir.to_path_buf(),
+        };
+        fs::create_dir_all(&target)?;
+        check_directory(&target)?;
+        // A locked EXE may have been skipped by lookup. Do not separate it
+        // from its receipt while another process has exclusive access.
+        if target.join(EXE).try_exists()? {
+            regular(&target.join(EXE))?;
+        }
+        // A failure between these moves can only invalidate the inactive slot.
+        fs::rename(candidate.join(RECEIPT), target.join(RECEIPT))?;
+        fs::rename(&exe, target.join(EXE))?;
+        Ok(())
+    })();
+    let _ = fs::remove_file(exe);
+    let _ = fs::remove_file(candidate.join(RECEIPT));
+    let _ = fs::remove_dir(candidate);
+    result
+}
+
 pub(super) fn stage(dir: &Path, pkg: &Package, temp: &Path) -> Result<()> {
-    let mut file = regular(&dir.join("previous.exe.bak"))?;
+    let slot = [dir.to_path_buf(), dir.join(ALTERNATE)]
+        .into_iter()
+        .find(|path| {
+            verified_slot(path, [u32::MAX; 3]).is_ok_and(|p| p.v == pkg.v && p.hash == pkg.hash)
+        })
+        .context("Резервная копия изменилась")?;
+    let mut file = regular(&slot.join(EXE))?;
     ensure!(file.metadata()?.len() == pkg.size, "Размер копии изменился");
     let mut copy = fs::OpenOptions::new()
         .create_new(true)
@@ -118,6 +212,115 @@ pub(super) fn stage(dir: &Path, pkg: &Package, temp: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn missing_receipt_uses_only_the_exact_tag() -> Result<()> {
+        let rows: Vec<Value> = serde_json::from_slice(LEGACY)?;
+        let old = [0, 8, 66];
+        let current: Vec<_> = (98..128)
+            .map(|n| serde_json::json!({"tag_name":format!("v0.8.{n}")}))
+            .collect();
+        assert!(receipt(&current, old).is_none());
+        let proof = exact_receipt(old, |tag| {
+            assert_eq!(tag, "v0.8.66");
+            Ok(rows
+                .iter()
+                .filter(|r| r["tag_name"] == tag)
+                .cloned()
+                .collect())
+        })
+        .unwrap();
+        assert_eq!(verify(&proof, [0; 3]).unwrap().v, old);
+        assert!(exact_receipt(old, |_| Ok(current)).is_none());
+        assert!(exact_receipt(old, |_| anyhow::bail!("offline")).is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_or_unwritable_new_pair_preserves_both_old_files() -> Result<()> {
+        let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir(&dir)?;
+        fs::write(dir.join(EXE), b"keep")?;
+        fs::write(dir.join(RECEIPT), b"prior")?;
+        let rows: Vec<Value> = serde_json::from_slice(LEGACY)?;
+        let proof = receipt(&rows, [0, 8, 70]).unwrap();
+        let src = dir.join("old.exe");
+        fs::write(&src, b"wrong bytes")?;
+        let blocked = rotate_with(&dir, &src, [0, 8, 70], [0, 9, 12], &proof, |_, _| {
+            anyhow::bail!("denied")
+        });
+        assert_eq!(blocked.unwrap_err().to_string(), "denied");
+        assert!(rotate(&dir, &src, [0, 8, 70], [0, 9, 12], &proof).is_err());
+        assert_eq!(fs::read(dir.join(EXE))?, b"keep");
+        assert_eq!(fs::read(dir.join(RECEIPT))?, b"prior");
+        assert_eq!(fs::read_dir(&dir)?.count(), 3);
+        fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "Needs two adjacent signed releases under GTA5RP_TEST_RELEASES"]
+    fn rotate_signed_backups_offline() -> Result<()> {
+        let releases =
+            PathBuf::from(std::env::var_os("GTA5RP_TEST_RELEASES").context("test releases")?);
+        let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let destination = [0, 9, 12];
+        let old = [0, 9, 10];
+        let latest_version = [0, 9, 11];
+        let rows = super::super::feed::decode(&fs::read(releases.join("v0.9.11/index.json"))?)
+            .context("signed test index")?;
+        let src = |tag: &str| releases.join(tag).join(super::super::FILE);
+        fs::create_dir(&dir)?;
+        let older = dir.join("older.exe");
+        let newer = dir.join("newer.exe");
+        fs::copy(src("v0.9.10"), &older)?;
+        fs::copy(src("v0.9.11"), &newer)?;
+        rotate(
+            &dir,
+            &older,
+            old,
+            destination,
+            &receipt(&rows, old).unwrap(),
+        )?;
+        let proof = exact_receipt(latest_version, |tag| {
+            assert_eq!(tag, "v0.9.11");
+            Ok(rows
+                .iter()
+                .filter(|r| r["tag_name"] == tag)
+                .cloned()
+                .collect())
+        })
+        .unwrap();
+        assert!(rotate_with(
+            &dir,
+            &newer,
+            latest_version,
+            destination,
+            &proof,
+            |_, _| anyhow::bail!("denied")
+        )
+        .is_err());
+        assert_eq!(lookup(&dir, destination)?.v, old);
+        let locked = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(dir.join(EXE))?;
+        assert!(rotate(&dir, &newer, latest_version, destination, &proof).is_err());
+        drop(locked);
+        assert_eq!(lookup(&dir, destination)?.v, old);
+        rotate(&dir, &newer, latest_version, destination, &proof)?;
+        let pkg = lookup(&dir, destination)?;
+        assert_eq!(pkg.v, latest_version);
+        assert_eq!(verified_slot(&dir, destination)?.v, old);
+        assert_eq!(lookup(&dir, latest_version)?.v, old);
+        let staged = dir.join("staged.download");
+        stage(&dir, &pkg, &staged)?;
+        assert!(super::super::matches_package(&staged, &pkg)?);
+        fs::remove_file(dir.join(ALTERNATE).join(RECEIPT))?;
+        assert_eq!(lookup(&dir, destination)?.v, old);
+        fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+
     #[test]
     fn legacy_signatures_and_receipt_round_trip() -> Result<()> {
         let rows: Vec<Value> = serde_json::from_slice(LEGACY)?;
@@ -166,12 +369,12 @@ mod tests {
                 .filter_map(|row| verify(row, [0; 3]))
                 .find(|pkg| pkg.hash == hash)
                 .context("Previous version missing in the signed test index")?;
-            store(&dir, receipt(&rows, pkg.v).as_ref())?;
+            store(&dir, &receipt(&rows, pkg.v).unwrap())?;
         }
         let pkg = lookup(&dir, super::super::installed())?;
         assert!(lookup(&dir, pkg.v).is_err());
         let row = receipt(&candidates(&dir)?, pkg.v).unwrap();
-        store(&dir, Some(&row))?;
+        store(&dir, &row)?;
         let verified = lookup(&dir, super::super::installed())?;
         stage(&dir, &verified, &temp)?;
         fs::write(&target, b"working")?;
@@ -181,9 +384,9 @@ mod tests {
         })?;
         let mut bad = row.clone();
         bad["body"] = Value::Null;
-        store(&dir, Some(&bad))?;
+        store(&dir, &bad)?;
         assert!(lookup(&dir, super::super::installed()).is_err());
-        store(&dir, Some(&row))?;
+        store(&dir, &row)?;
         use std::io::Write;
         fs::OpenOptions::new()
             .write(true)

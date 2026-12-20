@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Publish only signed releases from the public launcher repository."""
 import base64
+from functools import cache
 import hashlib
 import json
 import os
@@ -9,15 +10,11 @@ import re
 import subprocess
 import tempfile
 
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, utils
-
 REPO = "poberezkij/gta5rp-launcher"
 BASE = f"https://github.com/{REPO}/releases"
 FILE = "GTA5RP-Launcher.exe"
 ROOT = Path("/srv/gta5rp-updates/launcher/v1")
 PUBLIC = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUSQ/eaRXSPj2FAGkD0fksNW59DcMIrt2oJLuIRwbaDUwh83LatMATcOs72XjwuYfDk5LHGjgnzALg/URvfdA9Q=="
-KEY = serialization.load_der_public_key(base64.b64decode(PUBLIC))
 CURL = ["/usr/bin/curl", "-q", "-fsS", "--proto", "=https", "--proto-redir", "=https",
         "--max-redirs", "4", "--connect-timeout", "8", "--max-time", "120"]
 
@@ -31,12 +28,22 @@ def version(tag):
     return parts
 
 
+@cache
+def verification_key():
+    from cryptography.hazmat.primitives import serialization
+
+    return serialization.load_der_public_key(base64.b64decode(PUBLIC))
+
+
 def verify(text, signature):
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, utils
+
     raw = base64.b64decode(signature, validate=True)
     if len(raw) != 64:
         raise ValueError("Invalid signature length")
     der = utils.encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big"))
-    KEY.verify(der, text.encode("ascii"), ec.ECDSA(hashes.SHA256()))
+    verification_key().verify(der, text.encode("ascii"), ec.ECDSA(hashes.SHA256()))
 
 
 def read_index(path):
@@ -105,8 +112,6 @@ def sync(root, tag, download=fetch):
         raise ValueError("Refusing to downgrade the mirror")
     exe = root / tag / FILE
     alias = root / FILE
-    if tag == installed and alias.is_file() and exe.is_file() and alias.samefile(exe):
-        return
     with tempfile.TemporaryDirectory(dir=root, prefix=".stage-") as stage:
         staged = Path(stage)
         manifest = staged / "index.json"
@@ -117,17 +122,22 @@ def sync(root, tag, download=fetch):
                 raise ValueError("Wrong signed tag")
         else:
             files = current
+        replacements = []
         for name, expected in files.items():
             target = root / name / FILE
-            if target.exists():
+            try:
                 check(target, expected)
-            else:
+            except (FileNotFoundError, ValueError):
                 candidate = staged / name
                 download(name, FILE, candidate, expected[0])
                 check(candidate, expected)
-                target.parent.mkdir(mode=0o755, exist_ok=True)
-                os.link(candidate, target)
-        # Keep the prior release usable if a download or any check fails.
+                replacements.append((candidate, target))
+        # Do not publish a partial set when another download fails validation.
+        for candidate, target in replacements:
+            target.parent.mkdir(mode=0o755, exist_ok=True)
+            candidate.replace(target)
+        if tag == installed and not alias.is_symlink() and alias.is_file() and alias.samefile(exe):
+            return
         os.link(exe, staged / FILE)
         if tag != installed:
             manifest.replace(index)

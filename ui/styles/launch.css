@@ -1,11 +1,37 @@
+#play{
+  margin-left:auto;width:clamp(155px,17vw,220px);height:52px;padding:0 18px;gap:10px;
+  flex-flow:row;align-items:center;justify-content:center;border-radius:var(--radius);
+  font-family:var(--font-display);font-weight:700;font-size:17px;letter-spacing:-.3px;
+  background:var(--accent);color:var(--ink,#181009)
+}
+#play:enabled:hover{filter:brightness(1.09)}
+#play i svg{fill:currentColor;stroke-width:1.5;width:18px;height:18px}
+#play:disabled{background:var(--play-disabled);color:var(--play-muted);cursor:default}
+body #play.running:disabled{
+  font-size:15px;color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent);
+  border:1px solid color-mix(in srgb,var(--good) 20%,transparent)
+}
+body #play.running:disabled:before{content:'';height:7px;width:7px;border-radius:50%;background:var(--good)}
+body #play[data-phase=waiting]{font-size:14px;white-space:nowrap;padding:0 6px}
+body #play[data-phase=pending]{background:var(--soft);color:var(--text);font-size:14px;padding:0 5px;line-height:1.2}
+body #play[data-phase=pending] i svg{fill:none}
+body:not(.still,.asleep) #play[data-phase=pending] i{animation:launchSpin 1.4s linear infinite}
+@keyframes launchSpin{to{transform:rotate(360deg)}}
 body #play:enabled:focus-visible,#body .slotSave:focus-visible{
   outline:2px solid var(--ink,#181009);outline-offset:-4px
 }
 @media (max-width:1120px) {
+  #play{width:150px}
   #play:is([data-phase=setup],[data-phase=edition],[data-phase=refresh],[data-phase=ready]){font-size:14px;gap:6px;padding-inline:6px}
   body #play[data-phase=pending] {font-size:13px}
   body #play[data-phase=pending] i {display:none}
 }
 @media (prefers-reduced-motion:reduce) {
   body:not(.still,.asleep) #play[data-phase=pending] i {animation:none}
+}
+@media (max-width:960px) {
+  #play{width:128px;margin-left:4px;padding:0 6px;font-size:14px;gap:6px}
+}
+@media (max-height:610px) {
+  #play{height:44px}
 }

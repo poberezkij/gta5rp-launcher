@@ -60,13 +60,7 @@ footer>button{padding:0 12px;height:58px;gap:6px;border-radius:12px}
 .segments button{height:32px;align-items:center;padding:0 13px;border-radius:8px;color:#a6a7b0}
 .segments button.chosen{box-shadow:0 1px 5px #0005;background:#34353b;color:white}
 #editions .segments button{min-width:84px;font-size:12px}
-#play{clip-path:none;flex-flow:row;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 18px;border-radius:14px;letter-spacing:-.3px;font-size:17px;width:clamp(155px,17vw,220px);background:var(--accent);font-weight:700;color:var(--ink,#181009)}
-#play:hover:not(:disabled){filter:brightness(1.09)}
-#play i svg{fill:currentColor;stroke-width:1.5;width:18px;height:18px}
-#play:disabled{background:#27282d;color:#bbb}
-#play:disabled:before{display:none}
-#play.running:disabled{color:#72dfaf;background:#54dca016}
-#play.running:before{display:block}
+
 .subnav button,.pref button,.themes button,.themes label{border-radius:9px}
 .subnav button{height:40px}
 .subnav button.chosen{background:#ffffff0b}
@@ -94,11 +88,9 @@ details[open] .flags b{color:var(--ink,#181009)}
 .star.marked svg{fill:currentColor}
 .star svg{width:17px;height:17px}
 #favorites svg{width:15px;height:15px}
-@media(max-width:1120px){footer{gap:8px;padding:0 14px}#editions .segments button{min-width:68px;padding:0 8px}#select{width:132px}#mode{padding:0 7px}#play{width:150px}.caption small{display:none}.changes{grid-template-columns:1fr}}
-@media(max-width:960px){#mode{display:none}#editions{margin-left:auto}#play{margin-left:4px}#select{margin-right:auto}.caption{font-size:11px}aside{padding:0 9px 10px}.pref{padding:14px 0}}
+@media(max-width:1120px){footer{gap:8px;padding:0 14px}#editions .segments button{min-width:68px;padding:0 8px}#select{width:132px}#mode{padding:0 7px}.caption small{display:none}.changes{grid-template-columns:1fr}}
+@media(max-width:960px){#mode{display:none}#editions{margin-left:auto}#select{margin-right:auto}.caption{font-size:11px}aside{padding:0 9px 10px}.pref{padding:14px 0}}
 @media(max-height:780px){body{grid-template-rows:48px minmax(0,1fr) 78px}#latest{display:none}.summary{grid-row:1/3}.social{grid-row:3}aside strong{height:37px;margin:14px 10px 20px}aside button{height:37px}.links{margin-top:14px;padding-top:12px}}
-
-
 
 #updateNow{gap:7px;white-space:nowrap;color:var(--ink,#141414)}
 #updateNow:not(.available){background:#222329;color:#d4d5da}

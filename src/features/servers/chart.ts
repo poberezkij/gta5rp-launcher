@@ -18,6 +18,7 @@ export function stepTime(points: Sample[], cursor: number | null, key: string) {
       if (points[i]!.time < anchor) return points[i]!.time
     return first
   }
+  return undefined
 }
 
 export function currentPlayers(server: Server | undefined, refreshed: number, now: number) {

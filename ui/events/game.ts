@@ -9,8 +9,13 @@ import { afterLaunch } from '../domain/preferences.ts'
 import { checkDeferred } from '../screens/releases.ts'
 import { launchStatus } from '../shell/launch.ts'
 import { failure } from '../shell/notifications.ts'
+import { journal } from '../screens/diagnostics.ts'
 
 export function receiveGame(d: OrbitEvent) {
+  if (d.gameStatusUnavailable) {
+    journal('Игра', 'Не удалось определить состояние GTA V. Проверка повторится автоматически.')
+    return true
+  }
   if (d.rageSetupStage) {
     if (state.launchChecking && (d.rageSetupStage === 'download' || d.rageSetupStage === 'confirm')) {
       state.rageSetupStage = d.rageSetupStage
@@ -20,7 +25,7 @@ export function receiveGame(d: OrbitEvent) {
   }
   if (!('game' in d)) return false
   const result = applyGameStatus(state, d)
-  if (!result) return true
+  if (!result) return !d.version
   if (result.rescan) void post('scan')
   if (d.cancelled) toast('Ожидание отменено. Запущенные приложения остались открыты.')
   if (d.timedOut) failure(
@@ -32,7 +37,7 @@ export function receiveGame(d: OrbitEvent) {
   if (result.changed) document.body.classList.toggle('playing', !!d.game)
   // Continue rendering the initial combined snapshot without hiding the window.
   if (d.version) return false
-  if (result.started) {
+  if (result.started && !d.initialGame) {
     const action = afterLaunch(localStorage)
     if (action !== 'open') void post(action)
   }

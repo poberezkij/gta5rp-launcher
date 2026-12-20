@@ -5,10 +5,12 @@ $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $batch=New-Item -ItemType Directory -Path "$root/out/check/measure-$([guid]::NewGuid().ToString('N'))"
 $source=Get-Item -LiteralPath $File
+$digest=(Get-FileHash -LiteralPath $source.FullName).Hash
 function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
     $dir=(New-Item -ItemType Directory -Path "$batch/$name").FullName
     $exe=Join-Path $dir 'GTA5RP-Launcher.exe'
     Copy-Item -LiteralPath $source.FullName -Destination $exe
+    if((Get-FileHash -LiteralPath $exe).Hash -cne $digest){throw 'EXE changed during measurement'}
     $start=[Diagnostics.ProcessStartInfo]::new($exe)
     $start.UseShellExecute=$false
     $start.WindowStyle='Hidden'
@@ -104,7 +106,7 @@ if($HomePage){$measurements+=Measure-Preview 'home' '--soak --quick-soak --home-
 if($Tray){$measurements+=Measure-Preview 'tray' '--ui-smoke --tray-smoke' 66}
 if($LoadedTray){$measurements+=Measure-Preview 'loaded-tray' '--soak --quick-soak --home-soak --tray-smoke' 98}
 if($TrayStartup){$measurements+=Measure-Preview 'tray-start' '--ui-smoke --tray-start-smoke' 46}
-$result=[ordered]@{version=$source.VersionInfo.ProductVersion;measurements=$measurements}
+$result=[ordered]@{version=$source.VersionInfo.ProductVersion;sha256=$digest;measurements=$measurements}
 $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM
 Write-Output "$batch/results.json"
 $measurements|Select-Object scenario,readyMs,elapsedMs

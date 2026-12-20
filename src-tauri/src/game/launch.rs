@@ -179,9 +179,61 @@ fn launch_server(state: &State, id: &str) -> Result<portal::Endpoint> {
     Ok(server)
 }
 
-pub fn connect(state: &State, cmd: &str, install: bool, stage: impl Fn(&str)) -> Result<Value> {
+#[derive(Debug, serde::Deserialize, PartialEq)]
+enum GameEdition {
+    Legacy,
+    Enhanced,
+}
+
+#[derive(Debug, serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct LaunchRequest {
+    pub(crate) server_id: String,
+    edition: GameEdition,
+    install_if_missing: bool,
+}
+
+impl LaunchRequest {
+    pub(crate) fn validate(&self) -> Result<()> {
+        ensure!(
+            self.server_id.strip_prefix("server").is_some_and(|suffix| {
+                (1..=6).contains(&suffix.len()) && suffix.bytes().all(|n| n.is_ascii_digit())
+            }),
+            "Некорректный идентификатор сервера"
+        );
+        Ok(())
+    }
+
+    pub(crate) fn legacy(message: &str) -> Result<Self> {
+        let (target, install_if_missing) = message
+            .strip_suffix(":setup")
+            .map_or((message, false), |m| (m, true));
+        let (id, name) = target.split_once(':').context("Выберите версию GTA V")?;
+        let edition = match name {
+            "Legacy" => GameEdition::Legacy,
+            "Enhanced" => GameEdition::Enhanced,
+            _ => anyhow::bail!("Неизвестная версия GTA V"),
+        };
+        Ok(Self {
+            server_id: id.into(),
+            edition,
+            install_if_missing,
+        })
+    }
+}
+
+pub(crate) fn connect(
+    state: &State,
+    request: LaunchRequest,
+    stage: impl Fn(&str),
+) -> Result<Value> {
     ensure!(!preview(), "Запуск отключён в предпросмотре");
-    let (id, choice) = cmd.split_once(':').context("Выберите версию")?;
+    let id = request.server_id.as_str();
+    let choice = match request.edition {
+        GameEdition::Legacy => "Legacy",
+        GameEdition::Enhanced => "Enhanced",
+    };
+    let install = request.install_if_missing;
     // Serialise launches using the named gate. Never hold the status lock while
     // scanning disks, writing the registry or waiting for the OS to spawn a client.
     exclusive_launch(|| {
@@ -252,6 +304,33 @@ fn exclusive_launch<T>(run: impl FnOnce() -> Result<T>) -> Result<T> {
 mod tests {
     use super::*;
     use std::{path::PathBuf, time::Duration};
+    #[test]
+    fn typed_launch_matches_legacy_and_requires_explicit_installation() {
+        for (edition, setup, suffix) in [("Legacy", false, ""), ("Enhanced", true, ":setup")] {
+            let input = json!({"serverId":"server26","edition":edition,"installIfMissing":setup});
+            let request: LaunchRequest = serde_json::from_value(input).unwrap();
+            request.validate().unwrap();
+            assert_eq!(
+                request,
+                LaunchRequest::legacy(&format!("server26:{edition}{suffix}")).unwrap()
+            );
+        }
+        for input in [
+            json!({"serverId":"server26","edition":"Legacy"}),
+            json!({"serverId":"server26","edition":"Other","installIfMissing":true}),
+            json!({"serverId":"server26","edition":"Legacy","installIfMissing":false,"extra":1}),
+        ] {
+            assert!(serde_json::from_value::<LaunchRequest>(input).is_err());
+        }
+        for name in ["server", "bad", "server1234567", "server+1"] {
+            assert!(LaunchRequest::legacy(&format!("{name}:Legacy"))
+                .unwrap()
+                .validate()
+                .is_err());
+        }
+        assert!(LaunchRequest::legacy("server26:Legacy:setup:setup").is_err());
+    }
+
     #[test]
     fn unchanged_wait_does_not_send_timers_and_game_ends_wait() {
         let p = Pending::new("Mirror".into(), "wait".into());

@@ -3,6 +3,14 @@ import { runtime, invoke } from './runtime.ts'
 import { appStorage as localStorage, temporaryStorage, flushSettings } from './storage.ts'
 import { migratedEntries } from '../domain/preferences.ts'
 
+export async function postLaunch(request: import('../../src/bridge/ipc.ts').LaunchRequest) {
+  try {
+    await invoke('launch_game', { request })
+  } catch (error) {
+    receive?.({ error: String(error), command: 'server' })
+  }
+}
+
 function isServer(id: string): id is `server${number}` {
   return /^server\d+$/.test(id)
 }
@@ -34,11 +42,39 @@ export function requestHistory(manual: boolean) {
   })
 }
 
+// A human may read the terms for any duration. Only bound individual IPC operations.
+export async function startupStep<T>(operation: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(Error('Startup timeout')), 15_000)
+  })
+  try { return await Promise.race([operation, deadline]) }
+  finally { clearTimeout(timer) }
+}
+
+let deciding = false
+async function beforeLeaving(message: string, pending: ReturnType<typeof flushSettings>) {
+  if (deciding) return false
+  deciding = true
+  try {
+    while (pending && !await pending) {
+      const decision = await runtime.prompts.decide(message === 'close' ? 'close' : 'maintenance')
+      if (decision !== 'retry') return decision === 'continue'
+      pending = flushSettings()
+    }
+    return true
+  } finally { deciding = false }
+}
+
 async function post(message: string) {
   try {
-    if (['close', 'tray', 'repair'].includes(message) || /^(install|installAfter|recover):/.test(message)) {
+    if (message === 'tray') void flushSettings()
+    else if (message === 'close' || message === 'repair' || /^(install|installAfter|recover):/.test(message)) {
       const pending = flushSettings()
-      if (pending) await pending
+      if (pending && !await beforeLeaving(message, pending)) {
+        if (message !== 'close') receive?.({ downloadCancelled: true })
+        return
+      }
     }
     await invoke('dispatch', { message })
   } catch (error) {
@@ -58,9 +94,10 @@ async function connect(handler: Receiver) {
     } catch {}
     history.replaceState(null, '', location.pathname)
   } else if (!temporaryStorage() && !localStorage.orbitImported && !location.hash) {
-    if (await invoke('legacy').catch(() => false)) return
+    if (await startupStep(invoke('legacy').catch(() => false))) return
   }
-  await runtime.ipc.listen(receive)
+  const unsubscribe = await startupStep(runtime.ipc.listen(receive))
+  window.addEventListener('pagehide', unsubscribe, { once: true })
   document.addEventListener('mousedown', (e) => {
     if (
       e.button === 0 && e.target instanceof Element &&

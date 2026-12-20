@@ -74,6 +74,22 @@ test('Ping requests share a flight per server, expire, and allow retry after a f
   assert.deepEqual(calls,['a','b','a','broken','broken'])
 })
 
+test('a full round uses three ping slots, deduplicates queued IDs and frees failed slots', async () => {
+  let peak = 0, running = 0, completed = 0
+  const probe = sharedProbe(async id => {
+    peak = Math.max(peak, ++running)
+    await new Promise(resolve => setImmediate(resolve))
+    running--
+    completed++
+    if (id === '2') throw Error('unavailable')
+  })
+  const jobs = Array.from({ length: 8 }, (_, id) => probe(String(id)))
+  assert.equal(probe('7'), jobs[7])
+  const results = await Promise.allSettled(jobs)
+  assert.equal(results.filter(r => r.status === 'rejected').length, 1)
+  assert.deepEqual({ peak, running, completed }, { peak: 3, running: 0, completed: 8 })
+})
+
 test('Custom colours use a standard theme and their original values stay local', () => {
   const themeDark = encode({...base(false, '#abc123'),bg:'#112244',radius:19})
   const data = {themeDark,scheme:'dark'}

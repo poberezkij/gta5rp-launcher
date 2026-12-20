@@ -89,10 +89,9 @@ pub(super) fn activate(w: &Window, p: &Package, target: &Path, temp: &Path) -> R
     })?;
     // The parent still runs from this file. Rotate it only after the new UI responds.
     // If Windows refuses a move, keep the original backup available for recovery.
-    let dir = backup::dir();
-    if archive_previous(&backup, &dir, temp, p.v).unwrap_or(false) {
-        let receipt = w.state::<State>().rollback_receipt.lock().unwrap().clone();
-        let _ = backup::store(&dir, receipt.as_ref());
+    let receipt = w.state::<State>().rollback_receipt.lock().unwrap().clone();
+    if archive_previous(&backup, &backup::dir(), temp, p.v, receipt.as_ref()).is_err() {
+        eprintln!("Не удалось обновить локальную резервную копию лаунчера.");
     }
     Ok(())
 }
@@ -101,18 +100,18 @@ fn archive_previous(
     dir: &Path,
     scratch: &Path,
     destination: Version,
-) -> std::io::Result<bool> {
+    receipt: Option<&serde_json::Value>,
+) -> Result<()> {
     // A repair replaces a damaged EXE. A downgrade replaces a newer EXE that
     // cannot serve as a previous patch either. Keep the existing backup and
     // its signed receipt together. The original, now vacant, staging path
     // belongs to HeldPackage and is cleaned up when Windows releases the file.
-    if destination <= installed() {
-        fs::rename(backup, scratch)?;
-        return Ok(false);
+    if destination > installed() {
+        let proof = receipt.ok_or_else(|| anyhow::anyhow!("Нет подписи установленного выпуска"))?;
+        backup::rotate(dir, backup, installed(), destination, proof)?;
     }
-    fs::create_dir_all(dir)?;
-    fs::rename(backup, dir.join("previous.exe.bak"))?;
-    Ok(true)
+    fs::rename(backup, scratch)?;
+    Ok(())
 }
 // Temporary file locks are common just after process exit. Wait only on the
 // installer worker, and only for transient Windows access/sharing errors.
@@ -161,7 +160,7 @@ mod tests {
         fs::write(&saved, b"known previous release")?;
         for version in [installed(), [0, 0, 1]] {
             fs::write(&replaced, b"not a rollback candidate")?;
-            assert!(!archive_previous(&replaced, &dir, &scratch, version)?);
+            archive_previous(&replaced, &dir, &scratch, version, None)?;
             assert_eq!(fs::read(&saved)?, b"known previous release");
             assert_eq!(fs::read(&scratch)?, b"not a rollback candidate");
             fs::remove_file(&scratch)?;
@@ -189,12 +188,13 @@ mod tests {
         assert_eq!(fs::read(&backup)?, b"previous");
         assert_eq!(fs::read(&target)?, b"new");
         let archive = dir.join("Backups");
-        assert!(archive_previous(&backup, &archive, &temp, [u32::MAX; 3])?);
-        assert!(!backup.exists());
-        fs::write(&backup, b"second")?;
-        assert!(archive_previous(&backup, &archive, &temp, [u32::MAX; 3])?);
-        assert_eq!(fs::read(archive.join("previous.exe.bak"))?, b"second");
-        assert_eq!(fs::read_dir(archive)?.count(), 1);
+        fs::create_dir(&archive)?;
+        fs::write(archive.join("previous.exe.bak"), b"keep")?;
+        fs::write(archive.join("previous.json"), b"keep-proof")?;
+        assert!(archive_previous(&backup, &archive, &temp, [u32::MAX; 3], None).is_err());
+        assert_eq!(fs::read(&backup)?, b"previous");
+        assert_eq!(fs::read(archive.join("previous.exe.bak"))?, b"keep");
+        assert_eq!(fs::read(archive.join("previous.json"))?, b"keep-proof");
         fs::remove_dir_all(dir)?;
         Ok(())
     }

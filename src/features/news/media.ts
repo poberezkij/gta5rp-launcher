@@ -91,6 +91,7 @@ async function decodePoster(video: string, interest: Interest) {
     } catch { /* Continue with a lower resolution. */ }
     if (!interest.viewers) return
   }
+  return undefined
 }
 
 function acquire(video: string) {

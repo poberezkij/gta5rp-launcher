@@ -12,13 +12,16 @@ $api = "https://api.github.com/repos/$repo"
 $dir = Join-Path $root "out/$Tag"
 $exe = 'GTA5RP-Launcher.exe'
 $version = $Tag.Substring(1)
+. "$PSScriptRoot/Build-Checks.ps1"
 $commit = git -C $root rev-parse --verify "refs/tags/$Tag^{commit}"
 if ($LASTEXITCODE -or !$commit -or
     $commit -cne (Get-Content -LiteralPath "$dir/commit" -Raw).Trim()) {throw 'Check the tag and the build commit'}
 # A publisher-only fix must not require changing an already pushed release tag.
 git -C $root diff --quiet $commit HEAD -- . ':(exclude)scripts/New-UpdateMirror.ps1' ':(exclude)scripts/Publish-Release.ps1'
 if ($LASTEXITCODE) { throw 'Release sources differ from the tagged commit' }
-if (git -C $root status --porcelain --untracked-files=no) {throw 'Commit tracked changes first'}
+$null = Get-CleanReleaseCommit $root
+$verified = Get-Content -LiteralPath "$dir/verified-build.json" -Raw | ConvertFrom-Json
+Assert-VerifiedBuild $verified $commit $Tag "$dir/$exe"
 $notes = (Get-Content -LiteralPath "$dir/release-notes.md" -Raw -Encoding utf8).TrimEnd()
 $preview = & "$PSScriptRoot/New-ReleaseBody.ps1" -File "$dir/$exe" -Preview
 if (!$notes.Replace("`r",'').StartsWith($preview.Replace("`r",'') + "`n`n<!-- launcher-signature:")) {
@@ -111,6 +114,14 @@ if ($release.draft) {
     if (!$release.draft) { throw 'Draft changed externally' }
     Assert-Release $release
     if (!$Publish) { Write-Host "Verified GitHub draft $id"; return }
+    $path = "actions/workflows/windows.yml/runs?branch=main&event=push&head_sha=$commit&per_page=1"
+    try { $runs = Invoke-ReleaseApi $path }
+    catch {
+        if ([int]$_.Exception.Response.StatusCode -notin 403,404) { throw }
+        # A fine-grained publisher credential may have only contents:write.
+        $runs = Invoke-RestMethod "$api/$path" -MaximumRedirection 0 -TimeoutSec 40
+    }
+    Assert-WindowsRun ($runs.workflow_runs | Select-Object -First 1) $commit
     $release = Invoke-ReleaseApi "releases/$id" Patch @{draft=$false; prerelease=$false; make_latest='true'}
 }
 if ($release.draft -or (Invoke-ReleaseApi 'releases/latest').tag_name -cne $Tag) {throw 'Check the current GitHub release'}

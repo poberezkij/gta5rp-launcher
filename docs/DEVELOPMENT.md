@@ -33,7 +33,9 @@ npm run test:browser
 
 ### Короткая проверка перед выпуском
 
-После сборки выполните `./scripts/Build-Report.ps1 -Smoke`. Проверка запускает копию EXE с временным профилем. В отчёте `out/check/build-report.md` указаны размеры EXE, двух DLL и пяти крупнейших файлов интерфейса и всех поставляемых шрифтов до упаковки. Время до окна соглашения и задержка одного события относятся к этому запуску. Диалоги отката проверяются на тестовых данных. Игра и обновление не запускаются.
+После сборки выполните `./scripts/Build-Report.ps1 -Smoke`. Проверка запускает копию EXE с временным профилем. Отчёт `out/check/build-report.md` разделяет размеры EXE и DLL, итогового каталога Vite `dist` и исходников без тестов. Объём до упаковки и размер дистрибутива не складываются. Для сравнения требуется совпадение предыдущего тега и SHA его коммита с метаданными `obj/build-report/<SHA>.json`. Если метрик нет, отчёт отмечает пропуск. Параметр `-Measurements <путь к results.json>` добавляет пики физической и выделенной памяти по сценариям из Measure-Launcher.ps1 после проверки SHA-256 EXE. Время до окна соглашения и задержка одного события относятся к текущему запуску. Диалоги отката проверяются на тестовых данных. Игра и обновление не запускаются.
+
+`Build.ps1` выбирает ресурс Windows по сообщению Cargo `build-script-executed` для пакета лаунчера. Для повторной упаковки без компиляции ядра `./Build.ps1 -PackageOnly` требует путь, версию и хеши ресурса и обеих DLL из `obj/target/portable-inputs.json`. Если записи нет или проверка не прошла, выполните обычную сборку. При изменении исходников ядра, интерфейса или значка нужна полная сборка. Проверки загрузчика `portable.rs` запускаются отдельно через rustfmt и clippy-driver.
 
 Windows CI сохраняет отчёт и `ui-smoke.json` вместе с тестовой сборкой. Для сравнения используется кэш измерений предыдущего тега. Первое сравнение использует замеры 0.8.70. Если кэш отсутствует, отчёт отмечает пропуск.
 
@@ -59,15 +61,20 @@ Windows CI сохраняет отчёт и `ui-smoke.json` вместе с те
 
 ## Публикация
 
-Обновите версии в `src-tauri/Cargo.toml`, `Cargo.lock`, `tauri.conf.json` и описание в `release-notes.md`. Проверьте установщик и перезапуск командами `pwsh -NoProfile -File ./scripts/Test-Install.ps1` и `./scripts/Test-UpdateHandshake.ps1`. Для предварительного просмотра без подписи выполните `./scripts/New-ReleaseBody.ps1 -File out/check/GTA5RP-Launcher.exe -Preview`. Выпуск подписывается на компьютере издателя. Закрытый ключ Windows CNG на сервер не передаётся.
+Обновите версии в `src-tauri/Cargo.toml`, `Cargo.lock`, `tauri.conf.json` и описание в `release-notes.md`. После локальных проверок зафиксируйте исходники. На чистом дереве выполните `./Check.ps1 -Release`. Понадобятся теги выпусков и подписанные `index.json` и `GTA5RP-Launcher.exe` предыдущего релиза в `out/vX.Y.Z`. Выбирается наибольшая версия ниже текущей среди тегов истории HEAD. Внутренние этапы без публичного релиза не помечайте тегами формата vX.Y.Z.
 
-После проверок зафиксируйте исходники. В примере тег и папка для версии должны быть новыми. Скрипт публикации проверяет тег на GitHub, подписи и контрольные суммы загруженных файлов. Для доступа он использует GH_TOKEN, GITHUB_TOKEN или учётные данные Git для этого репозитория.
+Фикстура проверяет логику установщика отдельно. `-Release` также требует подтверждённого офлайн-отката, установки поверх реальной предыдущей версии в изоляции и сигнала готовности при перезапуске. В Windows CI эти файлы загружаются с GitHub Releases. Для отдельной повторной проверки используйте `./scripts/Test-ReleaseUpgrade.ps1 -PreviousVersion X.Y.Z`. Для просмотра описания без подписи выполните `./scripts/New-ReleaseBody.ps1 -File out/check/GTA5RP-Launcher.exe -Preview`. Закрытый ключ Windows CNG остаётся на компьютере издателя.
+
+После успешной проверки `out/check/verified-build.json` содержит SHA коммита и SHA-256 проверенного EXE. В примере тег и папка для версии должны быть новыми. Скрипт публикации проверяет манифест до создания черновика, тег на GitHub, подписи и контрольные суммы загруженных файлов. Для доступа он использует GH_TOKEN, GITHUB_TOKEN или учётные данные Git для этого репозитория. Черновик можно создать во время CI. Перед `-Publish` дождитесь успешной проверки Windows при push в main для того же SHA. Если проверка ещё идёт, повторите последний вызов после завершения.
 
 ```powershell
 $tag = 'v' + (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
 $dir = New-Item -ItemType Directory -Path "out/$tag"
-Copy-Item out/check/GTA5RP-Launcher.exe $dir.FullName
-git rev-parse HEAD | Set-Content "$dir/commit" -NoNewline
+Copy-Item out/check/GTA5RP-Launcher.exe,out/check/verified-build.json -Destination $dir.FullName
+$record = Get-Content "$dir/verified-build.json" -Raw | ConvertFrom-Json
+. ./scripts/Build-Checks.ps1
+Assert-VerifiedBuild $record (Get-CleanReleaseCommit $PWD.Path) $tag "$dir/GTA5RP-Launcher.exe"
+$record.commit | Set-Content "$dir/commit" -NoNewline
 ./scripts/New-ReleaseBody.ps1 -File "$dir/GTA5RP-Launcher.exe" | Set-Content "$dir/release-notes.md" -NoNewline -Encoding utf8NoBOM
 git tag $tag
 git push --atomic origin main "refs/tags/$tag"

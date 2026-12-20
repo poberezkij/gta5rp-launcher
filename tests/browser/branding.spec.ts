@@ -18,6 +18,7 @@ async function open(page: Page, skin: string, motion = true) {
           send({ payload: { games: [{ edition: 'Legacy', active: true }], rage: true } })
           send({ payload: { list: [{ id: 'server26', name: 'Mirror', players: 123, max: 4000, online: true }], news: [] } })
         }
+        return undefined
       } },
     }
   }, { skin, motion })

@@ -40,4 +40,5 @@ export function drawBadge(badge: HTMLElement, item: { name: string; icon?: strin
     img.src = item.icon
     return () => { img.onload = null }
   }
+  return undefined
 }

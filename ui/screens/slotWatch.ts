@@ -81,6 +81,7 @@ export function configureSlots(item: Server, remaining?: number) {
       syncWatch()
       dialog.close()
       runtime.serversUi.threshold(item.id, count)
+      return undefined
     },
   })
   popup(item.name + ' · Свободные места', [editor])

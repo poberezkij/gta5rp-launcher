@@ -2,10 +2,10 @@
   import { flushSync } from 'svelte'
   import { disclaimer, launcherName, launcherTitle, projectStatus } from '../../../ui/domain/identity.ts'
   import { Icon } from '../../components/ui'
-  import { legalUi, type Prompt } from './index'
+  import type { DocumentId, Prompt } from './documents'
   import Reader from './Reader.svelte'
 
-  let { prompt }: { prompt: Prompt } = $props()
+  let { prompt, openDocument }: { prompt: Prompt; openDocument: (key: DocumentId) => void } = $props()
   const terms = $derived(prompt.kind === 'terms')
   const reader = $derived(prompt.kind === 'documents')
   const install = $derived(prompt.kind === 'direct' ? prompt.install : undefined)
@@ -64,7 +64,7 @@
       'Лаунчер не запрашивает и не хранит пароль. Вход в личный кабинет открывается на gta5rp.com в браузере.')}
     <div class="legalLinks">
       {#each ([['terms', 'scroll-text', 'Соглашение'], ['privacy', 'shield-check', 'Конфиденциальность'], ['rights', 'award', 'Права и лицензии']] as const) as [key, glyph, name]}
-        <button class="legalLink" onclick={() => legalUi.open({kind:'documents', key})}><Icon name={glyph} />{name}</button>
+        <button class="legalLink" onclick={() => openDocument(key)}><Icon name={glyph} />{name}</button>
       {/each}
     </div>
     <label class="legalChoice">

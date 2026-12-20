@@ -1,10 +1,10 @@
 import type { DocumentId } from '../../src/features/legal/documents.ts'
 import type { Edition } from '../domain/gameStatus.ts'
 import { invoke as send, runtime } from '../core/runtime.ts'
-import { post } from '../core/bridge.ts'
+import { post, startupStep } from '../core/bridge.ts'
 import { appStorage as localStorage, savePreference } from '../core/storage.ts'
 
-const invoke = (action: 'accept' | 'shown' | 'status') => send('agreement', { action })
+const invoke = (action: 'accept' | 'shown' | 'status') => startupStep(send('agreement', { action }))
 
 export function showDocuments(key: DocumentId = 'terms') {
   runtime.legalUi.open({ kind: 'documents', key })

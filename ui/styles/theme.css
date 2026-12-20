@@ -2,7 +2,7 @@ body,body.light{--panel:var(--surface);--muted:var(--hint);--border:var(--line);
 body header{background:var(--bg)}
 body :is(aside,footer),body.light :is(aside,footer){background:var(--side)}
 body :is(.block,.summary,#latest,.social button,.fresh button,details){background:var(--surface);border-color:var(--line)}
-body :is(.block,.summary,#latest,details,#play,dialog,#noticeTray,output){border-radius:var(--radius)}
+body :is(.block,.summary,#latest,details,dialog,#noticeTray,output){border-radius:var(--radius)}
 body :is(aside button,.subnav button,.pref button,.segments,.segments button,.themes button,.notice,.meter,.pcStatus span,.pcAdvice,.social button,.fresh button,.article,#updateNow,.topic,.changes>div,.quick,.subnav input,.read){border-radius:min(var(--radius),9px)}
 body :is(.caption,aside button,header button:not(#updateNow),.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode,.topic>b){color:var(--text)}
 body :is(.caption small,#status,aside .links button,.subnav button:not(.chosen),.pref small,.quick span,.notice small,#noticeTray .line button,.segments button:not(.chosen)){color:var(--hint)}
@@ -12,9 +12,9 @@ body :is(aside button.active,.quick.selected){background:var(--soft)}
 body :is(aside button.active,.quick.selected b,.notice.unread i){color:var(--accent)}
 body.light :is(aside button.active,.quick.selected b){color:color-mix(in srgb,var(--accent) 48%,var(--text))}
 body .diagnostics{--good:inherit;--warn:inherit;--bad:inherit}
-body #status.on:before,body .track i,body .live:before,body #play.running:before{background:var(--good)}
+body #status.on:before,body .track i,body .live:before{background:var(--good)}
 body .track.high i{background:var(--warn)}
-body #play.running:disabled,body .pref>small{color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}
+body .pref>small{color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}
 body #noticeTray .noticeError i,body #dismiss:hover{color:var(--bad)}
 body .headline{color:white}
 body:not(.light) aside nav button.active{color:var(--accent)}

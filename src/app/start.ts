@@ -3,7 +3,7 @@ import { welcome } from '../../ui/screens/legal.ts'
 import { bindSettingsShortcut } from '../../ui/screens/settingsView.ts'
 import { noticeCount } from '../../ui/shell/notifications.ts'
 import { runtime } from '../../ui/core/runtime.ts'
-import { connect, post } from '../../ui/core/bridge.ts'
+import { connect, post, startupStep } from '../../ui/core/bridge.ts'
 import { $, brand, dialog, popup, toast, whenWindowReady } from '../../ui/core/dom.ts'
 import { toggle } from '../../ui/core/navigation.ts'
 import { connectSettings, onStorageFailure, savePreference, storedArray } from '../../ui/core/storage.ts'
@@ -44,7 +44,12 @@ function recoveryNotice(repaired: string[]) {
   setTimeout(() => whenWindowReady(notify), 500)
 }
 export async function start() {
-  if (!(await connect(receive))) return
+  let shown!: () => void
+  const visible = new Promise<void>(resolve => { shown = resolve })
+  if (!(await connect(event => {
+    if (event.shellReady) shown()
+    receive(event)
+  }))) return
   const preview = window.orbitPreview ? await import('../../ui/preview.js') : null
   await welcome(preview)
   if (!window.safeMode) migrateTheme(localStorage,matchMedia('(prefers-color-scheme:light)').matches)
@@ -54,8 +59,8 @@ export async function start() {
   onStorageFailure((message: string) => queueMicrotask(() => toast(message)))
   const repaired = repairPreferences(localStorage, savePreference)
   migrateServer(localStorage, savePreference)
-  await connectSettings((message: string) => toast(message))
-  await initializeSlots()
+  await startupStep(connectSettings((message: string) => toast(message)))
+  await startupStep(initializeSlots())
   state.favorites = new Set(storedArray('favorites'))
   runtime.bindShell({
     post: command => post(command === 'close' && localStorage.onClose === 'tray' ? 'tray' : command),
@@ -65,10 +70,8 @@ export async function start() {
     noticeCount,
     escape: () => toggle(false),
     altF4: event => {
-      if (localStorage.onClose === 'tray') {
-        event.preventDefault()
-        post('tray')
-      }
+      event.preventDefault()
+      post(localStorage.onClose === 'tray' ? 'tray' : 'close')
     },
   } satisfies ShellActions)
   bindSettingsShortcut()
@@ -87,7 +90,8 @@ export async function start() {
   recoveryNotice(repaired)
   updateBar()
   render()
-  post('ready')
+  // The scan may continue after the shell has already appeared.
+  await startupStep(Promise.race([visible, runtime.ipc.invoke('dispatch', { message: 'ready' })]))
   syncReleaseMonitor()
   const unwatch = watchActivity(window, idle => {
     // Older runtimes can retain their default memory policy.

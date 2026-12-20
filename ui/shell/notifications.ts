@@ -12,6 +12,7 @@ import { journal, showJournal, redactPaths } from '../screens/diagnostics.ts'
 import { remedy } from '../domain/remedies.ts'
 import { recordFailure } from '../domain/feed.ts'
 import { checkUpdates } from '../screens/releases.ts'
+import { openLauncherUpdates } from '../screens/updates.ts'
 
 function savedNotices(key: 'slotAlerts' | 'failures') {
   return storedArray(key).filter(item => typeof item?.id === 'string' &&
@@ -51,10 +52,7 @@ function noticeCount() {
       desc: state.availableVersion ? 'Скачать обновление и перезапустить' : release?.body?.split('\n')[0],
       open: () => {
         if (state.availableVersion) $('updateNow').click()
-        else {
-          state.updatesTab = 'launcher'
-          navigate('updates')
-        }
+        else openLauncherUpdates()
       },
     })
   }

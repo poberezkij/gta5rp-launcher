@@ -9,6 +9,18 @@ import { changes } from '../ui/domain/changelog.ts'
 const ui = fileURLToPath(new URL('../ui/', import.meta.url))
 const read = path => readFileSync(path, 'utf8')
 
+test('archive navigation and play states each have a single owner', () => {
+  for (const root of [ui, resolve(ui, '../src')]) {
+    for (const name of readdirSync(root, { recursive: true })) {
+      const file = resolve(root, name)
+      if (/\.(ts|svelte)$/.test(name) && !name.includes('.test.') && file !== resolve(ui, 'screens/updates.ts'))
+        assert.doesNotMatch(read(file), /\bstate\.(archivePage|archiveYear|updatesTab)\s*=(?!=)/, name)
+      if (name.endsWith('.css') && file !== resolve(ui, 'styles/launch.css'))
+        assert.doesNotMatch(read(file), /#play(?:\[|\.running|:disabled|\s*\{)/, name)
+    }
+  }
+})
+
 test('UI modules are local, reachable and acyclic', () => {
   const visited = new Set()
   const stack = new Set()

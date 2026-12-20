@@ -12,7 +12,7 @@ import { gameForServer, launchView, type LaunchView } from '../domain/launch.ts'
 import { runtime } from '../core/runtime.ts'
 import { current, preferredEdition, selectedGame, rememberEdition } from '../core/select.ts'
 import { state } from '../core/state.ts'
-import { post } from '../core/bridge.ts'
+import { post, postLaunch } from '../core/bridge.ts'
 import { toast, popup, dialog } from '../core/dom.ts'
 import { render, settings, navigate } from '../core/navigation.ts'
 
@@ -94,7 +94,7 @@ function startLaunch(target: Server, edition: Edition, onceFor?: Edition) {
     state.launchChecking = true
     state.pendingServer = target.name
     launchStatus()
-    const dispatch = post(target.id + ':' + edition + (install ? ':setup' : ''))
+    const dispatch = postLaunch({ serverId: target.id, edition, installIfMissing: install })
     void watchLaunchResult(state, dispatch, () => {
       launchStatus()
       toast('Нет ответа о запуске. Проверьте RAGE MP перед повторной попыткой.')
@@ -104,7 +104,7 @@ function startLaunch(target: Server, edition: Edition, onceFor?: Edition) {
 
 function missingEdition(target: Server, preferred: Edition) {
   const alternate = state.games.find(game => isEdition(game.edition))?.edition
-  if (!alternate) return post('pickGame:' + preferred)
+  if (!alternate) return void post('pickGame:' + preferred)
   popup('GTA V ' + preferred + ' не найдена', [ui().missingEdition({
     preferred, alternate, server: target.name,
     locate() {

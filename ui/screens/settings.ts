@@ -169,6 +169,7 @@ function transfer() {
       if (error) return error
       refreshPreferences()
       toast('Настройки применены')
+      return undefined
     },
   })
 }

@@ -3,6 +3,11 @@ export const documents = {
   rights: 'Права на материалы', licenses: 'Лицензии',
 }
 export type DocumentId = keyof typeof documents
+export type Prompt =
+  | { kind: 'terms'; exit: () => void; accept: () => Promise<void>; accepted: () => void }
+  | { kind: 'documents'; key: DocumentId }
+  | { kind: 'direct'; install?: { server: string; edition: string; repair?: boolean }
+      pick: () => void; proceed: () => void }
 
 // Read only packaged local documents. Never use an imported setting as a URL.
 export async function readDocument(key: DocumentId, signal: AbortSignal) {

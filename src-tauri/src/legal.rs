@@ -60,10 +60,17 @@ fn handle_agreement(window: Window, action: String) -> Result<bool, String> {
         return Err("Неожиданный запрос соглашения".into());
     }
     let accepted = state.accepted.load(Ordering::Acquire);
-    if action == "status" {
+    if action == "status" || (action == "accept" && accepted) {
         return Ok(accepted);
     }
     match action.as_str() {
+        "startupError" => {
+            // The event channel may have failed before consent. Do not mark the UI ready.
+            if !preview() {
+                window.show().map_err(|e| e.to_string())?;
+                let _ = window.set_focus();
+            }
+        }
         "shown" if !state.started.load(Ordering::Acquire) => {
             if !preview() {
                 window.show().map_err(|e| e.to_string())?;

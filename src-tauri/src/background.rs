@@ -161,6 +161,8 @@ fn poll_delay(pending: bool, hidden: bool, suspended: bool, background_game: boo
 
 pub(crate) fn monitor(window: Window) {
     let mut previous: Option<Value> = None;
+    let mut first_poll = true;
+    let mut unavailable = false;
     let mut probe = startup::Responsiveness::default();
     // The preview drives its own states, including launches, in isolation.
     if preview() {
@@ -173,18 +175,22 @@ pub(crate) fn monitor(window: Window) {
         let playing = s.playing.load(Ordering::Acquire);
         let foreground = s.focused.load(Ordering::Acquire);
         let hidden = s.hidden.load(Ordering::Acquire);
-        thread::park_timeout(poll_delay(
-            pending,
-            hidden,
-            s.suspended.load(Ordering::Acquire),
-            playing && !foreground,
-        ));
+        let initial = std::mem::take(&mut first_poll);
+        if !initial {
+            thread::park_timeout(poll_delay(
+                pending,
+                hidden,
+                s.suspended.load(Ordering::Acquire),
+                playing && !foreground,
+            ));
+        }
         let active = s.rendered.load(Ordering::Acquire)
             && !s.hidden.load(Ordering::Acquire)
             && !s.installing.load(Ordering::Acquire)
             && (!playing || s.focused.load(Ordering::Acquire));
         probe.check(&window, active);
         if let Ok(status) = game::game_status(&s) {
+            unavailable = false;
             s.playing.store(playing_game(&status), Ordering::Release);
             // Deliver transitions (especially game exit and deferred updates)
             // before suspending a stable, hidden view on the next poll.
@@ -198,12 +204,20 @@ pub(crate) fn monitor(window: Window) {
                 suspend(&window, false);
             }
             if changed {
-                send(&window, status.clone());
+                let mut event = status.clone();
+                if initial {
+                    event["initialGame"] = Value::Bool(true);
+                }
+                send(&window, event);
                 previous = Some(status);
             }
             if idle && s.tray_timer.ready() && !s.suspended.swap(true, Ordering::AcqRel) {
                 suspend(&window, true);
             }
+        } else if !unavailable {
+            // A failed probe must not look like the user closed the game.
+            unavailable = true;
+            send(&window, serde_json::json!({"gameStatusUnavailable":true}));
         }
     }
 }

@@ -75,6 +75,69 @@ fn path_request(cmd: &str) -> Result<Option<&str>> {
     Ok(Some(token))
 }
 
+fn launch(w: &Window, request: game::LaunchRequest) -> Result<()> {
+    let state = w.state::<State>();
+    ensure!(
+        crate::legal::permitted(&state, "server"),
+        "Сначала примите условия использования"
+    );
+    request.validate()?;
+    // Cover the address refresh too, before game::connect sets pending.
+    let _gate = state
+        .launch_gate
+        .try_lock()
+        .map_err(|_| anyhow::anyhow!("Идёт запуск или установка обновления"))?;
+    let stale = state
+        .servers
+        .lock()
+        .unwrap()
+        .get(&request.server_id)
+        .is_none_or(|s| s.timestamp.elapsed().as_secs() >= 120);
+    if stale {
+        let updated = portal::fetch(&state, false).inspect_err(|error| {
+            send(
+                w,
+                json!({
+                    "offline": true,
+                    "portalIssue": portal::issue(error),
+                    "snapshot": crate::cache::saved_servers(),
+                }),
+            );
+        });
+        send(
+            w,
+            updated.context(
+                "Не удалось обновить адрес сервера. Обновите список и повторите попытку.",
+            )?,
+        );
+    }
+    send(
+        w,
+        game::connect(&state, request, |stage| {
+            send(w, json!({"rageSetupStage":stage}))
+        })?,
+    );
+    if let Some(poller) = state.poller.get() {
+        poller.unpark();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn launch_game(
+    window: Window,
+    request: game::LaunchRequest,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Некорректная команда".into());
+    }
+    crate::startup::note("server");
+    tauri::async_runtime::spawn_blocking(move || launch(&window, request))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
 fn handle(w: &Window, cmd: &str) -> Result<()> {
     let state = w.state::<State>();
     ensure!(
@@ -196,52 +259,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             data["articleRequest"] = json!(token);
             send(w, data)
         }
-        s if s.starts_with("server") => {
-            // Cover the address refresh too, before game::connect sets pending.
-            let _gate = state
-                .launch_gate
-                .try_lock()
-                .map_err(|_| anyhow::anyhow!("Идёт запуск или установка обновления"))?;
-            let (request, install) = s.strip_suffix(":setup").map_or((s, false), |r| (r, true));
-            let (id, edition) = request.split_once(':').context("Выберите версию GTA V")?;
-            ensure!(
-                matches!(edition, "Legacy" | "Enhanced"),
-                "Неизвестная версия GTA V"
-            );
-            let stale = state
-                .servers
-                .lock()
-                .unwrap()
-                .get(id)
-                .is_none_or(|s| s.timestamp.elapsed().as_secs() >= 120);
-            if stale {
-                let updated = portal::fetch(&state, false).inspect_err(|error| {
-                    send(
-                        w,
-                        json!({
-                            "offline": true,
-                            "portalIssue": portal::issue(error),
-                            "snapshot": crate::cache::saved_servers(),
-                        }),
-                    );
-                });
-                send(
-                    w,
-                    updated.context(
-                        "Не удалось обновить адрес сервера. Обновите список и повторите попытку.",
-                    )?,
-                );
-            }
-            send(
-                w,
-                game::connect(&state, request, install, |stage| {
-                    send(w, json!({"rageSetupStage":stage}))
-                })?,
-            );
-            if let Some(poller) = state.poller.get() {
-                poller.unpark();
-            }
-        }
+        s if s.starts_with("server") => launch(w, game::LaunchRequest::legacy(s)?)?,
         _ => {
             let url = portal::link(cmd)
                 .map(str::to_string)

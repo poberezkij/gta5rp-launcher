@@ -10,6 +10,20 @@ const checking = () => ({
 })
 const poll = { game: '', pending: 'Mirror', waitId: 'w1' }
 
+test('a late initial game snapshot cannot override a newer exit or open game', () => {
+  for (const initial of [{ initialGame: true }, { version: '0.9.11' }]) {
+    for (const [first, latest] of [['Legacy', ''], ['', 'Enhanced']]) {
+      for (const reversed of [true, false]) {
+        const s = { ...state }
+        const events = [{ ...initial, game: first }, { game: latest }]
+        for (const event of reversed ? events.reverse() : events) applyGameStatus(s, event)
+        assert.equal(s.runningEdition, latest)
+        assert.equal(!!launchView(s, game, true).disabled, !!latest)
+      }
+    }
+  }
+})
+
 test('a process without a game window never triggers the after-launch action', () => {
   const s = checking()
   assert.equal(applyGameStatus(s, { ...poll, gameStarting: true }).started, false)

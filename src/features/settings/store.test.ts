@@ -109,7 +109,7 @@ describe('0.8.89 to Rust preferences', () => {
     cache!.setItem('scale', '110')
     expect(save).toHaveBeenCalledExactlyOnceWith(8, { skin: 'oled' })
     release(9)
-    await store!.flush()
+    expect(await store!.flush()).toBe(true)
     expect(save).toHaveBeenLastCalledWith(9, { skin: 'oled', scale: '110' })
   })
   it('retains failed changes in memory and retries without advancing revision', async () => {
@@ -117,10 +117,10 @@ describe('0.8.89 to Rust preferences', () => {
     const { store, cache } = await open(legacy())
     save.mockRejectedValueOnce(Error('disk'))
     cache!.skin = 'oled'
-    await store!.flush()
+    expect(await store!.flush()).toBe(false)
     expect(warn).toHaveBeenCalledOnce()
     expect(cache!.skin).toBe('oled')
-    await store!.flush()
+    expect(await store!.flush()).toBe(true)
     expect(save).toHaveBeenLastCalledWith(8, { server: 'server26', skin: 'oled' })
     expect(save).toHaveBeenCalledTimes(2)
   })

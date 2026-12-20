@@ -45,34 +45,6 @@ export function navigate(value: Page) {
   slideMarker(value, previous.top)
 }
 
-// Preserve keyboard focus when a settings model changes under the user.
-function restoreSettingsFocus() {
-  const active = document.activeElement
-  if (active instanceof HTMLInputElement && active.matches('.subnav input')) {
-    const { selectionStart, selectionEnd } = active
-    return () => {
-      const field = document.querySelector<HTMLInputElement>('.subnav input')
-      field?.focus({ preventScroll: true })
-      field?.setSelectionRange(selectionStart, selectionEnd)
-    }
-  }
-  const pref = active?.closest('.settingsPane .pref')
-  const key = pref?.querySelector('.prefText b')?.textContent
-  if (!pref || !key || !(active instanceof HTMLElement)) return
-  const controls = 'button,input,select'
-  const index = [...pref.querySelectorAll(controls)].indexOf(active)
-  if (index < 0) return
-  return () => {
-    const row = [...document.querySelectorAll('.settingsPane:not([hidden]) .pref:not([hidden])')]
-      .find(item => item.querySelector('.prefText b')?.textContent === key)
-    const next = row?.querySelectorAll<HTMLElement>(controls)[index]
-    const fallback = row?.querySelector<HTMLElement>('.uiTabs .chosen,select')
-    const visible = next?.getClientRects().length ? next : fallback
-    if (visible?.getClientRects().length) visible.focus({ preventScroll: true })
-    else row?.querySelector('select')?.focus({ preventScroll: true })
-  }
-}
-
 function updateChrome(navigating: boolean) {
   if (!navigating) noticeCount()
   const s = current()
@@ -103,11 +75,16 @@ export function render(chromeOnly = false, navigating = false) {
   if (same) {
     if (next === 'home' && content.querySelector<HTMLElement>('.headline')?.dataset.feed === feedKey()) return
     if (next === 'news' && sameReader()) return
+    if (next === 'settings') {
+      const scroll = content.scrollTop
+      showSettings()
+      content.scrollTop = scroll
+      return
+    }
     if (next === 'servers' || next === 'profile') return pages[next]()
   }
 
-  const restore = same && next === 'settings' ? restoreSettingsFocus() :
-    same && next === 'updates' && document.activeElement?.id === 'checkRelease'
+  const restore = same && next === 'updates' && document.activeElement?.id === 'checkRelease'
       ? () => document.getElementById('checkRelease')?.focus({ preventScroll: true })
       : undefined
   const scroll = same && next !== 'home' ? content.scrollTop : 0

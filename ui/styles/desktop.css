@@ -2,7 +2,7 @@
 @font-face{font-family:Inter;src:url(../inter-latin-wght-normal.woff2);font-weight:100 900}
 body{--surface:#19191c;background:#101012;font-family:var(--font-body)}
 header{background:inherit}
-h1,h2,h3,.headline b,#play,.caption>span{font-family:var(--font-display)}
+h1,h2,h3,.headline b,.caption>span{font-family:var(--font-display)}
 h1,h2,h3{min-width:0;overflow-wrap:anywhere}
 .headline h1{font-weight:900}
 .caption>span{font-weight:700}
@@ -65,7 +65,6 @@ body:not(.still) #communityMenu:not([hidden]){animation:communityUp .19s cubic-b
 .light :is(.segments button.chosen,.subnav button.chosen){background:white;color:#19191c;box-shadow:0 1px 5px #1112}
 .light :is(aside button.active,.quick.selected,.subnav button.chosen){background:var(--soft);color:#17181b}
 .light button:hover:not(#play,#updateNow,.read){background-color:#1b213010}
-.light #play.running{color:#06714a}
 .light .pref>small{color:#087349}
 .light input[type=checkbox]:not(:checked){background:#a4a8b2}
 @media(max-height:680px){aside{overflow:auto}.links button{height:29px}aside button{height:32px}.links{padding:5px 0;margin-top:8px}}

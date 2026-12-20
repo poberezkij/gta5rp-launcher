@@ -238,7 +238,7 @@ fn launch() -> io::Result<()> {
         if module.is_null() {
             return Err(io::Error::last_os_error());
         }
-        let ptr = GetProcAddress(module, b"orbit_start\0".as_ptr());
+        let ptr = GetProcAddress(module, c"orbit_start".as_ptr().cast());
         if ptr.is_null() {
             return Err(io::Error::last_os_error());
         }

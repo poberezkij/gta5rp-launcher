@@ -119,7 +119,7 @@ fn github_catalog() -> Result<Vec<Value>> {
     ensure!(response.status() == StatusCode::OK);
     decode(&read_response(response, 1024 * 1024)?).context("Не удалось проверить каталог GitHub")
 }
-fn github(tag: Option<&str>) -> Result<Vec<Value>> {
+pub(super) fn github(tag: Option<&str>) -> Result<Vec<Value>> {
     ensure!(retry_at() == 0, "Лимит запросов GitHub");
     let api = format!("https://api.github.com/repos/{REPO}/releases");
     let url = match tag {

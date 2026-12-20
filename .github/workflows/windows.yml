@@ -29,6 +29,8 @@ jobs:
           fetch-depth: 0
       - name: Test setup on a clean Windows profile before compiling
         run: pwsh -NoProfile -File ./scripts/Test-Install.ps1 -Fixture
+      - name: Test mirror repairs offline
+        run: python -I -B -m unittest discover -s scripts/mirror -v
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -63,23 +65,32 @@ jobs:
         run: |
           $current = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           if ($current -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
-          $prior = git tag --merged HEAD --sort=-v:refname | Where-Object {
-            $_ -match '^v\d+\.\d+\.\d+$' -and [version]$_.Substring(1) -lt [version]$current
-          } | Select-Object -First 1
+          . ./scripts/Build-Checks.ps1
+          $prior = Get-PreviousLauncherTag $current
+          if (!$prior) { throw 'No previous release found' }
+          $sha = git rev-parse --verify "refs/tags/$prior^{commit}"
+          if ($LASTEXITCODE -or $sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Invalid release SHA' }
           "previous=$prior" >> $env:GITHUB_OUTPUT
-          "current=v$current" >> $env:GITHUB_OUTPUT
+          "previousCommit=$sha" >> $env:GITHUB_OUTPUT
       - name: Restore measurements from the previous release
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: obj/build-report/metrics.json
-          key: launcher-sizes-v1-${{ steps.versions.outputs.current }}-${{ github.sha }}-${{ github.run_id }}
-          restore-keys: launcher-sizes-v1-${{ steps.versions.outputs.previous }}-
+          path: obj/build-report/${{ steps.versions.outputs.previousCommit }}.json
+          key: launcher-sizes-v2-${{ steps.versions.outputs.previousCommit }}
       - name: Check WebView2 states and compare package size
         run: ./scripts/Build-Report.ps1 -Smoke -PreviousTag "${{ steps.versions.outputs.previous }}"
-      - name: Check installer in an isolated profile
-        run: pwsh -NoProfile -File ./scripts/Test-Install.ps1
+      - name: Verify previous signed EXE, offline rollback, real upgrade and restart
+        env:
+          PREVIOUS_TAG: ${{ steps.versions.outputs.previous }}
+        run: ./scripts/Test-ReleaseUpgrade.ps1 -PreviousVersion $env:PREVIOUS_TAG.Substring(1) -Fetch
       - name: Check release notes without signing
         run: ./scripts/New-ReleaseBody.ps1 -File out/check/GTA5RP-Launcher.exe -Preview
+      - name: Save sizes for this exact revision
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: obj/build-report/${{ github.sha }}.json
+          key: launcher-sizes-v2-${{ github.sha }}
       - name: Save test build
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

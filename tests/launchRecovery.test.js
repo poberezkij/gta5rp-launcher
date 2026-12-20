@@ -29,7 +29,11 @@ const get = id => {
 }
 const commands = []
 globalThis.document = { body: element(), createElement: element, querySelector: get, getElementById: get }
-globalThis.window = { __TAURI__: { core: { async invoke(op, {message}) {
+globalThis.window = { __TAURI__: { core: { async invoke(op, {message, request}) {
+  if (op === 'launch_game') {
+    commands.push(request)
+    return
+  }
   assert.equal(op, 'dispatch')
   commands.push(message)
 } } } }
@@ -83,7 +87,8 @@ const list = [
   {id: 'server2', name: 'Eclipse', online: true, players: 2, max: 10},
 ]
 const games = [{edition: 'Legacy'}, {edition: 'Enhanced'}]
-const requests = () => commands.filter(c => c.startsWith('server'))
+const requests = () => commands.filter(c => typeof c === 'object')
+const launch = (serverId, edition, installIfMissing = false) => ({ serverId, edition, installIfMissing })
 const play = () => get('play').onclick()
 function option(label) {
   const { cancel, locate, once, alternate } = editionDialog
@@ -120,7 +125,7 @@ test('quota error keeps the first list, slot history, selection and a single lau
   assert.equal(selectedGame(), games[1])
   play()
   play()
-  assert.deepEqual(requests(), ['server2:Enhanced'])
+  assert.deepEqual(requests(), [launch('server2', 'Enhanced')])
   assert.equal(warnings.length, 1)
   assert.equal(disk.has('server'), false)
   assert.equal(disk.has('gameFor.server2'), false)
@@ -142,7 +147,7 @@ test('an unsaved launch acknowledgement still needs a click and is asked again',
   assert.equal(panel.kind, 'direct')
   assert.deepEqual(requests(), [])
   panel.proceed()
-  assert.deepEqual(requests(), ['server1:Legacy'])
+  assert.deepEqual(requests(), [launch('server1', 'Legacy')])
   assert.equal(disk.has('directNoticeV1'), false)
   Object.assign(state, {pendingServer:'', launchChecking:false})
   launchStatus()
@@ -175,12 +180,12 @@ for (const [missing, other] of [games, [...games].reverse()]) {
     assert.deepEqual(requests(), [])
     play()
     option('Играть один раз в ' + other.edition)
-    assert.deepEqual(requests(), ['server1:' + other.edition])
-    receive({command:requests()[0], error:'Запуск RAGE MP отменён в Windows.'})
+    assert.deepEqual(requests(), [launch('server1', other.edition)])
+    receive({command:'server', error:'Запуск RAGE MP отменён в Windows.'})
     assert.equal(get('play').dataset.phase, 'edition')
     play()
     option('Играть один раз в ' + other.edition)
-    receive({command:requests()[1], error:'Windows не запустила установщик RAGE MP'})
+    receive({command:'server', error:'Windows не запустила установщик RAGE MP'})
     get('dialog').close()
     assert.equal(disk.get('gameFor.server1'), missing.edition)
     assert.equal(disk.get('gameFor.server2'), other.edition)
@@ -204,7 +209,7 @@ test('an invalid updater offers another folder or a separately confirmed install
   play()
   assert.equal(launchPrompt.install.repair, true)
   launchPrompt.proceed()
-  assert.deepEqual(requests(), ['server1:Legacy:setup'])
+  assert.deepEqual(requests(), [launch('server1', 'Legacy', true)])
   assert.equal(remedy('Локальный updater.exe не прошёл проверку').at(-1), 'pickRage')
   assert.equal(remedy('Изменился установщик RAGE MP')[0], 'RAGE-03')
 })
@@ -286,7 +291,7 @@ test('Play can start a second game mid-download but not during EXE replacement',
   launchStatus()
   assert.equal(get('play').disabled, false)
   play()
-  assert.deepEqual(requests(), ['server1:Legacy'])
+  assert.deepEqual(requests(), [launch('server1', 'Legacy')])
   ready()
   for (const phase of ['install','restart']) {
     receive({progress:100,phase})
@@ -313,6 +318,29 @@ test('a combined startup snapshot and repeated game polls never hide the launche
   assert.deepEqual(commands, ['tray'])
   receive({game:''})
   assert.equal(state.reconnect, 'Mirror')
+})
+
+test('a late startup envelope still updates version and paths without reviving an exited game', () => {
+  ready()
+  Object.assign(state, {page:'home', runningEdition:'', hasGameStatus:false, updateProgress:null,
+    lastLaunchTarget:null, cancelledWait:'', afterGame:''})
+  const version = state.version
+  const oldPath = state.hardware.ragePath
+  try {
+    receive({game:''})
+    receive({version:'0.9.11', game:'Legacy', paths:{ragePath:'sample-rage-path'}})
+    assert.equal(state.runningEdition, '')
+    assert.equal(state.version, '0.9.11')
+    assert.equal(state.hardware.ragePath, 'sample-rage-path')
+    assert.equal(get('play').disabled, false)
+    receive({game:'Legacy'})
+    receive({gameStatusUnavailable:true})
+    assert.equal(state.runningEdition, 'Legacy')
+  } finally {
+    receive({game:''})
+    state.version = version
+    state.hardware.ragePath = oldPath
+  }
 })
 
 test('running status disables Play and never sends an exit or launch command', () => {
@@ -423,7 +451,7 @@ test('a completed download waits through Mirror startup, game and exit before re
   receive({...launch, gameStarting:true})
   receive({game:'Legacy', pid:111})
   receive({game:'', rageRunning:true})
-  const installs = () => commands.filter(c => c.startsWith('install'))
+  const installs = () => commands.filter(c => typeof c === 'string' && c.startsWith('install'))
   assert.deepEqual(installs(), [])
   assert.equal(state.heldVersion, version)
   receive({game:'', rageRunning:false})

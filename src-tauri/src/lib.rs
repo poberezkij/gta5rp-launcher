@@ -344,6 +344,7 @@ fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
+            commands::launch_game,
             background::idle_window,
             blog::blog_lines,
             settings::settings_read,

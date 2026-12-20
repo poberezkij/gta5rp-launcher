@@ -43,9 +43,7 @@ i:is([data-glyph=arrow-up-right],[data-glyph=chevron-right]) svg{width:15px;heig
 .fresh button{gap:12px;padding:8px 10px}
 .fresh button>div{min-width:0;line-height:1.35}
 .fresh button:hover,.newsList button:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
-body #play.running:disabled{font-size:15px;cursor:default;border:1px solid color-mix(in srgb,var(--good) 20%,transparent)}
-body #play.running:disabled:before{display:block}
-#play[data-phase=pending]{background:var(--soft);color:var(--text);font-size:14px}
+
 body .curtain{background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--accent) 9%,var(--bg)),var(--bg) 62%)}
 body .boot{color:var(--hint);line-height:1.5;gap:14px}
 body .boot progress{width:clamp(170px,19vw,260px);height:3px}
@@ -67,7 +65,6 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   #mode{display:flex;min-width:0}
   footer{padding-inline:9px;gap:5px}
   #select{width:116px}
-  #play{width:128px;padding:0 6px;font-size:14px;gap:6px}
   #mode b,#mode small{font-size:11px}
   #editions .segments button{min-width:0;padding:0 6px;font-size:11px}
   .prefs{grid-template-columns:125px minmax(0,1fr)}
@@ -87,7 +84,6 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   .headline h1{font-size:23px;margin-block:6px 12px}
   .fresh button{min-height:55px}
   .headline+.line{margin:4px 0}
-  #play{height:44px}
 }
 
 body section{scrollbar-width:auto;scrollbar-color:auto}

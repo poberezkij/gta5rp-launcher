@@ -60,8 +60,7 @@ footer button{height:100%;flex-direction:column;align-items:flex-start;gap:3px;p
 #select{width:31%;position:relative}
 #select:after{content:'⌃';position:absolute;right:10%;color:var(--muted)}
 #select b{font-size:17px}
-#play{margin-left:auto;background:var(--accent);width:29%;font-weight:800;font-size:18px;letter-spacing:1px;color:#120c08;align-items:center;clip-path:polygon(7% 0,100% 0,100% 100%,0 100%);border-radius:0}
-#play:hover{background:#ff9b59}
+
 dialog{background:#1c1e22;color:white;border:1px solid #383b42;border-radius:6px;width:min(510px,85vw);padding:20px 24px}
 dialog::backdrop{background:#080810ab}
 dialog .line{margin-bottom:14px}
@@ -86,4 +85,4 @@ body{line-height:1.35}
 .social svg{width:15px;height:15px}
 aside button{font-size:14px}
 body{font-variant-numeric:normal} .quick span,.stats b,#status{white-space:nowrap}
-#play:disabled{background:#363638;color:#bbb;cursor:default}#content p{overflow-wrap:anywhere;margin:12px 0}
+#content p{overflow-wrap:anywhere;margin:12px 0}

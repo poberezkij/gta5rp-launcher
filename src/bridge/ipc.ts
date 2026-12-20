@@ -4,6 +4,12 @@ import type { Patch, ReleaseEntry } from '../features/updates/archive.ts'
 import type { Hardware } from '../../ui/core/state.ts'
 import { isEdition, isGameStatusEvent, type GameInstallation, type GameStatusEvent } from '../../ui/domain/gameStatus.ts'
 
+export interface LaunchRequest {
+  serverId: string
+  edition: import('../../ui/domain/gameStatus.ts').Edition
+  installIfMissing: boolean
+}
+
 export type Values = Record<string, string>
 export type Snapshot = { schema: 1; revision: number; values: Values; recovered?: true }
 export type Sample = { time: number; players: number }
@@ -128,7 +134,7 @@ function isEvent(value: unknown): value is OrbitEvent {
   }
   for (const key of ['rage', 'inTray', 'gameStarting', 'alreadyRunning', 'shellReady', 'rageRepair',
     'checkedPaths', 'diagnosticSaved', 'offline', 'savedStory', 'truncated', 'releaseError', 'unsigned', 'localBackup',
-    'packageReady', 'downloadCancelled', 'rageInstalling', 'rageRunning']) {
+    'packageReady', 'downloadCancelled', 'rageInstalling', 'rageRunning', 'initialGame', 'gameStatusUnavailable']) {
     if (key in value && typeof value[key] !== 'boolean') return false
   }
   for (const key of ['bytes', 'total', 'seconds', 'speed', 'eta']) {
@@ -180,11 +186,12 @@ function isEvent(value: unknown): value is OrbitEvent {
 }
 
 type Commands = {
+  launch_game: [{ request: LaunchRequest }, void]
   idle_window: [{ idle: boolean }, void]
   blog_lines: [{ id: string; revision: string }, string[]]
   settings_read: [undefined, Snapshot | null]
   settings_save: [{ expectedRevision: number; values: Values }, number]
-  agreement: [{ action: 'accept' | 'shown' | 'status' }, boolean]
+  agreement: [{ action: 'accept' | 'shown' | 'status' | 'startupError' }, boolean]
   legacy: [undefined, boolean]
   population: [{ server: `server${number}`; range: '24h' | '7d' | '30d' }, Sample[]]
   // Screens dispatch dynamic link IDs and compound commands.
