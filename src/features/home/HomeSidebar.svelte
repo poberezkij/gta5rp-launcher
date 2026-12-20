@@ -17,7 +17,11 @@
   {#each $sidebar?.rows ?? [] as row (row.id)}
     <button class={['quick', { selected: row.selected }]} data-id={row.id}
       aria-pressed={row.selected} onclick={() => $sidebar.choose(row.id)}>
-      <b><ServerBadge name={row.name} icon={row.icon} />{#if row.favorite}<Icon name="star" />{/if}{row.name}</b>
+      <b>
+        <ServerBadge name={row.name} icon={row.icon} />
+        {#if row.favorite}<Icon name="star" />{/if}
+        <span class="quickName" title={row.name}>{row.name}</span>
+      </b>
       <span {@attach node => paintCount(node, row.load ? row.players : undefined, ' / ' + num(row.max))}></span>
       <div class={['track', {high: row.load && row.load.level !== 'good'}]}>
         <i {@attach node => fill(node, row.load?.percent ?? 0)}></i>

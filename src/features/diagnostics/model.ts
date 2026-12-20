@@ -2,6 +2,8 @@ type Level = 0 | 1 | 2 | null
 export type Machine = {
   data?: {
     edition: string
+    scanned: boolean
+    rageRepair: boolean
     installed: boolean
     rage: boolean
     tier: Level
@@ -18,6 +20,14 @@ export type Machine = {
 
 export function percent(n: number | null): number | null {
   return n !== null && Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : null
+}
+
+export function capacity(free?: number, total?: number) {
+  if (free == null || !Number.isFinite(free) || !total || !Number.isFinite(total) || free < 0 || free > total) {
+    return { usage: null, info: 'Нет данных' }
+  }
+  const format = (n: number) => n.toLocaleString('ru', { maximumFractionDigits: 1 })
+  return { usage: 100 * (1 - free / total), info: 'Свободно ' + format(free) + ' из ' + format(total) + ' ГБ' }
 }
 
 type Action = () => void

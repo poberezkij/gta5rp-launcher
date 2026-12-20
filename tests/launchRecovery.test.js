@@ -66,6 +66,7 @@ bindRuntime({
       el.disabled = view.disabled
       el.textContent = view.action
       el.dataset.phase = view.phase
+      el.dataset.label = view.label
       el.dataset.ping = view.ping
     },
     missingEdition(model) { editionDialog = model; return element('div') },
@@ -517,4 +518,19 @@ test('a late progress event cannot restart a timed out or completed attempt', t 
     get('dialog').close()
     receive({game:''})
   }
+})
+
+test('Play distinguishes the first server request from a failed connection and recovers', () => {
+  ready()
+  Object.assign(state, {page:'home', servers:[], lastRefresh:0, runningEdition:'', reconnect:null,
+    rageRunning:false, gameStarting:false, rageInstalling:false, updateProgress:null})
+  launchStatus()
+  assert.equal(get('play').dataset.label, 'Получаем список серверов')
+  assert.equal(get('play').dataset.phase, 'refresh')
+  receive({offline:true, portalIssue:'site'})
+  assert.equal(get('play').dataset.label, 'Сайт GTA5RP недоступен')
+  assert.equal(get('play').dataset.phase, 'refresh')
+  receive({list, news:[]})
+  assert.equal(get('play').dataset.phase, 'ready')
+  assert.deepEqual(requests(), [])
 })

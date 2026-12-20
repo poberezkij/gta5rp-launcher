@@ -115,7 +115,10 @@ export function render(chromeOnly = false, navigating = false) {
     if (next === 'servers' || next === 'profile') return pages[next]()
   }
 
-  const restore = same && next === 'settings' ? restoreSettingsFocus() : undefined
+  const restore = same && next === 'settings' ? restoreSettingsFocus() :
+    same && next === 'updates' && document.activeElement?.id === 'checkRelease'
+      ? () => document.getElementById('checkRelease')?.focus({ preventScroll: true })
+      : undefined
   const scroll = same && next !== 'home' ? content.scrollTop : 0
   if (mounted === 'home') {
     rememberStrip()

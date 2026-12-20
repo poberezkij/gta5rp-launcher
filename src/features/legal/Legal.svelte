@@ -32,8 +32,10 @@
       panel.close()
       prompt.accepted()
     } catch {
-      failed = true
-      busy = false
+      flushSync(() => { failed = true; busy = false })
+      const retry = panel.querySelector<HTMLButtonElement>('.legalPrimary')
+      retry?.focus({ preventScroll: true })
+      retry?.scrollIntoView({ block: 'end' })
     }
   }
 </script>
@@ -72,7 +74,7 @@
     <p class="legalError" hidden={!failed} role="alert">Не удалось сохранить выбор. Проверьте доступ к локальным данным и повторите.</p>
     <div class="legalActions">
       <button class="legalPlain" disabled={busy} onclick={close}>Выйти</button>
-      <button class="legalPrimary" disabled={!checked || busy} onclick={confirm}>Принять и продолжить</button>
+      <button class="legalPrimary" disabled={!checked || busy} aria-busy={busy} onclick={confirm}>{busy ? 'Сохраняем…' : 'Принять и продолжить'}</button>
     </div>
   {:else}
     {const direct = $derived(prompt)}

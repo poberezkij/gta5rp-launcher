@@ -4,7 +4,7 @@ Push-Location $PSScriptRoot
 $oldPath = $env:PATH
 try {
     . ./scripts/Initialize-Rust.ps1
-    node --test "tests/*.test.*"
+    node --experimental-strip-types --test "tests/*.test.*"
     if ($LASTEXITCODE) { throw 'UI tests failed' }
     npm.cmd run check
     if ($LASTEXITCODE) { throw 'Frontend type check failed' }

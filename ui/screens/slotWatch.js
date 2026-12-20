@@ -69,8 +69,10 @@ export function configureSlots(item, remaining) {
         const limit = current?.max || item.max || 100000
         if (!Number.isSafeInteger(count) || count < 1 || count > limit)
           return 'Укажите целое число от 1 до ' + limit
-        if (!state.offline && current && reached(current, count))
+        if (!state.offline && current && reached(current, count)) {
+          if (current.players === 0) return 'На сервере уже свободны все места.'
           return 'Уже свободно мест ' + num(current.max - current.players) + '. Укажите больше.'
+        }
         targets.set(item.id, count)
       } else targets.delete(item.id)
       syncWatch()

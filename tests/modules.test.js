@@ -43,7 +43,7 @@ test('UI modules are local, reachable and acyclic', () => {
     }
   }
   for (const name of readdirSync(ui, { recursive: true })) {
-    if (name.endsWith('.js')) assert.ok(visited.has(resolve(ui, name)), name)
+    if (/\.(?:js|ts)$/.test(name)) assert.ok(visited.has(resolve(ui, name)), name)
   }
 })
 

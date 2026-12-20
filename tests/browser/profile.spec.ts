@@ -33,6 +33,10 @@ async function openLauncher(page: Page, width: number) {
           const [, id, token] = input.message.split(':')
           if (id && token) sessionStorage.setItem(id, token)
         }
+        if (name === 'dispatch' && input.message === 'refresh')
+          sessionStorage.refreshes = String(Number(sessionStorage.refreshes || 0) + 1)
+        if (name === 'dispatch' && input.message === 'manualHistory')
+          sessionStorage.manualChecks = String(Number(sessionStorage.manualChecks || 0) + 1)
         if (name === 'dispatch' && input.message === 'wiki') sessionStorage.openedWiki = '1'
         if (name === 'dispatch' && sessionStorage.failCommand && sessionStorage.failCommand === input.message) {
           delete sessionStorage.failCommand
@@ -202,6 +206,9 @@ test('community, notices and toast across shell navigation and resize', async ({
   await community.click()
   await bell.click()
   await expect(menu).toBeHidden()
+  await expect(notices.locator('[data-notice=all]')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(notices.locator('[data-notice=unread]')).toBeFocused()
   await expect(notices).toBeInViewport({ ratio: 1 })
   await notices.getByRole('button', { name: /Непрочитанные/ }).click()
   await notices.getByRole('button', { name: /Установлена версия 0\.8\.93/ }).click()
@@ -356,5 +363,71 @@ test('damaged notifications are skipped and local paths are masked before storag
   expect(JSON.parse(records.failures)).toHaveLength(2)
   await page.getByRole('button', { name: 'Уведомления' }).click()
   await expect(page.getByText('Старый отчёт')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('release tab checks on demand and preserves keyboard focus and cached notes', async ({ page }) => {
+  const errors = await openLauncher(page, 880)
+  await page.locator('#updates').press('Enter')
+  await expect(page.locator('#content')).toBeFocused()
+  const publish = () => page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', { detail: {
+    history: [{ tag: 'v0.9.0', date: '2026-12-20', body: 'Стабильный выпуск' }],
+  } })))
+  await publish()
+  await page.locator('#updates-tab-launcher').click()
+  const button = page.getByRole('button', { name: 'Проверить обновления лаунчера' })
+  await button.press('Enter')
+  await expect(button).toBeFocused()
+  await expect(button).toBeDisabled()
+  await page.keyboard.press('Enter')
+  expect(await page.evaluate(() => sessionStorage.manualChecks)).toBe('1')
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', { detail: { releaseError: true } })))
+  await expect(button).toBeFocused()
+  await expect(button).toBeEnabled()
+  await expect(page.locator('#updates-launcher')).toContainText('Показана сохранённая история')
+  await expect(page.locator('#updates-launcher')).toContainText('Стабильный выпуск')
+  await button.click()
+  await publish()
+  await expect(page.locator('#updates-launcher')).not.toContainText('Показана сохранённая история')
+  expect(errors).toEqual([])
+})
+
+test('manual refresh coalesces repeated clicks, handles late replies and retries after a timeout', async ({ page }) => {
+  const errors = await openLauncher(page, 1100)
+  const refresh = page.locator('#refresh')
+  await page.clock.install()
+  await refresh.click()
+  await refresh.press('Enter')
+  await expect(refresh).toBeDisabled()
+  expect(await page.evaluate(() => sessionStorage.refreshes)).toBe('1')
+  await page.clock.fastForward(31000)
+  await expect(refresh).toBeEnabled()
+  await refresh.click()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', { detail: { offline: true } })))
+  await expect(refresh).toBeEnabled()
+  await refresh.click()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', { detail: { list: [
+    { id: 'server26', name: 'Mirror', players: 32, max: 100, online: true },
+  ], news: [] } })))
+  await expect(refresh).toBeEnabled()
+  await expect(page.locator('#status')).toContainText('32 онлайн')
+  expect(errors).toEqual([])
+})
+
+test('release notes wait in tray and appear once after returning', async ({ page }) => {
+  const errors = await openLauncher(page, 1100)
+  await expect(page.locator('#intro')).toBeHidden()
+  await page.clock.install()
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: { inTray: true } }))
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: { version: '0.9.0', releaseNotes: 'Описание выпуска' } }))
+  })
+  await page.clock.fastForward(5000)
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', { detail: { inTray: false } })))
+  await expect(page.locator('dialog[open]')).toContainText('Что нового в 0.9.0')
+  await page.keyboard.press('Escape')
+  await page.clock.fastForward(5000)
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
   expect(errors).toEqual([])
 })

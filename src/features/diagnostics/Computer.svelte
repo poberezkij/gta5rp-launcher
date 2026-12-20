@@ -1,21 +1,26 @@
 <script lang="ts">
   import { Button, Icon } from '../../components/ui'
-  import { percent, type Machine } from './model'
+  import { capacity, percent, type Machine } from './model'
 
   let { machine }: { machine: Machine } = $props()
   const data = $derived(machine.data)
   const titles = [
     'Ниже минимальных требований',
-    'ПК соответствует минимальным требованиям',
-    'ПК соответствует рекомендуемым требованиям',
+    'По доступным данным — минимальный уровень',
+    'По доступным данным — рекомендуемый уровень',
   ]
-  const grades = ['Ниже минимума', 'Минимум', 'Рекоменд.']
-  const free = (n: number) => 'Свободно ' + n.toLocaleString('ru', { maximumFractionDigits: 1 }) + ' ГБ'
+  const grades = ['Ниже минимума', 'Минимум', 'Рекомендуемый']
+  const memory = $derived(capacity(data?.available, data?.usable))
+  const storage = $derived(capacity(data?.disk?.free, data?.disk?.total))
+  let failed = $state(false)
   let busy = $state(false)
 
   async function refresh() {
+    if (busy) return
+    failed = false
     busy = true
     try { await machine.refresh() }
+    catch { failed = true }
     finally { busy = false }
   }
 </script>
@@ -34,14 +39,17 @@
   </div>
 {/snippet}
 
-{#snippet status(label: string, ok: boolean)}
+{#snippet status(label: string, ok: boolean, missing: string)}
   <span class={{ missing: !ok }}>
-    <Icon name={ok ? 'circle-check' : 'circle-alert'} />{label}<small>{ok ? 'Установлено' : 'Не найдено'}</small>
+    <Icon name={ok ? 'circle-check' : 'circle-alert'} />{label}<small>{!data?.scanned ? 'Проверяем…' : ok ? 'Установлено' : missing}</small>
   </span>
 {/snippet}
 
 {#if !data}
-  <small role="status">Проверяем оборудование…</small>
+  <div class="pcHead">
+    <small role="status">Данные об оборудовании ещё не получены.</small>
+    <Button {busy} onclick={refresh}><Icon name="refresh-cw" />{busy ? 'Проверяем…' : 'Обновить'}</Button>
+  </div>
 {:else}
   <div class="pcHead">
     <Icon name={data.tier ? 'circle-check' : 'circle-alert'} />
@@ -52,15 +60,13 @@
     <Button {busy} onclick={refresh}><Icon name="refresh-cw" />{busy ? 'Проверяем…' : 'Обновить'}</Button>
   </div>
   <div class="pcStatus">
-    {@render status('GTA V ' + data.edition, data.installed)}
-    {@render status('RAGE MP', data.rage)}
+    {@render status('GTA V ' + data.edition, data.installed, 'Не найдено')}
+    {@render status('RAGE MP', data.rage, data.rageRepair ? 'Нужно восстановление' : 'Установка при запуске')}
   </div>
   <div class="meters">
     {@render meter('Процессор', data.usage, 'Текущая нагрузка', 'var(--accent)')}
-    {@render meter('Память', data.usable ? 100 * (1 - data.available / data.usable) : null,
-      data.usable ? free(data.available) : 'Нет данных', 'var(--meter-memory)')}
-    {@render meter('Диск ' + (data.disk?.drive || ''), data.disk?.total ? 100 * (1 - data.disk.free / data.disk.total) : null,
-      data.disk ? free(data.disk.free) : 'Нет данных', 'var(--good)')}
+    {@render meter('Память', memory.usage, memory.info, 'var(--meter-memory)')}
+    {@render meter('Диск ' + (data.disk?.drive || ''), storage.usage, storage.info, 'var(--good)')}
   </div>
   <div class="spec labels">
     <small>Компонент</small><small>Ваш компьютер</small><small>Рекомендовано</small><small>Уровень</small>
@@ -81,3 +87,4 @@
     <Button variant="quiet" onclick={machine.requirements}>Требования Rockstar<Icon name="external-link" /></Button>
   </div>
 {/if}
+{#if failed}<small role="alert">Не удалось обновить данные. Повторите проверку.</small>{/if}

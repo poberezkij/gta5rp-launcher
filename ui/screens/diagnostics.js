@@ -1,5 +1,5 @@
 import { portalMessage } from '../domain/portalStatus.js'
-import { attempts, recordUpdate, resultNames } from '../domain/updateHistory.js'
+import { attempts, recordUpdate, resultNames } from '../domain/updateHistory.ts'
 import { showDialog } from './settingsView.js'
 import { runtime } from '../core/runtime.js'
 import { preferredEdition, selectedGame } from '../core/select.js'
@@ -13,12 +13,13 @@ export function machine(edition = selectedGame()?.edition || preferredEdition() 
   const hardware = state.hardware
   const actions = { refresh: () => post('system'), requirements: () => post('requirements') }
   if (!hardware.volumes) return actions
-  const installed = !!hardware.games?.some(g => g.edition === edition)
+  const { scanned, rageRepair, rage } = state
+  const installed = state.games.some(g => g.edition === edition)
   return {
     ...actions,
     data: {
-      ...assess(hardware, edition, installed),
-      edition, installed, rage: !!hardware.ragePath, usage: hardware.usage,
+      ...assess({ ...hardware, scanned, rageRepair, rage }, edition, installed),
+      edition, installed, scanned, rageRepair, rage: !!rage, usage: hardware.usage,
       usable: hardware.usable, available: hardware.available,
     },
   }
@@ -61,8 +62,8 @@ export function journal(area, message) {
 export function showJournal() {
   const report = [
     'GTA5RP Launcher ' + state.version + ' · Windows x64',
-    'GTA V · ' + (state.games.map((g) => g.edition).join(', ') || 'не найдена'),
-    'RAGE MP · ' + (state.rage ? 'найден' : 'не найден'),
+    'GTA V · ' + (!state.scanned ? 'проверяем' : state.games.map((g) => g.edition).join(', ') || 'не найдена'),
+    'RAGE MP · ' + (!state.scanned ? 'проверяем' : state.rage ? 'найден' : state.rageRepair ? 'нужно восстановление' : 'не найден'),
     'Серверы · ' + (state.offline ? portalMessage(state.serverIssue) : state.servers.length),
     (state.releaseSource || 'Обновления') + ' · ' + updateNote(),
     '',

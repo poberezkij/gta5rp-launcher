@@ -74,6 +74,13 @@ export function launchView(s, choice, ready, missing = false, preferred = '') {
       action: 'Серверы',
       phase: 'choose',
     }
+  if (!ready && !s.offline && !s.lastRefresh && s.servers?.length === 0)
+    return {
+      label: 'Получаем список серверов',
+      hint: 'Для запуска нужен адрес сервера',
+      action: 'Обновить',
+      phase: 'refresh',
+    }
   if (!ready)
     return {
       label: s.offline ? portalMessage(s.serverIssue) : 'Сервер недоступен',

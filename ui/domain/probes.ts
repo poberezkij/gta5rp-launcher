@@ -1,8 +1,9 @@
-export function sharedProbe(send, now = Date.now) {
-  const active = new Map()
-  const recent = new Map()
-  return id => {
-    if (active.has(id)) return active.get(id)
+export function sharedProbe(send: (id: string) => Promise<void>, now = Date.now) {
+  const active = new Map<string, Promise<void>>()
+  const recent = new Map<string, number>()
+  return (id: string) => {
+    const running = active.get(id)
+    if (running) return running
     const time = now()
     for (const [server, start] of recent)
       if (time - start >= 10000 || time < start) recent.delete(server)

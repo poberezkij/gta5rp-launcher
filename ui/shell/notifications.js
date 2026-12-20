@@ -65,17 +65,20 @@ function noticeCount() {
         open: () => showFailure(item.desc, item.source),
       })),
   )
+  // Persisted records from older profiles may contain a duplicate key.
+  const seen = new Set()
+  const unique = entries.filter(item => !seen.has(item.id) && seen.add(item.id))
   function mark(items) {
     for (const entry of items) read.add(entry.id)
     savePreference('readItems', JSON.stringify([...read].slice(-100)))
     noticeCount()
   }
-  const count = entries.filter((e) => !read.has(e.id)).length
+  const count = unique.filter((e) => !read.has(e.id)).length
   runtime.notices({
-    entries, read, count, mark, badge: localStorage.alerts === 'false' ? 0 : count,
+    entries: unique, read, count, mark, badge: localStorage.alerts === 'false' ? 0 : count,
     missed() {
       const previous = new Set(storedArray('lastNoticeView'))
-      savePreference('lastNoticeView', JSON.stringify(entries.map(e => e.id)))
+      savePreference('lastNoticeView', JSON.stringify(unique.map(e => e.id)))
       return previous
     },
   })

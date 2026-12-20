@@ -13,11 +13,36 @@
   const label = $derived(remaining == null ? '—' : remaining ? num(remaining) : 'Мест нет')
   const title = $derived(row.threshold ? 'Порог уведомления · ' + num(row.threshold) : 'Настроить уведомление о местах')
   const latency = $derived(row.latency?.value)
+  function moveFocus(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const item = (event.currentTarget as HTMLElement).parentElement
+    const next = event.key === 'ArrowDown' ? item?.nextElementSibling
+      : event.key === 'ArrowUp' ? item?.previousElementSibling
+      : event.key === 'Home' ? item?.parentElement?.firstElementChild
+      : event.key === 'End' ? item?.parentElement?.lastElementChild : null
+    if (next) {
+      event.preventDefault()
+      next.querySelector<HTMLButtonElement>('.pickServer')?.focus()
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      item?.closest('.serverPage')?.querySelector<HTMLInputElement>('.serverSearch input')?.focus()
+    }
+  }
+  function favorite(event: MouseEvent) {
+    // Removing a filtered row should keep keyboard focus inside the server page.
+    const button = event.currentTarget as HTMLButtonElement
+    const item = button.closest('.row')
+    const neighbor = item?.nextElementSibling ?? item?.previousElementSibling
+    const fallback = neighbor?.querySelector<HTMLButtonElement>('.star')
+      ?? item?.closest('.serverPage')?.querySelector<HTMLButtonElement>('#favorites')
+    actions.favorite(server.id)
+    if (!button.isConnected) fallback?.focus()
+  }
   const ping = $derived(latency == null ? 'hint' : latency < 70 ? 'good' : latency < 140 ? 'warn' : 'bad')
 </script>
 
 <div class={['row', { selected: row.selected }]} data-favorite={row.draggable ? server.id : undefined}>
-  <button class="pickServer" aria-pressed={row.selected} onclick={() => actions.choose(server)}>
+  <button class="pickServer" onkeydown={moveFocus} aria-pressed={row.selected} onclick={() => actions.choose(server)}>
     <span class="serverName"><ServerBadge name={server.name} icon={server.icon} /><strong>{server.name}</strong></span>
     <span class="serverCount">
       {#if !row.live}
@@ -43,16 +68,17 @@
   {#if row.draggable}<Grip {server} move={actions.move} />{/if}
   {#if watch}
     <button class={['watchServer', { hasRoom: !!remaining }]} {title} aria-pressed={!!row.threshold}
-      aria-label={(remaining ? 'Свободно мест ' : '') + label + ' · ' + title}
+      aria-label={server.name + ' · ' + (remaining ? 'Свободно мест ' : '') + label + ' · ' + title}
+      aria-haspopup="dialog"
       onclick={() => actions.configureSlots(server, remaining)}>
       <Icon name="bell" />{label}
     </button>
   {/if}
   <div class="serverActions">
-    <button class="serverHistory" aria-label={'График онлайна · ' + server.name}
+    <button class="serverHistory" aria-haspopup="dialog" aria-label={'График онлайна · ' + server.name}
       onclick={() => actions.showHistory(server)}><Icon name="chart-column" /></button>
     <button class={['star', { marked: row.favorite }]} aria-pressed={row.favorite}
-      aria-label={row.favorite ? 'Убрать из избранного' : 'В избранное'}
-      onclick={() => actions.favorite(server.id)}><Icon name="star" /></button>
+      aria-label={(row.favorite ? 'Убрать из избранного' : 'В избранное') + ' · ' + server.name}
+      onclick={favorite}><Icon name="star" /></button>
   </div>
 </div>

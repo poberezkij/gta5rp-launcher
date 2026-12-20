@@ -1,7 +1,7 @@
 <script lang="ts">
   import { flushSync, untrack } from 'svelte'
   import { Icon, Input, Tabs } from '../../components/ui'
-  import { filterRows, rows, sortOptions, updateLatency, type Actions, type Latency, type Model } from './model'
+  import { emptyMessage, filterRows, rows, sortOptions, updateLatency, type Actions, type Latency, type Model } from './model'
   import ServerRow from './ServerRow.svelte'
 
   let props: { initial: Model; handlers: Actions } = $props()
@@ -13,6 +13,8 @@
   let slotsOnly = $state(initial.slotsOnly)
   let favoritesOnly = $state(initial.favoritesOnly)
   let search: HTMLLabelElement
+  let table: HTMLDivElement
+  let retrying = $state(false)
   const filtered = $derived(filterRows(list, { query, slotsOnly, favoritesOnly }))
   const withTrend = $derived(list.some(row => row.delta != null))
   const unavailable = $derived(!list.length || (model.offline && slotsOnly))
@@ -40,6 +42,22 @@
       actions.filter(query, slots, favorites)
     })
   }
+  async function retry() {
+    if (retrying) return
+    retrying = true
+    try { await actions.retry() } finally { retrying = false }
+  }
+  function searchKey(event: KeyboardEvent) {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key === 'Escape' && query) {
+      event.preventDefault()
+      apply('', slotsOnly, favoritesOnly)
+    }
+    if (event.key === 'ArrowDown' && filtered.length) {
+      event.preventDefault()
+      table.querySelector<HTMLButtonElement>('.pickServer')?.focus()
+    }
+  }
   function reset() {
     apply('', false, false)
     search.querySelector('input')?.focus()
@@ -56,7 +74,7 @@
   <div class="tools">
     <label class="serverSearch" bind:this={search}>
       <Icon name="search" />
-      <Input type="search" label="Поиск сервера" placeholder="Поиск сервера" value={query}
+      <Input type="search" label="Поиск сервера" placeholder="Поиск сервера" value={query} onkeydown={searchKey}
         oninputcapture={event => apply(event.currentTarget.value, slotsOnly, favoritesOnly)} />
     </label>
     <Tabs label="Сортировка серверов" options={sortOptions} value={model.order}
@@ -72,7 +90,7 @@
       <Icon name="star" />Избранное
     </button>
   </div>
-  <div class={['serverTable', { withPing: model.ping, withTrend }]}>
+  <div bind:this={table} class={['serverTable', { withPing: model.ping, withTrend }]}>
     <div class="serverColumns" hidden={!filtered.length}>
       <span>Сервер</span><span>Онлайн</span><span>Свободно</span>
       {#if withTrend}<span>За 15 мин</span>{/if}
@@ -84,12 +102,12 @@
         <ServerRow {row} {actions} {withTrend} offline={model.offline} />
       {:else}
         <div class="serverEmpty">
-          {#if unavailable}
-            <span>Нет свежих данных о серверах</span>
-            <button onclick={actions.retry}>Повторить</button>
-          {:else}
-            <span>Нет подходящих серверов</span>
+          <span role="status">{retrying ? 'Обновляем список…' : emptyMessage(model, { query, slotsOnly, favoritesOnly })}</span>
+          {#if list.length}
             <button onclick={reset}>Сбросить фильтры</button>
+          {/if}
+          {#if unavailable && !model.loading}
+            <button onclick={retry} disabled={retrying}>Повторить</button>
           {/if}
         </div>
       {/each}

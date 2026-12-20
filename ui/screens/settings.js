@@ -63,6 +63,7 @@ export function showSettings() {
     pane: state.settingsPane,
     query: state.settingsQuery,
     display, prefs: storage,
+    scanned: state.scanned,
     games: state.games,
     choice, preferred,
     running: !!state.runningEdition,

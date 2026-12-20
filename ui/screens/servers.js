@@ -5,6 +5,7 @@ import { checkSlots, configureSlots, threshold } from './slotWatch.js'
 import { measuredPing, pingSummary } from '../domain/serverInsights.js'
 import { lastSuccess, localPopulation, showHistory } from './serverHistory.js'
 import { post } from '../core/bridge.js'
+import { portalMessage } from '../domain/portalStatus.js'
 import { sample, reorder } from '../domain/population.js'
 import { state } from '../core/state.js'
 import { $, content, toast } from '../core/dom.js'
@@ -67,6 +68,8 @@ function showServers() {
     ping: wantsPing(),
     checked: lastSuccess(),
     offline: state.offline,
+    loading: !state.offline && !state.lastRefresh && !state.servers.length,
+    issue: state.offline ? portalMessage(state.serverIssue) : '',
     history: localPopulation(),
     query: state.serverFilter,
     slotsOnly: state.slotsOnly,

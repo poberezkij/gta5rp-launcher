@@ -1,13 +1,13 @@
 import { appStorage as localStorage } from '../core/storage.js'
-import { startTransfer } from '../domain/transfer.js'
-import { canDefer, deferredReady, launchInProgress, recordUpdate, transferLabel } from '../domain/updateHistory.js'
+import { startTransfer } from '../domain/transfer.ts'
+import { canDefer, deferredReady, launchInProgress, recordUpdate, transferLabel } from '../domain/updateHistory.ts'
 import { changes } from '../domain/changelog.js'
 import { post, requestHistory } from '../core/bridge.js'
 import { state } from '../core/state.js'
 import { preference, savePreference } from '../core/storage.js'
 import { render } from '../core/navigation.js'
 import { runtime } from '../core/runtime.js'
-import { $, dialog, popup, toast } from '../core/dom.js'
+import { $, dialog, popup, toast, whenWindowReady } from '../core/dom.js'
 
 function syncReleaseMonitor() {
   const enabled = localStorage.check !== 'false'
@@ -19,7 +19,7 @@ function checkUpdates(manual = false) {
   state.manualUpdateCheck = manual
   state.checkingRelease = true
   requestHistory(manual)
-  if (state.page === 'settings') render()
+  if (state.page === 'settings' || (state.page === 'updates' && state.updatesTab === 'launcher')) render()
 }
 function beginUpdate(offered, deferred = false) {
   if (!offered || offered !== state.availableVersion || state.updateProgress !== null) {
@@ -142,15 +142,12 @@ export { checkUpdates, syncReleaseMonitor, updateBar, updateNote }
 export function whatsNew(notes) {
   if (preference('seenNotes') === state.version) return
   function show() {
-    if (!$('intro').hidden || dialog.open || state.inTray) {
-      setTimeout(show, 600)
-      return
-    }
+    if (preference('seenNotes') === state.version) return
     const panel = runtime.updatesUi.prompt({
       ...changes(notes), installed: state.version, close: () => dialog.close(),
     })
     popup('Что нового в ' + state.version, [panel])
     savePreference('seenNotes', state.version)
   }
-  setTimeout(show, 1000)
+  setTimeout(() => whenWindowReady(show), 1000)
 }

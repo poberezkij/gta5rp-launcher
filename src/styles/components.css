@@ -35,3 +35,24 @@ body .uiSwitch:focus-visible {outline-offset:3px}
 .uiSkeleton span {height:var(--space-3);border-radius:var(--control-radius);width:100%;background:var(--tile)}
 .uiToast span {overflow-wrap:anywhere}
 .updatesPanel {min-width:0}
+
+#noticeTray .noticeDone {
+  display:flex;
+  align-items:center;
+  gap:var(--space-2);
+  margin:var(--space-3) var(--space-2) 0;
+  color:var(--hint);
+  font-size:var(--type-control);
+}
+#noticeTray .line [data-notice=mark] {min-height:28px}
+#noticeTray .noticeList {scroll-padding-block:var(--space-2)}
+#noticeTray .notice > div {min-width:0}
+#noticeTray .notice:focus-visible {background:var(--soft)}
+#noticeTray .noticeFilter button {min-height:32px}
+#noticeTray .noticeEmpty {margin:var(--space-2) 0}
+@media(max-width:1020px) {
+  #checkRelease span {display:none}
+}
+:is(#refresh,#checkRelease)[aria-busy=true] {color:var(--accentText);cursor:progress}
+body:not(.still,.asleep,.backgrounded) :is(#refresh,#checkRelease)[aria-busy=true] svg {animation:refreshIndicator 1.2s linear infinite}
+@keyframes refreshIndicator {to {transform:rotate(360deg)}}

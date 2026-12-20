@@ -3,9 +3,10 @@
   import { chartHint } from '../../../ui/domain/populationChart.js'
   import { num } from '../../../ui/core/format.js'
   import { left, right, ratio, paint, palette, savePlot } from './paint'
+  import { stepTime } from './chart'
   import type { Series } from './history'
 
-  let { series, loading }: { series: Series; loading: boolean } = $props()
+  let { series, loading, failed }: { series: Series; loading: boolean; failed: boolean } = $props()
   let canvas: HTMLCanvasElement
   let pointer = $state<{ time: number; period: string } | null>(null)
   const cursor = $derived(pointer?.period === series.period && pointer.time >= series.start && pointer.time <= series.end
@@ -27,9 +28,11 @@
     })
   })
 
+  let keyboard = false
   let frame = 0
   let latest = 0
   function move(event: PointerEvent) {
+    keyboard = false
     latest = event.clientX
     if (frame) return
     frame = requestAnimationFrame(() => {
@@ -46,16 +49,21 @@
     frame = 0
     pointer = null
   }
+  function focus() {
+    const last = series.points.at(-1)
+    if (last && cursor == null && !frame) {
+      keyboard = true
+      pointer = { time: last.time, period: series.period }
+    }
+  }
   function keydown(event: KeyboardEvent) {
-    const points = series.points
-    if (!points.length || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const time = stepTime(series.points, cursor, event.key)
+    if (time === undefined) return
     event.preventDefault()
-    let position = points.length - 1
-    while (cursor != null && position >= 0 && points[position]!.time > cursor) position--
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? points.length - 1
-      : event.key === 'ArrowLeft' ? position - 1 : position + 1
-    const sample = points[Math.max(0, Math.min(points.length - 1, next))]
-    if (sample) pointer = { time: sample.time, period: series.period }
+    clear()
+    keyboard = true
+    pointer = { time, period: series.period }
   }
   function draw() {
     if (!canvas?.clientWidth) return
@@ -86,8 +94,9 @@
     aria-label="Онлайн по времени. Листайте замеры стрелками"
     aria-valuemin="0" aria-valuenow={Math.max(0, index)} aria-valuemax={Math.max(0, series.points.length - 1)}
     aria-valuetext={[title, ...caption.map(item => item.label)].join(' · ')}
-    onpointermovecapture={move} onpointerdown={move} onpointerleave={clear} onblur={clear} onkeydown={keydown}></canvas>
+    onpointermovecapture={move} onpointerdown={move} onpointerleave={() => { if (!keyboard) clear() }}
+    onfocus={focus} onblur={clear} onkeydown={keydown}></canvas>
   <span class="emptyPlot" hidden={!!series.points.length} role="status">
-    {loading ? 'Загружаем график…' : 'За этот период пока нет замеров'}
+    {loading ? 'Загружаем график…' : failed ? 'Не удалось загрузить график' : 'За этот период пока нет замеров'}
   </span>
 </div>

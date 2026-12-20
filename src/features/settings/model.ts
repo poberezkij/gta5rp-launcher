@@ -18,6 +18,7 @@ export type SettingsModel = {
   query: string
   display: (pane: PaneId, query: string) => void
   prefs: Pick<Storage, 'getItem'>
+  scanned: boolean
   games: Game[]
   choice?: Game | null
   preferred: string
@@ -78,6 +79,12 @@ function row(title: string, description: string, controls: Control | Control[], 
 function gamePane(m: SettingsModel, ping: Switch): Block[] {
   const { choice, preferred, games, post, edition } = m
   const rows: Row[] = []
+  if (!m.scanned) {
+    return [{ rows: [
+      row('Проверяем GTA V и RAGE MP…', 'Ищем установленные компоненты', [], 'gamepad-2'),
+      row('Пинг сервера', 'Показывать время ответа сервера в миллисекундах', ping, 'activity'),
+    ] }]
+  }
   if (!choice) {
     rows.push(row(preferred ? 'GTA V ' + preferred + ' не найдена' : 'GTA V не найдена',
       preferred ? 'Проверьте подключение диска или укажите папку игры.' : 'Выберите папку с GTA5.exe или GTA5_Enhanced.exe',

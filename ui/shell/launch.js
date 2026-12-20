@@ -1,5 +1,5 @@
 import { appStorage as localStorage } from '../core/storage.js'
-import { blocksLaunch } from '../domain/transfer.js'
+import { blocksLaunch } from '../domain/transfer.ts'
 import { measure } from '../core/probes.js'
 import { measuredPing } from '../domain/serverInsights.js'
 import { confirmDirect } from '../screens/legal.js'

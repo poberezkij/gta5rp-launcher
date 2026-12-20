@@ -19,9 +19,10 @@
   }
 </script>
 
-<button id="mode" aria-live="polite" title={$launch.label + ' · ' + $launch.hint}
+<span id="modeDescription" hidden>Открыть настройки игры</span>
+<button id="mode" aria-describedby="modeDescription" title={$launch.label + ' · ' + $launch.hint + ' · Открыть настройки игры'}
   onclick={() => $actions?.settings()}>
-  <b>{$launch.label}</b>
+  <b aria-live="polite">{$launch.label}</b>
   <small>{$launch.hint}{#if $launch.ping}<span style:color title="ICMP · время ответа узла сервера">{$launch.ping}</span>{/if}</small>
 </button>
 <div id="editions" hidden={!$launch.choosing || (!$launch.edition && !$launch.setup)}>
@@ -40,9 +41,9 @@
 <div id="waitActions" hidden={!$launch.waiting}>
   <button id="focusRage" hidden={!$launch.rageRunning} title="Перейти в открытое окно RAGE MP"
     onclick={() => $actions?.focusRage()}>RAGE MP ↗</button>
-  <button id="stopWait" disabled={stopping} title="Остановить ожидание. RAGE MP и игра останутся открытыми."
-    onclick={stop}>Не ждать</button>
+  <button id="stopWait" disabled={stopping} aria-busy={stopping} title="Остановить ожидание. RAGE MP и игра останутся открытыми."
+    onclick={stop}>{stopping ? 'Отмена…' : 'Не ждать'}</button>
 </div>
 <button id="play" class={{ running: $launch.phase === 'running' }} disabled={$launch.disabled || !$actions}
-  data-step={$launch.step} data-phase={$launch.phase} onclick={() => $actions?.play()}
+  aria-describedby="mode" data-step={$launch.step} data-phase={$launch.phase} onclick={() => $actions?.play()}
   >{#if glyph}<Icon name={glyph} />{/if}{$launch.action}</button>

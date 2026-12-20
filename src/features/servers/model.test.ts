@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { filterRows, rows, updateLatency, type Model, type Row } from './model'
+import { emptyMessage, filterRows, rows, updateLatency, type Model, type Row } from './model'
 
 function model(): Model {
   return {
@@ -58,4 +58,14 @@ it('reorders only a ping-sorted list when a single reply changes rank or expires
   const favorites = rows(view)
   updateLatency(favorites, 'server2', { value: 1, summary: '1' }, 'favorites')
   expect(names(favorites)).toEqual(['Blaine', 'Mirror', 'Eclipse'])
+})
+
+it('distinguishes initial loading, a failed connection, offline filtering and an empty search', () => {
+  const view = model()
+  const empty = { ...view, servers: [] }
+  expect(emptyMessage({ ...empty, loading: true }, view)).toContain('Получаем')
+  expect(emptyMessage({ ...empty, issue: 'Сайт недоступен' }, view)).toBe('Сайт недоступен')
+  expect(emptyMessage({ ...view, offline: true }, { ...view, slotsOnly: true })).toContain('свежих данных')
+  expect(emptyMessage(view, { ...view, query: 'missing' })).toContain('запросу')
+  expect(emptyMessage({ ...view, favorites: new Set() }, { ...view, favoritesOnly: true })).toContain('звезды')
 })

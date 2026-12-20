@@ -18,13 +18,22 @@ import { launchStatus, refreshPing } from './shell/launch.js'
 import { failure } from './shell/notifications.js'
 import { checkUpdates, whatsNew } from './screens/releases.js'
 
+import { resumeChecks } from './domain/updateHistory.ts'
+
+const resumeUpdates = resumeChecks(() => checkUpdates())
 const retryPortal = portalRetries(post, () => state.inTray || document.hidden || window.navigator?.onLine === false)
+function resumeNetwork() {
+  if (state.inTray || document.hidden || window.navigator?.onLine === false) return
+  retryPortal.resume()
+  resumeUpdates(state, localStorage.check !== 'false')
+}
 export function bindPortalRecovery() {
-  window.addEventListener('online', retryPortal.resume)
-  document.addEventListener('visibilitychange', retryPortal.resume)
+  window.addEventListener('online', resumeNetwork)
+  document.addEventListener('visibilitychange', resumeNetwork)
 }
 
 function receive(d) {
+  if (d.list || d.offline || (d.error && d.command === 'refresh')) runtime.finishRefresh?.()
   observeService(d)
   if (receiveUpdate(d)) return
   if (d.alreadyRunning) {
@@ -37,7 +46,7 @@ function receive(d) {
     state.inTray = d.inTray
     if (d.inTray) stopPlayback()
     else {
-      retryPortal.resume()
+      resumeNetwork()
       if (window.startInTray) {
         window.startInTray = false
         post('projects')

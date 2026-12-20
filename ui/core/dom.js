@@ -15,6 +15,23 @@ export function bindDom() {
 function toast(text) {
   runtime?.notify(text)
 }
+// Opening animation, tray and modal state are observable. Do not poll every
+// half second while the launcher is hidden or the user is reading a dialog.
+export function whenWindowReady(show) {
+  function ready() {
+    return $('intro').hidden && !dialog.open && !document.body.classList.contains('asleep')
+  }
+  if (ready()) return show()
+  const observer = new MutationObserver(() => {
+    if (!ready()) return
+    observer.disconnect()
+    show()
+  })
+  observer.observe($('intro'), { attributes: true, attributeFilter: ['hidden'] })
+  observer.observe(dialog, { attributes: true, attributeFilter: ['open'] })
+  observer.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+}
+
 function popup(title, items) {
   $('title').textContent = title
   $('body').replaceChildren(...items)

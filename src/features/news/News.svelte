@@ -57,6 +57,33 @@
     if (article && image) model.zoom(image, clean(article.title))
   }
 
+  function navigateNews(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing || !list) return
+    const input = list.parentElement?.querySelector('input')
+    const fromSearch = event.target === input
+    if (event.key === 'Escape' && query && input) {
+      event.preventDefault()
+      input.value = ''
+      input.dispatchEvent(new Event('input'))
+      input.focus()
+      return
+    }
+    const key = event.key
+    if (fromSearch && key === 'Enter') {
+      event.preventDefault()
+      list.querySelector<HTMLButtonElement>('button:not([hidden])')?.click()
+      return
+    }
+    if (!['ArrowDown', 'ArrowUp'].includes(key) && (fromSearch || !['Home', 'End'].includes(key))) return
+    const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>('button:not([hidden])'))
+    const index = buttons.findIndex(button => button === event.target)
+    const next = key === 'Home' ? 0 : key === 'End' ? buttons.length - 1
+      : key === 'ArrowDown' ? index + 1 : fromSearch ? buttons.length - 1 : index - 1
+    event.preventDefault()
+    if (next === -1) input?.focus()
+    else buttons[next]?.focus()
+  }
+
   function search(field: HTMLLabelElement) {
     const input = field.querySelector('input')!
     const filter = () => {
@@ -78,12 +105,12 @@
       <label class="newsSearch" {@attach search}>
         <Icon name="search" />
         <Input type="search" label="Поиск по заголовку" placeholder="Поиск по заголовку"
-          onkeydown={e => { if (e.key === 'Enter') list?.querySelector<HTMLButtonElement>('button:not([hidden])')?.click() }} />
+          onkeydown={navigateNews} />
       </label>
       <div class="newsList" bind:this={list}>
         {#each model.items as item, i}
           <button data-id={item.id} aria-pressed={article.id === item.id} hidden={!hits[i]}
-            onclick={() => select(item)}>
+            onkeydown={navigateNews} onclick={() => select(item)} title={clean(item.title)}>
             <Thumbnail article={item} />
             <div><b>{clean(item.title)}</b><small>{stamp(item.date)}</small></div>
             {#if read.has(item.id)}<span class="readMark" role="img" aria-label="Прочитано"><Icon name="check" /></span>{/if}
@@ -92,7 +119,7 @@
       </div>
       <span class="emptyNews" hidden={hits.includes(true)} role="status">Ничего не найдено</span>
     </div>
-    <article class="newsStory" bind:this={pane}>
+    <article class="newsStory" bind:this={pane} aria-labelledby="storyTitle">
       {#key article.id}
         <div class="newsColumn" data-id={article.id}>
           <div class="line">
@@ -100,7 +127,7 @@
             <button class="zoomCover" aria-label="Открыть обложку во весь экран" onclick={zoom}>Увеличить</button>
             <button onclick={() => article && model.open(article.id)}>На сайте<Icon name="arrow-up-right" /></button>
           </div>
-          <h1>{clean(article.title)}</h1>
+          <h1 id="storyTitle">{clean(article.title)}</h1>
           {#if story?.video}
             {#if playing}
               <iframe title={clean(article.title)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen"

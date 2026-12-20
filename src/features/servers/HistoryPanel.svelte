@@ -18,6 +18,7 @@
     <div class="populationControls">
       <Tabs options={periodsList} value={series.period} label="Период графика" change={history.setPeriod} />
       <button class="savePlot" disabled={!series.points.length || data.loading}
+        title={data.loading ? 'Загрузка данных…' : !series.points.length ? 'Нет данных для сохранения' : undefined}
         onclick={() => plot?.save(history.item.name, data?.source ?? '')}>
         <Icon name="download" />Сохранить PNG
       </button>
@@ -36,8 +37,14 @@
         <div><span>{['Сейчас', 'В среднем', 'Пик'][i]}</span><strong>{reading == null ? '—' : num(reading)}</strong></div>
       {/each}
     </div>
-    <Plot bind:this={plot} {series} loading={data.loading} />
-    <div class="populationFoot"><span>{data.source}</span><span>Местное время</span></div>
+    <Plot bind:this={plot} {series} loading={data.loading} failed={data.failed} />
+    <div class="populationFoot">
+      <span role="status">{data.source}</span>
+      {#if data.failed}
+        <button class="retryPlot" disabled={data.loading} onclick={history.retry}>Повторить загрузку</button>
+      {/if}
+      <span>Местное время</span>
+    </div>
     <div class="weekdaySummary" hidden={!data.days.length}>
       {#if data.days.length}
         <span>Средняя заполненность {history.item.name} · от текущего лимита</span>

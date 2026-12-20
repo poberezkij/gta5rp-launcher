@@ -6,13 +6,16 @@
 
   let { view }: { view: DialogModel } = $props()
   let field = $state<HTMLTextAreaElement>()
-  let note = $state('Импорт заменит текущие настройки.')
+  let note = $state('')
   let copyLabel = $state('Скопировать отчёт')
 
   function apply() {
     if (view.kind !== 'transfer' || !field) return
     const error = view.apply(field.value)
-    if (error) flushSync(() => { note = error })
+    if (error) {
+      flushSync(() => { note = error })
+      field.focus()
+    }
   }
 
   async function copy() {
@@ -37,9 +40,9 @@
 {:else if view.kind === 'transfer'}
   <Button onclick={view.copy}>Скопировать настройки</Button>
   <label for="settingsCode">Код настроек</label>
-  <textarea id="settingsCode" aria-describedby="settingsNote" maxlength="8192"
+  <textarea id="settingsCode" aria-describedby="settingsNote" maxlength="8192" aria-invalid={!!note} oninput={() => { note = '' }}
     placeholder="Вставьте код настроек" bind:this={field}></textarea>
-  <small id="settingsNote" role="status">{note}</small>
+  <small id="settingsNote" role="status">{note || 'Импорт заменит текущие настройки.'}</small>
   <Button onclick={apply}>Импортировать</Button>
 {:else if view.kind === 'paths'}
   <div class="serviceList pathChecks" id="pathChecks" aria-live="polite">

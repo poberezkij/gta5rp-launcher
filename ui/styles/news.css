@@ -66,3 +66,31 @@ body:not(.still) .headline .bannerArt img.loaded,body:not(.still) :is(.articleCo
 @container (min-width:640px){
   :is(.articleCover,.newsMovie):has(img.compactCover){float:right;max-width:43%;margin:4px 0 16px 24px}
 }
+
+/* Long publisher titles should not move the read mark or push actions off screen. */
+.newsList button>div,.updatesPanel .entry details{min-width:0;overflow-wrap:anywhere}
+.newsList b,.headline .bannerPage h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.newsList b{line-height:1.4}
+.newsIndex .newsList button{padding-right:26px}
+#content .headline.waiting{justify-content:center;align-items:center;color:var(--text)}
+#content .headline.offlineHero{color:var(--text)}
+#content .headline.offlineHero button{color:var(--ink,#141414);border-radius:var(--control-radius)}
+.updatesPanel summary:focus-visible{outline-offset:4px;border-radius:min(6px,var(--radius))}
+.updatesPanel .entry :is(.topicGrid,.changes)>div{min-width:0}
+.newsColumn>.line{flex-wrap:wrap;column-gap:4px}
+.newsColumn>.line button{flex:none}
+@container (max-height:240px){
+  .headline .bannerPage h1{-webkit-line-clamp:2}
+}
+
+/* Allow for four-digit player counts, a favourite star and a scrollbar. */
+#short{container:quick-servers / inline-size}
+#short .quickName{font:inherit;color:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@container quick-servers (max-width:215px){
+  #short .quick{padding-inline:6px;column-gap:6px;font-size:12px}
+  #short .quick b{gap:3px}
+  #short .serverBadge{width:16px;height:16px}
+}
+@container quick-servers (max-width:190px){
+  #short .quick{margin-inline:-8px;padding-inline:5px;column-gap:6px}
+}

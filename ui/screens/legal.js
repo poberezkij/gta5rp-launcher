@@ -15,7 +15,10 @@ export async function welcome(preview) {
     let accepted
     const result = new Promise(resolve => { accepted = resolve })
     const panel = runtime.legalUi.open({
-      kind: 'terms', exit: () => post('close'), accept: () => invoke('accept'), accepted,
+      kind: 'terms', exit: () => post('close'), accepted,
+      async accept() {
+        if (!await invoke('accept')) throw Error('Consent was not saved')
+      },
     })
     await invoke('shown')
     if (preview) await preview.checkWelcome(panel)

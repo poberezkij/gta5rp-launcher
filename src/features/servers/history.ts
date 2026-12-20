@@ -1,6 +1,7 @@
 import { flushSync } from 'svelte'
 import { writable, type Readable } from 'svelte/store'
 import { apiRange, chartSeries, periods } from '../../../ui/domain/populationChart.js'
+import { currentPlayers, freshness } from './chart'
 import { pingSummary, weekdays } from '../../../ui/domain/serverInsights.js'
 import type { Sample } from '../../bridge/ipc'
 import type { Model, Server } from './model'
@@ -47,6 +48,7 @@ export interface Chart {
   days: (number | null)[]
   source: string
   loading: boolean
+  failed: boolean
 }
 
 export const periodsList = Object.entries(periods).map(([id, label]) => ({ id, label }))
@@ -94,8 +96,8 @@ function createHistory(source: Source) {
     const samples = source.local()
     const range: Range = apiRange(period)
     const style = getComputedStyle(host)
-    const palette = ['accent', 'compare-second', 'compare-third'].map(key =>
-      style.getPropertyValue('--' + key).trim())
+    const palette = ['accentText', 'compare-second', 'compare-third'].map(key =>
+      style.getPropertyValue('--' + key).trim() || style.getPropertyValue('--accent').trim())
     const lines = [...selected.values()].map(({ id, name }, index) => {
       const feed: Feed = lookup(source, id, range)
       const row = chartSeries(period, now, feed.points, samples, id)
@@ -104,29 +106,40 @@ function createHistory(source: Source) {
     const data = lines[0]!
     const series: Series = { ...data, lines, points: lines.find(line => line.points.length)?.points ?? [] }
     const current = source.current()
-    const live = current?.online && source.lastRefresh() >= new Date(now).setHours(0, 0, 0, 0)
+    const refreshed = source.lastRefresh()
+    const players = currentPlayers(current, refreshed, now)
     const summary = lines.map(line => line.external
       ? 'GTA Master List' + (line.feed.stale ? ' · сохранено' : '')
-      : line.feed.pending ? 'Загрузка…' : line.points.length ? 'Замеры на ПК' : 'Нет данных')
+      : line.points.length ? 'Замеры на ПК' : line.feed.pending ? 'Загрузка…' : line.feed.stale ? 'Источник недоступен' : 'Нет данных')
     const caption = new Set(summary).size === 1 ? summary[0]!
       : summary.map((s, i) => lines[i]!.name + ' · ' + s).join('   /   ')
     const days = ['7d', '30d'].includes(period) && current?.max ? weekdays(data.points, current.max) : []
     flushSync(() => value.set({
-      series, days, source: caption, players: live ? current.players : null,
+      series, days, source: caption, players,
       updated: source.lastSuccess(), ping: pingSummary(item.id),
       loading: lines.some(line => line.feed.pending),
+      failed: lines.some(line => line.feed.stale),
     }))
 
     const next = new Date(now)
     next.setHours(next.getHours() + 1, 0, 0, 0)
     const retry = source.paused() ? ttl : Math.min(...lines.map(({ feed }) =>
       feed.pending || !feed.retryAt ? ttl : feed.retryAt - now))
-    timer = setTimeout(refresh, Math.max(1, Math.min(+next - now, retry)))
+    const expires = players == null ? Infinity : refreshed + freshness - now
+    timer = setTimeout(refresh, Math.max(1, Math.min(+next - now, retry, expires)))
   }
 
   return {
     item, servers, refresh, model: value as Readable<Chart | undefined>,
     includes: (id: string, range: Range) => selected.has(id) && apiRange(period) === range,
+    retry() {
+      const range = apiRange(period)
+      for (const id of selected.keys()) {
+        const feed = cache.get(id + ':' + range)
+        if (feed?.stale && !feed.pending) feed.retryAt = 0
+      }
+      refresh()
+    },
     setPeriod(key: string) {
       if (!Object.hasOwn(periods, key)) return
       period = key as Period

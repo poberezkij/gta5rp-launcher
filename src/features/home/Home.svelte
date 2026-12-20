@@ -59,7 +59,8 @@
 
 {#if !items.length}
   <div class={['headline', model.error ? 'offlineHero' : 'waiting']} data-feed={model.feed}>
-    <h2>{model.error || 'Загружаем новости…'}</h2><button onclick={model.retry}>Обновить</button>
+    <h2 aria-live="polite">{model.error || 'Загружаем новости…'}</h2>
+    {#if model.error}<button onclick={model.retry}><Icon name="refresh-cw" />Повторить</button>{/if}
     <Snow />
   </div>
 {:else}
@@ -82,7 +83,7 @@
             {/if}
           </div>
           <b>{model.saved ? 'Сохранено · ' : 'Новости, '}{stamp(pick.date)}</b>
-          <h1>{clean(pick.title)}</h1>
+          <h1 title={clean(pick.title)}>{clean(pick.title)}</h1>
           <button class="read" onclick={() => model.open(pick)}>Читать новость</button>
         </div>
       {/each}
@@ -107,7 +108,7 @@
     <div class="line"><h2>Свежее</h2><button onclick={model.all}>Все новости<Icon name="chevron-right" /></button></div>
     <div class="fresh" role="region" aria-label="Свежие новости" bind:this={strip}>
       {#each model.items as item}
-        <button onclick={() => model.open(item)}>
+        <button onclick={() => model.open(item)} title={clean(item.title)}>
           <Thumbnail article={item} />
           <div>{clean(item.title)}<small>{stamp(item.date)}</small></div>
         </button>

@@ -52,6 +52,12 @@
     <div class="settingsSearch">
       <Icon name="search" />
       <Input type="search" label="Поиск настроек" placeholder="Поиск настроек" {value}
+        onkeydown={event => {
+          if (event.key !== 'Escape' || !value || event.isComposing) return
+          event.preventDefault()
+          event.stopPropagation()
+          select(active)
+        }}
         oninputcapture={event => select(active, event.currentTarget.value)} />
     </div>
     {#each groups as group (group.id)}

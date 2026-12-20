@@ -30,8 +30,8 @@ export function showProfile() {
     empty: !state.favorites.size ? 'empty' : state.offline ? 'offline' : state.servers.length ? 'missing' : 'loading',
     status: state.runningEdition ? 'Запущена · ' + state.runningEdition
       : state.pendingServer ? 'Запуск · ' + state.pendingServer : 'Не запущена',
-    edition: gameForServer(state.games, preferred)?.edition || (preferred ? preferred + ' недоступна' : 'Не найдено'),
-    rage: state.rage ? 'Установлен' : state.rageRepair ? 'Нужно восстановление' : 'Установка при запуске',
+    edition: !state.scanned ? 'Проверяем…' : gameForServer(state.games, preferred)?.edition || (preferred ? preferred + ' недоступна' : 'Не найдено'),
+    rage: !state.scanned ? 'Проверяем…' : state.rage ? 'Установлен' : state.rageRepair ? 'Нужно восстановление' : 'Установка при запуске',
     retry: () => post('refresh'),
     openSettings: settings,
     openServers: () => toggle(true),

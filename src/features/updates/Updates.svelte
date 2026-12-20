@@ -19,11 +19,15 @@
   export function receive(id: string, lines: string[]) {
     replies.set(id, lines)
   }
-  function more() {
+  function more(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+    const panel = event.currentTarget.closest('.updatesPanel')
+    const firstNewRow = rows.length
     flushSync(() => {
       page++
       model.more(page)
     })
+    // The last page removes the button. Put keyboard users at the start of the new entries.
+    if (!event.detail) panel?.querySelectorAll('summary')[firstNewRow]?.focus()
   }
 </script>
 
@@ -34,6 +38,14 @@
       <button onclick={() => model.open('devblog')}>Dev Blog<Icon name="arrow-up-right" /></button>
       <button aria-label="Обновить журнал" onclick={() => model.open('devRefresh')}><Icon name="refresh-cw" /></button>
     </div>
+  {:else}
+    <div class="blogTools">
+      <button id="checkRelease" aria-busy={model.checking} aria-disabled={model.checking}
+        aria-label="Проверить обновления лаунчера" title="Проверить обновления лаунчера"
+        onclick={() => { if (!model.checking) model.check() }}>
+        <Icon name="refresh-cw" /><span>{model.checking ? 'Проверяем…' : 'Проверить'}</span>
+      </button>
+    </div>
   {/if}
   <Tabs label="Раздел обновлений" options={tabs} value={model.tab} change={model.select} panelPrefix="updates" />
 </div>
@@ -41,11 +53,11 @@
   <div class="updatesPanel" role="tabpanel" aria-labelledby={'updates-tab-' + tab.id}
     id={'updates-' + tab.id} tabindex="0" hidden={tab.id !== model.tab}>
     {#if tab.id === model.tab}
-      {#if model.failed && items.length}
+      {#if model.failed && items.length && !model.checking}
         <p>{model.failed}. Показана сохранённая история.</p>
       {/if}
       {#if !items.length}
-        {#if !model.items && !model.failed}
+        {#if (!game && model.checking) || (!model.items && !model.failed)}
           <Skeleton label="Загружаем историю…" />
         {:else}
           <ErrorState text={model.failed || 'Не удалось загрузить список'}

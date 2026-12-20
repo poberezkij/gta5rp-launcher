@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { attempts, recordUpdate, canDefer, deferredReady } from '../ui/domain/updateHistory.js'
+import { attempts, recordUpdate, canDefer, deferredReady, resumeChecks } from '../ui/domain/updateHistory.ts'
+import { applyProgress } from '../ui/domain/transfer.ts'
 import { repairPreferences } from '../ui/domain/preferences.js'
 
 function storage(seed) {
@@ -65,4 +66,38 @@ test('Recovery keeps valid ordered favorites and avoids resetting history and co
   assert.equal(db.getItem('lastServer'), 'server4')
   assert.equal(db.getItem('playHistory'), 'record')
   assert.equal(db.getItem('reporting'), 'false')
+})
+
+test('a new transfer clears the cancelled attempt and its counters', () => {
+  const state = { downloadId: 'old', cancelling: true, updateBytes: 120, downloadSize: 250 }
+  applyProgress(state, { downloadId: 'new', phase: 'download', progress: 0 })
+  assert.equal(state.downloadId, 'new')
+  assert.equal(state.cancelling, false)
+  assert.equal(state.updateBytes, 0)
+  assert.equal(state.downloadSize, 0)
+})
+
+test('update history skips invalid dates and array-shaped status codes', () => {
+  const valid = { version: '0.8.99', result: 'installed', at: 100 }
+  const db = storage({ updateAttempts: JSON.stringify([null, { ...valid, at: 1e30 },
+    { ...valid, result: ['failed'] }, valid]) })
+  assert.deepEqual(attempts(db), [valid])
+})
+
+test('release checks resume once after reconnection and respect settings, backoff and transfers', () => {
+  let now = 100
+  let calls = 0
+  const resume = resumeChecks(() => calls++, () => now)
+  const failed = { releaseFailed: true, updateProgress: null }
+  resume(failed, false)
+  for (const blocked of [{ releaseFailed: false }, { releaseRetryAt: 200 }, { checkingRelease: true }, { updateProgress: 0 }])
+    resume({ ...failed, ...blocked }, true)
+  assert.equal(calls, 0)
+  resume(failed, true)
+  now += 10
+  resume(failed, true)
+  assert.equal(calls, 1)
+  now += 30000
+  resume(failed, true)
+  assert.equal(calls, 2)
 })

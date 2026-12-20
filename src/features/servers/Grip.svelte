@@ -12,6 +12,7 @@
     target = null
   }
   function keyboard(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
     event.preventDefault()
     const row = handle.parentElement
@@ -40,6 +41,6 @@
   }
 </script>
 
-<button class="dragFavorite" aria-label={'Переместить ' + server.name + ' · перетащите или используйте стрелки'}
+<button class="dragFavorite" aria-keyshortcuts="ArrowUp ArrowDown" aria-label={'Переместить ' + server.name + ' · перетащите или используйте стрелки'}
   bind:this={handle} onkeydown={keyboard} onpointerdown={drag} onpointermove={over}
   onpointerup={drop} onpointercancel={clear} onlostpointercapture={clear}><Icon name="grip" /></button>

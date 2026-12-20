@@ -32,7 +32,7 @@
 .gauge svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke-width:5.5;stroke:color-mix(in srgb,var(--hint) 16%,transparent)}
 .gauge circle+circle{stroke:var(--tone);stroke-dasharray:100;stroke-dashoffset:var(--remaining);stroke-linecap:round}
 .gauge b{font-size:clamp(12px,1.45cqw,16px);font-variant-numeric:tabular-nums}
-.spec{display:grid;grid-template-columns:1.1fr 1.65fr 1.55fr 110px;align-items:center;gap:12px;min-height:39px;border-bottom:1px solid var(--line);padding:6px 2px;font-size:12px}
+.spec{display:grid;grid-template-columns:1.1fr 1.65fr 1.55fr 122px;align-items:center;gap:12px;min-height:39px;border-bottom:1px solid var(--line);padding:6px 2px;font-size:12px}
 .spec b{font-weight:550;overflow-wrap:anywhere;line-height:1.4}
 .specLabel svg,.pcAdvice svg{width:16px;height:16px}
 .spec.labels{min-height:28px}
@@ -42,8 +42,8 @@
 .pcAdvice{border-radius:9px;padding:11px 13px;background:var(--tile);font-size:12px;line-height:1.5}
 .pcAdvice i{color:var(--level)}
 .pcStatus{gap:10px;margin:14px 0 0;font-size:12px;flex-wrap:wrap}
-.pcStatus span{flex:1 1 175px;gap:8px;padding:12px;background:var(--tile);border-radius:8px;font-weight:600}
-.pcStatus small{margin-left:auto;color:var(--hint);font-size:11px;font-weight:500}
+.pcStatus span{flex:1 1 235px;gap:8px;padding:12px;background:var(--tile);border-radius:8px;font-weight:600}
+.pcStatus small{margin-left:auto;text-align:right;color:var(--hint);font-size:11px;font-weight:500}
 .pcStatus i{color:var(--good)}
 .pcStatus .missing i{color:var(--warn)}
 .pcFoot{margin-top:7px}
@@ -52,7 +52,7 @@
 @container(max-width:750px){
  .meter{flex-direction:column;text-align:center;padding:9px 3px;gap:3px}
  .meter small{margin:0;font-size:11px}
- .spec{grid-template-columns:1fr 1.3fr 1.25fr 100px;gap:7px}
+ .spec{grid-template-columns:1fr 1.3fr 1.25fr 108px;gap:7px}
  .grade{padding:4px;font-size:10px}
  .specLabel{gap:5px}
  .pcFoot{flex-wrap:wrap;gap:2px}

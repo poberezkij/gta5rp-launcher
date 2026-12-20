@@ -42,7 +42,7 @@ Windows CI сохраняет отчёт и `ui-smoke.json` вместе с те
 
 - `npm run check` проверяет строгий TypeScript и компоненты Svelte. `npm run test:ui` запускает Vitest.
 - `npm run test:browser` использует установленный Edge и собранный `dist/`. В этих тестах ответы Tauri имитируются, а в WebView2 используется настоящий IPC.
-- `node --test "tests/*.test.*"` запускает тесты интерфейса без сборки EXE.
+- `node --experimental-strip-types --test "tests/*.test.*"` запускает тесты интерфейса без сборки EXE.
 - `node --test tests/hardware.test.cjs` проверяет таблицу оценки оборудования.
 - Автотест Rust имитирует сбой запуска во временном ключе Windows и проверяет восстановление параметров RAGE MP.
 

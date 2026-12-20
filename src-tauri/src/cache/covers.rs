@@ -5,10 +5,37 @@ use anyhow::{ensure, Result};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
-    sync::{LazyLock, Mutex},
+    sync::{Arc, LazyLock, Mutex, OnceLock, Weak},
 };
 
-static ACTIVE: LazyLock<Mutex<std::collections::HashSet<String>>> = LazyLock::new(Default::default);
+type Load = OnceLock<Option<Vec<u8>>>;
+type Flights = Mutex<std::collections::HashMap<String, Weak<Load>>>;
+static ACTIVE: LazyLock<Flights> = LazyLock::new(Default::default);
+
+// A thumbnail and its article may ask for the same URL concurrently. Share one
+// bounded read without holding the registry lock during disk or network I/O.
+// Weak slots keep neither the image nor a failed result alive after the last reader.
+fn reserve(active: &Flights, url: &str) -> Option<Arc<Load>> {
+    let mut entries = active.lock().ok()?;
+    if let Some(slot) = entries.get(url).and_then(Weak::upgrade) {
+        return (Arc::strong_count(&slot) <= 4).then_some(slot);
+    }
+    entries.retain(|_, slot| slot.strong_count() > 0);
+    if entries.len() >= 6 {
+        return None;
+    }
+    let slot = Arc::new(OnceLock::new());
+    entries.insert(url.to_owned(), Arc::downgrade(&slot));
+    Some(slot)
+}
+
+fn shared_picture(slot: Arc<Load>, fetch: impl FnOnce() -> Option<Vec<u8>>) -> Option<Vec<u8>> {
+    slot.get_or_init(fetch);
+    match Arc::try_unwrap(slot) {
+        Ok(load) => load.into_inner().flatten(),
+        Err(shared) => shared.get()?.clone(),
+    }
+}
 
 fn image_mime(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(&[255, 216, 255]) {
@@ -99,15 +126,8 @@ fn response(query: &str) -> Option<tauri::http::Response<Vec<u8>>> {
     if !valid_image(&url) {
         return None;
     }
-    {
-        let mut active = ACTIVE.lock().unwrap();
-        if active.len() >= 6 || !active.insert(url.to_string()) {
-            return None;
-        }
-    }
-    let result = picture_from(&url, picture);
-    ACTIVE.lock().unwrap().remove(url.as_ref());
-    let bytes = result.ok()?;
+    let slot = reserve(&ACTIVE, &url)?;
+    let bytes = shared_picture(slot, || picture_from(&url, picture).ok())?;
     let mime = image_mime(&bytes)?;
     tauri::http::Response::builder()
         .header("Content-Type", mime)
@@ -128,6 +148,38 @@ pub fn cover(query: &str) -> tauri::http::Response<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn concurrent_readers_share_bytes_and_retry_after_failure() {
+        let active = Flights::default();
+        let first = reserve(&active, "cover").unwrap();
+        let second = reserve(&active, "cover").unwrap();
+        assert_eq!(shared_picture(first, || Some(vec![1, 2])), Some(vec![1, 2]));
+        assert_eq!(
+            shared_picture(second, || panic!("duplicate fetch")),
+            Some(vec![1, 2])
+        );
+        let first = reserve(&active, "cover").unwrap();
+        let second = reserve(&active, "cover").unwrap();
+        assert_eq!(shared_picture(first, || None), None);
+        assert_eq!(shared_picture(second, || panic!("duplicate retry")), None);
+        let retry = reserve(&active, "cover").unwrap();
+        assert_eq!(shared_picture(retry, || Some(vec![3])), Some(vec![3]));
+    }
+
+    #[test]
+    fn active_image_reads_and_waiters_are_bounded() {
+        let active = Flights::default();
+        let mut slots: Vec<_> = (0..6)
+            .map(|id| reserve(&active, &id.to_string()).unwrap())
+            .collect();
+        assert!(reserve(&active, "busy").is_none());
+        let readers: Vec<_> = (0..3).map(|_| reserve(&active, "0").unwrap()).collect();
+        assert!(reserve(&active, "0").is_none());
+        drop(readers);
+        slots.pop();
+        assert!(reserve(&active, "busy").is_some());
+    }
 
     #[test]
     fn only_supported_images_get_a_content_type() {

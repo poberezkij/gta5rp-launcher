@@ -19,7 +19,21 @@
     tray.style.top = (bell.closest('header')?.getBoundingClientRect().bottom ?? box.bottom) + 'px'
   }
 
-  function hide() { flushSync(() => { visible = false }) }
+  function hide(restore = false) {
+    if (!visible) return
+    flushSync(() => { visible = false })
+    if (restore) bell.focus({ preventScroll: true })
+  }
+  function tab(event: KeyboardEvent) {
+    if (event.key !== 'Tab' || !visible) return
+    const buttons = tray.querySelectorAll('button:enabled')
+    const edge = event.shiftKey ? buttons[0] : buttons[buttons.length - 1]
+    if (event.target !== edge) return
+    event.preventDefault()
+    hide(true)
+    if (!event.shiftKey && bell.nextElementSibling instanceof HTMLButtonElement)
+      bell.nextElementSibling.focus()
+  }
   function toggle() {
     if (visible) return hide()
     refresh()
@@ -29,6 +43,7 @@
       visible = true
     })
     position()
+    tray.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true })
     list.scrollTop = 0
   }
   function filter(only: boolean) {
@@ -36,7 +51,7 @@
     list.scrollTop = 0
   }
   function read(item: Entry) {
-    hide()
+    hide(true)
     messages?.mark([item])
     item.open()
   }
@@ -44,37 +59,41 @@
     if (messages) messages.mark(messages.entries)
     tray.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true })
   }
-  function outside(e: PointerEvent) {
+  function outside(e: Event) {
     if (visible && e.target instanceof Node && !tray.contains(e.target) && !bell.contains(e.target)) hide()
   }
   onMount(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !visible) return
       event.stopImmediatePropagation()
-      hide()
-      bell.focus()
+      event.preventDefault()
+      hide(true)
     }
     document.addEventListener('keydown', escape, true)
     return () => document.removeEventListener('keydown', escape, true)
   })
 </script>
 
-<svelte:document onpointerdown={outside} />
-<svelte:window onresize={position} />
-<button id="notices" bind:this={bell} aria-label="Уведомления" aria-controls="noticeTray" aria-expanded={visible} onclick={toggle}>
-  <Icon name="bell" /><b id="badge">{messages?.badge || ''}</b>
+<svelte:document onpointerdown={outside} onfocusin={outside} />
+<svelte:window onresize={position} onblur={() => hide()} onkeydown={tab} />
+<button id="notices" bind:this={bell} aria-label="Уведомления" title={count ? 'Непрочитанных уведомлений: ' + count : 'Уведомления'} aria-controls="noticeTray" aria-expanded={visible} onclick={toggle}>
+  <Icon name="bell" /><b id="badge" aria-hidden="true">{messages?.badge || ''}</b>
 </button>
 <section id="noticeTray" class="notices" aria-label="Уведомления" bind:this={tray} hidden={!visible} {@attach popover}>
   <div class="line"><h2>Уведомления</h2>
-    <button data-notice="mark" onclick={markAll} disabled={!count}>Прочитать все</button>
+    <button data-notice="mark" onclick={markAll} disabled={!count}>Отметить все прочитанными</button>
   </div>
   <div class="noticeFilter">
     <button data-notice="all" aria-pressed={!unreadOnly} onclick={() => filter(false)}>Все</button>
     <button data-notice="unread" aria-pressed={unreadOnly} onclick={() => filter(true)}>Непрочитанные · {count}</button>
   </div>
   <div class="noticeList" bind:this={list}>
-    {#if !count}<p class="noticeEmpty">Вы всё прочитали</p>{/if}
-    {#each rows as {item, heading, unread, type, ago}}
+    {#if !rows.length}
+      <p class="noticeEmpty">{unreadOnly ? 'Вы всё прочитали' : 'Уведомлений пока нет'}</p>
+    {:else if !count}
+      <p class="noticeDone"><Icon name="check" />Вы всё прочитали</p>
+    {/if}
+    {#each rows as {item, heading, unread, type, ago} (item.id)}
       {#if heading}<h3 class="noticeDay">{heading}</h3>{/if}
       <button class={['notice', { unread, noticeError:item.kind === 'circle-alert' }]}
         data-notice={item.id} onclick={() => read(item)}>

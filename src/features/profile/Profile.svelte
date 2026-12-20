@@ -44,7 +44,7 @@
       {/snippet}
       {#each $model.favorites as server, index (server.id)}
         <div class="favoriteLine">
-          <Button class="favoriteEntry" variant="row" onclick={() => $model.select(server.id)}>
+          <Button class="favoriteEntry" variant="row" aria-pressed={server.id === $model.current?.id} onclick={() => $model.select(server.id)}>
             <ServerBadge name={server.name} icon={server.icon} />
             <span class="serverIdentity"><b>{server.name}</b><small>{server.online}</small></span>
             <Icon name={server.id === $model.current?.id ? 'check' : 'chevron-right'} />

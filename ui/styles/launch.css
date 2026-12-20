@@ -26,3 +26,21 @@ body:not(.still,.asleep) #launchSteps .active i:empty:before{animation:launchSpi
   body:not(.still,.asleep) #launchPanel:not([hidden]){animation:launchOpen .18s ease-out}
 }
 @keyframes launchOpen{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+
+/* Rotate the icon wrapper once. The SVG must not spin independently. */
+body:not(.still) #play[data-phase=pending] i svg{animation:none}
+body #play:enabled:focus-visible,#body .slotSave:focus-visible{
+  outline:2px solid var(--ink,#181009);outline-offset:-4px
+}
+#launchSteps small {text-align:right}
+#launchSteps li {padding-block:3px}
+#launchPanel button:focus-visible {outline-offset:2px}
+@media (max-width:1120px) {
+  #play:is([data-phase=setup],[data-phase=edition],[data-phase=refresh],[data-phase=ready]){font-size:14px;gap:6px;padding-inline:6px}
+}
+@media (prefers-reduced-motion:reduce) {
+  body:not(.still,.asleep) #launchSteps .active i:empty:before,
+  body:not(.still,.asleep) #play[data-phase=pending] i,
+  body:not(.still) #play[data-phase=pending]:after {animation:none}
+  body:not(.still) #play[data-phase=pending]:after {display:none}
+}

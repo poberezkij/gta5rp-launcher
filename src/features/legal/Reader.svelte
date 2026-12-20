@@ -1,9 +1,21 @@
 <script lang="ts">
   import { flushSync, onMount } from 'svelte'
-  import { documents, readDocument, type DocumentId } from './index'
+  import { documents, readDocument, type DocumentId } from './documents'
+  import { nextChoice } from '../../components/ui/choices'
 
   let { initial, close }: { initial: DocumentId; close: () => void } = $props()
   const keys = Object.keys(documents) as DocumentId[]
+  const options = keys.map(id => ({ id, label: documents[id] }))
+  function navigate(event: KeyboardEvent, key: DocumentId) {
+    const next = nextChoice(options, keys.indexOf(key), event.key)
+    if (next === undefined) return
+    const target = (event.currentTarget as HTMLButtonElement).parentElement?.querySelectorAll('button')[next]
+    if (!target) return
+    event.preventDefault()
+    event.stopPropagation()
+    target.focus()
+    target.click()
+  }
   let selected = $state<DocumentId>()
   let content = $state('')
   let failed = $state(false)
@@ -34,18 +46,19 @@
   })
 </script>
 
-<div class="legalTabs">
+<div class="legalTabs" role="group" aria-label="Документы">
   {#each keys as key}
-    <button data-key={key} aria-pressed={selected === key} onclick={() => flushSync(() => { void load(key) })}>
+    <button data-key={key} onkeydown={e => navigate(e, key)} aria-pressed={selected === key} onclick={() => flushSync(() => { void load(key) })}>
       {documents[key]}
     </button>
   {/each}
 </div>
 <!-- Let keyboard users scroll the document without moving focus out of the dialog. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="legalText" role="region" aria-label="Текст документа" tabindex="0" aria-live="polite" bind:this={page}>
+<div class="legalText" role="region" aria-label={documents[selected ?? initial]} tabindex="0" aria-busy={!failed && !content} bind:this={page}>
   {#if failed}
-    Не удалось прочитать документ. Восстановите установку.
+    <p class="legalError" role="alert">Не удалось прочитать документ. Если ошибка повторится, восстановите установку.</p>
+    <button class="legalPlain" onclick={() => { page.focus(); void load(selected ?? initial) }}>Повторить</button>
   {:else if !content}
     Загрузка документа…
   {:else if selected === 'licenses'}

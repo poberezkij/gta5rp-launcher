@@ -37,8 +37,9 @@ function graphicsLevel(card, enhanced) {
 }
 function assess(pc, edition, installed) {
   const enhanced = edition === 'Enhanced'
-  const disk = pc.volumes?.[installed ? edition : 'default']
-  const gpu = (pc.gpu || [])
+  const disk = pc.scanned === false ? undefined : pc.volumes?.[installed ? edition : 'default']
+  const gpu = (Array.isArray(pc.gpu) ? pc.gpu : [])
+    .filter((g) => typeof g?.name === 'string' && g.name.trim())
     .map((g) => ({ ...g, level: graphicsLevel(g, enhanced) }))
     .sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || b.vram - a.vram)[0]
   const os =
@@ -51,7 +52,7 @@ function assess(pc, edition, installed) {
           : 'Нет данных'
   const ram = enhanced ? 16 : 8
   const required = enhanced ? 105 : 125
-  const diskLevel = !disk
+  const diskLevel = !disk || (!installed && (!Number.isFinite(disk.free) || disk.free < 0))
     ? null
     : !installed && disk.free < required
       ? 0
@@ -131,16 +132,19 @@ function assess(pc, edition, installed) {
           .join(', ') +
         '.',
     )
-  if (pc.available < 2 && pc.usable)
+  if (Number.isFinite(pc.available) && pc.available >= 0 && pc.available < 2 && pc.usable)
     advice.push('Свободно меньше 2 ГБ памяти. Закройте лишние приложения.')
-  if (installed && disk?.free < 15) advice.push('Освободите место для обновлений на диске игры.')
-  if (!installed) advice.push('Укажите папку GTA V в настройках игры.')
-  if (!pc.ragePath) advice.push('Для прямого входа укажите ragemp_v.exe.')
+  if (installed && Number.isFinite(disk?.free) && disk.free >= 0 && disk.free < 15) advice.push('Освободите место для обновлений на диске игры.')
+  if (pc.scanned !== false) {
+    if (!installed) advice.push('Укажите папку GTA V в настройках игры.')
+    if (pc.rageRepair) advice.push('Проверьте папку RAGE MP или нажмите «Восстановить» в панели запуска.')
+    else if (!pc.rage) advice.push('Нажмите «Играть», чтобы начать установку RAGE MP.')
+  }
   if (enhanced)
     advice.push('Двухканальный режим ОЗУ и поддержка DirectStorage требуют отдельной проверки.')
   if (!advice.length)
     advice.push(
-      'Можно начать с высоких настроек. Если в городе падает FPS, уменьшите дальность прорисовки.',
+      'Основные компоненты проверены. Производительность зависит от настроек игры и нагрузки на ПК.',
     )
   return { rows, tier, disk, advice }
 }

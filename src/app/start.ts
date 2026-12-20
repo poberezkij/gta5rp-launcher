@@ -4,7 +4,7 @@ import { bindSettingsShortcut } from '../../ui/screens/settingsView.js'
 import { noticeCount } from '../../ui/shell/notifications.js'
 import { runtime } from '../../ui/core/runtime.js'
 import { connect, post } from '../../ui/core/bridge.js'
-import { $, brand, dialog, popup, toast } from '../../ui/core/dom.js'
+import { $, brand, dialog, popup, toast, whenWindowReady } from '../../ui/core/dom.js'
 import { toggle } from '../../ui/core/navigation.js'
 import { connectSettings, onStorageFailure, savePreference, storedArray } from '../../ui/core/storage.js'
 import { state } from '../../ui/core/state.js'
@@ -34,14 +34,13 @@ declare global {
 function recoveryNotice(repaired: string[]) {
   if (!window.safeMode && !repaired.length) return
   function notify(): void {
-    if (!$('intro')!.hidden || dialog.open || state.inTray) return void setTimeout(notify, 500)
     if (!window.safeMode) return toast('Повреждённые настройки восстановлены · ' + repaired.length)
-    if (!state.version) return void setTimeout(notify, 500)
+    if (!state.version) return void setTimeout(() => whenWindowReady(notify), 500)
     popup('Безопасный запуск', [runtime.prompts.recovery({
       close: () => dialog.close(), restore: findPrevious,
     })])
   }
-  setTimeout(notify, 500)
+  setTimeout(() => whenWindowReady(notify), 500)
 }
 export async function start() {
   if (!(await connect(receive))) return

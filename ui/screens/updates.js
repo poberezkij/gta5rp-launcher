@@ -48,6 +48,8 @@ export function showUpdates() {
     version: state.version,
     label: caption(),
     failed,
+    checking: state.checkingRelease,
+    check: () => checkUpdates(true),
     items,
     archive,
     year: state.archiveYear,

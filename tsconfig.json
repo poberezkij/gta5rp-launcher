@@ -6,6 +6,7 @@
     "allowJs": true,
     "checkJs": false,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "isolatedModules": true,
@@ -13,5 +14,5 @@
     "skipLibCheck": true,
     "types": ["svelte", "vite/client", "node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "tests/browser/**/*.ts", "*.config.ts"]
+  "include": ["ui/domain/**/*.ts", "src/**/*.ts", "src/**/*.svelte", "tests/browser/**/*.ts", "*.config.ts"]
 }

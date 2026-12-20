@@ -21,6 +21,8 @@ export interface Model extends Filters {
   ping: boolean
   checked: string
   offline: boolean
+  loading?: boolean
+  issue?: string
   history: { time: number; counts: Record<string, number> }[]
   latency(item: Server): Latency
   threshold(id: string): number | undefined
@@ -32,7 +34,7 @@ export interface Actions {
   showHistory(item: Server): void
   configureSlots(item: Server, remaining?: number): void
   refresh(): void
-  retry(): void
+  retry(): Promise<void>
   back(): void
   sort(key: Sort): void
   filter(query: string, slots: boolean, favorites: boolean): void
@@ -94,4 +96,18 @@ export function trend(delta: number | null) {
   if (delta == null) return '—'
   if (delta === 0) return 'Без изменений'
   return (delta > 0 ? '+' : '−') + num(Math.abs(delta))
+}
+
+export function emptyMessage(model: Model, filters: Filters) {
+  if (!model.servers.length) {
+    if (model.loading) return 'Получаем список серверов…'
+    return model.issue || 'Список серверов недоступен'
+  }
+  if (model.offline && filters.slotsOnly) return 'Без свежих данных нельзя определить свободные места'
+  if (filters.query.trim()) return 'Серверы по этому запросу не найдены'
+  if (filters.favoritesOnly && !model.servers.some(s => model.favorites.has(s.id)))
+    return 'Добавьте сервер в избранное с помощью звезды'
+  if (filters.slotsOnly) return filters.favoritesOnly
+    ? 'В избранном нет серверов со свободными местами' : 'Сейчас нет серверов со свободными местами'
+  return 'Нет подходящих серверов'
 }

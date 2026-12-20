@@ -20,6 +20,8 @@ export interface ArchiveModel {
   version: string
   label: string
   failed?: string
+  checking: boolean
+  check: () => void
   items?: Entry[]
   archive: boolean
   year: string

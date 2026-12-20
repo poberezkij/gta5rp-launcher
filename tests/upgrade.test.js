@@ -4,7 +4,7 @@ import { base, encode, migrateTheme, presets } from '../ui/domain/themes.js'
 import { importedSettings, repairPreferences } from '../ui/domain/preferences.js'
 import { readFileSync } from 'node:fs'
 import { launchView } from '../ui/domain/launch.js'
-import { sharedProbe } from '../ui/domain/probes.js'
+import { sharedProbe } from '../ui/domain/probes.ts'
 
 function storageOf(data) {
   return {

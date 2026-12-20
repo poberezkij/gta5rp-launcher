@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
   import { Icon, Modal, Progress, ServerBadge, Toast } from '../components/ui'
   import LaunchBar from '../features/launch/LaunchBar.svelte'
   import LaunchPanel from '../features/launch/LaunchPanel.svelte'
@@ -26,11 +26,30 @@
   const current = $derived(frame?.page ?? 'home')
   export function notify(message: string) { toast.show(message) }
   export function bind(value: ShellActions) { actions = value }
-  export function update(value: Frame) { refreshing = false; frame = value }
+  export function update(value: Frame) { frame = value }
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined
+  export function finishRefresh() {
+    clearTimeout(refreshTimer)
+    refreshing = false
+  }
+  function refresh() {
+    if (refreshing || !actions) return
+    refreshing = true
+    refreshTimer = setTimeout(() => {
+      finishRefresh()
+      notify('Не удалось обновить список серверов. Повторите попытку.')
+    }, 30_000)
+    actions.refresh()
+  }
+  onDestroy(() => clearTimeout(refreshTimer))
   export function notices(value: Notices) { messages = value }
 
   onMount(observeDialogs)
   onMount(observeWeather)
+  function go(id: Frame['page'], keyboard: boolean) {
+    actions?.navigate(id)
+    if (keyboard) document.getElementById('content')?.focus({ preventScroll: true })
+  }
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented) return
     if (event.key === 'Escape' && !document.querySelector('dialog[open]')) actions?.escape()
@@ -51,7 +70,7 @@
   <nav aria-label="Разделы лаунчера">
     {#each pages as [id, glyph, name]}
       <button {id} class={{ active: id === current }} aria-current={id === current ? 'page' : undefined}
-        onclick={() => actions?.navigate(id)}><Icon name={glyph} />{name}</button>
+        onclick={event => go(id, event.detail === 0)}><Icon name={glyph} />{name}</button>
     {/each}
   </nav>
   <div class="links">
@@ -61,7 +80,7 @@
   </div>
   <Community {actions} />
   <button id="settings" class={{active: current === 'settings'}} aria-current={current === 'settings' ? 'page' : undefined}
-    onclick={() => actions?.navigate('settings')}><Icon name="settings" />Настройки</button>
+    onclick={event => go('settings', event.detail === 0)}><Icon name="settings" />Настройки</button>
   <Snow />
 </aside>
 <header>
@@ -71,15 +90,15 @@
   <ReleaseControls />
   <NoticesPanel {messages} refresh={() => actions?.noticeCount()} />
   {#each buttons as [key, glyph, label]}
-    <button data-go={key} aria-label={label} onclick={() => actions?.post(key)}><Icon name={glyph} /></button>
+    <button data-go={key} aria-label={label} title={label} onclick={() => actions?.post(key)}><Icon name={glyph} /></button>
   {/each}
 </header>
 <main class={{wide: current !== 'home'}}>
-  <section id="content"></section>
+  <section id="content" tabindex="-1" aria-labelledby={current}></section>
   <section class="summary">
     <div class="line"><h2>Серверы</h2>
       <small id="serverTime" title={frame?.lastSuccess} class={{lost:frame?.offline}}>{frame?.checkedAt ?? ''}</small>
-      <button id="refresh" aria-label="Обновить список" onclick={() => { refreshing = true; actions?.refresh() }}>
+      <button id="refresh" aria-label="Обновить список" aria-busy={refreshing} aria-disabled={refreshing} onclick={refresh}>
         <Icon name="refresh-cw" />
       </button>
     </div>
@@ -93,7 +112,7 @@
 </main>
 <footer>
   <LaunchPanel />
-  <button id="select" onclick={() => actions?.select()}>
+  <button id="select" title={current === 'servers' ? 'Вернуться на главную' : 'Выбрать сервер'} onclick={() => actions?.select()}>
     {#if frame?.server}<ServerBadge name={frame.server.name} icon={frame.server.icon} />{/if}
     <small>Сервер</small><b id="name">{frame?.serverName ?? '—'}</b><Icon name="chevron-up" />
   </button>

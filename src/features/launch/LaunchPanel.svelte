@@ -5,7 +5,7 @@
   const steps = $derived($launch.steps)
 </script>
 
-<section id="launchPanel" hidden={!$launch.server} aria-label="Этапы запуска">
+<section id="launchPanel" hidden={!$launch.server} aria-label={'Этапы запуска · ' + $launch.server}>
   <div><strong>Запуск игры</strong><span id="launchTarget">{$launch.server}</span></div>
   <ul id="launchSteps" aria-live="polite" aria-relevant="additions text">
     {#each steps as step (step.name)}

@@ -7,6 +7,7 @@ export function mountShell() {
   const shell = flushSync(() => mount(Shell, { target: document.body }))
   return {
     bootProgress: (step: number, label: string) => flushSync(() => shell.bootProgress(step, label)),
+    finishRefresh: () => flushSync(() => shell.finishRefresh()),
     notify: (message: string) => flushSync(() => shell.notify(message)),
     bindShell: (actions: ShellActions) => flushSync(() => shell.bind(actions)),
     frame: (frame: Frame) => flushSync(() => shell.update(frame)),

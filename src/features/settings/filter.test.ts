@@ -8,7 +8,7 @@ function settings(developer = false): SettingsModel {
   return {
     pane: 'game', query: '', display: noop,
     prefs: { getItem: key => developer && key === 'developerSettings' ? 'true' : null },
-    games: [{ edition: 'Legacy', platform: 'steam' }], preferred: 'Enhanced', choice: null,
+    scanned: true, games: [{ edition: 'Legacy', platform: 'steam' }], preferred: 'Enhanced', choice: null,
     running: false, rage: false, rageRepair: false, startup: false, available: false,
     checking: false, updating: false, note: '', afterLaunch: 'open', cacheBytes: null,
     theme: { presets: [], skin: 'original', safeMode: false, restore: noop, select: id => id },
@@ -62,4 +62,13 @@ it('only switches a missing preferred edition on explicit user action', () => {
 
 it('clamps diagnostic meters and distinguishes unavailable data from zero', () => {
   expect([null, NaN, Infinity, -3, 0, 3.6, 185].map(percent)).toEqual([null, null, null, 0, 0, 4, 100])
+})
+
+it('does not advertise a missing install during initial detection', () => {
+  const model = settings()
+  model.scanned = false
+  const rows = panes(model).find(group => group.id === 'game')?.blocks[0]?.rows
+  expect(rows?.[0]?.title).toContain('Проверяем')
+  expect(rows?.[0]?.controls).toEqual([])
+  expect(visible(model, 'не найдена')).toHaveLength(0)
 })

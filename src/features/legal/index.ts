@@ -1,11 +1,8 @@
 import { flushSync, mount, unmount } from 'svelte'
 import Legal from './Legal.svelte'
 
-export const documents = {
-  terms: 'Соглашение', privacy: 'Конфиденциальность',
-  rights: 'Права на материалы', licenses: 'Лицензии',
-}
-export type DocumentId = keyof typeof documents
+import type { DocumentId } from './documents'
+export { documents, readDocument, type DocumentId } from './documents'
 export type Prompt =
   | { kind: 'terms'; exit: () => void; accept: () => Promise<void>; accepted: () => void }
   | { kind: 'documents'; key: DocumentId }
@@ -21,12 +18,4 @@ export const legalUi = {
     panel.querySelector<HTMLElement>('.legalHeading')?.focus({ preventScroll: true })
     return panel
   },
-}
-
-// Read only packaged local documents. Never use an imported setting as a URL.
-export async function readDocument(key: DocumentId, signal: AbortSignal) {
-  if (!Object.hasOwn(documents, key)) throw Error('Unknown document')
-  const response = await fetch('legal/' + key + '.txt', { signal })
-  if (!response.ok) throw Error('Missing document')
-  return (await response.text()).replaceAll('\r', '').trim()
 }

@@ -19,14 +19,19 @@
 | Изменить профиль и избранное | [Профиль на Svelte](../src/features/profile/Profile.svelte), [модель локального профиля](../ui/screens/profile.js) | Ядро сообщает о запущенной GTA V. Подключение к выбранному серверу не отслеживается |
 | Изменить новости и Dev Blog | `src/features/news/`, `src/features/updates/`, `ui/events/news.js`, `ui/screens/newsFeed.js`, `ui/screens/news.js`, `ui/screens/updates.js` | `portal.rs` загружает публикации, `cache.rs` хранит тексты, `cache/covers.rs` проверяет и загружает обложки |
 | Изменить уведомления | `src/features/notifications/`, `ui/shell/notifications.js`, `src/app/dialog.ts` | События `orbit` и локальные действия интерфейса |
-| Изменить обновление самого лаунчера | `src/features/updates/ReleaseControls.svelte`, `src/features/updates/Prompt.svelte`, `ui/screens/releases.js`, `ui/events/updates.js`, `ui/domain/transfer.js` | `updates.rs` проверяет подписи и координирует установку. В `updates/` находятся каталог (`feed.rs`), докачка (`transfer.rs`), подготовка файла (`staging.rs`), перезапуск (`activation.rs`), восстановление (`recovery.rs`) и резервные копии (`backup.rs`) |
+| Изменить обновление самого лаунчера | `src/features/updates/ReleaseControls.svelte`, `src/features/updates/Prompt.svelte`, `ui/screens/releases.js`, `ui/events/updates.js`, `ui/domain/transfer.ts`, `ui/domain/updateHistory.ts` | `updates.rs` проверяет подписи и координирует установку. В `updates/` находятся каталог (`feed.rs`), докачка (`transfer.rs`), подготовка файла (`staging.rs`), перезапуск (`activation.rs`), восстановление (`recovery.rs`) и резервные копии (`backup.rs`) |
 | Изменить значок Windows | `launcher.ico` содержит 9 размеров от 16 до 256 пикселей. Исходник — `src-tauri/icons/star.png` (1024×1024) | Конфигурация Tauri задаёт значок EXE и окна. Трей и ярлыки используют тот же ресурс |
 | Изменить общие элементы | [Дизайн-система](DESIGN_SYSTEM.md), `src/components/ui/`, `src/styles/` | Состояние приходит через существующий IPC |
 | Изменить настройки | `src/features/settings/`, `ui/screens/settings.js`, `ui/core/storage.js` | `settings.rs` проверяет и сохраняет локальный снимок |
 | Изменить оформление | `src/features/settings/ThemePanel.svelte`, `ui/screens/appearance.js`, `ui/domain/themes.js` (три палитры и перенос прежних настроек), `ui/styles/theme.css` | Tauri встраивает логотипы из `ui/*.svg` и шрифты из `ui/fonts` при сборке |
 | Изменить снегопад | `src/app/Snow.svelte`, `src/app/snow.ts`, `ui/styles/desktop.css` | Работает в WebView2 |
 
-## Границы интерфейса в 0.8.98
+## Границы интерфейса в 0.9.0
+
+- Модели передачи обновления и истории попыток в `ui/domain/` и объединение замеров пинга в `probes.ts` используют строгую типизацию. Для запуска тестов Node 22.13 используется встроенное удаление типов. Импорты из JavaScript указывают расширение файла TypeScript.
+- Одинаковые запросы изображений используют один слот в `src-tauri/src/cache/covers.rs`. Одновременно работают до шести адресов, у каждого до четырёх потребителей. После освобождения последнего читателя остаётся только слабая ссылка. Ошибка общей загрузки не препятствует повторной попытке.
+- Вкладка выпусков и настройки используют общий механизм проверки. После восстановления сети повторяем только неудачные автоматические проверки в видимом окне, учитываем время следующей попытки и не начинаем загрузку по событию сети. Отложенные окна ждут изменений DOM вместо циклической проверки состояния трея.
+- [Приёмка 0.9.0](audits/0.9.0.md) описывает замечания по интерфейсу, результаты и ограничения проверки.
 
 - Компоненты Svelte 5 отображают все шесть разделов, оболочку, форму принятия условий, панели запуска, уведомления и диалоги. В `src/app/` находятся общие части окна и заставка (`src/app/intro.ts`), в `src/features/` — компоненты разделов, их модели и функции подключения. [Библиотека компонентов](DESIGN_SYSTEM.md) находится в `src/components/ui/`.
 - [Настройки TypeScript](../tsconfig.json) включают `strict` и `noUncheckedIndexedAccess` для TypeScript и скриптов Svelte. Существующий JavaScript подключается через `allowJs` с выключенным `checkJs`. Тип модели ограничивает работу с ней в компоненте, но сам по себе не проверяет объект, собранный в JavaScript.
