@@ -309,7 +309,7 @@ test('a combined startup snapshot and repeated game polls never hide the launche
   assert.equal(state.reconnect, null)
   receive({game:'', pending:'Mirror', waitId:'live'})
   receive({game:'Legacy', pid:21})
-  receive({game:'Legacy', pid:21, elapsed:1})
+  receive({game:'Legacy', pid:21})
   assert.deepEqual(commands, ['tray'])
   receive({game:''})
   assert.equal(state.reconnect, 'Mirror')
@@ -330,6 +330,17 @@ test('running status disables Play and never sends an exit or launch command', (
     assert.equal(get('play').disabled, false)
     assert.equal(get('play').textContent, 'Играть')
   }
+})
+
+test('an open RAGE MP client blocks clicks without sending a command to its window', () => {
+  ready()
+  receive({game:'', rageRunning:true})
+  assert.equal(get('play').disabled, true)
+  assert.equal(get('play').textContent, 'RAGE MP открыт')
+  play()
+  assert.deepEqual(commands, [])
+  receive({game:'', rageRunning:false})
+  assert.equal(get('play').disabled, false)
 })
 
 test('an idle poll cannot interrupt checks or resume a cancelled wait', () => {
@@ -542,11 +553,11 @@ test('returning from tray requests fresh counts and restores Play only after a r
   state.page = 'home'
 })
 
-test('a late progress event cannot restart a timed out or completed attempt', t => {
+test('a late pending event cannot restart a timed out or completed attempt', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   for (const game of ['', 'Legacy']) {
     ready()
-    const pending = {game:'', pending:'Mirror', waitId:'trial-' + game, elapsed:80}
+    const pending = {game:'', pending:'Mirror', waitId:'trial-' + game}
     receive(pending)
     receive({game, timedOut:!game})
     receive(pending)

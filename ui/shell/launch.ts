@@ -1,6 +1,6 @@
 import type { launchUi } from '../../src/features/launch/index.ts'
 import type { Server } from '../../src/features/servers/model.ts'
-import { isEdition, watchLaunchResult, type Edition, type LaunchProgress } from '../domain/gameStatus.ts'
+import { isEdition, watchLaunchResult, type Edition } from '../domain/gameStatus.ts'
 import { appStorage as localStorage } from '../core/storage.ts'
 import { blocksLaunch } from '../domain/transfer.ts'
 import { measure } from '../core/probes.ts'
@@ -10,7 +10,6 @@ import { confirmDirect } from '../screens/legal.ts'
 import { checkPaths } from '../screens/maintenance.ts'
 import { gameForServer, launchView, type LaunchView } from '../domain/launch.ts'
 import { runtime } from '../core/runtime.ts'
-import { launchSteps } from '../domain/launchSteps.ts'
 import { current, preferredEdition, selectedGame, rememberEdition } from '../core/select.ts'
 import { state } from '../core/state.ts'
 import { post } from '../core/bridge.ts'
@@ -62,21 +61,15 @@ function launchStatus() {
     action: reconnect ? 'Снова играть' : view.action,
     disabled: !!view.disabled || blocksLaunch(state),
   }
-  const server = state.pendingServer && !state.runningEdition ? state.pendingServer : ''
   ui().update({
     ...status,
     edition: choice?.edition,
     multiple: state.games.length > 1,
     setup: view.phase === 'setup' && state.scanned,
     choosing: !state.pendingServer && !state.launchChecking && !state.gameStarting,
-    step: state.launchChecking ? 'check' : state.rageRunning ? 'game' : 'client',
-    waiting: !!server && !!state.waitId,
-    reveal: !!server && !!state.waitId && !state.launchProgress?.released,
-    rageRunning: state.rageRunning,
+    waiting: !!state.pendingServer && !!state.waitId && !state.runningEdition,
     ping: view.phase === 'ready' ? pingText(latency) : '',
     latency,
-    server,
-    steps: server ? launchSteps(state) : [],
   })
 }
 
@@ -95,17 +88,14 @@ function startLaunch(target: Server, edition: Edition, onceFor?: Edition) {
   if (!unchanged()) return changed()
   confirmDirect(() => {
     if (!unchanged()) return changed()
-    const progress: LaunchProgress = { edition, platform: state.games.find(g => g.edition === edition)?.platform }
     state.waitId = ''
     state.reconnect = null
     state.retry = false
     state.launchChecking = true
-    state.launchElapsed = 0
-    state.launchProgress = progress
     state.pendingServer = target.name
     launchStatus()
     const dispatch = post(target.id + ':' + edition + (install ? ':setup' : ''))
-    void watchLaunchResult(state, progress, dispatch, () => {
+    void watchLaunchResult(state, dispatch, () => {
       launchStatus()
       toast('Нет ответа о запуске. Проверьте RAGE MP перед повторной попыткой.')
     })
@@ -135,7 +125,6 @@ export function bindLaunch() {
     // The launcher can receive another native snapshot between render and click.
     const { view, target, choice, preferred } = launchContext()
     if (view.disabled) return
-    if (view.phase === 'waiting') return post('focusRage')
     if (view.phase === 'choose') return navigate('servers')
     if (view.phase === 'refresh') {
       void post('refresh')
@@ -146,18 +135,10 @@ export function bindLaunch() {
     if (!choice) return preferred ? missingEdition(target, preferred) : post('pickGame')
     startLaunch(target, choice.edition)
   }
-  const activeWait = () => !state.runningEdition && state.pendingServer && state.waitId
-  const reveal = () => {
-    if (activeWait() && !state.launchProgress?.released) return post('revealLaunch:' + state.waitId)
-  }
   ui().bind({
-    play, settings, selectEdition, checkPaths, reveal,
-    focusRage: async () => {
-      const token = activeWait()
-      if (!token || !state.rageRunning) return
-      await reveal()
-      if (token === activeWait() && state.rageRunning) await post('focusRage')
+    play, settings, selectEdition, checkPaths,
+    stopWait: async () => {
+      if (!state.runningEdition && state.pendingServer && state.waitId) await post('stopWait:' + state.waitId)
     },
-    stopWait: async () => { if (activeWait()) await post('stopWait:' + state.waitId) },
   })
 }

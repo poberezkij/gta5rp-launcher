@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveServer, gameForServer, launchView } from '../ui/domain/launch.ts'
 import { reorder, recentChange } from '../ui/domain/population.ts'
-import { remedy } from '../ui/domain/remedies.ts'
 test('A missing saved server never silently redirects to Mirror or the first available server', () => {
   const list = [{ name:'Eclipse', id:'server1' }, {name:'Mirror', id:'server2'}]
   assert.equal(resolveServer(list, 'server3'), undefined)
@@ -30,7 +29,4 @@ test('Dragging favourites preserves the rest of the order', () => {
   assert.deepEqual([...reorder(ids,'a','c')],['b','c','a'])
   assert.deepEqual([...reorder(ids,'c','a')],['c','a','b'])
   assert.equal(reorder(ids,'z','a'),ids)
-})
-test('A timeout with an open client leads to its actual window', () => {
-  assert.equal(remedy('Проверьте окно RAGE MP','timeout').at(-1),'focusRage')
 })

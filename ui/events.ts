@@ -160,11 +160,9 @@ function receive(d: OrbitEvent) {
       const [, articleId, articleRequest] = d.command.split(':')
       return receiveNews({ articleId, articleRequest, lines: [] })
     }
-    if (d.command === 'focusRage' || d.command?.startsWith('revealLaunch:')) return toast(d.error)
     if (d.command?.startsWith('server')) {
       state.launchChecking = false
       state.rageSetupStage = ''
-      state.launchProgress = null
       post('scan')
       state.pendingServer = ''
       state.retry = true

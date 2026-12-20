@@ -28,7 +28,7 @@ export function receiveGame(d: OrbitEvent) {
     'timeout',
   )
   if (result.reconnect) toast('Игра завершена · можно повторить запуск')
-  if (result.changed || result.stageChanged) checkDeferred()
+  if (result.changed || result.controlsChanged) checkDeferred()
   if (result.changed) document.body.classList.toggle('playing', !!d.game)
   // Continue rendering the initial combined snapshot without hiding the window.
   if (d.version) return false
@@ -37,6 +37,6 @@ export function receiveGame(d: OrbitEvent) {
     if (action !== 'open') void post(action)
   }
   if (result.changed && state.page === 'profile') render()
-  else if (result.changed || result.stageChanged) launchStatus()
+  else if (result.changed || result.controlsChanged) launchStatus()
   return true
 }

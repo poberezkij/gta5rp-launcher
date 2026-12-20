@@ -140,6 +140,26 @@ fn store(exe: &str, paths: impl IntoIterator<Item = Option<PathBuf>>) -> Check {
     best
 }
 
+fn store_status() -> Option<Value> {
+    use super::processes::{named, visit_processes};
+    let (mut steam, mut epic, mut rockstar) = (false, false, false);
+    visit_processes(|pid, name| {
+        if named(name, b"steam.exe") {
+            steam = true;
+        } else if named(name, b"EpicGamesLauncher.exe") {
+            epic = true;
+        } else if !rockstar && named(name, b"Launcher.exe") {
+            rockstar = super::windows::image(pid).is_some_and(|path| {
+                path.to_string_lossy()
+                    .to_ascii_lowercase()
+                    .ends_with(r"\rockstar games\launcher\launcher.exe")
+            });
+        }
+    })
+    .ok()?;
+    Some(json!({"steam":steam, "egs":epic, "rgl":rockstar}))
+}
+
 fn stores() -> Value {
     let default =
         |env: &str, suffix: &str| std::env::var_os(env).map(|p| PathBuf::from(p).join(suffix));
@@ -248,7 +268,7 @@ pub fn checked_paths() -> Value {
     let paths: Vec<_> = library::candidates().collect();
     let (client, (rage, updater)) = multiplayer(&paths);
     let mut data = super::path_info(&games, &client);
-    data["stores"] = json!(super::store_status());
+    data["stores"] = json!(store_status());
     data["gameDiagnostics"] = json!({
         "games":editions,
         "stores":stores(),

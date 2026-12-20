@@ -1,20 +1,19 @@
 //! Game and RAGE MP selection, startup settings and desktop actions.
 mod diagnostics;
 mod hardware;
-pub use windows::focus_rage;
 mod launch;
 mod library;
-mod progress;
+mod processes;
 mod setup;
 mod windows;
 use crate::{executable, folder, platform::reg, preview, send, Window, VERSION};
 use anyhow::{ensure, Result};
 pub use hardware::system;
-use launch::processes;
 pub(crate) use launch::Pending;
-pub use launch::{connect, game_status, reveal, stop_waiting, store_status};
+pub use launch::{connect, game_status, stop_waiting};
 pub use library::scan;
 use library::{edition, local, rage, valid, Game};
+use processes::processes;
 use serde_json::{json, Value};
 use std::fs;
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
@@ -51,7 +50,7 @@ pub fn initial(games: &[Game]) -> Value {
         processes().unwrap_or_default()
     };
     let client = rage();
-    json!({"gameStarting":p.starting,"rageRunning":p.rage != 0,"rage":client.path().is_some(),
+    json!({"gameStarting":p.starting,"rageRunning":p.rage,"rage":client.path().is_some(),
         "rageRepair":client.needs_repair(),"paths":{"ragePath":client.path()},
         "edition":active,"game":p.edition,"version":VERSION})
 }

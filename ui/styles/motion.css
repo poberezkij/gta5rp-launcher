@@ -36,7 +36,7 @@ body .offlineHero button{padding:10px 18px;background:var(--accent);color:#14141
 #waitActions button{background:var(--surface);border:1px solid var(--line);border-radius:min(8px,var(--radius));height:38px;padding:0 12px;font-size:12px;white-space:nowrap}
 #waitActions button:hover{color:var(--accentText);border-color:var(--accent)}
 body #play[data-phase="waiting"]{font-size:14px;white-space:nowrap;padding:0 6px}
-body #play[data-phase="pending"]{font-size:14px;padding:0 5px;font-variant-numeric:tabular-nums}
+body #play[data-phase="pending"]{font-size:14px;padding:0 5px;line-height:1.2}
 body #play[data-phase="pending"] i svg{fill:none}
 body:not(.still,.asleep) #play[data-phase="pending"] i{animation:launchSpin 1.4s linear infinite}
 @keyframes launchSpin{to{transform:rotate(360deg)}}
@@ -45,7 +45,7 @@ body:not(.still,.asleep) #play[data-phase="pending"] i{animation:launchSpin 1.4s
 .serviceRow small{font-size:12px;color:var(--hint);font-variant-numeric:tabular-nums}
 .serviceRow[data-ok=true] small{color:var(--good)}
 .serviceRow[data-ok=false] small{color:var(--bad)}
-@media(max-width:850px){#waitActions button{padding:0 6px}#waitActions #focusRage{display:none}}
+@media(max-width:850px){#waitActions button{padding:0 6px}}
 
 .headline[tabindex]{touch-action:pan-y;cursor:grab}
 .headline[tabindex]:active{cursor:grabbing}
@@ -77,6 +77,4 @@ body #content .row button.dragFavorite{cursor:grab;touch-action:none;width:24px;
 .row.dragging{opacity:.55}
 .row.dropAbove{box-shadow:0 -2px var(--accent)}
 .row.dropBelow{box-shadow:0 2px var(--accent)}
-body:not(.still) #play[data-phase=pending]{position:relative;overflow:hidden}
-body:not(.still) #play[data-phase=pending]:after{content:'';position:absolute;bottom:0;left:0;height:3px;width:30%;background:currentColor;opacity:.65;animation:waitScan 1.6s ease-in-out infinite alternate}
 @keyframes waitScan{to{transform:translateX(233%)}}

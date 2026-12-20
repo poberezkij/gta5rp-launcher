@@ -39,11 +39,9 @@
   {/if}
 </div>
 <div id="waitActions" hidden={!$launch.waiting}>
-  <button id="focusRage" hidden={!$launch.rageRunning} title="Перейти в открытое окно RAGE MP"
-    onclick={() => $actions?.focusRage()}>RAGE MP ↗</button>
   <button id="stopWait" disabled={stopping} aria-busy={stopping} title="Остановить ожидание. RAGE MP и игра останутся открытыми."
     onclick={stop}>{stopping ? 'Отмена…' : 'Не ждать'}</button>
 </div>
 <button id="play" class={{ running: $launch.phase === 'running' }} disabled={$launch.disabled || !$actions}
-  aria-describedby="mode" data-step={$launch.step} data-phase={$launch.phase} onclick={() => $actions?.play()}
+  aria-describedby="mode" data-phase={$launch.phase} onclick={() => $actions?.play()}
   >{#if glyph}<Icon name={glyph} />{/if}{$launch.action}</button>

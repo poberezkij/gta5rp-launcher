@@ -102,8 +102,6 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             state.rendered.store(true, Ordering::Release);
             updates::signal();
         }
-        "focusRage" => game::focus_rage()?,
-        s if s.starts_with("revealLaunch:") => game::reveal(&state, &s[13..])?,
         s if s.starts_with("stopWait:") => send(w, game::stop_waiting(&state, &s[9..])?),
         "scan" => {
             let mut paths = game::paths();
@@ -236,13 +234,9 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             }
             send(
                 w,
-                game::connect(
-                    &state,
-                    request,
-                    install,
-                    w.hwnd().map_or(0, |h| h.0 as usize),
-                    |stage| send(w, json!({"rageSetupStage":stage})),
-                )?,
+                game::connect(&state, request, install, |stage| {
+                    send(w, json!({"rageSetupStage":stage}))
+                })?,
             );
             if let Some(poller) = state.poller.get() {
                 poller.unpark();

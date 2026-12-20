@@ -25,14 +25,14 @@ test('A missing selection never masquerades as a lost connection', () => {
   assert.equal(action, 'refresh')
 })
 
-test('Current timeout cannot focus a missing client, old explicit notices remain usable', () => {
+test('Both legacy and current timeout notices open the settings check', () => {
   const timeout = 'Уже 90 секунд нет активного клиента RAGE MP. Проверьте вход в игровой магазин и пути к игре.'
   const [code, , advice, , action] = remedy(timeout, 'timeout')
   assert.equal(code, 'GTA-02')
+  assert.deepEqual(remedy(timeout), remedy(timeout, 'timeout'))
   assert.match(advice, /Проверка запуска/)
   assert.equal(action, 'settings')
-  assert.equal(remedy('Проверьте окно RAGE MP', 'timeout').at(-1), 'focusRage')
-  assert.equal(remedy(timeout, 'timeout').at(-1), 'settings')
+  assert.equal(remedy('Проверьте окно RAGE MP', 'timeout').at(-1), 'settings')
 })
 
 test('Known native launch failures offer relevant actions and cannot retry automatically', () => {

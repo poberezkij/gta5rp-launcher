@@ -7,7 +7,6 @@ const labels = {
   history: 'Проверить обновления',
   pickRage: 'Выбрать RAGE MP',
   pickGame: 'Выбрать папку GTA V',
-  focusRage: 'Открыть RAGE MP',
   refresh: 'Обновить серверы',
 } as const
 
@@ -49,20 +48,12 @@ function update(message: string): Remedy {
     'Проверьте подключение к сети и свободное место. Повторно запросите подписанный релиз.', 'history')
 }
 
-function startupTimeout(message: string): Remedy {
-  // Retain the old explicit action for historic notices. The current native
-  // timeout fires only when there is no active client to focus.
-  if (/проверьте окно RAGE MP/i.test(message) && !/нет активного клиента|не запустил|недоступно/i.test(message))
-    return suggest('GTA-02', 'GTA V не запустилась',
-      'Откройте RAGE MP и проверьте, нет ли запроса на вход в магазин игры.', 'focusRage')
-  return suggest('GTA-02', 'Время ожидания запуска истекло',
-    'Проверьте вход в магазин игры. В настройках игры найдите «Проверка запуска» и нажмите «Проверить».', 'settings')
-}
-
 export function remedy(raw: unknown, source: unknown = ''): Remedy {
   const message = typeof raw === 'string' ? raw.trim().slice(0, 2048) : ''
   if (source === 'install') return update(message)
-  if (source === 'timeout') return startupTimeout(message)
+  if (source === 'timeout' || /90 секунд/i.test(message))
+    return suggest('GTA-02', 'Время ожидания запуска истекло',
+      'Проверьте вход в магазин игры. В настройках игры найдите «Проверка запуска» и нажмите «Проверить».', 'settings')
 
   if (/Не удалось сохранить установщик RAGE MP/i.test(message))
     return suggest('RAGE-06', 'Не удалось сохранить RAGE MP',
@@ -87,7 +78,6 @@ export function remedy(raw: unknown, source: unknown = ''): Remedy {
       'Проверьте, открылась ли игра. Если она не запустилась, повторите проверку запуска в настройках.', 'settings')
   if (/обновлени[ея] лаунчера|установленного файла|Восстановлена предыдущая версия лаунчера/i.test(message))
     return update(message)
-  if (/90 секунд/i.test(message)) return startupTimeout(message)
   if (/GTA V уже запущена/i.test(message))
     return suggest('RAGE-02', 'Игра уже запущена',
       'Переключитесь в окно игры. Для нового подключения сначала выйдите из текущей игры.', 'close')

@@ -79,19 +79,19 @@ export async function smoke(receive) {
     if (state.offline || state.savedAt || !$('status').title.includes('Обновлено в') ||
         !$('status').classList.contains('on') || !$('play').textContent.includes('Играть'))
       throw Error('Refresh did not restore play')
-    const launch = {edition:'Legacy', platform:'steam', already:['steam'], seen:['rage','rockstar','eac']}
-    receive({game:'', pending:'Mirror', waitId:'ui-test', elapsed:11, launch, gameStarting:true})
-    const panel = $('launchPanel')
-    const box = panel.getBoundingClientRect()
-    if (panel.hidden || box.top < 0 || box.right > innerWidth || box.width < 250 ||
-        panel.scrollWidth > panel.clientWidth || !panel.textContent.includes('Easy Anti-Cheat') ||
-        !$('play').disabled || $('launchSteps').children.length !== 6)
-      throw Error('Launch steps did not fit the window')
+    const wait = {game:'', pending:'Mirror', waitId:'ui-test', rageRunning:true}
+    for (const gameStarting of [false, true]) {
+      receive({...wait, gameStarting})
+      const play = $('play')
+      if (!play.disabled || play.dataset.phase !== 'pending' || play.textContent.trim() !== 'Запуск игры…' ||
+          play.scrollWidth > play.clientWidth || !$('stopWait').offsetWidth)
+        throw Error('Missing passive launch status or stop waiting action')
+    }
     receive({game:'', cancelled:'ui-test'})
-    if (!panel.hidden || $('play').disabled) throw Error('Launch panel not cleared')
+    if ($('stopWait')?.offsetWidth || $('play').disabled) throw Error('Launch wait not cleared')
     for (const game of ['Legacy', 'Enhanced']) {
       receive({game})
-      if (!$('play').disabled || $('play').textContent !== 'Игра запущена' || $('play').dataset.phase !== 'running')
+      if (!$('play').disabled || $('play').textContent.trim() !== 'Игра запущена' || $('play').dataset.phase !== 'running')
         throw Error('Expected passive game status for ' + game)
       receive({game:''})
       if ($('play').disabled || !$('play').textContent.includes('Играть')) throw Error('Play did not return after exit')
@@ -109,7 +109,7 @@ export async function smoke(receive) {
     const start = performance.now()
     await pause(0)
     await report({screens, readyMs:window.agreementReadyMs, eventMs:Math.round(performance.now()-start),
-      settingsRoundtrip:true, offlineRecovery:true, staleServers:true, launchSteps:true})
+      settingsRoundtrip:true, offlineRecovery:true, staleServers:true, launchStatus:true})
   } catch (error) {
     await report({error:String(error)})
   }

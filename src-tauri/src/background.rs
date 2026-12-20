@@ -141,6 +141,24 @@ fn suspendable(status: &Value) -> bool {
         && (playing_game(status) || status["rageRunning"] == false)
 }
 
+fn poll_delay(pending: bool, hidden: bool, suspended: bool, background_game: bool) -> Duration {
+    let seconds = if pending {
+        1
+    } else if hidden {
+        if suspended {
+            20
+        } else {
+            10
+        }
+    } else if background_game {
+        8
+    } else {
+        // Keep the UI responsiveness probe below its five-second gap limit.
+        4
+    };
+    Duration::from_secs(seconds)
+}
+
 pub(crate) fn monitor(window: Window) {
     let mut previous: Option<Value> = None;
     let mut probe = startup::Responsiveness::default();
@@ -155,29 +173,12 @@ pub(crate) fn monitor(window: Window) {
         let playing = s.playing.load(Ordering::Acquire);
         let foreground = s.focused.load(Ordering::Acquire);
         let hidden = s.hidden.load(Ordering::Acquire);
-        let early = previous
-            .as_ref()
-            .and_then(|v| v["elapsed"].as_u64())
-            .unwrap_or_default()
-            < 60;
-        let delay = if pending {
-            if early {
-                350
-            } else {
-                1000
-            }
-        } else if hidden {
-            if s.suspended.load(Ordering::Acquire) {
-                20000
-            } else {
-                10000
-            }
-        } else if playing && !foreground {
-            5000
-        } else {
-            2500
-        };
-        thread::park_timeout(Duration::from_millis(delay));
+        thread::park_timeout(poll_delay(
+            pending,
+            hidden,
+            s.suspended.load(Ordering::Acquire),
+            playing && !foreground,
+        ));
         let active = s.rendered.load(Ordering::Acquire)
             && !s.hidden.load(Ordering::Acquire)
             && !s.installing.load(Ordering::Acquire)
@@ -211,6 +212,20 @@ pub(crate) fn monitor(window: Window) {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn polling_prioritizes_an_active_handoff_and_respects_the_watchdog() {
+        for hidden in [false, true] {
+            for asleep in [false, true] {
+                assert_eq!(poll_delay(true, hidden, asleep, false).as_millis(), 1000);
+            }
+        }
+        let visible = poll_delay(false, false, false, false);
+        assert!(visible.as_millis() > 2500 && visible.as_secs() < 5);
+        assert_eq!(poll_delay(false, false, false, true).as_secs(), 8);
+        assert_eq!(poll_delay(false, true, false, false).as_secs(), 10);
+        assert_eq!(poll_delay(false, true, true, true).as_secs(), 20);
+    }
+
     #[test]
     fn memory_budget_follows_visibility_even_before_game_launch() {
         assert_eq!(low_memory(false, true, false, true), Some(true));

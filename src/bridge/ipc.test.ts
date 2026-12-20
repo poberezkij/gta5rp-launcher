@@ -45,7 +45,7 @@ it('validates native server, game and download events without dropping nullable 
   const valid = [
     { list: [{ ...row, online: true, icon: null }], news: [] },
     { offline: true, snapshot: { time: 1000, rows: [row] } },
-    { game: '', pending: null, waitId: null, launch: null, elapsed: 0, paths: { ragePath: null } },
+    { game: '', pending: null, waitId: null, paths: { ragePath: null } },
     { ping: row.id, ms: null }, { integrity: null },
     { history: [], available: null, updateSize: null }, { cacheSize: null },
   ]

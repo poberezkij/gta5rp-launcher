@@ -32,8 +32,6 @@ export function launchView(
   missing = false,
   preferred: Edition | '' = '',
 ): LaunchView {
-  const slow = s.pendingServer && s.launchElapsed >= 90 && !s.launchChecking && !s.rageSetupStage
-  const guidance = 'Проверьте окно RAGE MP, загрузку и вход в магазин'
   if (s.runningEdition)
     return {
       label: 'GTA V ' + s.runningEdition,
@@ -42,43 +40,35 @@ export function launchView(
       disabled: true,
       phase: 'running',
     }
-  if (s.gameStarting || (s.pendingServer && s.launchProgress?.seen?.includes('eac'))) {
+  const download = s.rageSetupStage === 'download'
+  const consent = s.rageSetupStage === 'confirm'
+  const updater = (s.rageInstalling || consent) && !s.rageRunning && !s.gameStarting
+  if (download || (updater && !s.rage)) {
     return {
-      label: (s.pendingServer ? s.pendingServer + ' · ' : '') + (s.gameStarting ? 'Запуск GTA V' : 'Easy Anti-Cheat запущен'),
-      hint: slow ? guidance : s.gameStarting ? 'Ожидаем окно игры' : 'Ожидаем запуск GTA V',
-      action: s.pendingServer ? 'Запуск · ' + s.launchElapsed + ' с' : 'Запуск…',
-      disabled: true, phase: 'pending',
-    }
-  }
-  if (s.rageSetupStage || (s.rageInstalling && !s.rageRunning)) {
-    const download = s.rageSetupStage === 'download'
-    const consent = s.rageSetupStage === 'confirm'
-    return {
-      label: download ? 'Загрузка RAGE MP' : consent ? 'Запуск RAGE MP' : 'Проверка файлов RAGE MP',
-      hint: slow ? guidance : download ? 'Скачиваем и проверяем установщик' : consent ? 'Проверьте запрос Windows' : 'Дождитесь завершения в окне RAGE MP',
-      action: download ? 'Загрузка…' : consent ? 'Ожидание…' : 'Подготовка…',
+      label: download ? 'Загрузка RAGE MP' : consent ? 'Подтверждение установки' : 'Установка RAGE MP',
+      hint: download ? 'Скачиваем и проверяем установщик' : consent ? 'Проверьте запрос Windows' : 'Дождитесь завершения в окне RAGE MP',
+      action: 'Установка RAGE MP…',
       phase: 'pending',
       disabled: true,
     }
   }
-  if (s.pendingServer || s.launchChecking)
+  if (s.pendingServer || s.launchChecking || s.gameStarting || updater) {
+    const checking = s.launchChecking && !consent
     return {
-      label: (s.pendingServer ? s.pendingServer + ' · ' : '') + (s.launchChecking ? 'Проверка' : s.rageRunning ? 'Ожидание GTA V' : 'Запуск клиента'),
-      hint: slow ? guidance : s.launchChecking
-        ? 'Проверяем файлы и сервер'
-        : s.rageRunning
-          ? 'RAGE MP открыт · возможна загрузка файлов'
-          : s.launchElapsed >= 45 ? 'Проверьте вход в игровой магазин' : 'Ожидаем запуск GTA V',
-      action: s.launchChecking ? 'Проверка…' : 'Запуск · ' + s.launchElapsed + ' с',
+      label: (s.pendingServer ? s.pendingServer + ' · ' : '') + 'Запуск GTA V',
+      hint: consent ? 'Проверьте запрос Windows' : checking ? 'Проверяем файлы и сервер' : 'Ожидаем окно игры',
+      action: checking ? 'Проверка файлов…' : 'Запуск игры…',
       phase: 'pending',
       disabled: true,
     }
+  }
   if (s.rageRunning)
     return {
-      label: 'RAGE MP открыт',
-      hint: 'Проверьте загрузку и запуск в окне клиента',
-      action: 'Открыть RAGE MP',
+      label: 'Клиент уже запущен',
+      hint: 'Проверьте загрузку и запуск в окне RAGE MP',
+      action: 'RAGE MP открыт',
       phase: 'waiting',
+      disabled: true,
     }
   if (!choice && !s.games?.some(g => isEdition(g.edition)))
     return {

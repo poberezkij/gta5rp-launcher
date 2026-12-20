@@ -46,8 +46,6 @@ i:is([data-glyph=arrow-up-right],[data-glyph=chevron-right]) svg{width:15px;heig
 body #play.running:disabled{font-size:15px;cursor:default;border:1px solid color-mix(in srgb,var(--good) 20%,transparent)}
 body #play.running:disabled:before{display:block}
 #play[data-phase=pending]{background:var(--soft);color:var(--text);font-size:14px}
-body:not(.still) #play[data-phase=pending] svg{animation:launchSpin 1.15s linear infinite}
-@keyframes launchSpin{to{transform:rotate(360deg)}}
 body .curtain{background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--accent) 9%,var(--bg)),var(--bg) 62%)}
 body .boot{color:var(--hint);line-height:1.5;gap:14px}
 body .boot progress{width:clamp(170px,19vw,260px);height:3px}

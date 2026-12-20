@@ -14,17 +14,19 @@ test('Store checks keep unknown, closed and open separate without claiming accou
 })
 const view = (s, choice = game, online = true) => launchView({ rage: true, ...s }, choice, online)
 
-test('slow RAGE MP opens guidance without stopping the download or hiding a running game', () => {
-  for (const rageRunning of [true, false]) {
-    const pending = { pendingServer: 'Mirror', rageRunning, rageInstalling: !rageRunning }
-    for (const launchElapsed of [10, 89, 90, 3600]) {
-      const result = view({...pending, launchElapsed})
-      assert.equal(result.phase, 'pending')
-      assert.equal(result.disabled, true)
-      assert.equal(/RAGE MP.*загрузку.*магазин/.test(result.hint), launchElapsed >= 90)
-    }
-    assert.equal(view({...pending, launchElapsed: 3600, runningEdition: 'Legacy'}).phase, 'running')
-  }
+test('the launch button stays stable while the client and the game start', () => {
+  const pending = { pendingServer: 'Mirror' }
+  const launching = view(pending)
+  assert.equal(launching.phase, 'pending')
+  assert.equal(launching.action, 'Запуск игры…')
+  assert.equal(launching.disabled, true)
+  const confirmation = view({ ...pending, launchChecking: true, rageSetupStage: 'confirm' })
+  assert.equal(confirmation.action, launching.action)
+  assert.match(confirmation.hint, /Windows/)
+  assert.deepEqual(view({ ...pending, rageInstalling: true }), launching)
+  assert.deepEqual(view({ ...pending, rageRunning: true }), launching)
+  assert.deepEqual(view({ ...pending, gameStarting: true }), launching)
+  assert.equal(view({ ...pending, runningEdition: 'Legacy' }).phase, 'running')
 })
 
 test('Game, client and server checks lead to the relevant action', () => {
@@ -35,14 +37,10 @@ test('Game, client and server checks lead to the relevant action', () => {
 })
 test('Launching never reports a server connection based on process state alone', () => {
   const s = { pendingServer: 'Mirror', launchChecking: true }
-  assert.equal(view(s).action, 'Проверка…')
+  assert.equal(view(s).action, 'Проверка файлов…')
   s.launchChecking = false
-  s.launchElapsed = 10
-  assert.match(view(s).hint, /Ожидаем/)
   s.rageRunning = true
-  assert.match(view(s).hint, /RAGE MP/)
-  s.launchElapsed = 50
-  assert.match(view(s).hint, /загрузка файлов/)
+  assert.match(view(s).hint, /Ожидаем/)
   assert.equal(view(s).disabled, true)
   const running = view({ ...s, runningEdition: 'Legacy' })
   assert.equal(running.label, 'GTA V Legacy')
@@ -57,11 +55,13 @@ test('Installation requires the game and an online server, and never enables a s
   for (const stage of ['download', 'confirm']) {
     const v = view({ ...clean, rageSetupStage: stage, pendingServer: 'Mirror' })
     assert.equal(v.disabled, true)
+    assert.equal(v.action, 'Установка RAGE MP…')
     assert.match(v.hint, stage === 'download' ? /установщик/ : /Windows/)
   }
   assert.equal(view({ ...clean, rageInstalling: true }).disabled, true)
+  assert.equal(view({ ...clean, rageInstalling: true }).action, 'Установка RAGE MP…')
   assert.equal(view({ ...clean, rageRunning: true }).phase, 'waiting')
-  assert.equal(view({ pendingServer: 'Mirror', rageRunning: true, launchElapsed: 1900 }).phase, 'pending')
+  assert.equal(view({ pendingServer: 'Mirror', rageRunning: true }).phase, 'pending')
 })
 test('Both editions disable Play during a session and recover after exit', () => {
   for (const runningEdition of ['Legacy', 'Enhanced']) {
@@ -77,11 +77,11 @@ test('Bundled community logos have local SVG paths', () => {
   for (const name of ['discord', 'telegram', 'vk', 'youtube']) assert.match(brands[name], /^[Mm][0-9]/)
 })
 
-test('A lingering RAGE client offers its existing window, never a second launch', () => {
+test('A lingering RAGE client keeps Play passive even after cancelling the wait', () => {
   for (const retry of [true, false]) {
     const item = view({ rageRunning: true, retry })
-    assert.equal(item.action,'Открыть RAGE MP')
-    assert.ok(!item.disabled)
+    assert.equal(item.action,'RAGE MP открыт')
+    assert.equal(item.disabled, true)
   }
   assert.equal(view({pendingServer:'Mirror', rageRunning:true}).phase, 'pending')
 })

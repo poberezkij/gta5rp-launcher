@@ -10,20 +10,17 @@ interface LaunchActions {
   settings(): void
   selectEdition(edition: string): void
   checkPaths(): void
-  reveal(): void
-  focusRage(): Promise<void>
   stopWait(): Promise<void>
 }
 
 let current: LaunchState = {
-  phase: 'scanning', step: 'check', label: 'Проверяем установку', hint: '',
+  phase: 'scanning', label: 'Проверяем установку', hint: '',
   action: 'Проверка…', disabled: true, multiple: false, setup: false, choosing: false,
-  waiting: false, reveal: false, rageRunning: false, ping: '', server: '', steps: [],
+  waiting: false, ping: '',
 }
 export const launch = writable(current)
 export const actions = writable<LaunchActions | undefined>()
 
-// Windows sends phases independently of the page route. Keep the footer mounted throughout.
 export const launchUi = {
   missingEdition(props: ComponentProps<typeof MissingEdition>) {
     return mountDialog(MissingEdition, props, 'editionFallback')

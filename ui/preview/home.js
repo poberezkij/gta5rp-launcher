@@ -50,13 +50,12 @@ export async function checkHome() {
     switchSlide(1)
   }
   await pause(700)
-  const demo = {pendingServer:'Mirror', waitId:'preview', launchElapsed:28, rageRunning:true,
-    launchProgress:{platform:'steam', edition:'Legacy', already:['steam'], seen:['rage','rockstar','eac']}}
+  const demo = {pendingServer:'Mirror', waitId:'preview', rageRunning:true}
   const restore = Object.fromEntries(Object.keys(demo).map(key => [key, state[key]]))
   try {
     Object.assign(state, demo)
     launchStatus()
-    await capture('launchSteps')
+    await capture('launchPending')
   } finally {
     Object.assign(state, restore)
     launchStatus()

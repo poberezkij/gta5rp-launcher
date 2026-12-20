@@ -31,6 +31,8 @@ async function openLauncher(page: Page, width: number) {
           sessionStorage.snapshot = JSON.stringify({ schema: 1, revision, values: input.values })
           return revision
         }
+        if (name === 'dispatch' && input.message && /^(server\d+:|stopWait:|focusRage$|revealLaunch:)/.test(input.message))
+          sessionStorage.launchCommands = JSON.stringify([...JSON.parse(sessionStorage.launchCommands || '[]'), input.message])
         if (name === 'dispatch' && input.message?.startsWith('excerpt:')) {
           const [, id, token] = input.message.split(':')
           if (id && token) sessionStorage.setItem(id, token)
@@ -66,6 +68,56 @@ async function openLauncher(page: Page, width: number) {
   await page.goto('/')
   return errors
 }
+
+test('direct play waits once, leaves external windows alone and stays passive during GTA V', async ({ page }) => {
+  const errors = await openLauncher(page, 1100)
+  const play = page.locator('#play')
+  const stop = page.locator('#stopWait')
+  const commands = () => page.evaluate(() => JSON.parse(sessionStorage.launchCommands || '[]'))
+  const send = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  const passive = async (label: string) => {
+    await expect(play).toHaveText(label)
+    await expect(play).toBeDisabled()
+    await expect(page.locator('#launchPanel,#focusRage,#revealLaunch')).toHaveCount(0)
+    await play.evaluate(button => {
+      if (button instanceof HTMLButtonElement) button.click()
+    })
+  }
+  await expect(play).toHaveText('Играть')
+  await play.click()
+  await passive('Проверка файлов…')
+  await expect(stop).toBeHidden()
+  await send({ rageSetupStage: 'confirm' })
+  await passive('Запуск игры…')
+  const pending = { game: '', pending: 'Mirror', waitId: 'first' }
+  await send({ ...pending, rageInstalling: true })
+  await passive('Запуск игры…')
+  await send({ ...pending, rageRunning: true })
+  await passive('Запуск игры…')
+  await expect(stop).toHaveText('Не ждать')
+  await stop.click()
+  await send({ game: '', cancelled: 'first', rageRunning: true })
+  await expect(stop).toBeHidden()
+  await passive('RAGE MP открыт')
+  expect(await commands()).toEqual(['server26:Legacy', 'stopWait:first'])
+  await send({ game: '' })
+  await expect(play).toBeEnabled()
+  await play.click()
+  await send({ ...pending, waitId: 'second', gameStarting: true })
+  await passive('Запуск игры…')
+  await send({ game: 'Legacy', rageRunning: true })
+  await passive('Игра запущена')
+  await expect(stop).toBeHidden()
+  await send({ game: '' })
+  await expect(play).toBeEnabled()
+  await send({ games: [{ edition: 'Legacy', active: true }], rage: false })
+  await send({ ...pending, waitId: 'setup', rageInstalling: true })
+  await passive('Установка RAGE MP…')
+  expect(await commands()).toEqual(['server26:Legacy', 'stopWait:first', 'server26:Legacy'])
+  expect(errors).toEqual([])
+})
 
 test('active feeds refresh independently and do not poll in the tray', async ({ page }) => {
   await page.clock.install()
@@ -519,8 +571,9 @@ test('long article keeps the first poster, plays only the selected clip and link
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>',
   }))
   await page.route('https://www.youtube-nocookie.com/embed/**', route => {
-    embeds.push(new URL(route.request().url()).pathname)
-    return route.fulfill({ contentType: 'text/html', body: '<p>Player</p>' })
+    const path = new URL(route.request().url()).pathname
+    embeds.push(path)
+    return route.fulfill({ contentType: 'text/html', body: '<p>' + path + '</p>' })
   })
   const send = (detail: object) => page.evaluate(payload => {
     window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
@@ -542,11 +595,14 @@ test('long article keeps the first poster, plays only the selected clip and link
   await expect(story.locator('iframe')).toHaveCount(0)
   expect(embeds).toEqual([])
   await story.locator('.newsMovie').click()
-  await expect.poll(() => embeds).toEqual(['/embed/0gOSGfqpLfU'])
+  const player = story.frameLocator('iframe').locator('p')
+  await expect(player).toHaveText('/embed/0gOSGfqpLfU')
+  expect(embeds).toEqual(['/embed/0gOSGfqpLfU'])
   const clips = story.locator('.movieList button')
   await expect(clips.first()).toHaveAttribute('aria-pressed', 'true')
   await clips.last().click()
-  await expect.poll(() => embeds).toEqual(['/embed/0gOSGfqpLfU', '/embed/123456789_-'])
+  await expect(player).toHaveText('/embed/123456789_-')
+  expect(embeds).toEqual(['/embed/0gOSGfqpLfU', '/embed/123456789_-'])
   await expect(story.locator('iframe')).toHaveCount(1)
   await expect(clips.last()).toHaveAttribute('aria-pressed', 'true')
   await expect(story.locator('.newsText p').last()).toHaveText('Заключение')

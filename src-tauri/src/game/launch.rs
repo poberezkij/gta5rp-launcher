@@ -1,10 +1,7 @@
 //! Game state and transactional RAGE MP launch.
 use super::library::{rage, scan, Game, Rage, RAGE};
+use super::processes::{processes, Processes};
 use super::setup;
-use super::{
-    progress::{Progress, Signals},
-    windows::game_window,
-};
 use crate::{
     platform::{wide, Handle},
     portal, preview, State,
@@ -12,126 +9,9 @@ use crate::{
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 use std::{path::Path, time::Instant};
-use windows_sys::Win32::{
-    Foundation::*,
-    System::{Diagnostics::ToolHelp::*, Threading::*},
-};
+use windows_sys::Win32::{Foundation::*, System::Threading::*};
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
-#[derive(Default)]
-pub(super) struct Processes {
-    pub edition: &'static str,
-    pub rage: u32,
-    pub game: u32,
-    pub starting: bool,
-    signals: Signals,
-}
-
-impl Processes {
-    // An explicit update may restart over the same already-open game. Never
-    // lose a launch that began while the package was being downloaded.
-    pub(super) fn blocks_update(&self, allowed_game: u32) -> bool {
-        self.starting
-            || if self.game == 0 {
-                self.rage != 0
-            } else {
-                self.game != allowed_game
-            }
-    }
-
-    fn ready(&self, pending: bool) -> Result<()> {
-        ensure!(
-            !pending,
-            "Идёт запуск RAGE MP. Дождитесь открытия окна игры."
-        );
-        ensure!(
-            self.game == 0 && !self.starting,
-            "GTA V уже запущена. Переключитесь в окно игры."
-        );
-        ensure!(
-            self.rage == 0,
-            "RAGE MP уже запущен. Переключитесь в окно клиента."
-        );
-        Ok(())
-    }
-}
-
-pub(super) fn processes() -> Result<Processes> {
-    snapshot(false)
-}
-
-// Only report presence, never process identifiers, paths or account state.
-pub fn store_status() -> Option<Value> {
-    let s = snapshot(true).ok()?.signals;
-    Some(json!({"steam":s.steam,"egs":s.epic,"rgl":s.rockstar != 0}))
-}
-fn snapshot(track: bool) -> Result<Processes> {
-    unsafe {
-        let raw = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        ensure!(
-            raw != INVALID_HANDLE_VALUE,
-            "Не удалось получить состояние игры"
-        );
-        let handle = Handle(raw);
-        let mut info: PROCESSENTRY32W = std::mem::zeroed();
-        info.dwSize = std::mem::size_of_val(&info) as _;
-        let mut more = Process32FirstW(handle.0, &mut info);
-        ensure!(more != 0, "Не удалось прочитать список процессов");
-        let mut game = "";
-        let mut running = 0;
-        let mut pid = 0;
-        let mut starting = false;
-        let mut signals = Signals::default();
-        let mut social_club = Vec::new();
-        while more != 0 {
-            let n = info
-                .szExeFile
-                .iter()
-                .position(|v| *v == 0)
-                .unwrap_or(info.szExeFile.len());
-            let is = |name: &[u8]| {
-                n == name.len()
-                    && info.szExeFile[..n]
-                        .iter()
-                        .zip(name)
-                        .all(|(&c, b)| u8::try_from(c).is_ok_and(|v| v.eq_ignore_ascii_case(b)))
-            };
-            let enhanced = is(b"GTA5_Enhanced.exe");
-            if enhanced || is(b"GTA5.exe") {
-                if game_window(info.th32ProcessID).is_some() {
-                    if enhanced || game.is_empty() {
-                        game = if enhanced { "Enhanced" } else { "Legacy" };
-                        pid = info.th32ProcessID;
-                    }
-                } else {
-                    starting = true;
-                }
-            } else if is(b"ragemp_v.exe") {
-                running = info.th32ProcessID;
-                signals.rage_parent = info.th32ParentProcessID;
-            } else if track && is(b"SocialClubHelper.exe") {
-                social_club.push((info.th32ProcessID, info.th32ParentProcessID));
-            } else if track {
-                signals.record(info.th32ProcessID, is);
-            }
-            more = Process32NextW(handle.0, &mut info);
-        }
-        ensure!(
-            GetLastError() == ERROR_NO_MORE_FILES,
-            "Неполный список процессов"
-        );
-        // The helper may be enumerated before its launcher.
-        signals.resolve_store_window(&social_club);
-        Ok(Processes {
-            edition: game,
-            rage: running,
-            game: pid,
-            starting: starting && pid == 0,
-            signals,
-        })
-    }
-}
 pub(crate) struct Pending {
-    progress: Progress,
     server: String,
     id: String,
     started: Instant,
@@ -141,7 +21,6 @@ pub(crate) struct Pending {
 impl Pending {
     fn new(server: String, id: String) -> Self {
         Self {
-            progress: Progress::default(),
             server,
             id,
             started: Instant::now(),
@@ -163,22 +42,10 @@ impl Pending {
 
 fn cancel(pending: &mut Option<Pending>, token: &str) -> bool {
     if pending.as_ref().is_some_and(|p| p.id == token) {
-        if let Some(mut attempt) = pending.take() {
-            attempt.progress.release();
-        }
+        *pending = None;
         return true;
     }
     false
-}
-pub fn reveal(state: &State, token: &str) -> Result<()> {
-    ensure!(!preview(), "Предпросмотр");
-    let mut pending = state.pending.lock().unwrap();
-    let p = pending
-        .as_mut()
-        .filter(|p| p.id == token)
-        .context("Запуск уже завершён")?;
-    p.progress.reveal();
-    Ok(())
 }
 pub fn stop_waiting(state: &State, token: &str) -> Result<Value> {
     ensure!(!preview(), "Предпросмотр");
@@ -191,43 +58,38 @@ pub fn stop_waiting(state: &State, token: &str) -> Result<Value> {
 }
 pub fn game_status(state: &State) -> Result<Value> {
     let attempt = state.pending.lock().unwrap().as_ref().map(|p| p.id.clone());
-    let Processes {
-        edition: game,
-        rage,
-        game: _,
-        starting,
-        signals,
-    } = snapshot(attempt.is_some())?;
-    let installer = setup::installer_pid(state);
-    let installing = installer.is_some();
+    let current = processes()?;
+    let installing = setup::installing(state);
     let mut pending = state.pending.lock().unwrap();
     ensure!(
         pending.as_ref().map(|p| &p.id) == attempt.as_ref(),
         "Состояние запуска изменилось"
     );
-    let elapsed = pending
-        .as_ref()
-        .map(|p| p.started.elapsed().as_secs())
-        .unwrap_or_default();
-    let timeout = game.is_empty()
+    Ok(status(&mut pending, current, installing, Instant::now()))
+}
+
+fn status(
+    pending: &mut Option<Pending>,
+    current: Processes,
+    installing: bool,
+    now: Instant,
+) -> Value {
+    let timeout = current.game == 0
         && pending
             .as_mut()
-            .is_some_and(|p| p.expired(Instant::now(), installing || rage != 0 || starting));
-    if let Some(p) = pending.as_mut().filter(|_| game.is_empty()) {
-        if timeout {
-            p.progress.release();
-        } else if elapsed >= 60 {
-            p.progress.stop_folding();
-        }
-        p.progress
-            .update(signals, rage, installer.unwrap_or_default(), starting);
+            .is_some_and(|p| p.expired(now, installing || current.rage || current.starting));
+    if timeout || current.game != 0 {
+        *pending = None;
     }
-    if timeout || !game.is_empty() {
-        *pending = None
-    }
-    Ok(
-        json!({"game":game,"gameStarting":starting,"launch":pending.as_ref().map(|p|&p.progress),"rageRunning":rage != 0,"rageInstalling":installing,"elapsed":elapsed,"pending":pending.as_ref().map(|p| &p.server),"waitId":pending.as_ref().map(|p| &p.id),"timedOut":timeout}),
-    )
+    json!({
+        "game": current.edition,
+        "gameStarting": current.starting,
+        "rageRunning": current.rage,
+        "rageInstalling": installing,
+        "pending": pending.as_ref().map(|p| &p.server),
+        "waitId": pending.as_ref().map(|p| &p.id),
+        "timedOut": timeout
+    })
 }
 
 fn transaction(
@@ -317,13 +179,7 @@ fn launch_server(state: &State, id: &str) -> Result<portal::Endpoint> {
     Ok(server)
 }
 
-pub fn connect(
-    state: &State,
-    cmd: &str,
-    install: bool,
-    launcher: usize,
-    stage: impl Fn(&str),
-) -> Result<Value> {
+pub fn connect(state: &State, cmd: &str, install: bool, stage: impl Fn(&str)) -> Result<Value> {
     ensure!(!preview(), "Запуск отключён в предпросмотре");
     let (id, choice) = cmd.split_once(':').context("Выберите версию")?;
     // Serialise launches using the named gate. Never hold the status lock while
@@ -351,28 +207,21 @@ pub fn connect(
         // A refresh may have invalidated the destination while downloading RAGE MP.
         let server = launch_server(state, id)?;
         let values = settings(&server, &game, &updater.dir.join("updater.exe"))?;
-        let before = snapshot(true)?;
-        before.ready(false)?;
-        let progress = Progress::new(
-            game.platform.clone(),
-            game.edition,
-            before.signals,
-            updater.dir.clone(),
-            !updater.dir.join("ragemp_v.exe").is_file(),
-            launcher,
-        );
+        processes()?.ready(false)?;
         let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(RAGE)?;
         transaction(&key, &values, || {
             stage("confirm");
             updater.start_after_consent(state)
         })?;
         let id = uuid::Uuid::new_v4().simple().to_string();
-        let mut pending = Pending::new(server.name.clone(), id.clone());
-        pending.progress = progress;
-        pending.progress.updater = setup::installer_pid(state).unwrap_or_default();
-        let result = json!({"game":"","pending":server.name,"waitId":id,"launch":&pending.progress,"rageRunning":false,"rageInstalling":true,"elapsed":0});
-        *state.pending.lock().unwrap() = Some(pending);
-        Ok(result)
+        let mut pending = state.pending.lock().unwrap();
+        *pending = Some(Pending::new(server.name, id));
+        Ok(status(
+            &mut pending,
+            Processes::default(),
+            true,
+            Instant::now(),
+        ))
     })
 }
 
@@ -402,37 +251,56 @@ fn exclusive_launch<T>(run: impl FnOnce() -> Result<T>) -> Result<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{path::PathBuf, time::Duration};
     #[test]
-    fn restart_preserves_launch_and_respects_explicit_updates_during_play() {
-        let mut p = Processes::default();
-        assert!(!p.blocks_update(0));
-        p.rage = 12;
-        assert!(p.blocks_update(0));
-        p.rage = 0;
-        p.starting = true;
-        assert!(p.blocks_update(0));
-        p.starting = false;
-        p.game = 34;
-        assert!(p.blocks_update(0));
-        assert!(p.blocks_update(19));
-        assert!(!p.blocks_update(34));
+    fn unchanged_wait_does_not_send_timers_and_game_ends_wait() {
+        let p = Pending::new("Mirror".into(), "wait".into());
+        let start = p.started;
+        let mut pending = Some(p);
+        let running = || Processes {
+            rage: true,
+            ..Default::default()
+        };
+        let first = status(&mut pending, running(), false, start);
+        assert!(first.get("launch").is_none() && first.get("elapsed").is_none());
+        assert_eq!(first["waitId"], "wait");
+        assert_eq!(
+            first,
+            status(
+                &mut pending,
+                running(),
+                false,
+                start + Duration::from_secs(120)
+            )
+        );
+        let game = Processes {
+            game: 17,
+            edition: "Legacy",
+            ..running()
+        };
+        let ready = status(&mut pending, game, false, start + Duration::from_secs(121));
+        assert_eq!(ready["game"], "Legacy");
+        assert!(ready["waitId"].is_null() && pending.is_none());
+        assert_eq!(ready["timedOut"], false);
     }
 
     #[test]
-    fn refuses_competing_clients_and_pending_launch() {
-        let mut p = Processes::default();
-        assert!(p.ready(false).is_ok());
-        assert!(p.ready(true).is_err());
-        p.rage = 12;
-        assert!(p.ready(false).is_err());
-        p.rage = 0;
-        p.starting = true;
-        assert!(p.ready(false).is_err());
-        p.starting = false;
-        p.game = 34;
-        assert!(p.ready(false).is_err());
+    fn slow_install_and_handoff_preserve_timeout_and_clear_it_once() {
+        let p = Pending::new("Mirror".into(), "wait".into());
+        let now = p.started + Duration::from_secs(200);
+        let mut pending = Some(p);
+        let install = status(&mut pending, Processes::default(), true, now);
+        assert_eq!(install["pending"], "Mirror");
+        let later = now + Duration::from_secs(90);
+        let timeout = status(&mut pending, Processes::default(), false, later);
+        assert_eq!(timeout["timedOut"], true);
+        assert!(pending.is_none());
+        assert_eq!(
+            status(&mut pending, Processes::default(), false, later)["timedOut"],
+            false
+        );
     }
-    use std::{path::PathBuf, time::Duration};
+
     #[test]
     fn stop_only_matching_attempt() {
         let mut pending = Some(Pending::new("Mirror".into(), "new".into()));

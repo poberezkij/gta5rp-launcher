@@ -2,7 +2,6 @@
   import { onDestroy, onMount } from 'svelte'
   import { Icon, Modal, Progress, ServerBadge, Toast } from '../components/ui'
   import LaunchBar from '../features/launch/LaunchBar.svelte'
-  import LaunchPanel from '../features/launch/LaunchPanel.svelte'
   import ReleaseControls from '../features/updates/ReleaseControls.svelte'
   import NoticesPanel from '../features/notifications/NoticesPanel.svelte'
   import type { Notices } from '../features/notifications/model'
@@ -113,7 +112,6 @@
   </div>
 </main>
 <footer>
-  <LaunchPanel />
   <button id="select" title={current === 'servers' ? 'Вернуться на главную' : 'Выбрать сервер'} onclick={() => actions?.select()}>
     {#if frame?.server}<ServerBadge name={frame.server.name} icon={frame.server.icon} />{/if}
     <small>Сервер</small><b id="name">{frame?.serverName ?? '—'}</b><Icon name="chevron-up" />

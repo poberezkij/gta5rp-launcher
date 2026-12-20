@@ -18,8 +18,10 @@ test('Direct launch requires both game and RAGE MP, never the official launcher'
   assert.deepEqual(missing({}, game), ['pickRage'])
 })
 
-test('An already running RAGE MP can be focused without relaunching', () => {
-  assert.equal(launchView({ rage: true, rageRunning: true }, {}, true).action, 'Открыть RAGE MP')
+test('running GTA takes priority over an installation signal', () => {
+  const result = launchView({ runningEdition: 'Enhanced', rageInstalling: true }, {}, true)
+  assert.equal(result.phase, 'running')
+  assert.equal(result.disabled, true)
 })
 
 test('Download status distinguishes progress, retries, repair and cancellation', () => {
