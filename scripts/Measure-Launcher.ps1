@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 # Timings and private memory of disposable WebView2 profiles. Never start the game.
-param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray, [switch]$TrayStartup, [switch]$HomePage)
+param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray, [switch]$TrayStartup, [switch]$HomePage, [switch]$LoadedTray)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $batch=New-Item -ItemType Directory -Path "$root/out/check/measure-$([guid]::NewGuid().ToString('N'))"
@@ -20,7 +20,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
     $proc=[Diagnostics.Process]::Start($start)
     $points=@()
     try {
-        if ($name -in 'navigation','tray','tray-start','home') {
+        if ($name -in 'navigation','tray','tray-start','home','loaded-tray') {
             # Include only this EXE and its own WebView2 descendants.
             while(!$proc.WaitForExit(4500) -and $clock.Elapsed.TotalSeconds -lt $seconds){
                 $rows=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -Property ParentProcessId,ProcessId,CommandLine
@@ -62,7 +62,8 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
         if(!$proc.WaitForExit([int][math]::Max(0,1000*$seconds-$clock.ElapsedMilliseconds))){throw "Timeout in $name"}
         $data=Get-Content -LiteralPath "$dir/rust-preview.json" -Raw | ConvertFrom-Json
         if($proc.ExitCode -or $data.error){throw "Preview failed in $name $($data.error)"}
-        if ($name -eq 'tray' -and (!$data.traySuspended -or !$data.trayResumed)) {throw "WebView2 suspension or resume was not confirmed"}
+        if ($name -in 'tray','loaded-tray' -and (!$data.traySuspended -or !$data.trayResumed)) {throw "WebView2 suspension or resume was not confirmed"}
+        if ($name -eq 'loaded-tray' -and !$data.budgetRestored) {throw 'Expected a real input and a visible server list before hiding'}
         if ($name -eq 'home') {
             if (!$data.budgetRestored) { throw 'WebView2 did not confirm LOW followed by NORMAL after user input' }
             # Discard any sample taken during the final wake-up and page transition.
@@ -78,7 +79,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
         }
         $elapsed = $clock.ElapsedMilliseconds
         $feeds = $null
-        if ($name -in 'navigation','home') {
+        if ($name -in 'navigation','home','loaded-tray') {
             # No cache is shared between runs. Empty pages can look much faster.
             $feeds = [ordered]@{}
             foreach ($feed in 'servers','project','patches') {
@@ -100,7 +101,8 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
 $measurements=@(foreach($i in 1..$Runs){ Measure-Preview "cold-$i" '--ui-smoke' 35 })
 if(!$SmokeOnly){$measurements+=Measure-Preview 'navigation' '--soak --quick-soak' 85}
 if($HomePage){$measurements+=Measure-Preview 'home' '--soak --quick-soak --home-soak' 48}
-if($Tray){$measurements+=Measure-Preview 'tray' '--ui-smoke --tray-smoke' 50}
+if($Tray){$measurements+=Measure-Preview 'tray' '--ui-smoke --tray-smoke' 66}
+if($LoadedTray){$measurements+=Measure-Preview 'loaded-tray' '--soak --quick-soak --home-soak --tray-smoke' 98}
 if($TrayStartup){$measurements+=Measure-Preview 'tray-start' '--ui-smoke --tray-start-smoke' 46}
 $result=[ordered]@{version=$source.VersionInfo.ProductVersion;measurements=$measurements}
 $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM

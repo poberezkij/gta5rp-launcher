@@ -59,6 +59,7 @@ struct State {
     upgraded: bool,
     recovery: bool,
     hidden: AtomicBool,
+    tray_timer: background::TrayTimer,
     focused: AtomicBool,
     idle: AtomicBool,
     budget_probe: Option<screenshots::BudgetProbe>,
@@ -222,13 +223,6 @@ fn suspend(w: &Window, pause: bool) {
             }
             return;
         }
-        // The flag reserves this transition before the UI thread runs.
-        // Set LOW while the renderer is still awake, even if the earlier
-        // focus/visibility callback was overtaken by this suspend request.
-        let mut asleep = windows_core::BOOL::default();
-        if view.IsSuspended(&mut asleep).is_ok() && !asleep.as_bool() {
-            background::set_budget(&controller, true);
-        }
         if controller.SetIsVisible(false).is_err() {
             state.suspended.store(false, Ordering::Release);
             return;
@@ -268,12 +262,7 @@ fn hide(w: &Window) -> Result<()> {
             .context("Трей недоступен")?
             .set_visible(true)?;
         w.hide()?;
-        w.state::<State>().hidden.store(true, Ordering::Release);
-        background::memory_preference(w);
-        send(w, json!({"inTray":true}));
-        if let Some(poller) = w.state::<State>().poller.get() {
-            poller.unpark();
-        }
+        background::set_tray(w, true);
     }
     Ok(())
 }
@@ -282,17 +271,7 @@ fn restore(app: &tauri::AppHandle) {
         return;
     }
     if let Some(w) = app.get_webview_window("main") {
-        let state = w.state::<State>();
-        state.hidden.store(false, Ordering::Release);
-        if state.suspended.swap(false, Ordering::AcqRel) {
-            suspend(&w, false);
-        } else {
-            background::memory_preference(&w);
-        }
-        if let Some(thread) = state.poller.get() {
-            thread.unpark();
-        }
-        send(&w, json!({"inTray":false}));
+        background::set_tray(&w, false);
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
@@ -342,9 +321,9 @@ fn run() {
     // a recovery screen or the restart acknowledgement after an update.
     let defer = tray_check || (tray_requested && accepted && settings::can_defer_window(&folder()));
     let start_in_tray = tray_requested && !defer;
-    // This isolated benchmark simulates a focused user without stealing
-    // focus from the real desktop. The same idle/input logic runs in both.
-    let home_probe = preview() && std::env::args().any(|arg| arg == "--home-soak");
+    // Simulate focus for both navigation and reading, without activating
+    // a test window on the real desktop.
+    let probe = preview() && std::env::args().any(|arg| arg == "--soak");
     let context = tauri::generate_context!();
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("covers", |_, request, responder| {
@@ -357,8 +336,8 @@ fn run() {
             upgraded,
             start_in_tray,
             window_gate: desktop::Gate::new(defer),
-            focused: AtomicBool::new(home_probe),
-            budget_probe: home_probe.then(screenshots::BudgetProbe::default),
+            focused: AtomicBool::new(probe),
+            budget_probe: probe.then(screenshots::BudgetProbe::default),
             accepted: AtomicBool::new(accepted),
             ..State::default()
         })

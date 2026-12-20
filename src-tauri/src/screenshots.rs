@@ -149,7 +149,7 @@ pub(crate) fn wake_deferred(app: tauri::AppHandle) {
     });
 }
 
-fn suspended(window: &Window) -> Option<bool> {
+fn controller_state(window: &Window) -> Option<(bool, bool)> {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
     use windows_core::Interface;
     let (tx, rx) = std::sync::mpsc::channel();
@@ -162,7 +162,10 @@ fn suspended(window: &Window) -> Option<bool> {
             {
                 let mut value = windows_core::BOOL::default();
                 if view.IsSuspended(&mut value).is_ok() {
-                    let _ = tx.send(value.as_bool());
+                    let mut visible = windows_core::BOOL::default();
+                    if web.controller().IsVisible(&mut visible).is_ok() {
+                        let _ = tx.send((visible.as_bool(), value.as_bool()));
+                    }
                 }
             }
         })
@@ -173,16 +176,23 @@ fn suspended(window: &Window) -> Option<bool> {
 fn tray_sample(window: Window, mut data: Value) {
     use std::{sync::atomic::Ordering, thread::sleep, time::Duration};
     let state = window.state::<crate::State>();
-    state.hidden.store(true, Ordering::Release);
-    state.suspended.store(true, Ordering::Release);
-    crate::suspend(&window, true);
+    crate::background::set_tray(&window, true);
+    sleep(crate::background::TRAY_GRACE);
+    if state.tray_timer.ready() {
+        state.suspended.store(true, Ordering::Release);
+        crate::suspend(&window, true);
+    }
     sleep(Duration::from_secs(2));
-    data["traySuspended"] = Value::Bool(suspended(&window) == Some(true));
-    sleep(Duration::from_secs(24));
-    state.hidden.store(false, Ordering::Release);
-    state.suspended.store(false, Ordering::Release);
-    crate::suspend(&window, false);
-    data["trayResumed"] = Value::Bool(suspended(&window) == Some(false));
+    data["traySuspended"] = Value::Bool(controller_state(&window) == Some((false, true)));
+    sleep(Duration::from_secs(12));
+    crate::background::set_tray(&window, false);
+    let awake = controller_state(&window) == Some((true, false));
+    // A quick restore must work even when TrySuspend was never called.
+    crate::background::set_tray(&window, true);
+    let hidden = controller_state(&window) == Some((false, false));
+    crate::background::set_tray(&window, false);
+    data["trayResumed"] =
+        Value::Bool(awake && hidden && controller_state(&window) == Some((true, false)));
     let _ = fs::write("rust-preview.json", data.to_string());
     window.app_handle().exit(0);
 }

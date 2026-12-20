@@ -1,29 +1,40 @@
-// The last input timestamp stays in this window. Only a state change goes
-// to Rust. Pointer movement never restarts a timer on every frame.
+// After a discrete action the new view can settle quickly. While typing,
+// scrolling or moving the pointer retain the longer idle timeout. Keep
+// one timer and bound how often WebView2 can evict recently used pages.
 const QUIET_MS = 6000
+const SETTLED_MS = 550
+const MIN_INTERVAL_MS = 4000
 
 export function watchActivity(target: EventTarget, notify: (idle: boolean) => void) {
-  let last = performance.now()
+  let deadline = performance.now() + QUIET_MS
+  let nextAllowed = 0
   let idle = false
   let timeout = setTimeout(check, QUIET_MS)
   const events = ['pointermove', 'pointerdown', 'click', 'keydown', 'wheel', 'input', 'focus']
 
   function check() {
-    const remaining = QUIET_MS - (performance.now() - last)
-    if (remaining > 0) {
-      timeout = setTimeout(check, remaining)
+    const now = performance.now()
+    if (deadline > now) {
+      timeout = setTimeout(check, deadline - now)
       return
     }
     idle = true
+    nextAllowed = now + MIN_INTERVAL_MS
     notify(true)
   }
 
-  function active() {
-    last = performance.now()
-    if (!idle) return
-    idle = false
-    notify(false)
-    timeout = setTimeout(check, QUIET_MS)
+  function active(event: Event) {
+    const now = performance.now()
+    const next = event.type === 'click' ? Math.max(nextAllowed, now + SETTLED_MS) : now + QUIET_MS
+    if (idle || next < deadline) {
+      clearTimeout(timeout)
+      timeout = setTimeout(check, next - now)
+    }
+    deadline = next
+    if (idle) {
+      idle = false
+      notify(false)
+    }
   }
 
   const options = { passive: true, capture: true }

@@ -76,6 +76,60 @@ pub(crate) fn set_budget(
     }
 }
 
+// Keep the same document when toggling the tray. Hiding the parent HWND
+// alone does not tell WebView2 to release the compositor surfaces.
+pub(crate) const TRAY_GRACE: Duration = Duration::from_secs(32);
+
+#[derive(Default)]
+pub(crate) struct TrayTimer(std::sync::Mutex<Option<std::time::Instant>>);
+
+impl TrayTimer {
+    fn set(&self, hidden: bool) {
+        if let Ok(mut since) = self.0.lock() {
+            if hidden {
+                since.get_or_insert_with(std::time::Instant::now);
+            } else {
+                *since = None;
+            }
+        }
+    }
+
+    pub(crate) fn ready(&self) -> bool {
+        self.0
+            .lock()
+            .is_ok_and(|since| since.is_some_and(|t| t.elapsed() >= TRAY_GRACE))
+    }
+}
+
+pub(crate) fn set_tray(window: &Window, hidden: bool) {
+    let state = window.state::<State>();
+    state.tray_timer.set(hidden);
+    state.hidden.store(hidden, Ordering::Release);
+    if !hidden && state.suspended.swap(false, Ordering::AcqRel) {
+        suspend(window, false);
+    } else {
+        let current = window.clone();
+        let _ = window.with_webview(move |web| {
+            let state = current.state::<State>();
+            if state.hidden.load(Ordering::Acquire) != hidden
+                || state.suspended.load(Ordering::Acquire)
+            {
+                return;
+            }
+            let controller = web.controller();
+            let visible = !hidden || state.slots.load(Ordering::Acquire);
+            unsafe {
+                let _ = controller.SetIsVisible(visible);
+            }
+            apply_budget(&state, &controller);
+        });
+    }
+    send(window, serde_json::json!({"inTray":hidden}));
+    if let Some(poller) = state.poller.get() {
+        poller.unpark();
+    }
+}
+
 fn playing_game(status: &Value) -> bool {
     status["game"].as_str().is_some_and(|s| !s.is_empty())
 }
@@ -146,7 +200,7 @@ pub(crate) fn monitor(window: Window) {
                 send(&window, status.clone());
                 previous = Some(status);
             }
-            if idle && !s.suspended.swap(true, Ordering::AcqRel) {
+            if idle && s.tray_timer.ready() && !s.suspended.swap(true, Ordering::AcqRel) {
                 suspend(&window, true);
             }
         }
@@ -168,6 +222,22 @@ mod tests {
         assert_eq!(low_memory(true, false, true, false), None);
         assert_eq!(low_memory(false, true, true, false), None);
     }
+    #[test]
+    fn restoring_or_reopening_cannot_inherit_an_expired_tray_deadline() {
+        let timer = TrayTimer::default();
+        assert!(!timer.ready());
+        timer.set(true);
+        assert!(!timer.ready());
+        *timer.0.lock().unwrap() = Some(std::time::Instant::now() - TRAY_GRACE);
+        assert!(timer.ready());
+        timer.set(true);
+        assert!(timer.ready());
+        timer.set(false);
+        assert!(!timer.ready());
+        timer.set(true);
+        assert!(!timer.ready());
+    }
+
     #[test]
     fn only_a_settled_session_can_sleep() {
         let mut status =

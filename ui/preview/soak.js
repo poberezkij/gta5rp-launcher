@@ -1,7 +1,6 @@
 import { runtime } from '../core/runtime.ts'
 import { state } from '../core/state.ts'
 import { $, content } from '../core/dom.ts'
-import { navigate } from '../core/navigation.ts'
 import { report } from './common.js'
 
 export async function soak(readyMs) {
@@ -32,14 +31,15 @@ export async function soak(readyMs) {
       return
     }
     const page = ['home', 'profile', 'servers', 'updates'][samples.length % 4]
-    navigate(page)
+    const before = performance.now()
+    $(page).click()
     const existing = content.firstElementChild
     $(page).click()
     if (state.page !== page || !existing || content.firstElementChild !== existing) {
       stop()
       return report({ error: 'Repeated navigation to ' + page, elapsed })
     }
-    samples.push([elapsed, document.querySelectorAll('*').length, performance.memory?.usedJSHeapSize])
+    samples.push([elapsed, document.querySelectorAll('*').length, performance.memory?.usedJSHeapSize, Math.round(performance.now()-before)])
     if (elapsed >= (window.quickSoak ? 50 : window.shortSoak ? 300 : 3600)) {
       stop()
       report({ samples, version: state.version, readyMs })
