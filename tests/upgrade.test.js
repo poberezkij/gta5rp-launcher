@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { base, encode, migrateTheme, presets } from '../ui/domain/themes.ts'
-import { importedSettings, repairPreferences } from '../ui/domain/preferences.ts'
+import { base, encode, migrateTheme, presets } from '../src/domain/themes.ts'
+import { importedSettings, repairPreferences } from '../src/domain/preferences.ts'
 import { readFileSync } from 'node:fs'
-import { launchView } from '../ui/domain/launch.ts'
-import { sharedProbe } from '../ui/domain/probes.ts'
+import { launchView } from '../src/domain/launch.ts'
+import { sharedProbe } from '../src/domain/probes.ts'
 
 function storageOf(data) {
   return {

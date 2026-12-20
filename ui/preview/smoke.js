@@ -1,10 +1,10 @@
-import { flushSettings, savePreference } from '../core/storage.ts'
-import { runtime } from '../core/runtime.ts'
-import { launchStatus } from '../shell/launch.ts'
-import { previousResult } from '../screens/maintenance.ts'
-import { state } from '../core/state.ts'
-import { $, content, dialog } from '../core/dom.ts'
-import { navigate, pages } from '../core/navigation.ts'
+import { flushSettings, savePreference } from '../../src/core/storage.ts'
+import { runtime } from '../../src/core/runtime.ts'
+import { launchStatus } from '../../src/features/launch/controller.ts'
+import { previousResult } from '../../src/features/diagnostics/maintenance.ts'
+import { state } from '../../src/core/state.ts'
+import { $, content, dialog } from '../../src/core/dom.ts'
+import { navigate, pages } from '../../src/core/navigation.ts'
 import { report, pause } from './common.js'
 
 // A short, repeatable WebView2 run for CI. Never starts the game or an update.

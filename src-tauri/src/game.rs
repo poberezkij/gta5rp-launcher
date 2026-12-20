@@ -4,16 +4,17 @@ mod hardware;
 mod launch;
 mod library;
 mod processes;
+mod session;
 mod setup;
 mod windows;
 use crate::{executable, folder, platform::reg, preview, send, Window, VERSION};
 use anyhow::{ensure, Result};
 pub use hardware::system;
-pub(crate) use launch::{connect, game_status, stop_waiting, LaunchRequest, Pending};
-pub use library::scan;
-use library::{edition, local, rage, valid, Game};
+pub(crate) use launch::{connect, game_status, stop_waiting, LaunchRequest};
+use library::{edition, local, rage, scan, valid, Game};
 use processes::processes;
 use serde_json::{json, Value};
+pub(crate) use session::Session;
 use std::fs;
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -25,32 +26,46 @@ pub fn desktop() -> Result<Value> {
     let enabled = reg(HKEY_CURRENT_USER, RUN, ENTRY).as_deref() == Some(&startup()?);
     Ok(json!({"desktop": {"startup": enabled}}))
 }
-pub fn editions(games: &[Game]) -> Vec<&'static str> {
-    games.iter().map(|g| g.edition).collect()
-}
 pub(crate) fn running_pid() -> Result<u32> {
     Ok(processes()?.game)
 }
-pub(crate) fn busy(state: &crate::State, allowed_game: u32) -> Result<bool> {
+pub(crate) fn busy(state: &Session, allowed_game: u32) -> Result<bool> {
     if state.pending.lock().unwrap().is_some() || setup::installing(state) {
         return Ok(true);
     }
     Ok(processes()?.blocks_update(allowed_game))
 }
-pub fn initial(games: &[Game]) -> Value {
-    let active = games
-        .iter()
-        .find(|g| g.active)
-        .map(|g| g.edition)
-        .unwrap_or_default();
-    // Process status belongs to the monitor. Discovery can outlive a game transition.
-    let client = rage();
-    json!({"rage":client.path().is_some(),
-        "rageRepair":client.needs_repair(),"paths":{"ragePath":client.path()},
-        "edition":active,"version":VERSION})
+impl session::Inventory {
+    pub(crate) fn editions(&self) -> Vec<&'static str> {
+        self.games.iter().map(|g| g.edition).collect()
+    }
+
+    pub(crate) fn has_rage(&self) -> bool {
+        self.client.path().is_some()
+    }
+
+    pub(crate) fn initial(&self) -> Value {
+        let active = self
+            .games
+            .iter()
+            .find(|g| g.active)
+            .map(|g| g.edition)
+            .unwrap_or_default();
+        // Process status belongs to the monitor. Discovery can outlive a game transition.
+        json!({
+            "rage":self.has_rage(),
+            "rageRepair":self.client.needs_repair(),
+            "paths":{"ragePath":self.client.path()},
+            "edition":active,"version":VERSION
+        })
+    }
+
+    pub(crate) fn paths(&self) -> Value {
+        path_info(&self.games, &self.client)
+    }
 }
 
-pub fn paths() -> Value {
+fn paths() -> Value {
     path_info(&scan(), &rage())
 }
 

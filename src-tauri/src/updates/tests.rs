@@ -50,7 +50,7 @@ fn deferred_install_waits_for_a_second_game_and_reuses_only_verified_bytes() -> 
     )?);
     let held = take();
     assert!(reusable(&held, &pkg));
-    let gate = state.launch_gate.lock().unwrap();
+    let gate = state.game.launch_guard().unwrap();
     assert!(!commit_when_ready(
         &state,
         Install::Update { allowed_game: 123 },

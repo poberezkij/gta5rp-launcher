@@ -1,5 +1,5 @@
 import type { GameReport, PathTarget } from './game'
-import type { HardwareAssessment } from '../../../ui/domain/hardware.ts'
+import type { HardwareAssessment } from '../../domain/hardware.ts'
 
 export type Machine = {
   data?: HardwareAssessment & {

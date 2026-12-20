@@ -52,11 +52,11 @@ fn save_diagnostic(w: &Window, flags: &str) -> Result<()> {
             .is_some_and(|ext| ext.eq_ignore_ascii_case("json")),
         "Выберите файл .json"
     );
-    let games = game::scan();
-    let data = game::initial(&games);
+    let scan = w.state::<State>().game.scan();
+    let inventory = scan.read();
     let summary = json!({
-        "version":crate::VERSION, "editions":game::editions(&games),
-        "rage":data["rage"],
+        "version":crate::VERSION, "editions":inventory.editions(),
+        "rage":inventory.has_rage(),
         "offline":flags.starts_with('1'), "updateFailed":flags.ends_with('1'),
         "cacheBytes":crate::cache::manage(false).ok()
     });
@@ -84,8 +84,8 @@ fn launch(w: &Window, request: game::LaunchRequest) -> Result<()> {
     request.validate()?;
     // Cover the address refresh too, before game::connect sets pending.
     let _gate = state
-        .launch_gate
-        .try_lock()
+        .game
+        .launch_guard()
         .map_err(|_| anyhow::anyhow!("Идёт запуск или установка обновления"))?;
     let stale = state
         .servers
@@ -117,9 +117,7 @@ fn launch(w: &Window, request: game::LaunchRequest) -> Result<()> {
             send(w, json!({"rageSetupStage":stage}))
         })?,
     );
-    if let Some(poller) = state.poller.get() {
-        poller.unpark();
-    }
+    state.game.wake();
     Ok(())
 }
 
@@ -165,16 +163,16 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             state.rendered.store(true, Ordering::Release);
             updates::signal();
         }
-        s if s.starts_with("stopWait:") => send(w, game::stop_waiting(&state, &s[9..])?),
+        s if s.starts_with("stopWait:") => send(w, game::stop_waiting(&state.game, &s[9..])?),
         "scan" => {
-            let mut paths = game::paths();
+            let mut paths = state.game.scan().read().paths();
             paths["checkedPaths"] = json!(false);
             send(w, paths);
         }
         s if s == "checkPaths" || s.starts_with("checkPaths:") => {
             let token = path_request(s)?;
             let mut paths = if preview() {
-                game::paths()
+                state.game.scan().read().paths()
             } else {
                 game::checked_paths()
             };
@@ -221,7 +219,12 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         "tray" => hide(w)?,
         "close" => {
             if !state.installing.load(Ordering::Acquire) {
-                w.close()?
+                if crate::settings::needs_confirmation() {
+                    // The WebView already confirmed exit with an outstanding write.
+                    w.app_handle().exit(0);
+                } else {
+                    w.close()?
+                }
             }
         }
         "max" => {

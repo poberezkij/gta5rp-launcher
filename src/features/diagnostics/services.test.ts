@@ -1,14 +1,14 @@
 import { expect, it, vi } from 'vitest'
 import type { DialogModel, Result } from './model'
-import { observeService, showServices } from '../../../ui/screens/diagnostics.ts'
+import { observeService, showServices } from './controller.ts'
 
 const { post, showDialog } = vi.hoisted(() => ({
   post: vi.fn(async (_command: string) => {}),
   showDialog: vi.fn<(_title: string, view: DialogModel) => void>(),
 }))
-vi.mock('../../../ui/screens/settingsView.ts', () => ({ showDialog }))
-vi.mock('../../../ui/screens/releases.ts', () => ({ updateNote: () => '' }))
-vi.mock('../../../ui/core/bridge.ts', () => ({ post }))
+vi.mock('../settings/view.ts', () => ({ showDialog }))
+vi.mock('../updates/releases.ts', () => ({ updateNote: () => '' }))
+vi.mock('../../bridge/commands.ts', () => ({ post }))
 
 function start(receive: Result) {
   showServices()

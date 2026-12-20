@@ -1,8 +1,8 @@
-import { appStorage as localStorage } from '../core/storage.ts'
-import { appearance } from '../screens/appearance.ts'
-import { state } from '../core/state.ts'
-import { $, content } from '../core/dom.ts'
-import { navigate } from '../core/navigation.ts'
+import { appStorage as localStorage } from '../../src/core/storage.ts'
+import { appearance } from '../../src/features/settings/appearance.ts'
+import { state } from '../../src/core/state.ts'
+import { $, content } from '../../src/core/dom.ts'
+import { navigate } from '../../src/core/navigation.ts'
 import { pause, capture } from './common.js'
 import { openSettingsPane, activeSettingsPane } from './settings.js'
 

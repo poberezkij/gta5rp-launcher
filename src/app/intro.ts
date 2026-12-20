@@ -1,4 +1,4 @@
-import { launcherName } from '../../ui/domain/identity.ts'
+import { launcherName } from '../domain/identity.ts'
 
 const $ = (id: string) => document.getElementById(id)!
 

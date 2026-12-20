@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Snapshot, Values } from '../../bridge/ipc'
 import { LocalSettings } from './store'
 import { connectSettings, forgetTemporaryPreferences, preference, prepareStorage,
-  savePreference, storedArray } from '../../../ui/core/storage.ts'
-import { migrateServer, repairPreferences } from '../../../ui/domain/preferences.ts'
+  savePreference, storedArray } from '../../core/storage.ts'
+import { migrateServer, repairPreferences } from '../../domain/preferences.ts'
 
 function legacy(values: Values = {}) {
   const data = { ...values }

@@ -1,5 +1,5 @@
 //! A single poller tracks game transitions even when WebView2 is suspended.
-use crate::{game, preview, send, startup, suspend, State, Window};
+use crate::{emit, game, preview, send, startup, suspend, State, Window};
 use serde_json::Value;
 use std::{sync::atomic::Ordering, thread, time::Duration};
 use tauri::Manager;
@@ -125,9 +125,7 @@ pub(crate) fn set_tray(window: &Window, hidden: bool) {
         });
     }
     send(window, serde_json::json!({"inTray":hidden}));
-    if let Some(poller) = state.poller.get() {
-        poller.unpark();
-    }
+    state.game.wake();
 }
 
 fn playing_game(status: &Value) -> bool {
@@ -159,43 +157,83 @@ fn poll_delay(pending: bool, hidden: bool, suspended: bool, background_game: boo
     Duration::from_secs(seconds)
 }
 
+// The poller outlives each page. Only suppress a repeated snapshot after it
+// was emitted successfully to the current WebView subscription.
+#[derive(Default)]
+struct Delivery {
+    subscription: u64,
+    previous: Option<Value>,
+    unavailable: bool,
+}
+
+impl Delivery {
+    fn subscribe(&mut self, subscription: u64) {
+        if self.subscription != subscription {
+            *self = Self {
+                subscription,
+                ..Self::default()
+            };
+        }
+    }
+
+    fn changed(&self, status: &Value) -> bool {
+        self.previous.as_ref() != Some(status)
+    }
+
+    fn publish(&mut self, status: Value, emit: impl FnOnce(Value) -> bool) {
+        self.unavailable = false;
+        if self.changed(&status) {
+            let mut event = status.clone();
+            if self.previous.is_none() {
+                event["initialGame"] = Value::Bool(true);
+            }
+            if emit(event) {
+                self.previous = Some(status);
+            }
+        }
+    }
+
+    fn unavailable(&mut self, emit: impl FnOnce(Value) -> bool) {
+        if !self.unavailable {
+            self.unavailable = emit(serde_json::json!({"gameStatusUnavailable":true}));
+        }
+    }
+}
+
 pub(crate) fn monitor(window: Window) {
-    let mut previous: Option<Value> = None;
-    let mut first_poll = true;
-    let mut unavailable = false;
+    let mut delivery = Delivery::default();
     let mut probe = startup::Responsiveness::default();
     // The preview drives its own states, including launches, in isolation.
-    if preview() {
+    let s = window.state::<State>();
+    let session = &s.game;
+    if preview() || !session.attach_monitor() {
         return;
     }
-    let _ = window.state::<State>().poller.set(thread::current());
     loop {
-        let s = window.state::<State>();
-        let pending = s.pending.try_lock().map_or(true, |v| v.is_some());
-        let playing = s.playing.load(Ordering::Acquire);
-        let foreground = s.focused.load(Ordering::Acquire);
-        let hidden = s.hidden.load(Ordering::Acquire);
-        let initial = std::mem::take(&mut first_poll);
-        if !initial {
+        if delivery.subscription == session.subscription() {
             thread::park_timeout(poll_delay(
-                pending,
-                hidden,
+                session.pending(),
+                s.hidden.load(Ordering::Acquire),
                 s.suspended.load(Ordering::Acquire),
-                playing && !foreground,
+                session.playing() && !s.focused.load(Ordering::Acquire),
             ));
         }
+        delivery.subscribe(session.subscription());
         let active = s.rendered.load(Ordering::Acquire)
             && !s.hidden.load(Ordering::Acquire)
             && !s.installing.load(Ordering::Acquire)
-            && (!playing || s.focused.load(Ordering::Acquire));
+            && (!session.playing() || s.focused.load(Ordering::Acquire));
         probe.check(&window, active);
-        if let Ok(status) = game::game_status(&s) {
-            unavailable = false;
-            s.playing.store(playing_game(&status), Ordering::Release);
+        let snapshot = game::game_status(session);
+        if delivery.subscription != session.subscription() {
+            continue;
+        }
+        let publish = |event| emit(&window, event).is_ok();
+        if let Ok(status) = snapshot {
+            session.set_playing(playing_game(&status));
             // Deliver transitions (especially game exit and deferred updates)
             // before suspending a stable, hidden view on the next poll.
-            let changed = previous.as_ref() != Some(&status);
-            let idle = !changed
+            let idle = !delivery.changed(&status)
                 && s.hidden.load(Ordering::Acquire)
                 && !s.slots.load(Ordering::Acquire)
                 && !s.installing.load(Ordering::Acquire)
@@ -203,21 +241,13 @@ pub(crate) fn monitor(window: Window) {
             if !idle && s.suspended.swap(false, Ordering::AcqRel) {
                 suspend(&window, false);
             }
-            if changed {
-                let mut event = status.clone();
-                if initial {
-                    event["initialGame"] = Value::Bool(true);
-                }
-                send(&window, event);
-                previous = Some(status);
-            }
+            delivery.publish(status, publish);
             if idle && s.tray_timer.ready() && !s.suspended.swap(true, Ordering::AcqRel) {
                 suspend(&window, true);
             }
-        } else if !unavailable {
+        } else {
             // A failed probe must not look like the user closed the game.
-            unavailable = true;
-            send(&window, serde_json::json!({"gameStatusUnavailable":true}));
+            delivery.unavailable(publish);
         }
     }
 }
@@ -226,6 +256,44 @@ pub(crate) fn monitor(window: Window) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn reloading_a_page_receives_the_same_game_as_an_initial_snapshot() {
+        let mut delivery = Delivery::default();
+        for game in ["Legacy", "Enhanced", ""] {
+            let status = json!({"game":game});
+            for _ in 0..2 {
+                delivery.subscribe(delivery.subscription + 1);
+                let mut events = Vec::new();
+                for _ in 0..2 {
+                    delivery.publish(status.clone(), |event| {
+                        events.push(event);
+                        true
+                    });
+                }
+                assert_eq!(events, vec![json!({"game":game, "initialGame":true})]);
+            }
+        }
+    }
+
+    #[test]
+    fn a_failed_probe_or_emit_does_not_consume_the_first_status() {
+        let mut delivery = Delivery::default();
+        delivery.subscribe(1);
+        delivery.unavailable(|event| event["gameStatusUnavailable"] == true);
+        delivery.unavailable(|_| panic!("duplicate warning"));
+        let status = json!({"game":"Legacy"});
+        delivery.publish(status.clone(), |_| false);
+        assert!(delivery.changed(&status));
+        delivery.publish(status.clone(), |event| event["initialGame"] == true);
+        assert!(!delivery.changed(&status));
+        let exit = json!({"game":""});
+        delivery.publish(exit.clone(), |_| false);
+        assert!(delivery.changed(&exit));
+        delivery.publish(exit.clone(), |event| event == exit);
+        assert!(!delivery.changed(&exit));
+    }
+
     #[test]
     fn polling_prioritizes_an_active_handoff_and_respects_the_watchdog() {
         for hidden in [false, true] {

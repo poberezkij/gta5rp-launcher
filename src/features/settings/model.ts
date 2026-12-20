@@ -1,5 +1,5 @@
 import type { Machine } from '../diagnostics/model'
-import { disclaimer, launcherName, projectStatus } from '../../../ui/domain/identity.ts'
+import { disclaimer, launcherName, projectStatus } from '../../domain/identity.ts'
 import type { Choice } from '../../components/ui/choices'
 
 export type PaneId = 'game' | 'launcher' | 'appearance' | 'interface' | 'computer' | 'about' | 'developer'

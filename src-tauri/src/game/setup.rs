@@ -1,6 +1,6 @@
 //! Check the local updater or fetch the exact upstream installer, never a URL supplied by the UI.
-use super::library::local;
-use crate::{platform::wide, State};
+use super::{library::local, Session};
+use crate::platform::wide;
 use anyhow::{ensure, Context, Result};
 use sha2::{Digest, Sha256};
 use std::{
@@ -65,8 +65,8 @@ fn download() -> Result<Vec<u8>> {
     anyhow::bail!("Сервер загрузки RAGE MP недоступен. Проверьте соединение и повторите попытку.")
 }
 
-pub(super) fn installing(state: &State) -> bool {
-    let mut slot = state.rage_installer.lock().unwrap();
+pub(super) fn installing(state: &Session) -> bool {
+    let mut slot = state.installer.lock().unwrap();
     if let Some(proc) = slot.as_ref() {
         if unsafe { WaitForSingleObject(proc.as_raw_handle(), 0) } == WAIT_TIMEOUT {
             return true;
@@ -140,7 +140,7 @@ impl Setup {
         Ok(file)
     }
 
-    pub fn start_after_consent(&mut self, state: &State) -> Result<()> {
+    pub fn start_after_consent(&mut self, state: &Session) -> Result<()> {
         ensure!(!crate::preview(), "Установка отключена в предпросмотре");
         // Keep the verified file read-only until ShellExecuteEx returns from consent.
         let _verified_file = self.lock()?;
@@ -175,7 +175,7 @@ impl Setup {
         self.cleanup = false;
         if !info.hProcess.is_null() {
             let proc = unsafe { OwnedHandle::from_raw_handle(info.hProcess) };
-            *state.rage_installer.lock().unwrap() = Some(proc);
+            *state.installer.lock().unwrap() = Some(proc);
         }
         Ok(())
     }
@@ -210,7 +210,7 @@ mod tests {
         fs::create_dir(&assets)?;
         fs::write(&updater, b"existing")?;
         let mut existing = Setup::existing(&dir.join("ragemp_v.exe"))?;
-        let state = State::default();
+        let state = Session::default();
         assert!(existing.start_after_consent(&state).is_err());
         assert!(!installing(&state));
         drop(existing);

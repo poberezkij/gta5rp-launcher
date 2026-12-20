@@ -1,6 +1,6 @@
-import { runtime } from '../core/runtime.ts'
-import { state } from '../core/state.ts'
-import { $, content } from '../core/dom.ts'
+import { runtime } from '../../src/core/runtime.ts'
+import { state } from '../../src/core/state.ts'
+import { $, content } from '../../src/core/dom.ts'
 import { report } from './common.js'
 
 export async function soak(readyMs) {

@@ -1,5 +1,5 @@
 import type { ComponentCheck, GameDiagnostics, OrbitEvent } from '../../bridge/ipc'
-import type { Edition } from '../../../ui/domain/gameStatus'
+import type { Edition } from '../../domain/gameStatus'
 
 export interface GameReport {
   diagnostics: GameDiagnostics

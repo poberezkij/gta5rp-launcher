@@ -5,11 +5,42 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::Path;
-use std::sync::{atomic::Ordering, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Mutex;
 use tauri::Manager;
 use windows_sys::Win32::Storage::FileSystem::{
     MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
 };
+
+#[derive(Default)]
+struct SaveStatus {
+    pending: AtomicUsize,
+    failed: AtomicBool,
+}
+
+impl SaveStatus {
+    fn begin(&self) {
+        self.pending.fetch_add(1, Ordering::AcqRel);
+    }
+
+    fn finish(&self, success: bool) {
+        self.failed.store(!success, Ordering::Release);
+        self.pending.fetch_sub(1, Ordering::AcqRel);
+    }
+
+    fn needs_confirmation(&self) -> bool {
+        self.pending.load(Ordering::Acquire) != 0 || self.failed.load(Ordering::Acquire)
+    }
+}
+
+static SAVES: SaveStatus = SaveStatus {
+    pending: AtomicUsize::new(0),
+    failed: AtomicBool::new(false),
+};
+
+pub(crate) fn needs_confirmation() -> bool {
+    SAVES.needs_confirmation()
+}
 
 const SCHEMA: u32 = 1;
 const MAX_SIZE: usize = 64 * 1024;
@@ -254,7 +285,8 @@ pub(crate) async fn settings_save(
     values: Values,
 ) -> Result<u64> {
     authorize(&window)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    SAVES.begin();
+    let result = tauri::async_runtime::spawn_blocking(move || {
         let mut memory = STORE.lock().map_err(|_| IO_ERROR)?;
         if preview() {
             let snapshot = next(memory.as_ref(), expected_revision, values)?;
@@ -265,11 +297,26 @@ pub(crate) async fn settings_save(
         }
     })
     .await
-    .map_err(|_| IO_ERROR)?
+    .unwrap_or(Err(IO_ERROR));
+    SAVES.finish(result.is_ok());
+    result
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn native_exit_waits_for_a_successful_save_or_confirmation() {
+        let status = super::SaveStatus::default();
+        assert!(!status.needs_confirmation());
+        status.begin();
+        assert!(status.needs_confirmation());
+        status.finish(false);
+        assert!(status.needs_confirmation());
+        status.begin();
+        status.finish(true);
+        assert!(!status.needs_confirmation());
+    }
+
     use super::*;
 
     fn fixture(check: impl FnOnce(&Path)) {

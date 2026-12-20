@@ -81,6 +81,25 @@ class MirrorTests(unittest.TestCase):
         self.assertEqual(self.requests, [])
         self.assert_current(self.current)
 
+    def test_interruption_after_index_swap_repairs_alias_on_retry(self):
+        replace = Path.replace
+
+        def interrupt_alias(source, target):
+            if target == self.alias:
+                raise InterruptedError("before alias switch")
+            return replace(source, target)
+
+        with patch.object(Path, "replace", interrupt_alias):
+            with self.assertRaisesRegex(InterruptedError, "before alias switch"):
+                sync.sync(self.root, self.future, self.download)
+        self.assertEqual(self.index.read_bytes(), self.manifest(self.future))
+        self.assertTrue(self.alias.samefile(self.exe(self.current)))
+        self.assertEqual(self.exe(self.future).read_bytes(), self.content[self.future])
+        self.requests.clear()
+        sync.sync(self.root, self.future, self.download)
+        self.assert_current(self.future)
+        self.assertEqual(self.requests, [])
+
     def test_interrupted_download_preserves_current(self):
         def interrupted(tag, name, path, limit):
             if name == sync.FILE:

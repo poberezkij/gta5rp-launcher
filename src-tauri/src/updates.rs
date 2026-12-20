@@ -176,7 +176,7 @@ pub fn monitor(w: Window) {
         std::thread::sleep(feed::interval());
         if s.watch.load(Ordering::Acquire)
             && !s.hidden.load(Ordering::Acquire)
-            && (!s.playing.load(Ordering::Acquire) || s.focused.load(Ordering::Acquire))
+            && (!s.game.playing() || s.focused.load(Ordering::Acquire))
             && !s.installing.load(Ordering::Acquire)
             && history(&w, false).is_err()
         {
@@ -243,7 +243,7 @@ pub fn install(w: &Window, expected: &str, deferred: bool) -> Result<()> {
             checked.hash == pkg.hash && checked.size == pkg.size,
             "Выпуск изменился. Проверьте обновления."
         );
-        if crate::game::busy(&s, 0)? {
+        if crate::game::busy(&s.game, 0)? {
             send(w, json!({"installDeferred":expected}));
             return Ok(());
         }
@@ -271,7 +271,7 @@ fn commit_when_ready(
     package: HeldPackage,
     activate: impl FnOnce(&Path) -> Result<()>,
 ) -> Result<bool> {
-    let gate = state.launch_gate.try_lock();
+    let gate = state.game.launch_guard();
     if let Install::Update { allowed_game } = mode {
         if gate.is_err() || busy(allowed_game)? {
             *state.held_update.lock().unwrap() = Some(package);
@@ -299,7 +299,7 @@ fn apply(w: &Window, s: &State, pkg: &Package, mode: Install) -> Result<()> {
         commit_when_ready(
             s,
             mode,
-            |allowed| crate::game::busy(s, allowed),
+            |allowed| crate::game::busy(&s.game, allowed),
             package,
             |file| activate(w, pkg, &target, file),
         )

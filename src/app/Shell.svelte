@@ -14,7 +14,7 @@
   import { pages, links, buttons, type Frame, type ShellActions } from './frame'
   import { observeDialogs } from './dialog'
   import Logo from '../branding/Logo.svelte'
-  import { launcherName, launcherTitle, projectStatus } from '../../ui/domain/identity.ts'
+  import { launcherName, launcherTitle, projectStatus } from '../domain/identity.ts'
 
   let boot = $state.raw({ step: 0, label: 'Подготовка лаунчера' })
   export function bootProgress(step: number, label: string) { boot = { step, label } }

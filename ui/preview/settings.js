@@ -1,8 +1,8 @@
-import { appStorage as localStorage } from '../core/storage.ts'
-import { checkPaths, confirmRepair } from '../screens/maintenance.ts'
-import { state } from '../core/state.ts'
-import { $, content, dialog } from '../core/dom.ts'
-import { navigate, render } from '../core/navigation.ts'
+import { appStorage as localStorage } from '../../src/core/storage.ts'
+import { checkPaths, confirmRepair } from '../../src/features/diagnostics/maintenance.ts'
+import { state } from '../../src/core/state.ts'
+import { $, content, dialog } from '../../src/core/dom.ts'
+import { navigate, render } from '../../src/core/navigation.ts'
 import { pause, capturePreview } from './common.js'
 
 export const openSettingsPane = id => content.querySelector('[data-pane="' + id + '"]').click()

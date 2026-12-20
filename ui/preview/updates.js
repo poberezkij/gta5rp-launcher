@@ -1,8 +1,8 @@
-import { showRelease, updateBar } from '../screens/releases.ts'
-import { state } from '../core/state.ts'
-import { $, content } from '../core/dom.ts'
-import { navigate } from '../core/navigation.ts'
-import { pageSize } from '../screens/updates.ts'
+import { showRelease, updateBar } from '../../src/features/updates/releases.ts'
+import { state } from '../../src/core/state.ts'
+import { $, content } from '../../src/core/dom.ts'
+import { navigate } from '../../src/core/navigation.ts'
+import { pageSize } from '../../src/features/updates/controller.ts'
 import { capture } from './common.js'
 
 export async function checkArchive() {

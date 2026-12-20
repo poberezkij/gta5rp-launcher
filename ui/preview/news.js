@@ -1,8 +1,8 @@
-import { isWideCover } from '../domain/feed.ts'
-import { state } from '../core/state.ts'
-import { content, dialog } from '../core/dom.ts'
-import { navigate } from '../core/navigation.ts'
-import { receiveArticle, stopPlayback } from '../screens/news.ts'
+import { isWideCover } from '../../src/domain/feed.ts'
+import { state } from '../../src/core/state.ts'
+import { content, dialog } from '../../src/core/dom.ts'
+import { navigate } from '../../src/core/navigation.ts'
+import { receiveArticle, stopPlayback } from '../../src/features/news/controller.ts'
 import { pause, capture, capturePreview } from './common.js'
 
 export function checkThumbnails() {

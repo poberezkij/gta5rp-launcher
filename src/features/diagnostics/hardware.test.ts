@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { assess } from '../../../ui/domain/hardware.ts'
+import { assess } from '../../domain/hardware.ts'
 import { capacity, percent } from './model'
 
 it('keeps unknown capacity distinct from full storage', () => {

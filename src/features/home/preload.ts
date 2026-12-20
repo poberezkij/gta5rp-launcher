@@ -1,4 +1,4 @@
-import { bannerOrder } from '../../../ui/domain/feed.ts'
+import { bannerOrder } from '../../domain/feed.ts'
 
 // The automatic rotation is 11 seconds. Prepare just its destination, leaving
 // three seconds to load the article and decode the image before the slide.
@@ -6,12 +6,13 @@ export function prepareBanners(
   count: number, current: number, request: (slot: number) => void,
 ) {
   let timer: ReturnType<typeof setTimeout>
-  const observer = new MutationObserver(resume)
+  let observer: MutationObserver | undefined
   const paused = () => document.hidden || document.body.matches('.playing,.asleep,.backgrounded,.unfocused')
 
   function stop() {
     clearTimeout(timer)
-    observer.disconnect()
+    observer?.disconnect()
+    observer = undefined
     document.removeEventListener('visibilitychange', resume)
   }
   function resume() {
@@ -21,6 +22,7 @@ export function prepareBanners(
   }
   function prepare() {
     if (paused()) {
+      observer ??= new MutationObserver(resume)
       observer.observe(document.body, { attributes: true, attributeFilter: ['class'] })
       document.addEventListener('visibilitychange', resume)
       return

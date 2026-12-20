@@ -1,5 +1,5 @@
 import type { Desktop, Values } from '../../bridge/ipc'
-import { afterLaunch, settingKeys, validPreference } from '../../../ui/domain/preferences.ts'
+import { afterLaunch, settingKeys, validPreference } from '../../domain/preferences.ts'
 
 type Backend = Pick<Desktop, 'read' | 'save'>
 const keys = new Set([...settingKeys, 'server', 'favorites', 'developerSettings', 'watchSlots', 'slotThresholds'])

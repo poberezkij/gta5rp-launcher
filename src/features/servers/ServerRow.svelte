@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, ServerBadge } from '../../components/ui'
-  import { num } from '../../../ui/core/format.ts'
+  import { num } from '../../core/format.ts'
   import { trend, type Actions, type Row } from './model'
   import Grip from './Grip.svelte'
 

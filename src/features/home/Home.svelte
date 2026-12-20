@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { prepareBanners } from './preload'
   import { Icon } from '../../components/ui'
-  import { clean, stamp } from '../../../ui/core/format.ts'
+  import { clean, stamp } from '../../core/format.ts'
   import Snow from '../../app/Snow.svelte'
   import { loadCover } from '../news/media'
   import { mediaVisible } from '../news/visibility'

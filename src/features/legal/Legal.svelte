@@ -1,6 +1,6 @@
 <script lang="ts">
   import { flushSync } from 'svelte'
-  import { disclaimer, launcherName, launcherTitle, projectStatus } from '../../../ui/domain/identity.ts'
+  import { disclaimer, launcherName, launcherTitle, projectStatus } from '../../domain/identity.ts'
   import { Icon } from '../../components/ui'
   import type { DocumentId, Prompt } from './documents'
   import Reader from './Reader.svelte'

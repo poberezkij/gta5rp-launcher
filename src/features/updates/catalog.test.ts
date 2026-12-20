@@ -1,13 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { prepareStorage, appStorage } from '../../../ui/core/storage.ts'
-import { state } from '../../../ui/core/state.ts'
-import { receiveNews } from '../../../ui/events/news.ts'
-import { receiveUpdate } from '../../../ui/events/updates.ts'
-import { archiveView, blogSnapshot } from '../../../ui/domain/catalog.ts'
+import { prepareStorage, appStorage } from '../../core/storage.ts'
+import { state } from '../../core/state.ts'
+import { receiveNews } from '../news/events.ts'
+import { receiveUpdate } from './events.ts'
+import { archiveView, blogSnapshot } from '../../domain/catalog.ts'
 import { entrySummary } from './archive'
 
 const { render } = vi.hoisted(() => ({ render: vi.fn() }))
-vi.mock('../../../ui/core/runtime.ts', () => ({
+vi.mock('../../core/runtime.ts', () => ({
   runtime: { render, updatesUi: { bar: vi.fn() }, notices: vi.fn(), notify: vi.fn() },
 }))
 const initial = { ...state }

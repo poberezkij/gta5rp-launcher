@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest'
-import { state } from '../../../ui/core/state.ts'
-import { bannerVideo, feedKey, invalidateArticles, storeStory, story } from '../../../ui/screens/newsFeed.ts'
+import { state } from '../../core/state.ts'
+import { bannerVideo, feedKey, invalidateArticles, storeStory, story } from './requests.ts'
 import { desktop } from '../../bridge/ipc'
 import type { Article } from './model'
-import { articlePictures, pictureSources } from '../../../ui/domain/feed.ts'
+import { articlePictures, pictureSources } from '../../domain/feed.ts'
 
 it('keeps the first clip on the banner and restores all clips and long text for the reader', () => {
   const id = 'article9010'

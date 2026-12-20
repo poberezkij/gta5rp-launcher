@@ -117,13 +117,13 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
                 background::memory_preference(&window);
             }
             if *focus {
-                if let Some(thread) = state.poller.get() {
-                    thread.unpark();
-                }
+                state.game.wake();
             }
         }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-            if app.state::<State>().installing.load(Ordering::Acquire) {
+            if app.state::<State>().installing.load(Ordering::Acquire)
+                || crate::confirm_pending_exit(&app)
+            {
                 api.prevent_close()
             }
         }

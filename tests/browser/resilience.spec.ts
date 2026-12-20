@@ -99,6 +99,20 @@ for (const stage of ['listen', 'status', 'shown']) {
   }
 }
 
+test('tray exit waits for confirmation if the settings write stalls', async ({ page }) => {
+  await page.clock.install()
+  const errors = await open(page, 'save-timeout')
+  await page.locator('#profile').click()
+  await page.getByRole('button', { name: 'Опустить Mirror' }).click()
+  await reply(page, { exitRequested: true })
+  await page.clock.fastForward(16_000)
+  const warning = page.getByRole('dialog', { name: 'Настройки не сохранены' })
+  await expect(warning).toBeVisible()
+  await warning.getByText('Отмена').click()
+  expect(await page.evaluate(() => !!sessionStorage.sent)).toBe(false)
+  expect(errors).toEqual([])
+})
+
 test('failed save gates close and repair until retry or explicit confirmation', async ({ page }) => {
   const errors = await open(page, 'save-reject')
   await page.locator('#profile').click()

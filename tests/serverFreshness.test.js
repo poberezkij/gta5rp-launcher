@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { serverReading, serverCount, hasFreshServers } from '../ui/domain/serverFreshness.ts'
-import { serverStatus } from '../ui/domain/portalStatus.ts'
+import { serverReading, serverCount, hasFreshServers } from '../src/domain/serverFreshness.ts'
+import { serverStatus } from '../src/domain/portalStatus.ts'
 
 const now = +new Date(2026, 11, 20, 12, 15, 20)
 const servers = [

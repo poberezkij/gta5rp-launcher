@@ -1,6 +1,6 @@
-import { byFavorite, free, occupancy, recentChange, type PopulationRecord } from '../../../ui/domain/population.ts'
-import { num } from '../../../ui/core/format.ts'
-import { serverCount } from '../../../ui/domain/serverFreshness.ts'
+import { byFavorite, free, occupancy, recentChange, type PopulationRecord } from '../../domain/population.ts'
+import { num } from '../../core/format.ts'
+import { serverCount } from '../../domain/serverFreshness.ts'
 
 export interface Server {
   id: string

@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { state } from '../ui/core/state.ts'
-import { bindRuntime } from '../ui/core/runtime.ts'
-import { appStorage, prepareStorage } from '../ui/core/storage.ts'
-import { receiveNews } from '../ui/events/news.ts'
-import { receiveUpdate } from '../ui/events/updates.ts'
-import { feedKey, invalidateArticles, selectStory, story } from '../ui/screens/newsFeed.ts'
-import { showUpdates } from '../ui/screens/updates.ts'
-import { resumeBanner, stopCoverTimer } from '../ui/screens/carousel.ts'
+import { state } from '../src/core/state.ts'
+import { bindRuntime } from '../src/core/runtime.ts'
+import { appStorage, prepareStorage } from '../src/core/storage.ts'
+import { receiveNews } from '../src/features/news/events.ts'
+import { receiveUpdate } from '../src/features/updates/events.ts'
+import { feedKey, invalidateArticles, selectStory, story } from '../src/features/news/requests.ts'
+import { showUpdates } from '../src/features/updates/controller.ts'
+import { resumeBanner, stopCoverTimer } from '../src/features/home/carousel.ts'
 
 const entry = { id: 'article1', title: 'Видеоновость', date: '2026-12-19' }
 const initial = { ...state }

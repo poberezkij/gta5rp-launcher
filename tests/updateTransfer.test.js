@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bindRuntime } from '../ui/core/runtime.ts'
-import { state } from '../ui/core/state.ts'
-import { prepareStorage } from '../ui/core/storage.ts'
-import { receiveUpdate } from '../ui/events/updates.ts'
-import { blocksLaunch } from '../ui/domain/transfer.ts'
-import { cancelDownload, checkUpdates, updateBar } from '../ui/screens/releases.ts'
-import { showUpdates } from '../ui/screens/updates.ts'
+import { bindRuntime } from '../src/core/runtime.ts'
+import { state } from '../src/core/state.ts'
+import { prepareStorage } from '../src/core/storage.ts'
+import { receiveUpdate } from '../src/features/updates/events.ts'
+import { blocksLaunch } from '../src/domain/transfer.ts'
+import { cancelDownload, checkUpdates, updateBar } from '../src/features/updates/releases.ts'
+import { showUpdates } from '../src/features/updates/controller.ts'
 
 const initial = { ...state }
 

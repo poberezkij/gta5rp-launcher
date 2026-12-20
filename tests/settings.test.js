@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { afterLaunch, migratedEntries, setAfterLaunch, settingsClicks, validPreference } from '../ui/domain/preferences.ts'
+import { afterLaunch, migratedEntries, setAfterLaunch, settingsClicks, validPreference } from '../src/domain/preferences.ts'
 
 test('legacy migration permits old preferences but leaves local identity and consent behind', () => {
   const input = {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { chartHint } from '../../../ui/domain/populationChart.ts'
-  import { num } from '../../../ui/core/format.ts'
+  import { chartHint } from '../../domain/populationChart.ts'
+  import { num } from '../../core/format.ts'
   import { left, right, ratio, paint, palette, savePlot } from './paint'
   import { stepTime } from './chart'
   import type { Series } from './history'

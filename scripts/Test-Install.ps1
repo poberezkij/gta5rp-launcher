@@ -1,8 +1,10 @@
 param(
     [switch]$Fixture,
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$PreviousVersion = '0.8.31'
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$PreviousVersion = '0.8.31',
+    [string]$PreviousFile
 )
 $ErrorActionPreference='Stop'
+if ($PreviousFile -and !$PSBoundParameters.ContainsKey('PreviousVersion')) { throw 'PreviousFile requires PreviousVersion' }
 $id=[guid]::NewGuid().ToString("N")
 $test=New-Item -ItemType Directory -Path "obj\install тест 中文 $id"
 # Run in a separate pwsh process. All persistent Windows targets are redirected.
@@ -136,7 +138,7 @@ if (!$receipt.acceptedAt -or $receipt.sha256 -ne [Convert]::ToHexString([Securit
 Set-Content -LiteralPath $dest -Value 'damaged'
 Invoke-SetupTest 'repair'
 Invoke-SetupTest 'reinstall'
-$oldExe="out/v$PreviousVersion/GTA5RP-Launcher.exe"
+$oldExe=if ($PreviousFile) { $PreviousFile } else { "out/v$PreviousVersion/GTA5RP-Launcher.exe" }
 if ($PSBoundParameters.ContainsKey('PreviousVersion') -and ($Fixture -or !(Test-Path -LiteralPath $oldExe))) {
     throw "Explicit upgrade test requires a real $PreviousVersion installer"
 }

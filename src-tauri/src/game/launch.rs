@@ -1,7 +1,7 @@
 //! Game state and transactional RAGE MP launch.
 use super::library::{rage, scan, Game, Rage, RAGE};
 use super::processes::{processes, Processes};
-use super::setup;
+use super::{setup, Session};
 use crate::{
     platform::{wide, Handle},
     portal, preview, State,
@@ -47,7 +47,7 @@ fn cancel(pending: &mut Option<Pending>, token: &str) -> bool {
     }
     false
 }
-pub fn stop_waiting(state: &State, token: &str) -> Result<Value> {
+pub(crate) fn stop_waiting(state: &Session, token: &str) -> Result<Value> {
     ensure!(!preview(), "Предпросмотр");
     let cancelled = cancel(&mut state.pending.lock().unwrap(), token);
     let mut snapshot = game_status(state)?;
@@ -56,7 +56,7 @@ pub fn stop_waiting(state: &State, token: &str) -> Result<Value> {
     }
     Ok(snapshot)
 }
-pub fn game_status(state: &State) -> Result<Value> {
+pub(crate) fn game_status(state: &Session) -> Result<Value> {
     let attempt = state.pending.lock().unwrap().as_ref().map(|p| p.id.clone());
     let current = processes()?;
     let installing = setup::installing(state);
@@ -238,9 +238,12 @@ pub(crate) fn connect(
     // scanning disks, writing the registry or waiting for the OS to spawn a client.
     exclusive_launch(|| {
         launch_server(state, id)?;
-        let pending = state.pending.lock().unwrap().is_some();
+        let pending = state.game.pending.lock().unwrap().is_some();
         processes()?.ready(pending)?;
-        ensure!(!setup::installing(state), "Обновление RAGE MP уже запущено");
+        ensure!(
+            !setup::installing(&state.game),
+            "Обновление RAGE MP уже запущено"
+        );
         let game = scan()
             .into_iter()
             .find(|g| g.edition == choice)
@@ -263,10 +266,10 @@ pub(crate) fn connect(
         let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(RAGE)?;
         transaction(&key, &values, || {
             stage("confirm");
-            updater.start_after_consent(state)
+            updater.start_after_consent(&state.game)
         })?;
         let id = uuid::Uuid::new_v4().simple().to_string();
-        let mut pending = state.pending.lock().unwrap();
+        let mut pending = state.game.pending.lock().unwrap();
         *pending = Some(Pending::new(server.name, id));
         Ok(status(
             &mut pending,

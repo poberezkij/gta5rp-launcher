@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { launchChecks, launchView } from '../ui/domain/launch.ts'
-import { transferLabel } from '../ui/domain/updateHistory.ts'
-import { remedy } from '../ui/domain/remedies.ts'
+import { launchChecks, launchView } from '../src/domain/launch.ts'
+import { transferLabel } from '../src/domain/updateHistory.ts'
+import { remedy } from '../src/domain/remedies.ts'
 
 test('Direct launch requires both game and RAGE MP, never the official launcher', () => {
   const local = { rage: true }

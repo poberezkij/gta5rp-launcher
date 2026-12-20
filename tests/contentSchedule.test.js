@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contentSchedule } from '../ui/domain/contentSchedule.ts'
+import { contentSchedule } from '../src/domain/contentSchedule.ts'
 
 test('Feed responses advance independent deadlines, including manual checks', () => {
   let m = 0

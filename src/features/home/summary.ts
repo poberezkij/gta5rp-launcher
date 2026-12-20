@@ -1,11 +1,11 @@
 import type { Server } from '../servers/model'
-import { byFavorite, occupancy } from '../../../ui/domain/population.ts'
-import { hasFreshServers, serverCount } from '../../../ui/domain/serverFreshness.ts'
-import { runtime } from '../../../ui/core/runtime.ts'
-import { state } from '../../../ui/core/state.ts'
-import { clean, stamp } from '../../../ui/core/format.ts'
-import { choose } from '../../../ui/screens/servers.ts'
-import { gameArticles, openGameUpdate } from '../../../ui/screens/updates.ts'
+import { byFavorite, occupancy } from '../../domain/population.ts'
+import { hasFreshServers, serverCount } from '../../domain/serverFreshness.ts'
+import { runtime } from '../../core/runtime.ts'
+import { state } from '../../core/state.ts'
+import { clean, stamp } from '../../core/format.ts'
+import { choose } from '../servers/controller.ts'
+import { gameArticles, openGameUpdate } from '../updates/controller.ts'
 
 export function updateSidebar(selected?: Server) {
   const item = gameArticles()?.[0]

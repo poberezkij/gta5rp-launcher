@@ -1,6 +1,6 @@
 <script lang="ts">
   import logo from '../../ui/logo.svg'
-  import { launcherName, launcherTitle, projectStatus } from '../../ui/domain/identity.ts'
+  import { launcherName, launcherTitle, projectStatus } from '../domain/identity.ts'
 
   let { sidebar = false }: { sidebar?: boolean } = $props()
   let failed = $state(false)

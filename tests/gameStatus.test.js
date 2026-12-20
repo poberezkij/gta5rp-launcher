@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { state } from '../ui/core/state.ts'
-import { applyGameStatus, watchLaunchResult } from '../ui/domain/gameStatus.ts'
-import { launchView, gameForServer } from '../ui/domain/launch.ts'
+import { state } from '../src/core/state.ts'
+import { applyGameStatus, watchLaunchResult } from '../src/domain/gameStatus.ts'
+import { launchView, gameForServer } from '../src/domain/launch.ts'
 
 const game = { edition: 'Legacy' }
 const checking = () => ({

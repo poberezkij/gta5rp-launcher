@@ -41,6 +41,17 @@ function Assert-VerifiedBuild($Record, [string]$Commit, [string]$Tag, [string]$F
     }
 }
 
+function Assert-PublishedPredecessor($Record, $Latest, [string]$RemoteCommit) {
+    $files = @($Latest.assets | Where-Object name -CEQ 'GTA5RP-Launcher.exe')
+    if (!$Latest.published_at -or $Latest.draft -ne $false -or $Latest.prerelease -ne $false -or
+        $Latest.tag_name -cne $Record.previous -or $RemoteCommit -cnotmatch '^[a-f0-9]{40}$' -or
+        $RemoteCommit -cne $Record.previousCommit -or $files.Count -ne 1 -or
+        $files[0].state -cne 'uploaded' -or $Record.previousSha256 -notmatch '^[a-f0-9]{64}$' -or
+        $files[0].digest -cne "sha256:$($Record.previousSha256.ToLowerInvariant())") {
+        throw 'Latest public release differs from the tested predecessor. Refresh release files and tags, then rerun Check.ps1 -Release.'
+    }
+}
+
 function Assert-WindowsRun($Run, [string]$Commit) {
     if (!$Run -or $Run.head_sha -cne $Commit -or $Run.head_branch -cne 'main' -or
         $Run.event -cne 'push' -or $Run.status -cne 'completed' -or $Run.conclusion -cne 'success') {

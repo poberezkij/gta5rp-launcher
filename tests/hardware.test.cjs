@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {assess}=require('../ui/domain/hardware.ts')
+const {assess}=require('../src/domain/hardware.ts')
 const disk={total:953,free:11,drive:'D:\\',ssd:true}
 const base={cpu:'Intel(R) Core(TM) i5-14450HX',ram:16,build:26100,
  gpu:[{name:'Intel UHD Graphics',vram:.125},{name:'NVIDIA GeForce RTX 5060 Laptop GPU',vram:7.81}],

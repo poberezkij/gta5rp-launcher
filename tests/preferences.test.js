@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { exportSettings, importedSettings, repairPreferences, settingKeys, validPreference } from '../ui/domain/preferences.ts'
-import { base, encode } from '../ui/domain/themes.ts'
+import { exportSettings, importedSettings, repairPreferences, settingKeys, validPreference } from '../src/domain/preferences.ts'
+import { base, encode } from '../src/domain/themes.ts'
 
 test('Recovery only clears corrupt preferences and preserves history', () => {
   const data = new Map(

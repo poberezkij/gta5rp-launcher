@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { settingKeys } from '../ui/domain/preferences.ts'
+import { settingKeys } from '../src/domain/preferences.ts'
 
 const text = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8').replaceAll('\r', '')
 
@@ -33,9 +33,9 @@ test('Accepted terms do not initiate any additional requests', async () => {
       return true
     } } } }
     globalThis.localStorage = {}
-    const { bindRuntime } = await import('../ui/core/runtime.ts')
+    const { bindRuntime } = await import('../src/core/runtime.ts')
     bindRuntime({ ipc: window.__TAURI__.core })
-    const { welcome } = await import('../ui/screens/legal.ts')
+    const { welcome } = await import('../src/features/legal/controller.ts')
     await welcome()
     assert.deepEqual(calls, [['agreement', 'status']])
   } finally {

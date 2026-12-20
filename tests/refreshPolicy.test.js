@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { allowBackgroundRefresh } from '../ui/domain/probes.ts'
+import { allowBackgroundRefresh } from '../src/domain/probes.ts'
 
 test('latency probes pause during handoff, behind the game and in the tray', () => {
   const idle = { inTray: false, pendingServer: '', launchChecking: false,

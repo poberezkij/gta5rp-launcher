@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readPopulation } from '../ui/domain/population.ts'
-import { chartSeries, chartHint } from '../ui/domain/populationChart.ts'
-import { weekdays } from '../ui/domain/serverInsights.ts'
+import { readPopulation } from '../src/domain/population.ts'
+import { chartSeries, chartHint } from '../src/domain/populationChart.ts'
+import { weekdays } from '../src/domain/serverInsights.ts'
 
 test('history drops corrupt rows and keeps valid counts, including zero, in a mixed row', () => {
   for (const broken of [undefined, '{', 'null', '{}', '[null]', '[false]'])

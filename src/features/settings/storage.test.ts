@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { appStorage, preference, prepareStorage, savePreference, storedArray,
-  temporaryStorage } from '../../../ui/core/storage.ts'
-import { importedSettings, migratedEntries } from '../../../ui/domain/preferences.ts'
-import { base, decode, encode } from '../../../ui/domain/themes.ts'
+  temporaryStorage } from '../../core/storage.ts'
+import { importedSettings, migratedEntries } from '../../domain/preferences.ts'
+import { base, decode, encode } from '../../domain/themes.ts'
 
 it('operates with an inaccessible nonconfigurable WebView storage property', () => {
   const scope = Object.defineProperty({}, 'localStorage', {

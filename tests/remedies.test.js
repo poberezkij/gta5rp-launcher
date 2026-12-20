@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { remedy } from '../ui/domain/remedies.ts'
+import { remedy } from '../src/domain/remedies.ts'
 
 test('Failure actions are scoped to the cause and never execute arbitrary commands', () => {
   for (const [text, source, cmd] of [

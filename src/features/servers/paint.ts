@@ -1,5 +1,5 @@
-import { num } from '../../../ui/core/format.ts'
-import { chartHint, chartStep, periods } from '../../../ui/domain/populationChart.ts'
+import { num } from '../../core/format.ts'
+import { chartHint, chartStep, periods } from '../../domain/populationChart.ts'
 import type { Sample } from '../../bridge/ipc'
 import type { Line, Series } from './history'
 

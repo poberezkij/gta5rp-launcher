@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { presets, palette, base, encode, decode, lowContrast } from '../ui/domain/themes.ts'
+import { presets, palette, base, encode, decode, lowContrast } from '../src/domain/themes.ts'
 
 test('Contrast warning is clear on all presets and catches unreadable custom text', () => {
   for (const { theme } of presets) {

@@ -1,5 +1,5 @@
-import { glyphs } from '../../../ui/icons.ts'
-import { brands } from '../../../ui/brands.ts'
+import { glyphs } from './icons.ts'
+import { brands } from './brands.ts'
 
 // Only static, local SVGs can become templates. Unknown names share the fallback.
 const templates = new Map<string, Element>()

@@ -1,13 +1,13 @@
 import { expect, it, vi } from 'vitest'
-import { prepareStorage, savePreference, storedArray } from '../../../ui/core/storage.ts'
-import { journal, redactPaths, showJournal } from '../../../ui/screens/diagnostics.ts'
+import { prepareStorage, savePreference, storedArray } from '../../core/storage.ts'
+import { journal, redactPaths, showJournal } from './controller.ts'
 import type { DialogModel } from './model'
 
 const { showDialog } = vi.hoisted(() => ({
   showDialog: vi.fn<(_title: string, view: Extract<DialogModel, { kind: 'journal' }>) => void>(),
 }))
-vi.mock('../../../ui/screens/settingsView.ts', () => ({ showDialog }))
-vi.mock('../../../ui/screens/releases.ts', () => ({ updateNote: () => '' }))
+vi.mock('../settings/view.ts', () => ({ showDialog }))
+vi.mock('../updates/releases.ts', () => ({ updateNote: () => '' }))
 
 it('deduplicates truncated messages and clears the in-memory journal when WebView storage is full', () => {
   const localStorage: Storage = {

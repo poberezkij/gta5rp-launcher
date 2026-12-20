@@ -1,4 +1,4 @@
-import { bannerSlot, swipeStep } from '../../../ui/domain/feed.ts'
+import { bannerSlot, swipeStep } from '../../domain/feed.ts'
 
 const minimal = () => document.body.classList.contains('still')
 

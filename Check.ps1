@@ -61,9 +61,15 @@ try {
         $version = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
         $previous = Get-PreviousLauncherTag $version
         if (!$previous) { throw 'No previous release tag. Fetch release tags first.' }
-        ./scripts/Test-ReleaseUpgrade.ps1 -PreviousVersion $previous.Substring(1)
+        $previousCommit = git rev-parse --verify "refs/tags/$previous^{commit}"
+        if ($LASTEXITCODE -or !$previousCommit) { throw 'Unable to resolve previous release tag' }
+        $previousSha256 = ./scripts/Test-ReleaseUpgrade.ps1 -PreviousVersion $previous.Substring(1) -PassThru
+        if ($previousSha256 -isnot [string] -or $previousSha256 -notmatch '^[a-f0-9]{64}$') { throw 'Missing verified predecessor digest' }
         if ($commit -cne (Get-CleanReleaseCommit $PSScriptRoot)) { throw 'Commit changed during checks' }
-        $record = @{commit=$commit; sha256=$digest; tag="v$version"; previous=$previous}
+        $record = @{
+            commit=$commit; sha256=$digest; tag="v$version"
+            previous=$previous; previousCommit=$previousCommit; previousSha256=$previousSha256
+        }
         Assert-VerifiedBuild $record $commit "v$version" $exe
         $record | ConvertTo-Json | Set-Content -LiteralPath "$dir/verified-build.json" -Encoding utf8NoBOM
         Write-Host "Verified release $commit, SHA-256 $digest"

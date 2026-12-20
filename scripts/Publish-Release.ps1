@@ -92,10 +92,15 @@ function Assert-Release($Release) {
     }
     foreach ($name in $exe,'index.json') { Assert-ReleaseAsset $Release $name }
 }
+function Assert-ReleaseBase($Latest) {
+    $previous = Invoke-ReleaseApi "commits/$($verified.previous)"
+    Assert-PublishedPredecessor $verified $Latest $previous.sha
+}
 if ((Invoke-ReleaseApi "commits/$Tag").sha -cne $commit) { throw 'Push the matching tag first' }
-$latest = (Invoke-ReleaseApi 'releases/latest').tag_name
-if ([version]$latest.Substring(1) -gt [version]$version) { throw 'Refusing to publish an older version' }
+$latest = Invoke-ReleaseApi 'releases/latest'
+if ([version]$latest.tag_name.Substring(1) -gt [version]$version) { throw 'Refusing to publish an older version' }
 $release = Invoke-ReleaseApi 'releases?per_page=30' | ForEach-Object { $_ } | Where-Object tag_name -CEQ $Tag | Select-Object -First 1
+if (!$release -or $release.draft) { Assert-ReleaseBase $latest }
 if (!$release) {
     $release = Invoke-ReleaseApi 'releases' Post @{
         tag_name=$Tag; target_commitish=$commit; name="5RP Launcher $version · Неофициальный"; body=$notes; draft=$true; prerelease=$false
@@ -122,6 +127,8 @@ if ($release.draft) {
         $runs = Invoke-RestMethod "$api/$path" -MaximumRedirection 0 -TimeoutSec 40
     }
     Assert-WindowsRun ($runs.workflow_runs | Select-Object -First 1) $commit
+    # A different version may have been published while CI was running.
+    Assert-ReleaseBase (Invoke-ReleaseApi 'releases/latest')
     $release = Invoke-ReleaseApi "releases/$id" Patch @{draft=$false; prerelease=$false; make_latest='true'}
 }
 if ($release.draft -or (Invoke-ReleaseApi 'releases/latest').tag_name -cne $Tag) {throw 'Check the current GitHub release'}

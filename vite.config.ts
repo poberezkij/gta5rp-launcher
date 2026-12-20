@@ -3,8 +3,10 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+const uiRoot = resolve('ui')
+
 export default defineConfig({
-  root: 'ui',
+  root: uiRoot,
   publicDir: false,
   plugins: [
     svelte({ configFile: false }),
@@ -14,7 +16,7 @@ export default defineConfig({
         // Keep document and intro URLs stable. Never copy untracked files from the UI directory.
         for (const name of ['star.svg', 'letters.svg', 'letters-light.svg',
           'legal/terms.txt', 'legal/rights.txt', 'legal/privacy.txt', 'legal/licenses.txt']) {
-          let source = readFileSync(resolve('ui', name), 'utf8')
+          let source = readFileSync(resolve(uiRoot, name), 'utf8')
           if (name === 'legal/licenses.txt') {
             const deps = new Set<string>()
             for (const chunk of Object.values(bundle)) {

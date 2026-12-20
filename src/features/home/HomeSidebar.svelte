@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, ServerBadge } from '../../components/ui'
-  import { num } from '../../../ui/core/format.ts'
+  import { num } from '../../core/format.ts'
   import { sidebar } from './sidebar'
   import { animateCounts, paintCount } from './counter'
 

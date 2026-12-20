@@ -1,6 +1,6 @@
 import type { Sample } from '../../bridge/ipc'
 import type { Server } from './model'
-import { freshSample } from '../../../ui/domain/serverFreshness.ts'
+import { freshSample } from '../../domain/serverFreshness.ts'
 
 // A pointer may land in a gap. Take the nearest sample in the requested
 // direction instead of skipping a measurement before the gap.

@@ -1,12 +1,12 @@
 import type { Article } from '../features/news/model.ts'
 import type { Server } from '../features/servers/model.ts'
 import type { Patch, ReleaseEntry } from '../features/updates/archive.ts'
-import type { Hardware } from '../../ui/core/state.ts'
-import { isEdition, isGameStatusEvent, type GameInstallation, type GameStatusEvent } from '../../ui/domain/gameStatus.ts'
+import type { Hardware } from '../core/state.ts'
+import { isEdition, isGameStatusEvent, type GameInstallation, type GameStatusEvent } from '../domain/gameStatus.ts'
 
 export interface LaunchRequest {
   serverId: string
-  edition: import('../../ui/domain/gameStatus.ts').Edition
+  edition: import('../domain/gameStatus.ts').Edition
   installIfMissing: boolean
 }
 
@@ -108,6 +108,7 @@ export type OrbitEvent = Partial<GameStatusEvent> & {
   speed?: number
   eta?: number
   downloadId?: string
+  exitRequested?: boolean
   command?: string
   error?: string
 }
@@ -134,7 +135,7 @@ function isEvent(value: unknown): value is OrbitEvent {
   }
   for (const key of ['rage', 'inTray', 'gameStarting', 'alreadyRunning', 'shellReady', 'rageRepair',
     'checkedPaths', 'diagnosticSaved', 'offline', 'savedStory', 'truncated', 'releaseError', 'unsigned', 'localBackup',
-    'packageReady', 'downloadCancelled', 'rageInstalling', 'rageRunning', 'initialGame', 'gameStatusUnavailable']) {
+    'packageReady', 'downloadCancelled', 'rageInstalling', 'rageRunning', 'exitRequested', 'initialGame', 'gameStatusUnavailable']) {
     if (key in value && typeof value[key] !== 'boolean') return false
   }
   for (const key of ['bytes', 'total', 'seconds', 'speed', 'eta']) {

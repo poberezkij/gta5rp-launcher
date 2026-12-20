@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { measuredPing, recordPing, pingStats, reached, weekdays } from '../ui/domain/serverInsights.ts'
+import { measuredPing, recordPing, pingStats, reached, weekdays } from '../src/domain/serverInsights.ts'
 
 test('ICMP aggregates only valid replies, separately per server and only the latest 20', () => {
   for (const ms of [null, -1, NaN, undefined]) recordPing('a', ms)

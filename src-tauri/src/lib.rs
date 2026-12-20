@@ -43,12 +43,10 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 struct State {
     links: Mutex<HashMap<String, String>>,
     servers: Mutex<HashMap<String, portal::Endpoint>>,
-    pending: Mutex<Option<game::Pending>>,
-    rage_installer: Mutex<Option<std::os::windows::io::OwnedHandle>>,
+    game: game::Session,
     package: Mutex<Option<updates::Package>>,
     rollback_receipt: Mutex<Option<Value>>,
     release_lock: Mutex<()>,
-    launch_gate: Mutex<()>,
     held_update: Mutex<Option<updates::HeldPackage>>,
     watch: AtomicBool,
     slots: AtomicBool,
@@ -66,9 +64,7 @@ struct State {
     budget_probe: Option<screenshots::BudgetProbe>,
     start_in_tray: bool,
     window_gate: desktop::Gate,
-    poller: OnceLock<thread::Thread>,
     suspended: AtomicBool,
-    playing: AtomicBool,
     refreshing: [AtomicBool; 3],
     portal: portal::Requests,
     blog: blog::Archive,
@@ -103,7 +99,10 @@ fn client() -> &'static Client {
     })
 }
 fn send(w: &Window, msg: Value) {
-    let _ = w.emit("orbit", msg);
+    let _ = emit(w, msg);
+}
+fn emit(w: &Window, msg: Value) -> tauri::Result<()> {
+    w.emit("orbit", msg)
 }
 fn refresh(w: &Window, cmd: &str) {
     let state = w.state::<State>();
@@ -138,6 +137,8 @@ fn refresh(w: &Window, cmd: &str) {
 fn start(w: &Window) -> Result<()> {
     let state = w.state::<State>();
     let desktop = game::desktop()?;
+    let scan = state.game.scan();
+    state.game.subscribe();
     if !state.started.swap(true, Ordering::AcqRel) {
         if preview() && std::env::args().any(|a| a == "--soak") {
             // Hidden WebView2 windows can throttle JavaScript timers during a long run.
@@ -178,8 +179,8 @@ fn start(w: &Window) -> Result<()> {
         let window = w.clone();
         thread::spawn(move || refresh(&window, cmd));
     }
-    let games = game::scan();
-    let mut initial = game::initial(&games);
+    let inventory = scan.read();
+    let mut initial = inventory.initial();
     if let Some(action) = startup::interrupted() {
         initial["uiStall"] = json!(action);
     }
@@ -187,7 +188,7 @@ fn start(w: &Window) -> Result<()> {
         initial["releaseNotes"] = json!(include_str!("../../release-notes.md"));
     }
     send(w, initial);
-    send(w, json!({"games":games}));
+    send(w, json!({"games":inventory.games}));
     Ok(())
 }
 fn suspend(w: &Window, pause: bool) {
@@ -267,6 +268,18 @@ fn hide(w: &Window) -> Result<()> {
     }
     Ok(())
 }
+fn confirm_pending_exit(app: &tauri::AppHandle) -> bool {
+    if !settings::needs_confirmation() {
+        return false;
+    }
+    let Some(w) = app.get_webview_window("main") else {
+        return false;
+    };
+    restore(app);
+    send(&w, json!({"exitRequested": true}));
+    true
+}
+
 fn restore(app: &tauri::AppHandle) {
     if desktop::open_if_deferred(app) || preview() {
         return;
@@ -367,7 +380,10 @@ fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "restore" => restore(app),
-                    "exit" if !app.state::<State>().installing.load(Ordering::Acquire) => {
+                    "exit"
+                        if !app.state::<State>().installing.load(Ordering::Acquire)
+                            && !confirm_pending_exit(app) =>
+                    {
                         app.exit(0)
                     }
                     _ => {}

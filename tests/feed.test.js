@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
-import { bannerSlot, swipeStep, recordFailure, newsMatches, recentNewsIds, bannerOrder, articlePictures, isWideCover, pictureSources } from '../ui/domain/feed.ts'
+import { bannerSlot, swipeStep, recordFailure, newsMatches, recentNewsIds, bannerOrder, articlePictures, isWideCover, pictureSources } from '../src/domain/feed.ts'
 
 test('Only detailed landscape covers fill the article column', () => {
   for (const [w, h] of [[3840, 2160], [2730, 1536], [1280, 720], [720, 400]])

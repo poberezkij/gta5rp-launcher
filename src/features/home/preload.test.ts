@@ -9,6 +9,7 @@ afterEach(() => {
 function environment(playing = false) {
   vi.useFakeTimers()
   let wake: () => void = () => {}
+  const create = vi.fn()
   const observe = vi.fn()
   const disconnect = vi.fn()
   vi.stubGlobal('document', {
@@ -16,15 +17,15 @@ function environment(playing = false) {
     addEventListener: vi.fn(), removeEventListener: vi.fn(),
   })
   vi.stubGlobal('MutationObserver', class {
-    constructor(callback: () => void) { wake = callback }
+    constructor(callback: () => void) { create(); wake = callback }
     observe = observe
     disconnect = disconnect
   })
-  return { observe, disconnect, resume() { playing = false; wake() } }
+  return { create, observe, disconnect, resume() { playing = false; wake() } }
 }
 
 it('prepares just the next physical slot after eight seconds, including wraparound', () => {
-  environment()
+  const { create } = environment()
   const request = vi.fn()
   const stop = prepareBanners(4, 3, request)
   vi.advanceTimersByTime(7999)
@@ -33,6 +34,7 @@ it('prepares just the next physical slot after eight seconds, including wraparou
   expect(request).toHaveBeenCalledWith(0)
   vi.runAllTimers()
   expect(request).toHaveBeenCalledOnce()
+  expect(create).not.toHaveBeenCalled()
   stop()
 })
 

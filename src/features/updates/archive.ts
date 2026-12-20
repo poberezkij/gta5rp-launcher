@@ -1,6 +1,6 @@
-import { clean, stamp } from '../../../ui/core/format.ts'
-import { launcherName } from '../../../ui/domain/identity.ts'
-import { changes, changePreview } from '../../../ui/domain/changelog.ts'
+import { clean, stamp } from '../../core/format.ts'
+import { launcherName } from '../../domain/identity.ts'
+import { changes, changePreview } from '../../domain/changelog.ts'
 
 export interface GameEntry {
   id: string
