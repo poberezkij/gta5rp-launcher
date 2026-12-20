@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { prepareStorage, onStorageFailure, savePreference } from '../ui/core/storage.js'
-import { portalRetries } from '../ui/domain/portalStatus.js'
-import { applyPreferences, setAfterLaunch, migratedEntries, importedSettings } from '../ui/domain/preferences.js'
+import { prepareStorage, onStorageFailure, savePreference } from '../ui/core/storage.ts'
+import { portalRetries } from '../ui/domain/portalStatus.ts'
+import { applyPreferences, setAfterLaunch, migratedEntries, importedSettings } from '../ui/domain/preferences.ts'
 
 test('denied WebView getter and reads allow temporary settings but not acknowledgements', () => {
   const denied = () => { throw new DOMException('Denied','SecurityError') }
@@ -82,7 +82,7 @@ test('IPC errors, lost responses and visibility changes cannot lock portal retri
 })
 
 test('retired network features are absent from the shipped runtime', () => {
-  for (const file of ['src-tauri/Cargo.lock','src-tauri/src/lib.rs','ui/index.html','ui/screens/profile.js','ui/screens/settings.js','src/app/main.ts','src/app/start.ts']) {
+  for (const file of ['src-tauri/Cargo.lock','src-tauri/src/lib.rs','ui/index.html','ui/screens/profile.ts','ui/screens/settings.ts','src/app/main.ts','src/app/start.ts']) {
     const text = readFileSync(new URL('../'+file,import.meta.url),'utf8')
     assert.doesNotMatch(text,/\bsentry\b|hubAccount|reportsOn|\/v1\/accounts\/|cdn\.discordapp\.com|mod account;|mod reporting;/i)
   }

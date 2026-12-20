@@ -38,3 +38,27 @@ it('reports invalid release metadata and still accepts the next valid history', 
   await ipc.listen(receive)
   expect(receive.mock.calls).toEqual([[{ releaseError: true }], [{ history: [valid] }]])
 })
+
+it('validates native server, game and download events without dropping nullable Rust fields', async () => {
+  const receive = vi.fn()
+  const row = { id: 'server26', name: 'Mirror', players: 3983, max: 3500 }
+  const valid = [
+    { list: [{ ...row, online: true, icon: null }], news: [] },
+    { offline: true, snapshot: { time: 1000, rows: [row] } },
+    { game: '', pending: null, waitId: null, launch: null, elapsed: 0, paths: { ragePath: null } },
+    { ping: row.id, ms: null }, { integrity: null },
+    { history: [], available: null, updateSize: null }, { cacheSize: null },
+  ]
+  const invalid = [
+    { list: [{ ...row, online: 1 }] }, { list: [{ ...row, online: true, max: -1 }] },
+    { snapshot: { time: 1000, rows: [null] } }, { games: [{ edition: 'Unknown' }] },
+    { game: 'Legacy', pending: 'Mirror' }, { ms: -1 }, { progress: 10, total: '100' },
+    { progress: 50, speed: Infinity }, { integrity: false }, { paths: [] },
+  ]
+  const ipc = desktop({ core: { invoke: vi.fn() }, event: { async listen(_, cb) {
+    for (const payload of [...invalid, ...valid]) cb({ payload })
+    return () => {}
+  } } })
+  await ipc.listen(receive)
+  expect(receive.mock.calls).toEqual(valid.map(event => [event]))
+})

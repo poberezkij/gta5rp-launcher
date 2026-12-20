@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { observeDelays } from '../ui/domain/responsiveness.js'
-import { importedSettings } from '../ui/domain/preferences.js'
+import { observeDelays } from '../ui/domain/responsiveness.ts'
+import { importedSettings } from '../ui/domain/preferences.ts'
 
 test('Renderer delays record only fixed labels, once per minute, in foreground', () => {
   let callback

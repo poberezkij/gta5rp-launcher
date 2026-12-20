@@ -1,5 +1,5 @@
-import { num } from '../../../ui/core/format.js'
-import { state } from '../../../ui/core/state.js'
+import { num } from '../../../ui/core/format.ts'
+import { state } from '../../../ui/core/state.ts'
 
 export function animateCounts() {
   return !state.inTray && !state.runningEdition && !document.hidden &&

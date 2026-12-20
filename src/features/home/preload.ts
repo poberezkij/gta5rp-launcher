@@ -1,4 +1,4 @@
-import { bannerOrder } from '../../../ui/domain/feed.js'
+import { bannerOrder } from '../../../ui/domain/feed.ts'
 
 // Start the active banner immediately. Stagger the rest so a quick visit doesn't
 // compete with the first image or start several full-size decodes at once.

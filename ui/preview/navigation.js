@@ -1,9 +1,9 @@
-import { glyphs } from '../icons.js'
-import { brands } from '../brands.js'
-import { state } from '../core/state.js'
-import { runtime } from '../core/runtime.js'
-import { $, brand, content } from '../core/dom.js'
-import { navigate, pages, render } from '../core/navigation.js'
+import { glyphs } from '../icons.ts'
+import { brands } from '../brands.ts'
+import { state } from '../core/state.ts'
+import { runtime } from '../core/runtime.ts'
+import { $, brand, content } from '../core/dom.ts'
+import { navigate, pages, render } from '../core/navigation.ts'
 import { pause, capture } from './common.js'
 
 export async function checkAssets() {

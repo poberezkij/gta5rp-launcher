@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apiRange, chartSeries, chartHint, chartStep } from '../ui/domain/populationChart.js'
+import { apiRange, chartSeries, chartHint, chartStep } from '../ui/domain/populationChart.ts'
 
 const hour = 3600000
 const midnight = +new Date(2026, 11, 18)

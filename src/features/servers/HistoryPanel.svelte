@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, Tabs } from '../../components/ui'
-  import { num } from '../../../ui/core/format.js'
+  import { num } from '../../../ui/core/format.ts'
   import { periodsList, type History } from './history'
   import Plot from './Plot.svelte'
 

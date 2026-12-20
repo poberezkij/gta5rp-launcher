@@ -37,7 +37,7 @@ export interface ShellActions {
 }
 export interface Frame {
   page: Page
-  server?: { name: string; icon?: string }
+  server?: { name: string; icon?: string | null }
   serverName: string
   hasData: boolean
   total?: number

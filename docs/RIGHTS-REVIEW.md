@@ -29,7 +29,7 @@
 | «Улучшения для организаций» | Публикация 135. [Широкая обложка GTA5RP](https://raw.githubusercontent.com/poberezkij/gta5rp-launcher/8a67c536061ec5e2e395a2832753b7dd7f988a0f/ui/media/organizations-135.webp) из архива 0.8.69, 3840 × 2160 | Сетевая загрузка и кэш. Разрешение на переработку и распространение не подтверждено. |
 | «Дух Вайс-Сити» | Публикация 138. [Широкая обложка GTA5RP](https://raw.githubusercontent.com/poberezkij/gta5rp-launcher/8a67c536061ec5e2e395a2832753b7dd7f988a0f/ui/media/vice-city-138.webp) из архива 0.8.69, 2730 × 1536 | Сетевая загрузка и кэш. Разрешение на переработку и распространение не подтверждено. |
 | Inter | Два файла `ui/inter-*-wght-normal.woff2` для латиницы и кириллицы | В сборку включён текст [SIL OFL](../ui/INTER-LICENSE.txt). |
-| Значки интерфейса | Lucide, Feather и Simple Icons в `ui/icons.js` и `ui/brands.js` | [Сведения о компонентах](../ui/legal/licenses.txt), [Lucide](../ui/LUCIDE-LICENSE.txt) и [Simple Icons](../ui/SIMPLE-ICONS-LICENSE.md) включены. Отдельно проверить правила брендов. |
+| Значки интерфейса | Lucide, Feather и Simple Icons в `ui/icons.ts` и `ui/brands.ts` | [Сведения о компонентах](../ui/legal/licenses.txt), [Lucide](../ui/LUCIDE-LICENSE.txt) и [Simple Icons](../ui/SIMPLE-ICONS-LICENSE.md) включены. Отдельно проверить правила брендов. |
 | Новости, видео, остальные превью и значки серверов | Сайты GTA5RP и Wiki, изображения YouTube. Сетевые источники и локальный кэш | Условия показа и кэширования требуют проверки. |
 | Библиотеки | Rust, Tauri, WebView2Loader и зависимости из `src-tauri/Cargo.lock` | Уведомления в сборке. Сверять при изменении версий. |
 | Подключение | GTA5RP, RAGE MP | Проверить способ подключения и частоту запросов. |

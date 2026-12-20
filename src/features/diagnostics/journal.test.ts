@@ -1,16 +1,17 @@
 import { expect, it, vi } from 'vitest'
-import { prepareStorage, storedArray } from '../../../ui/core/storage.js'
-import { journal, redactPaths, showJournal } from '../../../ui/screens/diagnostics.js'
+import { prepareStorage, savePreference, storedArray } from '../../../ui/core/storage.ts'
+import { journal, redactPaths, showJournal } from '../../../ui/screens/diagnostics.ts'
 import type { DialogModel } from './model'
 
 const { showDialog } = vi.hoisted(() => ({
   showDialog: vi.fn<(_title: string, view: Extract<DialogModel, { kind: 'journal' }>) => void>(),
 }))
-vi.mock('../../../ui/screens/settingsView.js', () => ({ showDialog }))
-vi.mock('../../../ui/screens/releases.js', () => ({ updateNote: () => '' }))
+vi.mock('../../../ui/screens/settingsView.ts', () => ({ showDialog }))
+vi.mock('../../../ui/screens/releases.ts', () => ({ updateNote: () => '' }))
 
 it('deduplicates truncated messages and clears the in-memory journal when WebView storage is full', () => {
-  const localStorage = {
+  const localStorage: Storage = {
+    length: 1, key: () => 'journal', removeItem: vi.fn(), clear: vi.fn(),
     getItem: () => '[null,{"at":5,"message":{}},{"at":3,"message":"previous"}]',
     setItem() { throw Error('quota') },
   }
@@ -40,4 +41,17 @@ it('redacts drive, UNC and remote locations without losing the next line', () =>
     'RAGE MP [локальный путь]', 'Клиент [локальный путь]',
     'Лог [локальный путь]', 'Ошибка [ссылка]', 'Статус 404',
   ].join('\n'))
+})
+
+it('ignores malformed timestamps and does not let a future entry swallow the next error', () => {
+  prepareStorage({})
+  const now = Date.now()
+  const message = 'Проверка'
+  const area = 'Файлы'
+  const history = [{ area, message, at: now + 60_000 }, { area, message, at: 1e30 }, { area, message, at: '1' }]
+  savePreference('journal', JSON.stringify(history))
+  journal(area, message)
+  const entries = storedArray('journal')
+  expect(entries).toHaveLength(2)
+  expect(entries[1]).toMatchObject(history[0] ?? {})
 })

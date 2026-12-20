@@ -1,4 +1,4 @@
-import { invoke } from '../core/runtime.js'
+import { invoke } from '../core/runtime.ts'
 export const report = data => invoke('report', { data })
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 

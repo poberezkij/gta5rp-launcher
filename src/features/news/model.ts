@@ -2,9 +2,9 @@ export interface Article {
   id: string
   title: string
   date: string
-  image?: string
-  large?: string
-  video?: string
+  image?: string | null
+  large?: string | null
+  video?: string | null
 }
 
 export interface Story {

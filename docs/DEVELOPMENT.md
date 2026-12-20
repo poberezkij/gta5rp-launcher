@@ -12,7 +12,9 @@
 
 ## Сборка
 
-Windows x64, PowerShell 7, Rust stable с целевой платформой x86_64-pc-windows-gnu и MinGW-w64 (gcc, windres в PATH). Vite собирает интерфейс из Svelte 5, TypeScript, JavaScript и CSS. Tauri 2 встраивает результат в приложение. Запуск требует WebView2. При первом запуске EXE распаковывает две библиотеки в %LOCALAPPDATA%\GTA5RP Launcher\Runtime в каталог с идентификатором сборки и проверяет их содержимое. Отдельная установка .NET не нужна.
+Windows x64, PowerShell 7, Rust stable с целевой платформой x86_64-pc-windows-gnu и MinGW-w64 (gcc, windres в PATH). Vite собирает интерфейс из Svelte 5, TypeScript и CSS. Tauri 2 встраивает результат в приложение. Запуск требует WebView2. При первом запуске EXE распаковывает две библиотеки в %LOCALAPPDATA%\GTA5RP Launcher\Runtime в каталог с идентификатором сборки и проверяет их содержимое. Отдельная установка .NET не нужна.
+
+Добавляйте рабочую логику в файлы `.ts`, скрипты компонентов пишите с `lang="ts"`. Проверка охватывает `ui/` и `src/`. Импорты типов оформляйте через `import type`. В модулях, которые напрямую выполняются в Node, указывайте расширение `.ts` и используйте синтаксис, допускающий удаление типов без компиляции. Сценарии WebView2 на JavaScript остаются в `ui/preview/` и не должны загружаться в обычном режиме.
 
 Понадобятся Node.js 22.13+ с npm (в CI используется Node.js 24), rustfmt и Clippy. В корне выполните `npm ci --ignore-scripts`. Повторяйте установку после изменения `package-lock.json`. Команда `.\Build.ps1` сама собирает `dist/`. Перед прямым вызовом Cargo выполните `npm run build`. Проверочная сборка сохраняется отдельно в `out/check`.
 

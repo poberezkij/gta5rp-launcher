@@ -3,8 +3,6 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "allowJs": true,
-    "checkJs": false,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "strict": true,
@@ -14,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["svelte", "vite/client", "node"]
   },
-  "include": ["ui/domain/**/*.ts", "ui/shell/**/*.ts", "src/**/*.ts", "src/**/*.svelte", "tests/browser/**/*.ts", "*.config.ts"]
+  "include": ["ui/**/*.ts", "src/**/*.ts", "src/**/*.svelte", "tests/browser/**/*.ts", "*.config.ts"]
 }

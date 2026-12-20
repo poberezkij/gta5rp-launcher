@@ -1,18 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { state } from '../ui/core/state.js'
-import { bindRuntime } from '../ui/core/runtime.js'
-import { prepareStorage } from '../ui/core/storage.js'
-import { receiveNews } from '../ui/events/news.js'
-import { feedKey, invalidateArticles, selectStory, story } from '../ui/screens/newsFeed.js'
-import { showUpdates } from '../ui/screens/updates.js'
-import { resumeBanner, stopCoverTimer } from '../ui/screens/carousel.js'
+import { state } from '../ui/core/state.ts'
+import { bindRuntime } from '../ui/core/runtime.ts'
+import { appStorage, prepareStorage } from '../ui/core/storage.ts'
+import { receiveNews } from '../ui/events/news.ts'
+import { receiveUpdate } from '../ui/events/updates.ts'
+import { feedKey, invalidateArticles, selectStory, story } from '../ui/screens/newsFeed.ts'
+import { showUpdates } from '../ui/screens/updates.ts'
+import { resumeBanner, stopCoverTimer } from '../ui/screens/carousel.ts'
 
 const entry = { id: 'article1', title: 'Видеоновость', date: '2026-12-19' }
 const initial = { ...state }
 const token = () => commands.at(-1).split(':').at(-1)
 const commands = []
-let archive, covers
+let archive, covers, releaseBar
 
 test.beforeEach(() => {
   invalidateArticles()
@@ -22,7 +23,7 @@ test.beforeEach(() => {
   bindRuntime({
     ipc: { async invoke(_, { message }) { commands.push(message) } },
     notices() {}, notify() {}, render() {},
-    updatesUi: { render(_, model) { archive = model } },
+    updatesUi: { render(_, model) { archive = model }, bar(model) { releaseBar = model } },
     homeUi: { covers(ready) { covers = ready } },
   })
 })
@@ -126,4 +127,29 @@ test('launcher retry uses the guarded update check when no history is available'
   archive.open('history')
   assert.deepEqual(commands, ['history'])
   assert.equal(state.checkingRelease, true)
+})
+
+test('native null offer clears the old version and its deferred action without a download', () => {
+  const history = [{ tag: 'v0.9.0', date: entry.date, body: 'Выпуск' }]
+  Object.assign(state, { availableVersion: '0.9.1', updateSize: 1024, afterGame: '0.9.1', checkingRelease: true })
+  assert.equal(receiveUpdate({ history, available: null, updateSize: null, unsigned: false }), true)
+  assert.equal(state.checkingRelease, false)
+  assert.equal(state.availableVersion, '')
+  assert.equal(state.updateSize, null)
+  assert.equal(releaseBar.available, '')
+  assert.equal(releaseBar.afterGame, '')
+  assert.deepEqual(commands, [])
+})
+
+test('release failures use only valid cached entries and keep a newer in-memory catalog', () => {
+  const valid = { tag: 'v0.9.0', date: entry.date, body: 'Ранее' }
+  appStorage.setItem('releaseCache', JSON.stringify([null, valid, { ...valid, body: 123 }]))
+  receiveUpdate({ releaseError: true })
+  assert.deepEqual(state.releases, [valid])
+  const latest = [{ tag: 'v0.9.1', date: entry.date, body: 'Сейчас' }]
+  receiveUpdate({ history: latest })
+  appStorage.setItem('releaseCache', JSON.stringify([valid]))
+  receiveUpdate({ releaseError: true })
+  assert.deepEqual(state.releases, latest)
+  assert.equal(state.releaseFailed, true)
 })

@@ -3,7 +3,7 @@
   import { SvelteSet } from 'svelte/reactivity'
   import { prepareBanners } from './preload'
   import { Icon } from '../../components/ui'
-  import { clean, stamp } from '../../../ui/core/format.js'
+  import { clean, stamp } from '../../../ui/core/format.ts'
   import Snow from '../../app/Snow.svelte'
   import { loadCover } from '../news/media'
   import Thumbnail from '../news/Thumbnail.svelte'

@@ -1,6 +1,6 @@
-import { bindRuntime } from '../../ui/core/runtime.js'
-import { bindDom } from '../../ui/core/dom.js'
-import { prepareStorage } from '../../ui/core/storage.js'
+import { bindRuntime } from '../../ui/core/runtime.ts'
+import { bindDom } from '../../ui/core/dom.ts'
+import { prepareStorage } from '../../ui/core/storage.ts'
 import { start } from './start'
 import { navigate, render } from './layout'
 import { startupTracker } from './startup'
@@ -28,9 +28,11 @@ const byPage = { home: homeUi, news: newsUi, servers: serversUi, settings: setti
 function clearPage(page: Exclude<Page, 'profile'>) {
   byPage[page].clear()
 }
-bindRuntime({ ipc, openSettings: LocalSettings.open, renderProfile, destroyProfile, ...shell,
+const services = { ipc, openSettings: LocalSettings.open, renderProfile, destroyProfile, ...shell,
   ...startupTracker(shell.bootProgress), mountDialog, prompts, icon, navigate, render,
-  syncSnow, clearPage, homeUi, legalUi, settingsUi, newsUi, updatesUi, serversUi, launchUi })
+  syncSnow, clearPage, homeUi, legalUi, settingsUi, newsUi, updatesUi, serversUi, launchUi }
+export type Runtime = typeof services
+bindRuntime(services)
 
 if (window.orbitPreview) {
   const report = (error: unknown) => ipc.invoke('report', { data: { error: String(error) } })

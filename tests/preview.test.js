@@ -1,4 +1,5 @@
-import { prepareStorage } from '../ui/core/storage.js'
+import { stripTypeScriptTypes } from 'node:module'
+import { prepareStorage } from '../ui/core/storage.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ globalThis.window = {
 }
 globalThis.localStorage = { getItem() { return null } }
 prepareStorage(globalThis)
-const { bindRuntime } = await import('../ui/core/runtime.js')
+const { bindRuntime } = await import('../ui/core/runtime.ts')
 bindRuntime({ ipc: window.__TAURI__.core, startupSteps: new Set() })
 const preview = await import('../ui/preview.js')
 
@@ -28,7 +29,8 @@ test('smoke, soak and full checks link independently and only load on demand', a
   function staticImports(url) {
     if (seen.has(url.href)) return
     seen.add(url.href)
-    const source = readFileSync(url, 'utf8')
+    const script = readFileSync(url, 'utf8')
+    const source = url.pathname.endsWith('.ts') ? stripTypeScriptTypes(script) : script
     for (const [, path] of source.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)) staticImports(new URL(path, url))
   }
   staticImports(new URL('../ui/preview.js', import.meta.url))

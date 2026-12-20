@@ -1,7 +1,7 @@
-import { runtime } from '../core/runtime.js'
-import { state } from '../core/state.js'
-import { $, content } from '../core/dom.js'
-import { navigate } from '../core/navigation.js'
+import { runtime } from '../core/runtime.ts'
+import { state } from '../core/state.ts'
+import { $, content } from '../core/dom.ts'
+import { navigate } from '../core/navigation.ts'
 import { report } from './common.js'
 
 export async function soak(readyMs) {

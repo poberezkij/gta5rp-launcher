@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { state } from '../ui/core/state.js'
-import { bindDom } from '../ui/core/dom.js'
-import { current, selectedGame } from '../ui/core/select.js'
-import { prepareStorage, onStorageFailure, storedArray } from '../ui/core/storage.js'
+import { state } from '../ui/core/state.ts'
+import { bindDom } from '../ui/core/dom.ts'
+import { current, selectedGame } from '../ui/core/select.ts'
+import { prepareStorage, onStorageFailure, storedArray } from '../ui/core/storage.ts'
 import { launchChecks } from '../ui/domain/launch.ts'
 import { remedy } from '../ui/domain/remedies.ts'
 
@@ -48,12 +48,12 @@ globalThis.localStorage = new Proxy({
 })
 prepareStorage(globalThis)
 bindDom()
-const { receive } = await import('../ui/events.js')
-const { choose } = await import('../ui/screens/servers.js')
-const { noticeCount } = await import('../ui/shell/notifications.js')
+const { receive } = await import('../ui/events.ts')
+const { choose } = await import('../ui/screens/servers.ts')
+const { noticeCount } = await import('../ui/shell/notifications.ts')
 const { bindLaunch, launchStatus, selectEdition } = await import('../ui/shell/launch.ts')
 // Observe the same presentation model and dispatch the same actions as the Svelte bar.
-const { bindRuntime } = await import('../ui/core/runtime.js')
+const { bindRuntime } = await import('../ui/core/runtime.ts')
 let editionDialog, launchPrompt
 bindRuntime({
   startupProgress() {},
@@ -210,8 +210,8 @@ test('an invalid updater offers another folder or a separately confirmed install
 })
 
 test('saved tray subscription is armed before the first free slot and delivered exactly once', async t => {
-  const { initializeSlots, checkSlots } = await import('../ui/screens/slotWatch.js')
-  const { savePreference } = await import('../ui/core/storage.js')
+  const { initializeSlots, checkSlots } = await import('../ui/screens/slotWatch.ts')
+  const { savePreference } = await import('../ui/core/storage.ts')
   const timer = globalThis.setTimeout
   t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
   for (const offline of [false, true]) {
@@ -235,7 +235,7 @@ test('saved tray subscription is armed before the first free slot and delivered 
 
 test('a deferred package waits for another game, resumes once and can be cancelled', async t => {
   ready()
-  const {checkDeferred, cancelDeferred} = await import('../ui/screens/releases.js')
+  const {checkDeferred, cancelDeferred} = await import('../ui/screens/releases.ts')
   const timer = globalThis.setTimeout
   t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
   const version = '0.8.69'
@@ -330,7 +330,7 @@ test('cancellation and repair clear progress, speed, ETA and the previous downlo
   ready()
   const timer = globalThis.setTimeout
   t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
-  const {startMaintenance, cancelDownload, canCancelDownload} = await import('../ui/screens/releases.js')
+  const {startMaintenance, cancelDownload, canCancelDownload} = await import('../ui/screens/releases.ts')
   receive({progress:42, downloadId:'a', bytes:42, total:100, speed:3, eta:19, source:'mirror'})
   assert.equal(canCancelDownload(), true)
   cancelDownload()
@@ -438,7 +438,7 @@ test('ready acknowledges the UI while Play waits for the scan', () => {
 
 test('same id edits and cache clearing discard stale articles and pending replies', async () => {
   ready()
-  const {requestArticle,feedKey} = await import('../ui/screens/news.js')
+  const {requestArticle,feedKey} = await import('../ui/screens/news.ts')
   const id = 'article9'
   const first = {id,title:'before',date:'2026-01-01'}
   Object.assign(state,{page:'settings',projectNews:[first],excerpts:{[id]:['old'],blog:['keep']}})

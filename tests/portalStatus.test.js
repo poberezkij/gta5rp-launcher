@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { portalMessage, portalRetries, serverStatus } from '../ui/domain/portalStatus.js'
+import { portalMessage, portalRetries, serverStatus } from '../ui/domain/portalStatus.ts'
 import { launchView } from '../ui/domain/launch.ts'
 
 test('network, HTTP and page format errors have different labels', () => {

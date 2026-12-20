@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chartSeries } from '../ui/domain/populationChart.js'
+import { chartSeries } from '../ui/domain/populationChart.ts'
 import {
   sample,
   dayAxis,
@@ -10,7 +10,7 @@ import {
   byFavorite,
   moveFavorite,
   occupancy,
-} from '../ui/domain/population.js'
+} from '../ui/domain/population.ts'
 test('occupancy distinguishes a full server from a last available slot and missing data', () => {
   const item = { online: true, players: 3499, max: 3500 }
   assert.deepEqual(occupancy(item), { remaining: 1, percent: 99, level: 'bad' })

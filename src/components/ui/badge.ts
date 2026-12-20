@@ -16,7 +16,7 @@ const serverMarks: Record<string, string> = {
     '<path d="M16 12C6 5 0 15 6 24Q10 31 16 29Q22 31 26 24C32 15 26 5 16 12ZM16 9Q18 1 28 2Q26 10 16 9ZM14 9Q5 9 4 2Q13 2 14 9Z"/>',
 }
 const marks = new Map<string, Element>()
-export function drawBadge(badge: HTMLElement, item: { name: string; icon?: string }) {
+export function drawBadge(badge: HTMLElement, item: { name: string; icon?: string | null }) {
   badge.className = 'serverBadge'
   badge.setAttribute('aria-hidden', 'true')
   const key = item.name.toLowerCase()

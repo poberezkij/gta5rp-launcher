@@ -8,8 +8,8 @@ export type Machine = {
     installed: boolean
     rage: boolean
     usage: number | null
-    usable: number
-    available: number
+    usable?: number
+    available?: number
   }
   refresh: () => Promise<void>
   requirements: () => void

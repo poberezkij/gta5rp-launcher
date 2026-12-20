@@ -38,3 +38,9 @@ it('retains the additional paragraphs of a fallback news article surrounding a l
   expect(update.topics[0]?.items).toEqual(['Снег Доступно до января'])
   expect(update.count).toBe(1)
 })
+
+it('retains the first list when release notes repeat a section heading', () => {
+  const notes = releaseChanges('Описание\n## Исправлено\n- Один\n## Добавлено\n- Два\n## Исправлено\n- Три')
+  expect(notes.count).toBe(3)
+  expect(notes.groups['Исправлено']).toEqual(['Один', 'Три'])
+})

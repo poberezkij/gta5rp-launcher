@@ -1,5 +1,5 @@
-import { invoke } from '../core/runtime.js'
-import { confirmDirect } from '../screens/legal.js'
+import { invoke } from '../core/runtime.ts'
+import { confirmDirect } from '../screens/legal.ts'
 import { pause, capturePreview } from './common.js'
 
 function consentCheckbox(panel) {

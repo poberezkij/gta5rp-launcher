@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { attempts, recordUpdate, canDefer, deferredReady, resumeChecks } from '../ui/domain/updateHistory.ts'
 import { applyProgress } from '../ui/domain/transfer.ts'
-import { repairPreferences } from '../ui/domain/preferences.js'
+import { repairPreferences } from '../ui/domain/preferences.ts'
 
 function storage(seed) {
   const values = new Map(Object.entries(seed))

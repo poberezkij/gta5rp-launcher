@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Snapshot, Values } from '../../bridge/ipc'
 import { LocalSettings } from './store'
-import { bindRuntime } from '../../../ui/core/runtime.js'
 import { connectSettings, forgetTemporaryPreferences, preference, prepareStorage,
-  savePreference, storedArray } from '../../../ui/core/storage.js'
-import { migrateServer, repairPreferences } from '../../../ui/domain/preferences.js'
+  savePreference, storedArray } from '../../../ui/core/storage.ts'
+import { migrateServer, repairPreferences } from '../../../ui/domain/preferences.ts'
 
 function legacy(values: Values = {}) {
   const data = { ...values }
@@ -140,9 +139,8 @@ describe('WebView quota failure during startup repair', () => {
 
   it('migrates repaired values when the old cache cannot save them', async () => {
     const { read, save, warn } = setup()
-    bindRuntime({ ipc: { read, save }, openSettings: LocalSettings.open })
     prepareReadOnly()
-    await connectSettings(warn)
+    await connectSettings(warn, { ipc: { read, save }, openSettings: LocalSettings.open })
     expect(save).toHaveBeenCalledExactlyOnceWith(0, {
       server: 'server26', favorites: '["server26"]', watchSlots: '[]', slotThresholds: '[]',
     })
@@ -153,9 +151,8 @@ describe('WebView quota failure during startup repair', () => {
     const { read, save, warn } = setup({ schema: 1, revision: 12, values: {
       server: 'server2', favorites: '["server2"]', watchSlots: '["server4"]',
     } })
-    bindRuntime({ ipc: { read, save }, openSettings: LocalSettings.open })
     prepareReadOnly()
-    await connectSettings(warn)
+    await connectSettings(warn, { ipc: { read, save }, openSettings: LocalSettings.open })
     expect(preference('server')).toBe('server2')
     expect(storedArray('favorites')).toEqual(['server2'])
     expect(storedArray('watchSlots')).toEqual(['server4'])

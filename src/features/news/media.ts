@@ -1,4 +1,4 @@
-import { articlePictures, isWideCover, pictureSources } from '../../../ui/domain/feed.js'
+import { articlePictures, isWideCover, pictureSources } from '../../../ui/domain/feed.ts'
 import type { Article } from './model'
 
 const cached = (url: string) => 'http://covers.localhost/?src=' + encodeURIComponent(url)

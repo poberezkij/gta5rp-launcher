@@ -1,13 +1,9 @@
 import { writable } from 'svelte/store'
+import type { Server } from '../servers/model.ts'
 
-export interface QuickServer {
-  id: string
-  name: string
-  icon?: string
+export interface QuickServer extends Pick<Server, 'id' | 'name' | 'icon' | 'players' | 'max'> {
   favorite: boolean
   selected: boolean
-  players: number
-  max: number
   load: { percent: number; level: string } | null
 }
 export interface Sidebar {

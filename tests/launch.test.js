@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { launchView, storeCheck } from '../ui/domain/launch.ts'
-import { brands } from '../ui/brands.js'
+import { brands } from '../ui/brands.ts'
 const game = { edition: 'Legacy' }
 test('Store checks keep unknown, closed and open separate without claiming account access', () => {
   for (const platform of ['steam', 'egs', 'rgl']) {

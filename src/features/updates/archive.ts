@@ -1,13 +1,16 @@
-import { clean, stamp } from '../../../ui/core/format.js'
-import { changes } from '../../../ui/domain/changelog.js'
-import type { Changes } from './release'
+import { clean, stamp } from '../../../ui/core/format.ts'
+import { changes } from '../../../ui/domain/changelog.ts'
 
 export interface GameEntry {
   id: string
   title: string
   date: string
   lines?: string[]
+  count?: number
 }
+
+export type Patch = GameEntry & { lines: string[] }
+
 export interface ReleaseEntry {
   tag: string
   date: string
@@ -48,7 +51,7 @@ export function gameTitle(entry: GameEntry) {
 }
 
 export function releaseChanges(body: string) {
-  const { intro, groups }: Changes = changes(body)
+  const { intro, groups } = changes(body)
   const [first, ...rest] = intro.split('. ')
   const count = Object.values(groups).reduce((sum, rows) => sum + rows.length, 0)
   return { first, rest: rest.join('. '), count, groups }

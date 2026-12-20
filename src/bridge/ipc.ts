@@ -1,16 +1,77 @@
+import type { Article } from '../features/news/model.ts'
+import type { Server } from '../features/servers/model.ts'
+import type { Patch, ReleaseEntry } from '../features/updates/archive.ts'
+import type { Hardware } from '../../ui/core/state.ts'
+import { isEdition, isGameStatusEvent, type GameInstallation, type GameStatusEvent } from '../../ui/domain/gameStatus.ts'
+
 export type Values = Record<string, string>
 export type Snapshot = { schema: 1; revision: number; values: Values; recovered?: true }
 export type Sample = { time: number; players: number }
 
-// Startup can combine several fields in a single event. Additional fields are
-// consumed by the JavaScript screens until those domains are migrated.
-type OrbitEvent = Record<string, unknown> & {
+// A single startup message can update multiple domains. Optional fields are
+// absent until the corresponding command completes. Null clears an old value.
+type SavedServer = Pick<Server, 'id' | 'name' | 'players' | 'max'>
+export type OrbitEvent = Partial<GameStatusEvent> & {
   version?: string
+  alreadyRunning?: boolean
+  shellReady?: boolean
   inTray?: boolean
+  desktop?: { startup?: boolean }
+  uiStall?: string
+  seconds?: number
   rage?: boolean
-  gameStarting?: boolean
-  games?: { edition: string }[]
-  list?: { id: string; name: string }[]
+  rageRepair?: boolean
+  rageSetupStage?: string
+  games?: GameInstallation[]
+  paths?: { ragePath?: string | null }
+  stores?: { steam: boolean; egs: boolean; rgl: boolean } | null
+  checkedPaths?: boolean
+  cacheBytes?: number | null
+  cacheSize?: number | null
+  system?: Hardware
+  diagnosticSaved?: boolean
+  started?: string
+  list?: Server[]
+  snapshot?: { rows: SavedServer[]; time: number } | null
+  offline?: boolean
+  ping?: string
+  ms?: number | null
+  portalIssue?: string
+  unavailable?: string
+  cached?: string
+  project?: Article[]
+  news?: Article[]
+  patches?: Patch[]
+  articleId?: string
+  articleRequest?: string
+  lines?: string[]
+  savedStory?: boolean
+  video?: string | null
+  releaseNotes?: string
+  history?: ReleaseEntry[]
+  releaseSource?: string
+  releaseError?: boolean
+  available?: string | null
+  updateSize?: number | null
+  unsigned?: boolean
+  retryAt?: number | null
+  previousPatch?: string
+  previousError?: string
+  localBackup?: boolean
+  installDeferred?: string
+  installError?: string
+  integrity?: null
+  packageReady?: boolean
+  downloadCancelled?: boolean
+  progress?: number
+  phase?: string
+  source?: string
+  total?: number
+  bytes?: number
+  speed?: number
+  eta?: number
+  downloadId?: string
+  command?: string
   error?: string
 }
 
@@ -18,30 +79,66 @@ function strings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(item => typeof item === 'string')
 }
 
+function count(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function savedServer(row: unknown) {
+  return record(row) && typeof row.name === 'string' && typeof row.id === 'string' &&
+    count(row.players) && count(row.max)
+}
+
 function isEvent(value: unknown): value is OrbitEvent {
   if (!record(value)) return false
-  for (const key of ['version', 'error', 'command', 'phase', 'downloadId', 'articleId', 'articleRequest']) {
+  for (const key of ['version', 'error', 'command', 'phase', 'downloadId', 'articleId', 'articleRequest',
+    'ping', 'uiStall', 'started', 'rageSetupStage', 'portalIssue', 'unavailable', 'cached', 'source',
+    'releaseNotes', 'releaseSource', 'previousPatch', 'previousError', 'installDeferred', 'installError']) {
     if (key in value && typeof value[key] !== 'string') return false
   }
-  for (const key of ['rage', 'inTray', 'gameStarting']) {
+  for (const key of ['rage', 'inTray', 'gameStarting', 'alreadyRunning', 'shellReady', 'rageRepair',
+    'checkedPaths', 'diagnosticSaved', 'offline', 'savedStory', 'releaseError', 'unsigned', 'localBackup',
+    'packageReady', 'downloadCancelled', 'rageInstalling', 'rageRunning']) {
     if (key in value && typeof value[key] !== 'boolean') return false
   }
-  if ('progress' in value && (typeof value.progress !== 'number' ||
-    !Number.isInteger(value.progress) || value.progress < 0 || value.progress > 100)) return false
+  for (const key of ['bytes', 'total', 'seconds', 'speed', 'eta']) {
+    if (key in value && !count(value[key])) return false
+  }
+  for (const key of ['ms', 'cacheBytes', 'cacheSize', 'updateSize', 'retryAt']) {
+    if (value[key] != null && !count(value[key])) return false
+  }
+  if ('game' in value && !isGameStatusEvent(value)) return false
+  if ('games' in value && !(Array.isArray(value.games) && value.games.every(game => record(game) &&
+    isEdition(game.edition) && (!('active' in game) || typeof game.active === 'boolean') &&
+    (!('dir' in game) || typeof game.dir === 'string') &&
+    (!('platform' in game) || typeof game.platform === 'string')))) return false
+  if ('desktop' in value && !(record(value.desktop) && typeof value.desktop.startup === 'boolean')) return false
+  if ('paths' in value && !(record(value.paths) &&
+    (value.paths.ragePath == null || typeof value.paths.ragePath === 'string'))) return false
+  const stores = value.stores
+  if (stores != null && !(record(stores) &&
+    ['steam', 'egs', 'rgl'].every(key => typeof stores[key] === 'boolean'))) return false
+  if ('system' in value && !record(value.system)) return false
+  if ('list' in value && !(Array.isArray(value.list) && value.list.every(row =>
+    record(row) && savedServer(row) && typeof row.online === 'boolean' &&
+    (row.icon == null || typeof row.icon === 'string')))) return false
+  const snapshot = value.snapshot
+  if (snapshot != null && !(record(snapshot) && count(snapshot.time) &&
+    Array.isArray(snapshot.rows) && snapshot.rows.every(savedServer))) return false
+  if (value.available != null && typeof value.available !== 'string') return false
+  if ('integrity' in value && value.integrity !== null) return false
+  if ('progress' in value && (!count(value.progress) || value.progress > 100)) return false
   if ('history' in value && !(Array.isArray(value.history) && value.history.every(row =>
     record(row) && typeof row.tag === 'string' && typeof row.date === 'string' &&
     typeof row.body === 'string'))) return false
-  if ('articleId' in value && !strings(value.lines)) return false
+  if (('articleId' in value || 'lines' in value) && !strings(value.lines)) return false
+  if (value.video != null && typeof value.video !== 'string') return false
   for (const key of ['project', 'news', 'patches']) {
     const rows = value[key]
     if (key in value && !(Array.isArray(rows) && rows.every(row => record(row) &&
       typeof row.id === 'string' && typeof row.title === 'string' && typeof row.date === 'string' &&
-      (key !== 'patches' || strings(row.lines))))) return false
+      (key === 'patches' ? strings(row.lines) && (!('count' in row) || count(row.count)) :
+        ['image', 'large', 'video'].every(field => row[field] == null || typeof row[field] === 'string'))))) return false
   }
-  if ('games' in value && !(Array.isArray(value.games) &&
-    value.games.every(game => record(game) && typeof game.edition === 'string'))) return false
-  if ('list' in value && !(Array.isArray(value.list) &&
-    value.list.every(row => record(row) && typeof row.name === 'string' && typeof row.id === 'string'))) return false
   return true
 }
 
@@ -51,7 +148,7 @@ type Commands = {
   agreement: [{ action: 'accept' | 'shown' | 'status' }, boolean]
   legacy: [undefined, boolean]
   population: [{ server: `server${number}`; range: '24h' | '7d' | '30d' }, Sample[]]
-  // Legacy screens still send dynamic link IDs and compound commands.
+  // Screens dispatch dynamic link IDs and compound commands.
   dispatch: [{ message: string }, void]
   report: [{ data: Record<string, unknown> }, void]
   capture: [{ name: string }, void]

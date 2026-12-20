@@ -1,14 +1,14 @@
 import type { Server } from '../servers/model'
-import { byFavorite, occupancy } from '../../../ui/domain/population.js'
-import { runtime } from '../../../ui/core/runtime.js'
-import { state } from '../../../ui/core/state.js'
-import { clean, stamp } from '../../../ui/core/format.js'
-import { navigate } from '../../../ui/core/navigation.js'
-import { choose } from '../../../ui/screens/servers.js'
-import { gameArticles } from '../../../ui/screens/updates.js'
+import { byFavorite, occupancy } from '../../../ui/domain/population.ts'
+import { runtime } from '../../../ui/core/runtime.ts'
+import { state } from '../../../ui/core/state.ts'
+import { clean, stamp } from '../../../ui/core/format.ts'
+import { navigate } from '../../../ui/core/navigation.ts'
+import { choose } from '../../../ui/screens/servers.ts'
+import { gameArticles } from '../../../ui/screens/updates.ts'
 
 export function updateSidebar(selected?: Server) {
-  const item: { id: string; title: string; date: string; lines?: string[]; count?: number } | undefined = gameArticles()?.[0]
+  const item = gameArticles()?.[0]
   runtime.homeUi.sidebar({
     rows: [...state.servers].sort(byFavorite(state.favorites)).map(server => ({
       ...server,

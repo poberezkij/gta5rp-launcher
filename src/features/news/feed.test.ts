@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
-import { state } from '../../../ui/core/state.js'
-import { feedKey, invalidateArticles } from '../../../ui/screens/newsFeed.js'
+import { state } from '../../../ui/core/state.ts'
+import { feedKey, invalidateArticles } from '../../../ui/screens/newsFeed.ts'
 import type { Article } from './model'
+import { articlePictures, pictureSources } from '../../../ui/domain/feed.ts'
 
 it('preserves the mounted feed on equivalent snapshots and invalidates on reordering, edits and failures', () => {
   const snapshot = { ...state }
@@ -28,4 +29,13 @@ it('preserves the mounted feed on equivalent snapshots and invalidates on reorde
   } finally {
     Object.assign(state, snapshot)
   }
+})
+
+it('accepts native null media fields without creating a broken cache request', () => {
+  const row: Article = { id: 'article1', title: 'Новость', date: '2026-01-08', image: null, large: null, video: null }
+  const cache = (url: string) => 'cached:' + url
+  expect(pictureSources(row, false, cache)).toEqual([])
+  const image = 'https://storage.gta5rp.com/images/news/cover.jpg'
+  expect(articlePictures({ ...row, image })).toEqual([image])
+  expect(pictureSources({ ...row, large: image }, true, cache)).toEqual([cache(image), image])
 })

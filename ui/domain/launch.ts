@@ -1,7 +1,7 @@
 import type { LaunchState } from '../../src/features/launch/state.ts'
 import type { Server } from '../../src/features/servers/model.ts'
 import { isEdition, type Edition, type GameInstallation, type GameStatusState } from './gameStatus.ts'
-import { portalMessage } from './portalStatus.js'
+import { portalMessage } from './portalStatus.ts'
 
 export type LaunchView = Pick<LaunchState, 'phase' | 'action' | 'label' | 'hint'> & { disabled?: boolean }
 interface LauncherStatus extends GameStatusState {

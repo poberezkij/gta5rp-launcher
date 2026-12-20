@@ -1,7 +1,7 @@
-import { state } from '../core/state.js'
-import { content, dialog } from '../core/dom.js'
-import { navigate } from '../core/navigation.js'
-import { receiveArticle, stopPlayback } from '../screens/news.js'
+import { state } from '../core/state.ts'
+import { content, dialog } from '../core/dom.ts'
+import { navigate } from '../core/navigation.ts'
+import { receiveArticle, stopPlayback } from '../screens/news.ts'
 import { pause, capture, capturePreview } from './common.js'
 
 export function checkThumbnails() {

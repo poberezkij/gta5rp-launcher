@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { changes } from '../ui/domain/changelog.js'
+import { changes } from '../ui/domain/changelog.ts'
 
 const ui = fileURLToPath(new URL('../ui/', import.meta.url))
 const read = path => readFileSync(path, 'utf8')
@@ -28,17 +28,18 @@ test('UI modules are local, reachable and acyclic', () => {
       const target = relative(ui, next).split(/[\\/]/)[0]
       if (owner === 'domain') assert.equal(target, 'domain', relative(ui, file) + ' → ' + specifier)
       if (owner === 'core' || owner === 'screens' || owner === 'shell') {
-        assert.ok(!['events', 'events.js'].includes(target), relative(ui, file) + ' → ' + specifier)
+        assert.ok(!['events', 'events.ts'].includes(target), relative(ui, file) + ' → ' + specifier)
       }
-      if (owner === 'core') assert.ok(['core', 'domain', 'icons.js', 'brands.js'].includes(target), specifier)
+      if (owner === 'core') assert.ok(['core', 'domain', 'icons.ts', 'brands.ts'].includes(target), specifier)
       visit(next)
     }
     stack.delete(file)
     visited.add(file)
   }
-  // Migrated screens also import shared JS data modules directly.
+  // Svelte screens can also import the shared domain modules directly.
   const source = resolve(ui, '../src')
   for (const name of readdirSync(source, { recursive: true })) {
+    assert.doesNotMatch(name, /\.[cm]?jsx?$/, 'Application modules must use TypeScript')
     if (!/\.(ts|svelte)$/.test(name) || name.includes('.test.')) continue
     const file = resolve(source, name)
     for (const [, specifier] of read(file).matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)['"](\.[^'"]+\.(?:js|ts))['"]/g)) {
@@ -47,7 +48,8 @@ test('UI modules are local, reachable and acyclic', () => {
     }
   }
   for (const name of readdirSync(ui, { recursive: true })) {
-    if (/\.(?:js|ts)$/.test(name)) assert.ok(visited.has(resolve(ui, name)), name)
+    if (/\.[cm]?jsx?$/.test(name)) assert.match(name, /^preview(?:\.js$|[\\/])/, name)
+    if (!name.endsWith('.d.ts') && /\.(?:js|ts)$/.test(name)) assert.ok(visited.has(resolve(ui, name)), name)
   }
 })
 
@@ -57,9 +59,9 @@ test('All screens and preview link with their named exports', async () => {
     globalThis.window = {}
     globalThis.document = { getElementById() {}, querySelector() {} }
     for (const screen of readdirSync(resolve(ui, 'screens'))) {
-      if (screen.endsWith('.js')) await import('../ui/screens/' + screen)
+      if (screen.endsWith('.ts')) await import('../ui/screens/' + screen)
     }
-    assert.equal(typeof (await import('../ui/events.js')).receive, 'function')
+    assert.equal(typeof (await import('../ui/events.ts')).receive, 'function')
     assert.equal(typeof (await import('../ui/preview.js')).runPreview, 'function')
   } finally {
     Object.assign(globalThis, original)

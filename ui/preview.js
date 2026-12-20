@@ -1,10 +1,10 @@
-import { appStorage as localStorage } from './core/storage.js'
+import { appStorage as localStorage } from './core/storage.ts'
 // Loaded only in the isolated preview profile. Keep the full set of screen
 // checks out of the smoke and soak paths.
-import { state } from './core/state.js'
-import { $ } from './core/dom.js'
-import { runtime } from './core/runtime.js'
-import { checkUpdates } from './screens/releases.js'
+import { state } from './core/state.ts'
+import { $ } from './core/dom.ts'
+import { runtime } from './core/runtime.ts'
+import { checkUpdates } from './screens/releases.ts'
 import { report } from './preview/common.js'
 export { checkWelcome } from './preview/welcome.js'
 

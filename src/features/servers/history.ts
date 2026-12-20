@@ -1,8 +1,8 @@
 import { flushSync } from 'svelte'
 import { writable, type Readable } from 'svelte/store'
-import { apiRange, chartSeries, periods } from '../../../ui/domain/populationChart.js'
+import { apiRange, chartSeries, periods } from '../../../ui/domain/populationChart.ts'
 import { currentPlayers, freshness } from './chart'
-import { pingSummary, weekdays } from '../../../ui/domain/serverInsights.js'
+import { pingSummary, weekdays } from '../../../ui/domain/serverInsights.ts'
 import type { Sample } from '../../bridge/ipc'
 import type { Model, Server } from './model'
 

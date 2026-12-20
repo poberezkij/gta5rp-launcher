@@ -1,10 +1,10 @@
-import { byFavorite, free, occupancy, recentChange } from '../../../ui/domain/population.js'
-import { num } from '../../../ui/core/format.js'
+import { byFavorite, free, occupancy, recentChange, type PopulationRecord } from '../../../ui/domain/population.ts'
+import { num } from '../../../ui/core/format.ts'
 
 export interface Server {
   id: string
   name: string
-  icon?: string
+  icon?: string | null
   players: number
   max: number
   online: boolean
@@ -23,7 +23,7 @@ export interface Model extends Filters {
   offline: boolean
   loading?: boolean
   issue?: string
-  history: { time: number; counts: Record<string, number> }[]
+  history: PopulationRecord[]
   latency(item: Server): Latency
   threshold(id: string): number | undefined
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { state } from '../ui/core/state.js'
+import { state } from '../ui/core/state.ts'
 import { applyGameStatus, watchLaunchResult } from '../ui/domain/gameStatus.ts'
 import { launchView, gameForServer } from '../ui/domain/launch.ts'
 
