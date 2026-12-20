@@ -30,7 +30,11 @@ function resumeNetwork() {
 }
 export function bindPortalRecovery() {
   window.addEventListener('online', resumeNetwork)
-  document.addEventListener('visibilitychange', resumeNetwork)
+  document.addEventListener('visibilitychange', () => {
+    // The article and cover deadline can both arrive during the short hide grace period.
+    if (!document.hidden) resumeBanner()
+    resumeNetwork()
+  })
 }
 
 function receive(d: OrbitEvent) {

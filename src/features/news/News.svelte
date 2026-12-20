@@ -54,7 +54,7 @@
 
   function zoom() {
     const image = pane?.querySelector<HTMLImageElement>('img.loaded')
-    if (article && image) model.zoom(image, clean(article.title))
+    if (article && image?.naturalWidth) model.zoom(image, clean(article.title))
   }
 
   function navigateNews(event: KeyboardEvent) {

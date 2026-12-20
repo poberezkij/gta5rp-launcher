@@ -9,11 +9,9 @@
   const tabs = [{ id: 'game', label: 'Игра' }, { id: 'launcher', label: 'Лаунчер' }]
   const game = $derived(model.tab === 'game')
   const items = $derived(model.items ?? [])
-  const years = $derived(model.archive ? ['', ...new Set(items.map(item => item.date.slice(0, 4)))] : [])
-  const filtered = $derived(model.archive && model.year ? items.filter(item => item.date.startsWith(model.year)) : items)
   let page = $state(untrack(() => model.page))
-  const rows = $derived(model.archive ? filtered.slice(0, (page + 1) * model.pageSize) : items)
-  const remaining = $derived(filtered.length - rows.length)
+  const rows = $derived(model.archive ? items.slice(0, (page + 1) * model.pageSize) : items)
+  const remaining = $derived(items.length - rows.length)
   const replies = new SvelteMap<string, string[]>()
 
   export function receive(id: string, lines: string[]) {
@@ -66,12 +64,12 @@
       {:else}
         {#if model.archive}
           <div class="archiveBar" role="group" aria-label="Год публикации">
-            {#each years as year}
+            {#each model.years as year}
               <button aria-pressed={model.year === year} onclick={() => model.filter(year)}>
                 {year || 'Все годы'}
               </button>
             {/each}
-            <small aria-live="polite">{rows.length} из {filtered.length}</small>
+            <small aria-live="polite">{rows.length} из {items.length}</small>
           </div>
         {/if}
         {#each rows as item, i}

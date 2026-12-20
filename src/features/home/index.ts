@@ -14,6 +14,8 @@ export interface HomeModel {
   all: () => void
   retry: () => void
   changed: (index: number) => void
+  prepare: (index: number) => void
+  suspend: () => void
 }
 
 let page: ReturnType<typeof Home> | undefined

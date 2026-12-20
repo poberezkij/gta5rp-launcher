@@ -4,47 +4,51 @@ import { content } from '../core/dom.ts'
 import { post } from '../core/bridge.ts'
 import { navigate } from '../core/navigation.ts'
 import { portalMessage } from '../domain/portalStatus.ts'
-import { bannerOrder } from '../domain/feed.ts'
 import { articles, openArticle, feedKey, requestArticle, videos } from './newsFeed.ts'
 
 let stripLeft = 0
 let selectedSlide: string | undefined
-let coverTimer: ReturnType<typeof setTimeout> | undefined
-let fallback = false
+const fallbacks = new Map<string, ReturnType<typeof setTimeout> | null>()
 export function rememberStrip() {
   const strip = content.querySelector('.fresh')
   if (strip) stripLeft = strip.scrollLeft
 }
 
 export function stopCoverTimer() {
-  clearTimeout(coverTimer)
-  coverTimer = undefined
+  for (const timer of fallbacks.values()) if (timer != null) clearTimeout(timer)
+  fallbacks.clear()
 }
 
-// One fallback for the whole track. Resume only on the current page.
-export function resumeBanner() {
-  if (state.inTray || state.page !== 'home') return
+// Request a story only for the selected or explicitly preloaded slide. Each
+// story gets its own deadline so late neighbours don't trigger a second cover.
+export function resumeBanner(index = state.slide) {
+  if (state.inTray || state.page !== 'home' || globalThis.document?.hidden) return
   const items = articles().slice(0, 4)
   const ready = new Map<string, string | undefined>()
-  for (const index of bannerOrder(items.length, state.slide)) {
-    const item = items[index]
-    if (!item) continue
-    const video = videos.get(item.id) || item.video || undefined
-    if (!video && !state.cacheNews && !state.excerpts[item.id]) {
-      requestArticle(item.id)
-      if (!fallback) continue
+  let request: string | undefined
+  for (const [position, item] of items.entries()) {
+    const { id } = item
+    const video = videos.get(id) || item.video || undefined
+    const timer = fallbacks.get(id)
+    if (!video && !state.cacheNews && !state.excerpts[id]) {
+      if (position === index) {
+        request = id
+        if (timer === undefined) {
+          fallbacks.set(id, setTimeout(() => {
+            fallbacks.set(id, null)
+            resumeBanner()
+          }, 1500))
+        }
+      }
+      if (timer !== null) continue
+    } else {
+      if (timer != null) clearTimeout(timer)
+      fallbacks.delete(id)
     }
-    ready.set(item.id, video)
+    ready.set(id, video)
   }
   runtime.homeUi.covers(ready)
-  if (ready.size === items.length) stopCoverTimer()
-  else if (!coverTimer && !fallback) {
-    coverTimer = setTimeout(() => {
-      coverTimer = undefined
-      fallback = true
-      resumeBanner()
-    }, 1500)
-  }
+  if (request) requestArticle(request)
 }
 
 export function homepage() {
@@ -57,9 +61,10 @@ export function homepage() {
   }
   if (slides.length) changed(previous < 0 ? state.slide % slides.length : previous)
   const issue = state.newsIssue || state.serverIssue
-  fallback = false
+  stopCoverTimer()
   runtime.homeUi.show(content, {
     items, feed: feedKey(), initial: state.slide, changed, left: stripLeft,
+    prepare: resumeBanner, suspend: stopCoverTimer,
     saved: !!state.cacheNews, error: issue || state.offline ? portalMessage(issue) : '',
     open: openArticle, all: () => navigate('news'), retry: () => post('projects'),
   })

@@ -262,6 +262,78 @@ test('home prioritises the selected cover, then prepares neighbours and reuses a
   expect(errors).toEqual([])
 })
 
+test('a single banner recovers when its reply and deadline arrive during a short minimise', async ({ page }) => {
+  await page.clock.install()
+  const errors = await openLauncher(page, 1320)
+  await page.locator('#servers').click()
+  await page.locator('#home').click()
+  await page.evaluate(() => {
+    const project = [{ id: 'article1', title: 'Новость', date: '2026-12-19',
+      image: 'https://storage.gta5rp.com/images/news/thumb.jpg',
+      large: 'https://storage.gta5rp.com/images/news/full.jpg' }]
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: { project } }))
+  })
+  await page.clock.fastForward(1100)
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    const articleRequest = sessionStorage.article1
+    if (!articleRequest) throw Error('Missing cover request')
+    window.dispatchEvent(new CustomEvent('test-reply', {
+      detail: { articleId: 'article1', articleRequest, lines: ['Обновление'] },
+    }))
+  })
+  await page.clock.fastForward(600)
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.locator('.bannerArt img:not([data-preview])')).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
+test('home and article images release their sources in the tray and restore on return', async ({ page }) => {
+  const errors = await openLauncher(page, 1600)
+  await page.route('http://covers.localhost/**', route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="100%" height="100%"/></svg>',
+  }))
+  const send = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  const project = Array.from({ length: 18 }, (_, i) => ({
+    id: 'article' + i, title: 'Публикация ' + i, date: '2026-12-19',
+    image: 'https://storage.gta5rp.com/images/news/thumb' + i + '.jpg',
+    large: 'https://storage.gta5rp.com/images/news/cover' + i + '.jpg',
+  }))
+  await send({ project, cached: 'copy' })
+  const banner = page.locator('.bannerPage:not([inert]) img:not([data-preview])')
+  const sources = page.locator('#content img[src]')
+  await expect(banner).toHaveJSProperty('naturalWidth', 960)
+  await expect(page.locator('.fresh img').first()).toHaveJSProperty('naturalWidth', 960)
+  await expect(page.locator('.fresh img').last()).not.toHaveAttribute('src')
+  await send({ inTray: true })
+  await expect(sources).toHaveCount(0)
+  await send({ inTray: false })
+  await expect(banner).toHaveJSProperty('naturalWidth', 960)
+  await page.locator('.bannerPage:not([inert]) .read').click()
+  const articleId = await page.locator('.newsColumn').getAttribute('data-id')
+  if (!articleId) throw Error('Missing selected article')
+  const articleRequest = await page.evaluate(id => sessionStorage.getItem(id), articleId)
+  await send({ articleId, articleRequest, lines: Array(50).fill('Обновление') })
+  const cover = page.locator('.newsStory .articleCover img')
+  await expect(cover).toHaveJSProperty('naturalWidth', 960)
+  await expect(cover).toBeVisible()
+  const story = page.locator('.newsStory')
+  await story.evaluate(el => { el.scrollTop = 650 })
+  await send({ inTray: true })
+  await expect(sources).toHaveCount(0)
+  await send({ inTray: false })
+  await expect(cover).toHaveJSProperty('naturalWidth', 960)
+  await expect(story).toHaveJSProperty('scrollTop', 650)
+  expect(errors).toEqual([])
+})
+
 test('release checks recover after a rejected command and after a lost reply', async ({ page }) => {
   const errors = await openLauncher(page, 1320)
   await page.locator('#settings').click()

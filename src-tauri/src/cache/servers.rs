@@ -1,5 +1,6 @@
 //! Offline list for display only. Connection destinations always come from the live portal.
-use super::{bounded, put, root};
+use super::{bounded, encode, put, root};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use std::fs;
 
@@ -27,16 +28,25 @@ fn display_servers(rows: Vec<DisplayServer>) -> Option<Vec<DisplayServer>> {
     Some(rows)
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Snapshot {
+    rows: Vec<DisplayServer>,
+    time: i64,
+}
+
 pub fn save_servers(list: &Value) {
-    if let Some(rows) = serde_json::from_value(list.clone())
+    let Some(rows) = Vec::<DisplayServer>::deserialize(list)
         .ok()
         .and_then(display_servers)
-    {
-        if let Ok(bytes) = serde_json::to_vec(
-            &json!({"rows":rows,"time":time::OffsetDateTime::now_utc().unix_timestamp()}),
-        ) {
-            let _ = put(&root().join("servers.json"), &bytes);
-        }
+    else {
+        return;
+    };
+    let snapshot = Snapshot {
+        rows,
+        time: time::OffsetDateTime::now_utc().unix_timestamp(),
+    };
+    if let Some(bytes) = encode(&snapshot, 64 * 1024) {
+        let _ = put(&root().join("servers.json"), &bytes);
     }
 }
 
@@ -49,12 +59,11 @@ pub fn saved_servers() -> Option<Value> {
 }
 
 fn snapshot(bytes: &[u8], now: i64) -> Option<Value> {
-    let mut value: Value = serde_json::from_slice(bytes).ok()?;
-    let time = value["time"].as_i64()?;
+    let Snapshot { rows, time } = serde_json::from_slice(bytes).ok()?;
     if !(1..=now).contains(&time) {
         return None;
     }
-    let rows = display_servers(serde_json::from_value(value["rows"].take()).ok()?)?;
+    let rows = display_servers(rows)?;
     Some(json!({"rows":rows,"time":time*1000}))
 }
 

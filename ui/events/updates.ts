@@ -1,4 +1,5 @@
 import type { OrbitEvent } from '../../src/bridge/ipc.ts'
+import { releaseSnapshot } from '../domain/catalog.ts'
 import type { ReleaseEntry } from '../../src/features/updates/archive.ts'
 import { state } from '../core/state.ts'
 import { render } from '../core/navigation.ts'
@@ -21,14 +22,20 @@ function releaseFailed(d: OrbitEvent) {
   state.releases ??= storedArray('releaseCache')
 }
 
+const savedCatalogs = new WeakSet<ReleaseEntry[]>()
+
 function releaseAvailable(d: OrbitEvent, history: ReleaseEntry[]) {
   state.releaseFailed = false
   state.releaseRetryAt = 0
   state.releaseSource = d.releaseSource === 'mirror' ? '5rphub.ru' : 'GitHub'
-  try {
-    localStorage.releaseCache = JSON.stringify(history)
-  } catch { /* The current session can still show the live catalog. */ }
-  state.releases = history
+  const next = releaseSnapshot(state.releases, history)
+  if (!savedCatalogs.has(next)) {
+    try {
+      localStorage.releaseCache = JSON.stringify(next)
+      savedCatalogs.add(next)
+    } catch { /* Use the live catalog now and retry persistence on the next check. */ }
+  }
+  state.releases = next
   state.availableVersion = d.available ?? ''
   state.updateSize = d.updateSize ?? null
   state.unsigned = !!d.unsigned

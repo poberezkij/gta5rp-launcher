@@ -1,16 +1,40 @@
 //! Allowed cover URLs, fallback sources and the bounded image cache.
-use super::{bounded, prune, put, root, valid_video, MB};
+use super::{bounded_with_size, prune, put, root, valid_video, MB};
 use crate::client;
 use anyhow::{ensure, Result};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashMap,
     fs,
     sync::{Arc, LazyLock, Mutex, OnceLock, Weak},
+    time::{Duration, Instant},
 };
 
 type Load = OnceLock<Option<Vec<u8>>>;
-type Flights = Mutex<std::collections::HashMap<String, Weak<Load>>>;
+type Flights = Mutex<HashMap<String, Weak<Load>>>;
 static ACTIVE: LazyLock<Flights> = LazyLock::new(Default::default);
+
+// A missing YouTube quality can be requested again on every page change.
+// Remember only the failed source's digest, never an image or a network error.
+const MAX_MISSES: usize = 64;
+const RETRY_AFTER: Duration = Duration::from_secs(90);
+type Misses = HashMap<[u8; 32], Instant>;
+static MISSING: LazyLock<Mutex<Misses>> = LazyLock::new(Default::default);
+
+fn remember_missing(misses: &mut Misses, key: [u8; 32], status: u16, now: Instant) {
+    if !matches!(status, 404 | 410) {
+        return;
+    }
+    misses.retain(|_, expiry| *expiry > now);
+    if misses.len() < MAX_MISSES {
+        misses.insert(key, now + RETRY_AFTER);
+    }
+}
+pub(super) fn clear_misses() {
+    if let Ok(mut misses) = MISSING.lock() {
+        misses.clear();
+    }
+}
 
 // A thumbnail and its article may ask for the same URL concurrently. Share one
 // bounded read without holding the registry lock during disk or network I/O.
@@ -89,28 +113,43 @@ fn picture_from(url: &str, mut load: impl FnMut(&str, bool) -> Result<Vec<u8>>) 
     load(url, false)
 }
 
-fn cached_image(file: impl std::io::Read) -> Option<Vec<u8>> {
-    bounded(file, 5 * MB)
+fn cached_image(file: impl std::io::Read, size: Option<u64>) -> Option<Vec<u8>> {
+    bounded_with_size(file, 5 * MB, size)
         .ok()
         .filter(|bytes| image_mime(bytes).is_some())
 }
 
 fn picture(url: &str, archive: bool) -> Result<Vec<u8>> {
-    let file = root().join(format!("{:x}.img", Sha256::digest(url.as_bytes())));
-    if let Some(bytes) = fs::File::open(&file).ok().and_then(cached_image) {
+    let digest = Sha256::digest(url.as_bytes());
+    let file = root().join(format!("{digest:x}.img"));
+    if let Some(bytes) = fs::File::open(&file).ok().and_then(|f| {
+        let size = f.metadata().ok().map(|m| m.len());
+        cached_image(f, size)
+    }) {
         return Ok(bytes);
     }
+    let key: [u8; 32] = digest.into();
+    ensure!(!MISSING.lock().is_ok_and(|misses| misses
+        .get(&key)
+        .is_some_and(|expiry| *expiry > Instant::now())));
     let mut request = client().get(url);
     if archive {
-        request = request.timeout(std::time::Duration::from_secs(6));
+        request = request.timeout(Duration::from_secs(6));
     }
-    let res = request.send()?.error_for_status()?;
+    let res = request.send()?;
     if archive {
         ensure!(res.url().as_str() == url);
     } else {
         ensure!(valid_image(res.url().as_str()));
     }
-    let bytes = bounded(res, 5 * MB)?;
+    if let Err(error) = res.error_for_status_ref() {
+        if let Ok(mut misses) = MISSING.lock() {
+            remember_missing(&mut misses, key, res.status().as_u16(), Instant::now());
+        }
+        return Err(error.into());
+    }
+    let size = res.content_length();
+    let bytes = bounded_with_size(res, 5 * MB, size)?;
     ensure!(image_mime(&bytes).is_some());
     if put(&file, &bytes).is_ok() {
         prune(&root(), "img", 32 * MB);
@@ -140,6 +179,7 @@ pub fn cover(query: &str) -> tauri::http::Response<Vec<u8>> {
     response(query).unwrap_or_else(|| {
         tauri::http::Response::builder()
             .status(404)
+            .header("Cache-Control", "no-store")
             .body(Vec::new())
             .unwrap()
     })
@@ -189,12 +229,15 @@ mod tests {
         assert_eq!(image_mime(b"....ftypavif"), Some("image/avif"));
         for invalid in [b"".as_slice(), b"broken", b"<html>not an image</html>"] {
             assert_eq!(image_mime(invalid), None);
-            assert_eq!(cached_image(invalid), None);
+            assert_eq!(cached_image(invalid, None), None);
         }
         let png = b"\x89PNG\r\n\x1a\n".as_slice();
-        assert_eq!(cached_image(png).as_deref(), Some(png));
+        assert_eq!(
+            cached_image(png, Some(png.len() as u64)).as_deref(),
+            Some(png)
+        );
         let too_large = std::io::Read::chain(png, std::io::repeat(0));
-        assert_eq!(cached_image(too_large), None);
+        assert_eq!(cached_image(too_large, None), None);
     }
 
     #[test]
@@ -222,6 +265,26 @@ mod tests {
             })?;
         }
         Ok(())
+    }
+
+    #[test]
+    fn missing_sources_expire_without_hiding_network_errors_or_other_sizes() {
+        let mut misses = Misses::new();
+        let now = Instant::now();
+        for status in [200, 403, 429, 500, 503] {
+            remember_missing(&mut misses, [0; 32], status, now);
+        }
+        assert!(misses.is_empty());
+        remember_missing(&mut misses, [1; 32], 404, now);
+        assert!(misses[&[1; 32]] > now);
+        assert!(!misses.contains_key(&[2; 32]));
+        for i in 2..100 {
+            remember_missing(&mut misses, [i; 32], 410, now);
+        }
+        assert_eq!(misses.len(), MAX_MISSES);
+        remember_missing(&mut misses, [0; 32], 410, now + RETRY_AFTER);
+        assert_eq!(misses.len(), 1);
+        assert!(!misses.contains_key(&[1; 32]));
     }
 
     #[test]

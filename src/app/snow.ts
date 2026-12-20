@@ -1,7 +1,7 @@
 import { writable, get } from 'svelte/store'
 import { flushSync } from 'svelte'
 
-export const weather = writable({ active: false, density: 1, light: false, playing: false })
+export const weather = writable({ active: false, density: 1, light: false, playing: false, still: false })
 
 function visibility() { refresh() }
 
@@ -10,9 +10,10 @@ function refresh(nextDensity?: number) {
   const light = document.body.classList.contains('light')
   const last = get(weather)
   const playing = document.body.classList.contains('playing')
+  const still = document.body.classList.contains('still')
   const density = nextDensity ?? last.density
-  if (active !== last.active || light !== last.light || playing !== last.playing || density !== last.density)
-    flushSync(() => weather.set({ active, light, density, playing }))
+  if (active !== last.active || light !== last.light || playing !== last.playing || still !== last.still || density !== last.density)
+    flushSync(() => weather.set({ active, light, density, playing, still }))
 }
 
 export function observeWeather() {
@@ -31,9 +32,9 @@ export function syncSnow(mode: string) {
 }
 
 export function watchSnow(layer: HTMLDivElement, density: number) {
-  const { playing, light } = get(weather)
+  const { playing, light, still } = get(weather)
   let width = layer.clientWidth, height = layer.clientHeight
-  const redraw = () => resize(layer, width + 32, height, density, playing, light)
+  const redraw = () => resize(layer, width + 32, height, density, playing, light, still)
   let timer: ReturnType<typeof setTimeout>
   // CSS stretches the previous texture while dragging the window. Allocate
   // once the size settles, not twice per animation frame and per layer.
@@ -61,12 +62,13 @@ export function watchSnow(layer: HTMLDivElement, density: number) {
 // is seamless and idle snowfall needs no JS frame callbacks or layout queries.
 const random = (a: number, b: number) => a + Math.random() * (b - a)
 
-function paint(canvas: HTMLCanvasElement, width: number, height: number, count: number, color: string, near: boolean, scale: number) {
+function paint(canvas: HTMLCanvasElement, width: number, height: number, count: number, color: string, near: boolean, scale: number, still: boolean) {
+  const repeats = still ? 1 : 2
   canvas.width = Math.max(1, Math.round(width * scale))
-  canvas.height = Math.max(1, Math.round(height * scale)) * 2
+  canvas.height = Math.max(1, Math.round(height * scale)) * repeats
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  ctx.scale(canvas.width / width, canvas.height / (2 * height))
+  ctx.scale(canvas.width / width, canvas.height / (repeats * height))
   ctx.fillStyle = ctx.strokeStyle = color
   const speed = near ? 39 : 19
   canvas.style.animationDuration = height / speed + 's'
@@ -78,7 +80,7 @@ function paint(canvas: HTMLCanvasElement, width: number, height: number, count: 
     const angle = Math.random() * Math.PI
     ctx.globalAlpha = near ? random(0.66, 0.92) : random(0.4, 0.72)
     for (const top of [y - height, y, y + height, y + 2 * height]) {
-      if (top < -8 || top > 2 * height + 8) continue
+      if (top < -8 || top > repeats * height + 8) continue
       ctx.beginPath()
       if (crystal) {
         ctx.save()
@@ -103,14 +105,15 @@ function paint(canvas: HTMLCanvasElement, width: number, height: number, count: 
   }
 }
 
-function resize(layer: HTMLDivElement, width: number, height: number, density: number, playing: boolean, light: boolean) {
+function resize(layer: HTMLDivElement, width: number, height: number, density: number, playing: boolean, light: boolean, still: boolean) {
   if (width <= 32 || !height) return
   const color = light && layer.parentElement?.tagName === 'ASIDE'
     ? '#4b83ad' : '#f1faff'
-  // Two double-height textures use at most ~8 MiB, or ~4 MiB during a game.
-  const scale = Math.min(devicePixelRatio, playing ? 0.85 : 1.25, Math.sqrt((playing ? 250000 : 500000) / (width * height)))
+  // Distant flakes are soft dots. Keep the larger buffer for the crystal strokes.
+  const farScale = Math.min(devicePixelRatio, playing ? 0.5 : 0.7, Math.sqrt((playing ? 90000 : 160000) / (width * height)))
+  const nearScale = Math.min(devicePixelRatio, playing ? 0.85 : 1.25, Math.sqrt((playing ? 200000 : 400000) / (width * height)))
   const count = Math.min(playing ? 220 : 420, Math.ceil((18 + width * height / 3600) * density * (playing ? 0.72 : 1)))
   const near = Math.ceil(count * 0.31)
-  paint(layer.firstElementChild as HTMLCanvasElement, width, height, count - near, color, false, scale)
-  paint(layer.lastElementChild as HTMLCanvasElement, width, height, near, color, true, scale)
+  paint(layer.firstElementChild as HTMLCanvasElement, width, height, count - near, color, false, farScale, still)
+  paint(layer.lastElementChild as HTMLCanvasElement, width, height, near, color, true, nearScale, still)
 }

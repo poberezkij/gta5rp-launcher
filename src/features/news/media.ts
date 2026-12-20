@@ -5,17 +5,28 @@ const cached = (url: string) => 'http://covers.localhost/?src=' + encodeURICompo
 export const hasCover = ({ image, large }: Article) => articlePictures({ image, large }).length > 0
 const wide = (image: HTMLImageElement) => isWideCover(image.naturalWidth, image.naturalHeight)
 
+function release(img: HTMLImageElement) {
+  img.onload = null
+  img.onerror = null
+  // Preserve the article's aspect ratio and scroll position across tray visits.
+  if (img.naturalWidth && img.naturalHeight && img.classList.contains('loaded') && img.closest('.newsStory')) {
+    img.width = img.naturalWidth
+    img.height = img.naturalHeight
+  }
+  img.removeAttribute('src')
+}
+
 export function loadCover(img: HTMLImageElement, { image, large }: Article, thumbnail = false, settled?: () => void) {
   let active = true
   const sources: string[] = pictureSources({ image, large }, thumbnail, cached)
-  img.className = ''
+  if (!img.classList.contains('loaded')) img.className = ''
   img.style.removeProperty('object-position')
   const next = () => {
     if (!active) return
     const source = sources.shift()
     if (source) img.src = source
     else {
-      img.classList.add('failed')
+      img.className = 'failed'
       settled?.()
     }
   }
@@ -30,7 +41,7 @@ export function loadCover(img: HTMLImageElement, { image, large }: Article, thum
   img.onload = thumbnail ? reveal : () => { void img.decode().then(reveal, next) }
   img.onerror = next
   next()
-  return () => { active = false; img.onload = null; img.onerror = null }
+  return () => { active = false; release(img) }
 }
 
 // Remember only the URL of a validated wide poster. Decoded images belong to WebView.
@@ -41,26 +52,57 @@ function rememberPoster(video: string, url: string) {
   if (posters.size > 16) posters.delete(posters.keys().next().value!)
 }
 
+interface Poster {
+  url: string
+  width: number
+  wide: boolean
+}
+
+interface Interest {
+  viewers: number
+  image?: HTMLImageElement
+}
+
 interface PosterJob {
-  interest: { viewers: number }
-  result: Promise<HTMLImageElement | undefined>
+  interest: Interest
+  result: Promise<Poster | undefined>
 }
 const pending = new Map<string, PosterJob>()
-async function decodePoster(video: string) {
+async function decodePoster(video: string, interest: Interest) {
   for (const size of ['maxresdefault', 'sddefault', 'mqdefault']) {
     const img = new Image()
+    interest.image = img
     img.referrerPolicy = 'no-referrer'
     img.decoding = 'async'
     img.src = cached('https://i.ytimg.com/vi/' + video + '/' + size + '.jpg')
     try {
       await img.decode()
+      if (!interest.viewers) return
       if (img.naturalWidth >= 320) {
-        if (wide(img)) rememberPoster(video, img.src)
-        return img
+        const poster = { url: img.src, width: img.naturalWidth, wide: wide(img) }
+        if (poster.wide) rememberPoster(video, poster.url)
+        return poster
       }
     } catch { /* Continue with a lower resolution. */ }
-    if (!pending.get(video)?.interest.viewers) break
+    if (!interest.viewers) return
   }
+}
+
+function acquire(video: string) {
+  const running = pending.get(video)
+  if (running) {
+    running.interest.viewers++
+    return running
+  }
+  const interest: Interest = { viewers: 1 }
+  const result = decodePoster(video, interest).finally(() => {
+    interest.image = undefined
+    // A quick reopen may have started a replacement while the cancelled decode settled.
+    if (pending.get(video)?.interest === interest) pending.delete(video)
+  })
+  const job = { interest, result }
+  pending.set(video, job)
+  return job
 }
 
 // Share only the pending decode. Never retain a banner across screen changes.
@@ -85,31 +127,25 @@ export function loadArtwork(img: HTMLImageElement, article: Article, video: stri
       img.className = 'loaded'
     }
     img.src = known
-    return () => { reset(); stop?.() }
+    return () => { if (stop) stop(); else release(img) }
   }
-  let task = pending.get(video)
-  if (!task) {
-    task = { interest: { viewers: 0 }, result: decodePoster(video).finally(() => pending.delete(video)) }
-    pending.set(video, task)
-  }
-  const { interest, result } = task
-  interest.viewers++
+  const { interest, result } = acquire(video)
   let alive = true
   let stop: (() => void) | undefined
-  let compact: HTMLImageElement | undefined
-  function display(poster: HTMLImageElement) {
+  let compact: Poster | undefined
+  function display(poster: Poster) {
     if (!alive || !img.isConnected) return
     stop?.()
     img.style.removeProperty('object-position')
-    img.className = wide(poster) ? 'loaded' : 'loaded compactCover'
-    img.src = poster.src
+    img.className = poster.wide ? 'loaded' : 'loaded compactCover'
+    img.src = poster.url
   }
   // Let the entire cover chain finish. A rejected decode of the cached URL
   // doesn't mean that a direct full-resolution image is also unavailable.
   let settled = false
   function choose() {
     settled = true
-    if (compact && !wide(img) && (movie || img.naturalWidth < compact.naturalWidth)) display(compact)
+    if (compact && !wide(img) && (movie || img.naturalWidth < compact.width)) display(compact)
     compact = undefined
   }
   const fallback = () => { stop ??= loadCover(img, article, false, choose) }
@@ -118,7 +154,7 @@ export function loadArtwork(img: HTMLImageElement, article: Article, video: stri
     clearTimeout(timer)
     if (!alive || !img.isConnected) return
     if (!poster) return fallback()
-    if (!wide(poster) && article.large) {
+    if (!poster.wide && article.large) {
       compact = poster
       if (settled) choose()
       else fallback()
@@ -126,5 +162,14 @@ export function loadArtwork(img: HTMLImageElement, article: Article, video: stri
     }
     if (!settled || !wide(img)) display(poster)
   })
-  return () => { alive = false; interest.viewers--; clearTimeout(timer); stop?.() }
+  return () => {
+    alive = false
+    clearTimeout(timer)
+    if (stop) stop()
+    else release(img)
+    if (--interest.viewers === 0 && pending.get(video)?.interest === interest) {
+      pending.delete(video)
+      interest.image?.removeAttribute('src')
+    }
+  }
 }

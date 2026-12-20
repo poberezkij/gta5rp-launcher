@@ -8,9 +8,9 @@ use crate::{client, folder, preview, State};
 use anyhow::{ensure, Result};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::io::Read;
+use std::io::{BufReader, Read, Write};
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -21,24 +21,82 @@ fn root() -> PathBuf {
     folder().join(if preview() { "PreviewCache" } else { "Cache" })
 }
 pub(super) fn bounded(source: impl Read, max: u64) -> Result<Vec<u8>> {
+    bounded_with_size(source, max, None)
+}
+
+pub(super) fn bounded_with_size(source: impl Read, max: u64, size: Option<u64>) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    source.take(max + 1).read_to_end(&mut bytes)?;
+    if let Some(size) = size {
+        ensure!(size <= max, "Слишком большой ответ");
+        // Leave room to probe for EOF without doubling a full allocation.
+        bytes.try_reserve_exact(usize::try_from(size.saturating_add(1))?)?;
+    }
+    // A missing or understated Content-Length never disables the actual cap.
+    source.take(max.saturating_add(1)).read_to_end(&mut bytes)?;
     ensure!(bytes.len() as u64 <= max, "Слишком большой ответ");
     Ok(bytes)
 }
+
 pub fn text(url: &str) -> Result<String> {
-    Ok(String::from_utf8(bounded(
-        client().get(url).send()?.error_for_status()?,
+    let response = client().get(url).send()?.error_for_status()?;
+    let size = response.content_length();
+    Ok(String::from_utf8(bounded_with_size(
+        response,
         12 * MB,
+        size,
     )?)?)
 }
+
+// Stop at the cache budget while encoding, before allocating an oversized copy.
+struct LimitedBuffer {
+    data: Vec<u8>,
+    limit: usize,
+}
+
+impl Write for LimitedBuffer {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if buf.len() > self.limit - self.data.len() {
+            return Err(std::io::Error::other("Превышен размер кэша"));
+        }
+        self.data.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+pub(super) fn encode(data: &impl serde::Serialize, limit: usize) -> Option<Vec<u8>> {
+    let mut output = LimitedBuffer {
+        data: Vec::new(),
+        limit,
+    };
+    serde_json::to_writer(&mut output, data).ok()?;
+    Some(output.data)
+}
+
+fn same_content(source: &mut impl Read, bytes: &[u8]) -> bool {
+    let mut buffer = [0; 8192];
+    for chunk in bytes.chunks(buffer.len()) {
+        let part = &mut buffer[..chunk.len()];
+        if source.read_exact(part).is_err() || part != chunk {
+            return false;
+        }
+    }
+    matches!(source.read(&mut buffer[..1]), Ok(0))
+}
+
 fn put(path: &Path, bytes: &[u8]) -> Result<()> {
+    write_if_changed(path, bytes).map(|_| ())
+}
+
+fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<bool> {
     let _guard = WRITER.lock().unwrap();
     fs::create_dir_all(root())?;
     if fs::metadata(path).is_ok_and(|m| m.len() == bytes.len() as u64)
-        && fs::read(path).is_ok_and(|v| v == bytes)
+        && fs::File::open(path).is_ok_and(|mut file| same_content(&mut file, bytes))
     {
-        return Ok(());
+        return Ok(false);
     }
     let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
     let result = fs::write(&tmp, bytes).and_then(|_| fs::rename(&tmp, path));
@@ -46,25 +104,27 @@ fn put(path: &Path, bytes: &[u8]) -> Result<()> {
         let _ = fs::remove_file(tmp);
     }
     result?;
-    Ok(())
+    Ok(true)
 }
-pub fn save(key: &str, data: &Value, state: &State) {
-    let Some(rows) = data[key].as_array().filter(|v| !v.is_empty()) else {
-        return;
-    };
-    let links = state.links.lock().unwrap();
-    let urls: HashMap<_, _> = rows
+
+fn feed_bytes(rows: &[Value], data: &Value, links: &HashMap<String, String>) -> Option<Vec<u8>> {
+    // Random hash order used to make unchanged catalogs look different on each write.
+    let urls: BTreeMap<_, _> = rows
         .iter()
         .filter_map(|row| {
             let id = row["id"].as_str()?;
             Some((id, links.get(id)?))
         })
         .collect();
-    let bytes = serde_json::to_vec(&(data, urls)).unwrap_or_default();
-    drop(links);
-    if bytes.len() <= 8 * MB as usize {
-        let _ = put(&root().join(format!("{key}.json")), &bytes);
-    }
+    encode(&(data, urls), 8 * MB as usize)
+}
+
+pub fn save(key: &str, data: &Value, state: &State) -> bool {
+    let Some(rows) = data[key].as_array().filter(|v| !v.is_empty()) else {
+        return false;
+    };
+    let bytes = feed_bytes(rows, data, &state.links.lock().unwrap());
+    bytes.is_some_and(|bytes| put(&root().join(format!("{key}.json")), &bytes).is_ok())
 }
 fn valid_link(id: &str, url: &str) -> bool {
     (id.strip_prefix("article")
@@ -82,10 +142,17 @@ fn valid_link(id: &str, url: &str) -> bool {
             && url == format!("https://wiki.gta5rp.com/dev-blog#{id}"))
 }
 pub fn load(key: &str, state: &State) -> Option<Value> {
+    read_feed(key, state, true)
+}
+
+pub(super) fn read_feed(key: &str, state: &State, fallback: bool) -> Option<Value> {
     let file = fs::File::open(root().join(format!("{key}.json"))).ok()?;
-    let modified = file.metadata().ok()?.modified().ok()?;
+    let meta = file.metadata().ok()?;
+    if meta.len() > 8 * MB {
+        return None;
+    }
     let (mut data, urls): (Value, HashMap<String, String>) =
-        serde_json::from_slice(&bounded(file, 8 * MB).ok()?).ok()?;
+        serde_json::from_reader(BufReader::new(file.take(8 * MB + 1))).ok()?;
     let rows = data[key].as_array_mut()?;
     if rows.is_empty()
         || !rows.iter().all(|r| {
@@ -105,7 +172,7 @@ pub fn load(key: &str, state: &State) -> Option<Value> {
     {
         return None;
     }
-    if key == "project" {
+    if fallback && key == "project" {
         for row in rows.iter_mut().take(4) {
             let url = urls.get(row["id"].as_str()?)?;
             row["video"] = json!(saved_article(url).and_then(|story| story.video));
@@ -117,9 +184,17 @@ pub fn load(key: &str, state: &State) -> Option<Value> {
             links.entry(id).or_insert(url);
         }
     }
-    Some(
-        json!({(key): rows,"cached":time::OffsetDateTime::from(modified).format(&time::format_description::well_known::Rfc3339).ok()?}),
-    )
+    drop(links);
+    let mut result = Value::Object(serde_json::Map::new());
+    result[key] = data[key].take();
+    if fallback {
+        let modified = meta.modified().ok()?;
+        let stamp = time::OffsetDateTime::from(modified)
+            .format(&time::format_description::well_known::Rfc3339)
+            .ok()?;
+        result["cached"] = Value::String(stamp);
+    }
+    Some(result)
 }
 
 const ARTICLE_LIMIT: u64 = 256 * 1024;
@@ -130,8 +205,13 @@ pub fn save_article(url: &str, lines: &[String], video: Option<&str>) {
     if (lines.is_empty() && video.is_none()) || lines.len() > 300 {
         return;
     }
-    if let Ok(bytes) = serde_json::to_vec(&json!({"lines":lines,"video":video})) {
-        if bytes.len() as u64 <= ARTICLE_LIMIT && put(&article_file(url), &bytes).is_ok() {
+    #[derive(serde::Serialize)]
+    struct Article<'a> {
+        lines: &'a [String],
+        video: Option<&'a str>,
+    }
+    if let Some(bytes) = encode(&Article { lines, video }, ARTICLE_LIMIT as usize) {
+        if matches!(write_if_changed(&article_file(url), &bytes), Ok(true)) {
             prune(&root(), "article", 4 * MB);
         }
     }
@@ -193,6 +273,9 @@ fn prune(dir: &Path, extension: &str, limit: u64) {
     }
 }
 pub fn manage(clear: bool) -> Result<u64> {
+    if clear {
+        covers::clear_misses();
+    }
     let _guard = WRITER.lock().unwrap();
     let mut size = 0;
     if !root().exists() {
@@ -224,6 +307,56 @@ pub fn manage(clear: bool) -> Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn encoding_limits_are_in_bytes_and_no_partial_json_is_saved() {
+        let data = json!({"title":"Новость"});
+        let expected = serde_json::to_vec(&data).unwrap();
+        assert_eq!(encode(&data, expected.len()).unwrap(), expected);
+        assert!(encode(&data, expected.len() - 1).is_none());
+    }
+
+    #[test]
+    fn file_comparison_handles_shorter_longer_and_changed_tails() {
+        let bytes = vec![3; 16_400];
+        assert!(same_content(&mut bytes.as_slice(), &bytes));
+        assert!(!same_content(&mut &bytes[1..], &bytes));
+        assert!(!same_content(&mut bytes.as_slice(), &bytes[1..]));
+        let mut other = bytes.clone();
+        other[16_399] = 4;
+        assert!(!same_content(&mut other.as_slice(), &bytes));
+    }
+
+    #[test]
+    fn feed_serialization_preserves_order_and_uses_stable_link_keys() {
+        let data = json!({"project":[{"id":"article8"},{"id":"article1"}]});
+        let rows = data["project"].as_array().unwrap();
+        let links = HashMap::from([
+            (
+                "article8".to_owned(),
+                "https://gta5rp.com/news/b".to_owned(),
+            ),
+            (
+                "article1".to_owned(),
+                "https://gta5rp.com/news/a".to_owned(),
+            ),
+        ]);
+        let bytes = feed_bytes(rows, &data, &links).unwrap();
+        let (stored, urls): (Value, HashMap<String, String>) =
+            serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(stored, data);
+        assert_eq!(urls, links);
+        assert_eq!(feed_bytes(rows, &data, &urls).unwrap(), bytes);
+    }
+
+    #[test]
+    fn size_hint_is_checked_before_read_and_cannot_bypass_the_limit() {
+        let mut source = &b"abc"[..];
+        assert!(bounded_with_size(&mut source, 3, Some(u64::MAX)).is_err());
+        assert_eq!(source, b"abc");
+        assert!(bounded_with_size(source, 2, Some(1)).is_err());
+        assert!(bounded_with_size(source, 2, None).is_err());
+        assert_eq!(bounded_with_size(source, 3, Some(3)).unwrap(), source);
+    }
     #[test]
     fn limits() {
         assert!(bounded(&b"abc"[..], 2).is_err());

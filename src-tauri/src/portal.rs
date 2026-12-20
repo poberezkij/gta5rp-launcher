@@ -5,6 +5,8 @@ use serde_json::{json, Value};
 use std::sync::LazyLock;
 use std::{collections::HashMap, time::Instant};
 const BLOG: &str = "https://wiki.gta5rp.com/dev-blog";
+mod requests;
+pub use requests::{refresh, Requests};
 #[cfg(test)]
 mod tests;
 pub fn link(k: &str) -> Option<&'static str> {
@@ -50,6 +52,9 @@ pub fn valid_host(s: &str) -> bool {
 // Keep transport errors distinguishable even if the request itself succeeded
 // and it was the body (HTML/JSON or required fields) that changed.
 pub fn issue(error: &anyhow::Error) -> &'static str {
+    if let Some(shared) = error.downcast_ref::<requests::SharedFailure>() {
+        return shared.0;
+    }
     if let Some(http) = error.downcast_ref::<reqwest::Error>() {
         return if http.is_status() || http.is_redirect() {
             "site"
@@ -71,24 +76,35 @@ fn page(html: &str) -> Result<Value> {
         .and_then(|(_, s)| s.split_once("</script>"))
         .context("Формат портала изменился")?
         .0;
-    let mut doc: Value = serde_json::from_str(json)?;
-    Ok(doc
-        .pointer_mut("/props/pageProps/values")
-        .context("Нет данных")?
-        .take())
+    // Skip unrelated Next.js page metadata instead of building a full JSON tree.
+    #[derive(serde::Deserialize)]
+    struct Page {
+        props: Props,
+    }
+    #[derive(serde::Deserialize)]
+    struct Props {
+        #[serde(rename = "pageProps")]
+        page: Payload,
+    }
+    #[derive(serde::Deserialize)]
+    struct Payload {
+        values: Value,
+    }
+    Ok(serde_json::from_str::<Page>(json)?.props.page.values)
 }
 pub fn fetch(state: &State, project: bool) -> Result<Value> {
-    let html = cache::text(if project {
-        "https://gta5rp.com/news"
+    if project {
+        parse_page(state, true, &cache::text("https://gta5rp.com/news")?)
     } else {
-        "https://gta5rp.com"
-    })?;
-    parse_page(state, project, &html)
+        requests::servers(state, true)
+    }
 }
 
 fn parse_page(state: &State, project: bool, html: &str) -> Result<Value> {
     let values = page(html)?;
+    let timestamp = Instant::now();
     let mut list = vec![];
+    let mut links = HashMap::new();
     let mut articles = serde_json::Map::new();
     let mut servers = HashMap::new();
     for v in values.as_object().context("Нет данных")?.values() {
@@ -122,7 +138,7 @@ fn parse_page(state: &State, project: bool, html: &str) -> Result<Value> {
                         port: port as u16,
                         name: name.into(),
                         online,
-                        timestamp: Instant::now(),
+                        timestamp,
                     },
                 );
             }
@@ -141,22 +157,25 @@ fn parse_page(state: &State, project: bool, html: &str) -> Result<Value> {
                 continue;
             }
             let id = format!("article{id}");
-            state
-                .links
-                .lock()
-                .unwrap()
-                .insert(id.clone(), format!("https://gta5rp.com/news/{alias}"));
+            links.insert(id.clone(), format!("https://gta5rp.com/news/{alias}"));
             articles.insert(id.clone(),json!({"id":id,"title":n["title"],"date":n["published_at"],"image":n["img_link"],"large":n["game_img_link"]}));
         }
     }
-    let news: Vec<_> = articles.values().collect();
     if project {
-        ensure!(!news.is_empty(), "Новости недоступны");
-        return Ok(json!({"project":news}));
+        ensure!(!articles.is_empty(), "Новости недоступны");
+        state.portal.invalidate_articles();
+    } else {
+        ensure!(!list.is_empty(), "Нет серверов");
+        *state.servers.lock().unwrap() = servers;
     }
-    ensure!(!list.is_empty(), "Нет серверов");
-    *state.servers.lock().unwrap() = servers;
-    Ok(json!({"list":list,"news":news}))
+    state.links.lock().unwrap().extend(links);
+    let mut result = Value::Object(serde_json::Map::new());
+    if !project {
+        result["list"] = Value::Array(list);
+    }
+    result[if project { "project" } else { "news" }] =
+        Value::Array(articles.into_values().collect());
+    Ok(result)
 }
 pub fn excerpt(state: &State, id: &str) -> Result<Value> {
     let url = state
@@ -168,51 +187,66 @@ pub fn excerpt(state: &State, id: &str) -> Result<Value> {
         .context("Статья не найдена")?;
     ensure!(url.starts_with("https://gta5rp.com/news/"));
     ensure!(id.starts_with("article"));
-    match live_article(&url, id) {
-        Ok(data) => Ok(data),
-        Err(error) => {
-            if let Some(story) = cache::saved_article(&url) {
-                Ok(
-                    json!({"articleId":id, "lines":story.lines, "video":story.video, "savedStory":true}),
-                )
-            } else {
-                Err(error)
+    let mut story = state
+        .portal
+        .story(&url, || match article_content(&url, cache::text) {
+            Ok((lines, video)) => {
+                cache::save_article(&url, &lines, video.as_deref());
+                Some(story_data(lines, video, false))
             }
-        }
-    }
+            Err(_) => {
+                cache::saved_article(&url).map(|saved| story_data(saved.lines, saved.video, true))
+            }
+        })?;
+    story["articleId"] = Value::String(id.to_owned());
+    Ok(story)
 }
 
-fn live_article(url: &str, id: &str) -> Result<Value> {
-    let (lines, video) = article_content(url, cache::text)?;
-    cache::save_article(url, &lines, video.as_deref());
-    Ok(json!({"articleId":id,"lines":lines,"video":video}))
+fn story_data(lines: Vec<String>, video: Option<String>, saved: bool) -> Value {
+    let mut data = json!({"video": video});
+    data["lines"] = Value::Array(lines.into_iter().map(Value::String).collect());
+    if saved {
+        data["savedStory"] = Value::Bool(true);
+    }
+    data
 }
 
 fn article_content(
     url: &str,
     load: impl FnOnce(&str) -> Result<String>,
 ) -> Result<(Vec<String>, Option<String>)> {
-    let data = page(&load(url)?)?;
+    let mut data = page(&load(url)?)?;
     let html = data
-        .as_object()
+        .as_object_mut()
         .context("Нет данных")?
-        .values()
-        .find_map(|x| x["text"].as_str())
-        .unwrap_or_default();
+        .values_mut()
+        .find_map(|row| match row.get_mut("text")? {
+            Value::String(text) => Some(std::mem::take(text)),
+            _ => None,
+        })
+        .context("Нет публикации")?;
+    drop(data);
     static BREAK: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new("(?i)</(?:p|li|h[1-6]|div)>|<br[^>]*>").expect("article line break pattern")
     });
     static TAG: LazyLock<Regex> =
         LazyLock::new(|| Regex::new("<[^>]*>").expect("article tag pattern"));
-    let split = BREAK.replace_all(html, "\n");
+    let split = BREAK.replace_all(&html, "\n");
     let clean = TAG.replace_all(&split, "");
     let lines: Vec<String> = html_escape::decode_html_entities(&clean)
         .lines()
-        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
-        .filter(|x| !x.is_empty())
+        .filter_map(|line| {
+            let mut words = line.split_whitespace();
+            let mut text = words.next()?.to_owned();
+            for word in words {
+                text.push(' ');
+                text.push_str(word);
+            }
+            Some(text)
+        })
         .take(300)
         .collect();
-    let video = youtube_id(html);
+    let video = youtube_id(&html);
     ensure!(!lines.is_empty() || video.is_some(), "Нет публикации");
     Ok((lines, video.map(str::to_owned)))
 }
@@ -288,12 +322,12 @@ fn patch(id: &str, date: &str, body: &str) -> Option<Value> {
         lines.push(format!("- {last}"));
         count += 1;
     }
-    Some(
-        json!({"id":format!("p-{id}"),"date":stamp.date().to_string(),"title":title?,"lines":lines,"count":count}),
-    )
+    let mut patch = json!({"id":format!("p-{id}"),"date":stamp.date().to_string(),"title":title?,"count":count});
+    patch["lines"] = Value::Array(lines.into_iter().map(Value::String).collect());
+    Some(patch)
 }
 
-pub fn archive(html: &str) -> Result<Vec<Value>> {
+fn flight_data(html: &str) -> String {
     let mut raw = String::new();
     for piece in html.split("self.__next_f.push([1,").skip(1) {
         if let Some(Ok(chunk)) = serde_json::Deserializer::from_str(piece)
@@ -303,7 +337,16 @@ pub fn archive(html: &str) -> Result<Vec<Value>> {
             raw.push_str(&chunk)
         }
     }
-    let mut data = raw.as_str();
+    raw
+}
+
+#[cfg(test)]
+fn archive(html: &str) -> Result<Vec<Value>> {
+    archive_entries(&flight_data(html))
+}
+
+fn archive_entries(raw: &str) -> Result<Vec<Value>> {
+    let mut data = raw;
     let mut texts = HashMap::new();
     while let Some((id, part)) = data.split_once(':') {
         if let Some(block) = part.strip_prefix('T') {
@@ -323,12 +366,12 @@ pub fn archive(html: &str) -> Result<Vec<Value>> {
                 .context("Нет записей")??;
             let mut seen = std::collections::HashSet::new();
             let mut out: Vec<_> = entries
-                .iter()
+                .into_iter()
                 .filter_map(|x| {
                     let key = x["id"].as_str()?;
                     if key.len() != 24
                         || !key.bytes().all(|b| b.is_ascii_hexdigit())
-                        || !seen.insert(key)
+                        || !seen.insert(key.to_owned())
                     {
                         return None;
                     }
@@ -350,13 +393,16 @@ pub fn archive(html: &str) -> Result<Vec<Value>> {
 }
 
 pub fn blog(state: &State) -> Result<Value> {
-    let html = cache::text(BLOG)?;
-    let patches = archive(&html)?;
+    let raw = flight_data(&cache::text(BLOG)?);
+    let patches = archive_entries(&raw)?;
     let mut links = state.links.lock().unwrap();
     for p in &patches {
         if let Some(id) = p["id"].as_str() {
             links.insert(id.to_owned(), format!("{BLOG}#{id}"));
         }
     }
-    Ok(json!({"patches":patches}))
+    drop(links);
+    let mut data = Value::Object(serde_json::Map::new());
+    data["patches"] = Value::Array(patches);
+    Ok(data)
 }

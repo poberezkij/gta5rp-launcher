@@ -23,14 +23,35 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
         if ($name -in 'navigation','tray') {
             # Include only this EXE and its own WebView2 descendants.
             while(!$proc.WaitForExit(4500) -and $clock.Elapsed.TotalSeconds -lt $seconds){
-                $rows=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -Property ParentProcessId,ProcessId
+                $rows=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -Property ParentProcessId,ProcessId,CommandLine
                 $ids=@($proc.Id)
                 do {
                     $old=$ids.Count
                     $ids+=@($rows|Where-Object {$_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids}|ForEach-Object {$_.ProcessId})
                 } while($old -lt $ids.Count)
                 $tree=Get-Process -Id $ids -ErrorAction SilentlyContinue
+                # Private bytes count committed pages. The private working set counts
+                # only resident pages. Never persist process IDs or command lines.
+                $resident = @{}
+                foreach($r in (Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "Name like 'msedgewebview2%' OR Name like 'GTA5RP-Launcher%'" -Property IDProcess,WorkingSetPrivate)) {
+                    if ($r.IDProcess -in $ids) { $resident[[int]$r.IDProcess]=[long]$r.WorkingSetPrivate }
+                }
+                $components = @(foreach ($p in $tree) {
+                    $role = 'launcher'
+                    if ($p.Id -ne $proc.Id) {
+                        $role = 'browser'
+                        $line = ($rows | Where-Object ProcessId -eq $p.Id).CommandLine
+                        if ($line -match '--type=([a-z-]+)') { $role=$Matches[1] }
+                    }
+                    [pscustomobject]@{
+                        role=$role
+                        privateMiB=[math]::Round($p.PrivateMemorySize64/1MB,1)
+                        residentMiB=if($resident.ContainsKey($p.Id)){[math]::Round($resident[$p.Id]/1MB,1)}
+                    }
+                })
                 $points+=@([pscustomobject]@{
+                    components=$components
+                    residentMiB=if($resident.Count -eq $tree.Count){[math]::Round(($resident.Values | Measure-Object -Sum).Sum/1MB,1)}
                     sec=[math]::Round($clock.Elapsed.TotalSeconds,1)
                     processes=$tree.Count
                     privateMiB=[math]::Round(($tree|Measure-Object -Property PrivateMemorySize64 -Sum).Sum/1MB,1)
@@ -67,7 +88,7 @@ $measurements=@(foreach($i in 1..$Runs){ Measure-Preview "cold-$i" '--ui-smoke' 
 if(!$SmokeOnly){$measurements+=Measure-Preview 'navigation' '--soak --quick-soak' 85}
 if($Tray){$measurements+=Measure-Preview 'tray' '--ui-smoke --tray-smoke' 50}
 $result=[ordered]@{version=$source.VersionInfo.ProductVersion;measurements=$measurements}
-$result|ConvertTo-Json -Depth 7|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM
+$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM
 Write-Output "$batch/results.json"
 $measurements|Select-Object scenario,readyMs,elapsedMs
-$measurements[-1].tree|Format-Table
+$measurements[-1].tree|Format-Table sec,processes,privateMiB,residentMiB,cpuSeconds

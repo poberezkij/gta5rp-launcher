@@ -15,6 +15,7 @@ body.winter aside,body.winter.light aside{position:relative;background-image:rad
 .snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 .snow canvas{position:absolute;inset:0 auto auto -16px;width:calc(100% + 32px);height:200%;animation:snowDrift linear infinite}
 .snow canvas+canvas{animation-name:snowNear}
+body.still .snow canvas{height:100%;animation:none}
 body:is(.unfocused,.still,.backgrounded,.asleep,:has(dialog[open])) .snow canvas{animation-play-state:paused}
 @keyframes snowDrift{from{transform:translate(-9px,-50%)}50%{transform:translate(12px,-25%)}to{transform:translate(-9px,0)}}
 @keyframes snowNear{from{transform:translate(13px,-50%)}50%{transform:translate(-12px,-25%)}to{transform:translate(13px,0)}}

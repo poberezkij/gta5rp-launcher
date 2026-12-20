@@ -44,3 +44,15 @@ it('retains the first list when release notes repeat a section heading', () => {
   expect(notes.count).toBe(3)
   expect(notes.groups['Исправлено']).toEqual(['Один', 'Три'])
 })
+
+it('matches collapsed and expanded release summaries without retaining the full groups in preview', () => {
+  for (const body of [
+    '', 'Коротко. Подробнее', '\n\nЗаголовок\nЕщё строка\n- Текст',
+    'Описание. Подробнее\r\n## Исправлено\r\n- Один\r\n## Исправлено\r\n- Два\r\n',
+    '## Добавлено\n- А\n## Изменено\n- Б\n## Добавлено\n- В',
+    'Неизвестный формат\n## Другое\n- Текст\n## Исправлено\n- Правка',
+  ]) {
+    const { first, count } = releaseChanges(body)
+    expect(entrySummary({ tag: 'v0.9.3', date: '2026-01-01', body }).notes).toEqual({ first, count })
+  }
+})

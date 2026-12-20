@@ -1,4 +1,5 @@
-import type { GameEntry } from '../../src/features/updates/archive.ts'
+import { archiveView } from '../domain/catalog.ts'
+import type { Entry, GameEntry } from '../../src/features/updates/archive.ts'
 import { requestArticle } from './newsFeed.ts'
 import { portalMessage } from '../domain/portalStatus.ts'
 import { runtime } from '../core/runtime.ts'
@@ -32,15 +33,14 @@ function caption() {
 export function showUpdates() {
   const game = state.updatesTab === 'game'
   const archive = game && !!state.patches?.length
-  const items = (game ? gameArticles() : state.releases) ?? undefined
+  let items: Entry[] | undefined = (game ? gameArticles() : state.releases) ?? undefined
+  let years: string[] = []
   if (archive && items) {
-    let total = items.length
-    if (state.archiveYear) {
-      const count = items.reduce((n, item) => n + Number(item.date.startsWith(state.archiveYear)), 0)
-      if (count) total = count
-      else state.archiveYear = ''
-    }
-    state.archivePage = Math.min(state.archivePage, Math.ceil(total / pageSize) - 1)
+    const view = archiveView(items, state.archiveYear, state.archivePage, pageSize)
+    items = view.items
+    years = view.years
+    state.archiveYear = view.year
+    state.archivePage = view.page
   }
   const failed = game
     ? !items?.length && state.blogIssue ? portalMessage(state.blogIssue) : undefined
@@ -54,6 +54,7 @@ export function showUpdates() {
     check: () => checkUpdates(true),
     items,
     archive,
+    years,
     year: state.archiveYear,
     page: state.archivePage,
     pageSize,

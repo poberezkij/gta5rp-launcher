@@ -4,8 +4,8 @@ use serde_json::Value;
 use std::{sync::atomic::Ordering, thread, time::Duration};
 use tauri::Manager;
 
-fn low_memory(hidden: bool, playing: bool, focused: bool) -> bool {
-    hidden || (playing && !focused)
+fn low_memory(hidden: bool, focused: bool) -> bool {
+    hidden || !focused
 }
 
 // Only request a transition. Recheck on the UI thread in case focus changed
@@ -14,7 +14,6 @@ pub(crate) fn memory_preference(window: &Window) {
     let state = window.state::<State>();
     let low = low_memory(
         state.hidden.load(Ordering::Acquire),
-        state.playing.load(Ordering::Acquire),
         state.focused.load(Ordering::Acquire),
     );
     if state.low_memory.swap(low, Ordering::AcqRel) == low {
@@ -98,10 +97,7 @@ pub(crate) fn monitor(window: Window) {
             && (!playing || s.focused.load(Ordering::Acquire));
         probe.check(&window, active);
         if let Ok(status) = game::game_status(&s) {
-            let now_playing = playing_game(&status);
-            if s.playing.swap(now_playing, Ordering::AcqRel) != now_playing {
-                memory_preference(&window);
-            }
+            s.playing.store(playing_game(&status), Ordering::Release);
             // Deliver transitions (especially game exit and deferred updates)
             // before suspending a stable, hidden view on the next poll.
             let changed = previous.as_ref() != Some(&status);
@@ -129,12 +125,11 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
-    fn memory_budget_follows_visibility_and_game_focus() {
-        assert!(low_memory(true, false, false));
-        assert!(low_memory(true, true, true));
-        assert!(low_memory(false, true, false));
-        assert!(!low_memory(false, true, true));
-        assert!(!low_memory(false, false, false));
+    fn memory_budget_follows_visibility_even_before_game_launch() {
+        assert!(low_memory(true, false));
+        assert!(low_memory(true, true));
+        assert!(low_memory(false, false));
+        assert!(!low_memory(false, true));
     }
     #[test]
     fn only_a_settled_session_can_sleep() {

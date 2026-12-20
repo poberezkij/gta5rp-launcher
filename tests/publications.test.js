@@ -153,3 +153,25 @@ test('release failures use only valid cached entries and keep a newer in-memory 
   assert.deepEqual(state.releases, latest)
   assert.equal(state.releaseFailed, true)
 })
+
+test('the carousel requests only the active story until a neighbour is prepared', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  state.page = 'home'
+  state.projectNews = [1, 2, 3, 4].map(n => ({ ...entry, id: 'article' + n }))
+  state.slide = 2
+  resumeBanner()
+  assert.equal(commands.length, 1)
+  assert.match(commands[0], /^excerpt:article3:/)
+  t.mock.timers.tick(1000)
+  resumeBanner(3)
+  assert.equal(commands.length, 2)
+  assert.match(commands[1], /^excerpt:article4:/)
+  t.mock.timers.tick(500)
+  assert.deepEqual([...covers.keys()], ['article3'])
+  state.inTray = true
+  stopCoverTimer()
+  resumeBanner(0)
+  t.mock.timers.tick(2000)
+  assert.equal(commands.length, 2)
+  assert.deepEqual([...covers.keys()], ['article3'])
+})

@@ -64,6 +64,7 @@ struct State {
     playing: AtomicBool,
     low_memory: AtomicBool,
     refreshing: [AtomicBool; 3],
+    portal: portal::Requests,
 }
 fn preview() -> bool {
     std::env::args().any(|a| a == "--preview")
@@ -85,6 +86,8 @@ fn client() -> &'static Client {
     HTTP.get_or_init(|| {
         Client::builder()
             .user_agent(format!("GTA5RP-Launcher/{VERSION}"))
+            .pool_max_idle_per_host(2)
+            .pool_idle_timeout(Duration::from_secs(25))
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(12))
             .https_only(true)
@@ -106,24 +109,11 @@ fn refresh(w: &Window, cmd: &str) {
     if busy.swap(true, Ordering::AcqRel) {
         return;
     }
-    let result = if index == 2 {
-        portal::blog(&state)
-    } else {
-        portal::fetch(&state, index == 1)
-    };
-    match result {
-        Ok(value) => {
-            if index == 0 {
-                cache::save_servers(&value["list"]);
-            } else {
-                cache::save(key, &value, &state)
-            }
-            send(w, value);
-        }
+    match portal::refresh(&state, key) {
+        Ok(value) => send(w, value),
         Err(error) => {
             let issue = portal::issue(&error);
             if index == 0 {
-                state.servers.lock().unwrap().clear();
                 send(
                     w,
                     json!({"offline":true,"portalIssue":issue,"snapshot":cache::saved_servers()}),
@@ -436,10 +426,8 @@ fn run() {
                 if let tauri::WindowEvent::Focused(focus) = event {
                     let state = app.state::<State>();
                     state.focused.store(*focus, Ordering::Release);
-                    if state.playing.load(Ordering::Acquire) {
-                        if let Some(window) = app.get_webview_window("main") {
-                            background::memory_preference(&window);
-                        }
+                    if let Some(window) = app.get_webview_window("main") {
+                        background::memory_preference(&window);
                     }
                     if *focus {
                         if let Some(thread) = state.poller.get() {

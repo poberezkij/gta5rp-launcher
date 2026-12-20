@@ -66,6 +66,11 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       body.classList.add('winter')
       await Promise.resolve()
       const idle = pixels()
+      body.classList.add('still')
+      await Promise.resolve()
+      const still = pixels()
+      body.classList.remove('still')
+      await Promise.resolve()
       body.classList.add('playing')
       await Promise.resolve()
       const playing = pixels()
@@ -74,9 +79,10 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       const behindGame = getComputedStyle(canvas).animationPlayState
       body.classList.add('asleep')
       await Promise.resolve()
-      return { idle, playing, behindGame, tray: pixels() }
+      return { idle, still, playing, behindGame, tray: pixels() }
     } finally { body.className = saved }
   })
+  expect(snow.still * 2).toBe(snow.idle)
   expect(snow.playing).toBeGreaterThan(0)
   expect(snow.playing).toBeLessThan(snow.idle)
   expect(snow.behindGame).toBe('paused')

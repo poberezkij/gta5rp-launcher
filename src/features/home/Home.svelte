@@ -6,6 +6,7 @@
   import { clean, stamp } from '../../../ui/core/format.ts'
   import Snow from '../../app/Snow.svelte'
   import { loadCover } from '../news/media'
+  import { mediaVisible } from '../news/visibility'
   import Thumbnail from '../news/Thumbnail.svelte'
   import Artwork from '../news/Artwork.svelte'
   import type { HomeModel } from './index'
@@ -28,9 +29,19 @@
   }
   export function slide(index: number, step?: number) { sliding?.goToSlide(index, step) }
 
-  const primaryReady = $derived(ready.has(items[current]?.id ?? ''))
+  let suspended = false
   $effect(() => {
-    if (items.length > 1 && primaryReady) return prepareBanners(items.length, () => current, prepared)
+    if (!$mediaVisible) {
+      model.suspend()
+      prepared.clear()
+      suspended = true
+      return
+    }
+    if (suspended && items.length) {
+      suspended = false
+      queueMicrotask(() => { if (hero?.isConnected) model.prepare(current) })
+    }
+    if (items.length > 1) return prepareBanners(items.length, () => current, prepared, model.prepare)
   })
 
   function rotate(event: AnimationEvent) {
@@ -46,6 +57,7 @@
       prepared.add(current)
       selected = index
       model.changed(index)
+      model.prepare(index)
       if (dots?.contains(document.activeElement))
         dots.querySelectorAll('button')[index]?.focus({ preventScroll:true })
     })
@@ -71,12 +83,12 @@
       {#each pages as pick, position}
         <div class="bannerPage">
           <div class="bannerArt" data-article={pick.id}>
-            {#if pick.image}
+            {#if $mediaVisible && pick.image}
               <!-- Reuse the fresh-strip thumbnail while the article or video poster is pending. -->
               <img alt="" data-preview decoding="async" referrerpolicy="no-referrer"
                 {@attach image => loadCover(image, pick, true)} />
             {/if}
-            {#if ready.has(pick.id) && (position % items.length === current || prepared.has(position % items.length))}
+            {#if $mediaVisible && ready.has(pick.id) && (position % items.length === current || prepared.has(position % items.length))}
               <Artwork article={pick} video={ready.get(pick.id)} />
             {/if}
           </div>

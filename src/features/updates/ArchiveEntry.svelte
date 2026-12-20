@@ -3,7 +3,7 @@
   import type { SvelteMap } from 'svelte/reactivity'
   import { Icon } from '../../components/ui'
   import {
-    changeIcon, entrySummary, groupPatch, splitNumbers, type ArchiveModel, type Entry,
+    changeIcon, entrySummary, groupPatch, releaseChanges, splitNumbers, type ArchiveModel, type Entry,
   } from './archive'
 
   let { model, item, first, replies }: {
@@ -14,21 +14,32 @@
   } = $props()
   const key = $derived('tag' in item ? item.tag : item.id)
   const summary = $derived(entrySummary(item))
-  const notes = $derived(summary.notes)
+  const preview = $derived(summary.notes)
   let expanded = $state(untrack(() => model.isOpen(key, first)))
-  // Keep the body on collapse for the native details transition, until this row unmounts.
-  let showNotes = $state(untrack(() => expanded))
+  let showNotes = $state(untrack(() => expanded && !!preview))
+  const notes = $derived(showNotes && 'tag' in item ? releaseChanges(item.body) : undefined)
   const lines = $derived('id' in item && expanded ? replies.get(key) ?? item.lines ?? model.lines(key) : undefined)
   const patch = $derived(lines && groupPatch(key, lines))
-  const count = $derived(patch?.count ?? notes?.count)
+  const count = $derived(patch?.count ?? preview?.count)
   function load() {
-    if (expanded && !notes && !lines) model.request(key)
+    if (expanded && !preview && !lines) model.request(key)
   }
-  if (untrack(() => expanded && !notes && !lines)) onMount(load)
+  if (untrack(() => expanded && !preview && !lines)) onMount(load)
   function toggle(event: Event & {currentTarget: HTMLDetailsElement}) {
     if (!event.currentTarget.isConnected) return
     expanded = event.currentTarget.open
-    if (expanded && notes) showNotes = true
+    if (preview) {
+      if (expanded) showNotes = true
+      else {
+        // Keep the body only through the native ::details-content transition.
+        const panel = event.currentTarget
+        const transitions = panel.getAnimations()
+        if (!transitions.length) showNotes = false
+        else void Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
+          if (!panel.open) showNotes = false
+        })
+      }
+    }
     model.toggle(key, expanded)
     load()
   }
@@ -49,13 +60,13 @@
       </div>
       <h3>{summary.title}</h3>
       {#if summary.preview !== undefined}<small class="previewPatch">{summary.preview}</small>{/if}
-      {#if notes?.first}<small>{notes.first}</small>{/if}
+      {#if preview?.first}<small>{preview.first}</small>{/if}
       {#if patch?.intro}<small>{patch.intro}</small>{/if}
       {#if patch && !patch.blog && patch.topics.length}
         <div class="tags">{#each patch.topics as topic}<span>{topic.title}</span>{/each}</div>
       {/if}
     </summary>
-    {#if notes && showNotes}
+    {#if notes}
       {#if notes.count}
         <div class="changes">
           {#each Object.entries(notes.groups) as [label, rows]}
@@ -68,7 +79,7 @@
       {:else}
         <p>{notes.rest || 'Описание доступно на GitHub.'}</p>
       {/if}
-    {:else if !notes}
+    {:else if !preview}
       <div class="patch" id={'excerpt' + key}>
         {#if patch}
           {#if patch.rest}<p>{patch.rest}</p>{/if}
@@ -93,7 +104,7 @@
           <button class="source" onclick={() => model.open(key)}>
             {patch.blog ? 'Открыть в Dev Blog' : 'Открыть на GTA5RP'}<Icon name="external-link" />
           </button>
-        {:else}
+        {:else if expanded}
           Загружаем изменения…
         {/if}
       </div>

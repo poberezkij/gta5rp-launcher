@@ -60,7 +60,7 @@ fn article_uses_response_body_and_keeps_video() -> Result<()> {
     let (lines, video) = article_content(url, |requested| {
         assert_eq!(requested, url);
         let doc = json!({"props":{"pageProps":{"values":{"article":{
-            "text":r#"<p>A &amp; B</p><p>C</p><iframe src="//www.youtube.com/embed/0gOSGfqpLfU"></iframe>"#
+            "text":r#"<p> A    &amp;  B </p><p>   </p><p>C</p><iframe src="//www.youtube.com/embed/0gOSGfqpLfU"></iframe>"#
         }}}}});
         Ok(format!(r#"<script id="__NEXT_DATA__">{doc}</script>"#))
     })?;

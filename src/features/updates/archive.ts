@@ -1,5 +1,5 @@
 import { clean, stamp } from '../../../ui/core/format.ts'
-import { changes } from '../../../ui/domain/changelog.ts'
+import { changes, changePreview } from '../../../ui/domain/changelog.ts'
 
 export interface GameEntry {
   id: string
@@ -27,6 +27,7 @@ export interface ArchiveModel {
   check: () => void
   items?: Entry[]
   archive: boolean
+  years: string[]
   year: string
   page: number
   pageSize: number
@@ -62,11 +63,11 @@ function summarize(item: Entry) {
     date: stamp(item.date),
     title: 'tag' in item ? 'GTA5RP Launcher ' + item.tag.slice(1) : gameTitle(item),
     preview: 'id' in item && item.lines ? clean(item.title) : undefined,
-    notes: 'tag' in item ? releaseChanges(item.body) : undefined,
+    notes: 'tag' in item ? changePreview(item.body) : undefined,
   }
 }
 
-// A refresh replaces the entries, even if a version tag or article ID is reused.
+// Changed entries get a new identity, even when a version tag or article ID is reused.
 // Keep computed data across visits, never a component, action or DOM reference.
 const summaries = new WeakMap<Entry, ReturnType<typeof summarize>>()
 export function entrySummary(item: Entry) {

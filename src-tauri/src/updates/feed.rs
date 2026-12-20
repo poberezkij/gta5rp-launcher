@@ -65,10 +65,15 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Vec<Value>> {
     Some(rows)
 }
 
+fn read_response(response: reqwest::blocking::Response, limit: u64) -> Result<Vec<u8>> {
+    let len = response.content_length();
+    cache::bounded_with_size(response, limit, len)
+}
+
 fn mirror(base: &str) -> Result<Vec<Value>> {
     let response = mirror_client()?.get(format!("{base}/index.json")).send()?;
     ensure!(response.status() == StatusCode::OK);
-    decode(&cache::bounded(response, 1024 * 1024)?).context("Недействительная подпись каталога")
+    decode(&read_response(response, 1024 * 1024)?).context("Недействительная подпись каталога")
 }
 
 fn now() -> u64 {
@@ -112,7 +117,7 @@ fn github_catalog() -> Result<Vec<Value>> {
         .timeout(Duration::from_secs(5))
         .send()?;
     ensure!(response.status() == StatusCode::OK);
-    decode(&cache::bounded(response, 1024 * 1024)?).context("Не удалось проверить каталог GitHub")
+    decode(&read_response(response, 1024 * 1024)?).context("Не удалось проверить каталог GitHub")
 }
 fn github(tag: Option<&str>) -> Result<Vec<Value>> {
     ensure!(retry_at() == 0, "Лимит запросов GitHub");
@@ -125,7 +130,7 @@ fn github(tag: Option<&str>) -> Result<Vec<Value>> {
     if let Some(deadline) = retry_time(response.status(), response.headers(), now()) {
         RETRY_AT.fetch_max(deadline, Ordering::Relaxed);
     }
-    let bytes = cache::bounded(response.error_for_status()?, 12 * 1024 * 1024)?;
+    let bytes = read_response(response.error_for_status()?, 12 * 1024 * 1024)?;
     Ok(if tag.is_some() {
         vec![serde_json::from_slice(&bytes)?]
     } else {
