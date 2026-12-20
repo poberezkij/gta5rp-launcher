@@ -176,6 +176,7 @@ function isEvent(value: unknown): value is OrbitEvent {
 }
 
 type Commands = {
+  idle_window: [{ idle: boolean }, void]
   blog_lines: [{ id: string; revision: string }, string[]]
   settings_read: [undefined, Snapshot | null]
   settings_save: [{ expectedRevision: number; values: Values }, number]

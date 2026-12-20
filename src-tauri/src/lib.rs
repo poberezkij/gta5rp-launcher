@@ -60,6 +60,8 @@ struct State {
     recovery: bool,
     hidden: AtomicBool,
     focused: AtomicBool,
+    idle: AtomicBool,
+    budget_probe: Option<screenshots::BudgetProbe>,
     start_in_tray: bool,
     window_gate: desktop::Gate,
     poller: OnceLock<thread::Thread>,
@@ -340,6 +342,9 @@ fn run() {
     // a recovery screen or the restart acknowledgement after an update.
     let defer = tray_check || (tray_requested && accepted && settings::can_defer_window(&folder()));
     let start_in_tray = tray_requested && !defer;
+    // This isolated benchmark simulates a focused user without stealing
+    // focus from the real desktop. The same idle/input logic runs in both.
+    let home_probe = preview() && std::env::args().any(|arg| arg == "--home-soak");
     let context = tauri::generate_context!();
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("covers", |_, request, responder| {
@@ -352,11 +357,14 @@ fn run() {
             upgraded,
             start_in_tray,
             window_gate: desktop::Gate::new(defer),
+            focused: AtomicBool::new(home_probe),
+            budget_probe: home_probe.then(screenshots::BudgetProbe::default),
             accepted: AtomicBool::new(accepted),
             ..State::default()
         })
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
+            background::idle_window,
             blog::blog_lines,
             settings::settings_read,
             settings::settings_save,

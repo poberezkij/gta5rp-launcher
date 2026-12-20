@@ -16,9 +16,14 @@ function release(img: HTMLImageElement) {
   img.removeAttribute('src')
 }
 
-export function loadCover(img: HTMLImageElement, { image, large }: Article, thumbnail = false, settled?: () => void) {
+export function loadCover(img: HTMLImageElement, { image, large }: Article, thumbnail = false,
+  settled?: () => void, resume?: string) {
   let active = true
   const sources: string[] = pictureSources({ image, large }, thumbnail, cached)
+  // Restore a previously successful fallback first. Never request an
+  // arbitrary saved URL or retry failed thumbnails on every scroll.
+  const index = resume ? sources.indexOf(resume) : -1
+  if (index > 0) sources.unshift(...sources.splice(index, 1))
   if (!img.classList.contains('loaded')) img.className = ''
   img.style.removeProperty('object-position')
   const next = () => {

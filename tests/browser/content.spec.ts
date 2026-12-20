@@ -67,9 +67,9 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
     const saved = body.className
     const canvases = () => [...document.querySelectorAll<HTMLCanvasElement>('.headline .snow canvas')]
     const pixels = () => canvases().map(canvas => canvas.width * canvas.height)
-    const bright = () => {
+    const bright = (repeats = 2) => {
       const far = canvases()[0]!
-      return far.getContext('2d')!.getImageData(0, 0, far.width, far.height / 2)
+      return far.getContext('2d')!.getImageData(0, 0, far.width, far.height / repeats)
         .data.some((value, i) => i % 4 === 3 && value > 120)
     }
     try {
@@ -80,6 +80,8 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       body.classList.add('winter')
       await Promise.resolve()
       const idle = pixels()
+      const [far, front] = canvases()
+      const speeds = canvases().map(canvas => getComputedStyle(canvas).animationDuration)
       const idleBright = bright()
       body.classList.add('unfocused')
       await Promise.resolve()
@@ -88,10 +90,16 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       body.classList.add('still')
       await Promise.resolve()
       const still = pixels()
-      body.classList.remove('still')
-      await Promise.resolve()
+      const staticBright = bright(1)
+      const merged = canvases()[0] === front && !far!.isConnected && !far!.width && !far!.height
+      const staticAnimation = getComputedStyle(front!).animationName
+      const staticMask = getComputedStyle(front!.parentElement!).maskImage
       body.classList.add('playing')
       await Promise.resolve()
+      const stillPlaying = pixels()
+      body.classList.remove('still')
+      await Promise.resolve()
+      const unmerged = canvases()[1] === front && canvases()[0] !== far
       const playing = pixels()
       const playingBright = bright()
       const previous = [...document.querySelectorAll<HTMLCanvasElement>('.snow canvas')]
@@ -105,12 +113,24 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       const resumed = getComputedStyle(canvases()[0]!).animationPlayState
       body.classList.add('asleep')
       await Promise.resolve()
-      return { idle, idleBright, paused, still, playing, playingBright, behindGame, released, restored, resumed, tray: pixels() }
+      return { idle, idleBright, paused, speeds, still, staticBright, merged, staticAnimation, staticMask,
+        stillPlaying, unmerged, playing, playingBright, behindGame, released, restored, resumed, tray: pixels() }
     } finally { body.className = saved }
   })
   expect(snow.idle).toHaveLength(2)
   expect(snow.playing).toHaveLength(2)
-  expect(snow.still.map(area => area * 2)).toEqual(snow.idle)
+  expect(snow.speeds[0]).not.toBe(snow.speeds[1])
+  expect(snow.still).toHaveLength(1)
+  expect(snow.stillPlaying).toHaveLength(1)
+  expect(snow.still[0]).toBeGreaterThan(0)
+  expect(snow.still[0]).toBeLessThanOrEqual(256_000)
+  expect(snow.stillPlaying[0]).toBeGreaterThan(0)
+  expect(snow.stillPlaying[0]).toBeLessThanOrEqual(144_000)
+  expect(snow.staticBright).toBe(true)
+  expect(snow.staticAnimation).toBe('none')
+  expect(snow.staticMask).toBe('none')
+  expect(snow.merged).toBe(true)
+  expect(snow.unmerged).toBe(true)
   expect(snow.idle[0]).toBeLessThanOrEqual(192_000)
   expect(snow.idle[1]).toBeLessThanOrEqual(512_000)
   expect(snow.playing[0]).toBeLessThanOrEqual(128_000)

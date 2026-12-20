@@ -84,7 +84,7 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
         .background_color(tauri::window::Color(16, 16, 18, 255))
         .data_directory(migration::profile()?)
         .initialization_script(format!(
-            "window.orbitPreview={};window.uiSmoke={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.safeMode={recovery};window.startInTray={start_in_tray};window.restartSmoke={restart_smoke};",
+            "window.orbitPreview={};window.uiSmoke={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.homeSoak={};window.safeMode={recovery};window.startInTray={start_in_tray};window.restartSmoke={restart_smoke};",
             preview(),
             preview() && std::env::args().any(|a| a == "--ui-smoke"),
             std::env::var("GTA5RP_PREVIEW_START")
@@ -93,7 +93,8 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
                 .unwrap_or_default(),
             preview() && std::env::args().any(|a| a == "--soak"),
             preview() && std::env::args().any(|a| a == "--short-soak"),
-            preview() && std::env::args().any(|a| a == "--quick-soak")
+            preview() && std::env::args().any(|a| a == "--quick-soak"),
+            preview() && std::env::args().any(|a| a == "--home-soak")
         ))
         .on_navigation(|url| {
             url.port().is_none()

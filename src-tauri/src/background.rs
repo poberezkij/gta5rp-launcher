@@ -4,10 +4,23 @@ use serde_json::Value;
 use std::{sync::atomic::Ordering, thread, time::Duration};
 use tauri::Manager;
 
-// A suspended WebView manages its own memory target. While awake, use
-// the low target only when the user has left the launcher.
-fn low_memory(hidden: bool, focused: bool, asleep: bool) -> Option<bool> {
-    (!asleep).then_some(hidden || !focused)
+// A suspended WebView manages its own memory target. A visible idle
+// window keeps its timers, IPC and animations running.
+fn low_memory(hidden: bool, focused: bool, asleep: bool, idle: bool) -> Option<bool> {
+    (!asleep).then_some(hidden || !focused || idle)
+}
+
+// Only the two transitions cross IPC. A synchronous command keeps them
+// ordered, with no blocking work or timers on the window thread.
+#[tauri::command]
+pub(crate) fn idle_window(window: Window, idle: bool) {
+    let state = window.state::<State>();
+    if window.label() == "main"
+        && state.accepted.load(Ordering::Acquire)
+        && state.idle.swap(idle, Ordering::AcqRel) != idle
+    {
+        memory_preference(&window);
+    }
 }
 
 // Only request a transition. Recheck on the UI thread in case focus changed
@@ -30,10 +43,14 @@ pub(crate) fn apply_budget(
         state.hidden.load(Ordering::Acquire),
         state.focused.load(Ordering::Acquire),
         state.suspended.load(Ordering::Acquire),
+        state.idle.load(Ordering::Acquire),
     ) else {
         return;
     };
     set_budget(controller, low);
+    if let Some(probe) = &state.budget_probe {
+        probe.observe(controller);
+    }
 }
 
 pub(crate) fn set_budget(
@@ -142,12 +159,14 @@ mod tests {
     use serde_json::json;
     #[test]
     fn memory_budget_follows_visibility_even_before_game_launch() {
-        assert_eq!(low_memory(true, false, false), Some(true));
-        assert_eq!(low_memory(true, true, false), Some(true));
-        assert_eq!(low_memory(false, false, false), Some(true));
-        assert_eq!(low_memory(false, true, false), Some(false));
-        assert_eq!(low_memory(true, false, true), None);
-        assert_eq!(low_memory(false, true, true), None);
+        assert_eq!(low_memory(false, true, false, true), Some(true));
+        assert_eq!(low_memory(false, true, true, true), None);
+        assert_eq!(low_memory(true, false, false, false), Some(true));
+        assert_eq!(low_memory(true, true, false, false), Some(true));
+        assert_eq!(low_memory(false, false, false, false), Some(true));
+        assert_eq!(low_memory(false, true, false, false), Some(false));
+        assert_eq!(low_memory(true, false, true, false), None);
+        assert_eq!(low_memory(false, true, true, false), None);
     }
     #[test]
     fn only_a_settled_session_can_sleep() {

@@ -71,9 +71,55 @@ pub(crate) fn capture(window: Window, name: String) {
         }
     });
 }
+#[derive(Default)]
+pub(crate) struct BudgetProbe {
+    low: std::sync::atomic::AtomicBool,
+    restored: std::sync::atomic::AtomicBool,
+}
+
+impl BudgetProbe {
+    pub(crate) fn observe(
+        &self,
+        controller: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller,
+    ) {
+        use std::sync::atomic::Ordering;
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        };
+        use windows_core::Interface;
+        unsafe {
+            let Ok(view) = controller
+                .CoreWebView2()
+                .and_then(|v| v.cast::<ICoreWebView2_19>())
+            else {
+                return;
+            };
+            let mut level = COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL;
+            if view.MemoryUsageTargetLevel(&mut level).is_ok() {
+                if level == COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW {
+                    self.low.store(true, Ordering::Release);
+                } else if level == COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                    && self.low.load(Ordering::Acquire)
+                {
+                    self.restored.store(true, Ordering::Release);
+                }
+            }
+        }
+    }
+}
+
 #[tauri::command]
-pub(crate) fn report(window: Window, data: Value) {
+pub(crate) fn report(window: Window, mut data: Value) {
     if preview() {
+        if let Some(probe) = &window.state::<crate::State>().budget_probe {
+            if let Some(row) = data.as_object_mut() {
+                row.insert(
+                    "budgetRestored".into(),
+                    Value::Bool(probe.restored.load(std::sync::atomic::Ordering::Acquire)),
+                );
+            }
+        }
         if std::env::args().any(|arg| arg == "--tray-smoke")
             && data.get("error").is_none_or(Value::is_null)
         {

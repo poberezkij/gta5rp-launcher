@@ -49,21 +49,29 @@ export function acceptsArticle(id: string, token?: string) {
   return typeof token === 'string' && !!token && loading.get(id) === token
 }
 
+function sameArticle(left: Article, right?: Article) {
+  return right && left.id === right.id && left.title === right.title && left.date === right.date &&
+    left.image === right.image && left.large === right.large && left.video === right.video
+}
+
 export function invalidateArticles(next: Article[] = []) {
   const previous = articles()
-  const versions = new Map(next.map(row => [row.id, JSON.stringify(row)]))
-  let same = previous.length === next.length
-  for (const [index, article] of previous.entries()) {
+  // The common case is a periodic copy of the same feed. Compare its visible
+  // fields without serializing every row or depending on JSON key order.
+  if (previous.length === next.length && previous.every((row, i) => sameArticle(row, next[i]))) {
+    revisions.set(next, feedRevision(previous))
+    if (next.length) return
+  }
+  const byId = new Map(next.map(row => [row.id, row]))
+  for (const article of previous) {
     const { id } = article
-    if (next[index]?.id !== id) same = false
-    if (versions.get(id) === JSON.stringify(article)) continue
-    same = false
+    if (sameArticle(article, byId.get(id))) continue
+    state.expanded.delete(id)
     delete state.excerpts[id]
     saved.delete(id)
     videos.delete(id)
     loading.delete(id)
   }
-  if (same) revisions.set(next, feedRevision(previous))
   if (!next.length) {
     for (const id of Object.keys(state.excerpts)) if (id.startsWith('article')) delete state.excerpts[id]
     videos.clear()

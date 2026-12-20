@@ -1,7 +1,14 @@
 import { writable, get } from 'svelte/store'
 import { flushSync } from 'svelte'
 
-export const weather = writable({ active: false, density: 1, light: false, playing: false, still: false })
+interface Weather {
+  active: boolean
+  density: number
+  light: boolean
+  playing: boolean
+  still: boolean
+}
+export const weather = writable<Weather>({ active: false, density: 1, light: false, playing: false, still: false })
 
 function visibility() { refresh() }
 
@@ -31,11 +38,12 @@ export function syncSnow(mode: string) {
   refresh(density)
 }
 
-export function watchSnow(layer: HTMLDivElement, density: number) {
-  const { playing, light, still } = get(weather)
-  const canvases = layer.querySelectorAll('canvas')
+export function watchSnow(layer: HTMLDivElement) {
+  let current: Weather | undefined
   let width = layer.clientWidth, height = layer.clientHeight
-  const redraw = () => resize(layer, width + 32, height, density, playing, light, still)
+  const redraw = () => {
+    if (current && width && height) resize(layer, width, height, current)
+  }
   let timer: ReturnType<typeof setTimeout>
   // CSS stretches the previous texture while dragging the window. Allocate
   // once the size settles, not twice per animation frame and per layer.
@@ -51,40 +59,66 @@ export function watchSnow(layer: HTMLDivElement, density: number) {
     else timer = setTimeout(redraw, 100)
   })
   observer.observe(layer)
-  redraw()
-  return () => {
-    clearTimeout(timer)
-    observer.disconnect()
-    for (const canvas of canvases) canvas.width = canvas.height = 0
+  return {
+    update(next: Weather) {
+      if (!next.active) return
+      // Only the sidebar has a palette-dependent snow colour.
+      if (current && current.still === next.still && current.playing === next.playing &&
+          current.density === next.density && layer.parentElement?.tagName !== 'ASIDE') return
+      current = next
+      clearTimeout(timer)
+      redraw()
+    },
+    destroy() {
+      current = undefined
+      clearTimeout(timer)
+      observer.disconnect()
+    },
   }
 }
 
-// Paint each depth once. The compositor scrolls two identical halves, so the loop
-// is seamless and idle snowfall needs no JS frame callbacks or layout queries.
 const random = (a: number, b: number) => a + Math.random() * (b - a)
 
-function paint(canvas: HTMLCanvasElement, width: number, height: number, count: number, color: string, near: boolean, scale: number, still: boolean) {
-  const repeats = still ? 1 : 2
-  canvas.width = Math.max(1, Math.floor(width * scale))
-  canvas.height = Math.max(1, Math.floor(height * scale)) * repeats
+// Resizing even to the same dimensions discards the browser's backing store.
+function surface(canvas: HTMLCanvasElement, width: number, height: number, scale: number, speed: number, color: string) {
+  const repeats = speed ? 2 : 1
+  const w = Math.max(1, Math.floor(width * scale))
+  const h = Math.max(1, Math.floor(height * scale)) * repeats
+  const reuse = canvas.width === w && canvas.height === h
+  if (canvas.width !== w) canvas.width = w
+  if (canvas.height !== h) canvas.height = h
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  const sx = canvas.width / width, sy = canvas.height / (repeats * height)
-  ctx.scale(sx, sy)
+  if (reuse) {
+    ctx.resetTransform()
+    ctx.clearRect(0, 0, w, h)
+  }
+  const sx = w / width, sy = h / (repeats * height)
+  ctx.setTransform(sx, 0, 0, sy, 0, 0)
   ctx.fillStyle = ctx.strokeStyle = color
-  const speed = near ? 39 : 19
-  canvas.style.animationDuration = height / speed + 's'
+  canvas.style.animationDuration = speed ? height / speed + 's' : ''
+  return { ctx, width, height, sx, sy, repeats }
+}
+
+type Surface = NonNullable<ReturnType<typeof surface>>
+
+function paint({ ctx, width, height, sx, sy, repeats }: Surface, count: number, near: boolean) {
+  const canvas = ctx.canvas
   for (let i = 0; i < count; i++) {
     // On wide screens fine dots may fall entirely between texels. Give a few
     // distant flakes a bright centre while keeping the rest soft and diffuse.
     const bright = !near && i % 8 === 0
-    const x = bright ? (Math.floor(Math.random() * canvas.width) + 0.5) / sx : Math.random() * width
-    const y = bright ? (Math.floor(Math.random() * canvas.height / repeats) + 0.5) / sy : Math.random() * height
+    // Keep at least one highlight inside the opaque part of a static mask,
+    // even on the smallest sidebar with light snowfall.
+    const span = bright && i === 0 && repeats === 1 ? 0.25 : 1
+    const x = bright ? (Math.floor(Math.random() * canvas.width * span) + 0.5) / sx : Math.random() * width
+    const y = bright ? (Math.floor(Math.random() * canvas.height * span / repeats) + 0.5) / sy : Math.random() * height
     const size = near ? random(1.6, 2.8) : bright ? Math.max(1.45, 0.75 / Math.min(sx, sy)) : random(0.75, 1.6)
     const crystal = near && Math.random() < 0.26
-    const angle = Math.random() * Math.PI
+    const angle = crystal ? Math.random() * Math.PI : 0
     ctx.globalAlpha = near ? random(0.66, 0.92) : bright ? 0.72 : random(0.4, 0.72)
-    for (const top of [y - height, y, y + height, y + 2 * height]) {
+    for (let copy = repeats === 1 ? 0 : -1; copy <= (repeats === 1 ? 0 : 2); copy++) {
+      const top = y + copy * height
       if (top < -8 || top > repeats * height + 8) continue
       ctx.beginPath()
       if (crystal) {
@@ -110,15 +144,40 @@ function paint(canvas: HTMLCanvasElement, width: number, height: number, count: 
   }
 }
 
-function resize(layer: HTMLDivElement, width: number, height: number, density: number, playing: boolean, light: boolean, still: boolean) {
-  if (width <= 32 || !height) return
-  const color = light && layer.parentElement?.tagName === 'ASIDE'
-    ? '#4b83ad' : '#f1faff'
+// Match the fixed CSS masks in desktop.css. A static surface needs the fade
+// only once, with no separate mask layer composited over the banner.
+function mask({ ctx, width, height }: Surface, sidebar: boolean) {
+  const angle = (sidebar ? 180 : 165) * Math.PI / 180
+  const x = Math.sin(angle), y = -Math.cos(angle)
+  const half = (width * x + height * y) / 2
+  const gradient = ctx.createLinearGradient(
+    width / 2 - x * half, height / 2 - y * half, width / 2 + x * half, height / 2 + y * half,
+  )
+  gradient.addColorStop(sidebar ? 0.25 : 0.34, '#000')
+  gradient.addColorStop(sidebar ? 0.7 : 0.63, sidebar ? '#0007' : '#000a')
+  gradient.addColorStop(sidebar ? 1 : 0.89, 'transparent')
+  ctx.save()
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'destination-in'
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, width, height)
+  ctx.restore()
+}
+
+function resize(layer: HTMLDivElement, available: number, height: number, { density, playing, light, still }: Weather) {
+  const width = still ? available : available + 32
+  const sidebar = layer.parentElement?.tagName === 'ASIDE'
+  const color = light && sidebar ? '#4b83ad' : '#f1faff'
   // Per half of the scrolling texture. Reserve more pixels for the crystal strokes.
   const farScale = Math.min(devicePixelRatio, playing ? 0.5 : 0.7, Math.sqrt((playing ? 64_000 : 96_000) / (width * height)))
   const nearScale = Math.min(devicePixelRatio, playing ? 0.85 : 1.25, Math.sqrt((playing ? 144_000 : 256_000) / (width * height)))
   const count = Math.min(playing ? 220 : 420, Math.ceil((18 + width * height / 3600) * density * (playing ? 0.72 : 1)))
   const near = Math.ceil(count * 0.31)
-  paint(layer.firstElementChild as HTMLCanvasElement, width, height, count - near, color, false, farScale, still)
-  paint(layer.lastElementChild as HTMLCanvasElement, width, height, near, color, true, nearScale, still)
+  const front = surface(layer.lastElementChild as HTMLCanvasElement, width, height, nearScale, still ? 0 : 39, color)
+  if (!front) return
+  // Only moving layers need independent scroll speeds and two seamless halves.
+  const back = still ? front : surface(layer.firstElementChild as HTMLCanvasElement, width, height, farScale, 19, color)
+  if (back) paint(back, count - near, false)
+  paint(front, near, true)
+  if (still && (sidebar || layer.parentElement?.classList.contains('headline'))) mask(front, sidebar)
 }

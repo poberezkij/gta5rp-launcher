@@ -5,12 +5,32 @@ import { navigate } from '../core/navigation.ts'
 import { report } from './common.js'
 
 export async function soak(readyMs) {
+  let wakeMs
   const start = performance.now(),
     samples = []
   window.addEventListener('unhandledrejection', e => report({ error: String(e.reason) }))
   window.addEventListener('error', e => report({ error: e.message || 'Unhandled error' }))
   const stop = await runtime.ipc.onPreviewTick(() => {
     const elapsed = Math.floor((performance.now() - start) / 1000)
+    if (window.homeSoak) {
+      if (wakeMs !== undefined) {
+        stop()
+        if (state.page !== 'servers' || !content.querySelector('.row')) return report({ error: 'Failed to open servers after idle' })
+        return report({ samples, version: state.version, readyMs, wakeMs })
+      }
+      // Leave the home page and autoplay alone. Verify that real artwork decoded.
+      const hero = content.querySelector('.headline')
+      const loaded = hero?.querySelectorAll('.bannerArt img.loaded:not([data-preview])').length ?? 0
+      samples.push([elapsed, document.querySelectorAll('*').length, performance.memory?.usedJSHeapSize, loaded])
+      if (elapsed >= 27) {
+        if (state.page !== 'home' || !hero || !samples.some(row => row[3] > 0))
+          return report({ error: 'Home benchmark requires a loaded banner' })
+        const before = performance.now()
+        $('servers').click()
+        wakeMs = Math.round(performance.now() - before)
+      }
+      return
+    }
     const page = ['home', 'profile', 'servers', 'updates'][samples.length % 4]
     navigate(page)
     const existing = content.firstElementChild

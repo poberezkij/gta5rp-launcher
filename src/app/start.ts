@@ -11,6 +11,7 @@ import { state } from '../../ui/core/state.ts'
 import { bindLaunch } from '../../ui/shell/launch.ts'
 import { initDesktop } from '../../ui/shell/desktop.ts'
 import { appearance } from '../../ui/screens/appearance.ts'
+import { watchActivity } from './idle'
 import { opening } from './intro'
 import type { ShellActions } from './frame'
 import { findPrevious } from '../../ui/screens/maintenance.ts'
@@ -88,6 +89,11 @@ export async function start() {
   render()
   post('ready')
   syncReleaseMonitor()
+  const unwatch = watchActivity(window, idle => {
+    // Older runtimes can retain their default memory policy.
+    void runtime.ipc.invoke('idle_window', { idle }).catch(() => {})
+  })
+  window.addEventListener('pagehide', unwatch, { once: true })
 
   brand
     .decode()

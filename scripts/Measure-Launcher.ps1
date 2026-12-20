@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 # Timings and private memory of disposable WebView2 profiles. Never start the game.
-param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray, [switch]$TrayStartup)
+param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray, [switch]$TrayStartup, [switch]$HomePage)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $batch=New-Item -ItemType Directory -Path "$root/out/check/measure-$([guid]::NewGuid().ToString('N'))"
@@ -20,7 +20,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
     $proc=[Diagnostics.Process]::Start($start)
     $points=@()
     try {
-        if ($name -in 'navigation','tray','tray-start') {
+        if ($name -in 'navigation','tray','tray-start','home') {
             # Include only this EXE and its own WebView2 descendants.
             while(!$proc.WaitForExit(4500) -and $clock.Elapsed.TotalSeconds -lt $seconds){
                 $rows=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -Property ParentProcessId,ProcessId,CommandLine
@@ -63,6 +63,11 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
         $data=Get-Content -LiteralPath "$dir/rust-preview.json" -Raw | ConvertFrom-Json
         if($proc.ExitCode -or $data.error){throw "Preview failed in $name $($data.error)"}
         if ($name -eq 'tray' -and (!$data.traySuspended -or !$data.trayResumed)) {throw "WebView2 suspension or resume was not confirmed"}
+        if ($name -eq 'home') {
+            if (!$data.budgetRestored) { throw 'WebView2 did not confirm LOW followed by NORMAL after user input' }
+            # Discard any sample taken during the final wake-up and page transition.
+            $points = @($points | Where-Object { $_.sec -lt 27 })
+        }
         if ($name -eq 'tray-start') {
             # The launcher waits 11 s before the first simulated double activation.
             # Ignore later samples, which can include a fully started browser.
@@ -73,7 +78,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
         }
         $elapsed = $clock.ElapsedMilliseconds
         $feeds = $null
-        if ($name -eq 'navigation') {
+        if ($name -in 'navigation','home') {
             # No cache is shared between runs. Empty pages can look much faster.
             $feeds = [ordered]@{}
             foreach ($feed in 'servers','project','patches') {
@@ -83,10 +88,10 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
                 } else { 0 }
             }
             if ($feeds.Values -contains 0) {
-                Write-Warning 'Incomplete navigation workload. Do not compare CPU or memory to a populated run.'
+                Write-Warning 'Incomplete preview workload. Do not compare CPU or memory to a populated run.'
             }
         }
-        [pscustomobject]@{scenario=$name;readyMs=$data.readyMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds}
+        [pscustomobject]@{scenario=$name;readyMs=$data.readyMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds;wakeMs=$data.wakeMs;budgetRestored=$data.budgetRestored}
     } finally {
         if(!$proc.HasExited){$proc.Kill($true)}
         $proc.Dispose()
@@ -94,6 +99,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
 }
 $measurements=@(foreach($i in 1..$Runs){ Measure-Preview "cold-$i" '--ui-smoke' 35 })
 if(!$SmokeOnly){$measurements+=Measure-Preview 'navigation' '--soak --quick-soak' 85}
+if($HomePage){$measurements+=Measure-Preview 'home' '--soak --quick-soak --home-soak' 48}
 if($Tray){$measurements+=Measure-Preview 'tray' '--ui-smoke --tray-smoke' 50}
 if($TrayStartup){$measurements+=Measure-Preview 'tray-start' '--ui-smoke --tray-start-smoke' 46}
 $result=[ordered]@{version=$source.VersionInfo.ProductVersion;measurements=$measurements}

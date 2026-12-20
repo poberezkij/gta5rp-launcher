@@ -9,17 +9,20 @@ import { openSettingsPane, activeSettingsPane } from './settings.js'
 function snowPixels(selector) {
   const layers = document.querySelectorAll(selector)
   const canvas = layers[0]?.querySelector('canvas')
-  if (layers.length !== 1 || layers[0].children.length !== 2 || !canvas?.clientWidth || !canvas.clientHeight ||
+  const still = document.body.classList.contains('still')
+  if (layers.length !== 1 || layers[0].children.length !== (still ? 1 : 2) || !canvas?.clientWidth || !canvas.clientHeight ||
       getComputedStyle(canvas).pointerEvents !== 'none') throw Error('Snow layer: ' + selector)
   const playing = document.body.classList.contains('playing')
-  const repeat = document.body.classList.contains('still') ? 1 : 2
-  const limits = playing ? [64_000,144_000] : [96_000,256_000]
+  const repeat = still ? 1 : 2
+  const limits = still ? [playing ? 144_000 : 256_000] : playing ? [64_000,144_000] : [96_000,256_000]
   for (const [i, layer] of [...layers[0].children].entries()) {
     const area = layer.width * layer.height
     if (!area || area > limits[i] * repeat) throw Error('Snow texture budget: ' + selector)
   }
   const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height / repeat).data
-  if (!pixels.some((v,i) => i % 4 === 3 && v > 120)) throw Error('Faint distant snow: ' + selector)
+  if (!pixels.some((v,i) => i % 4 === 3 && v > 120)) throw Error('Faint snow: ' + selector)
+  if (still && (getComputedStyle(canvas).animationName !== 'none' || getComputedStyle(layers[0]).maskImage !== 'none'))
+    throw Error('Unexpected static snow layer: ' + selector)
   return getComputedStyle(canvas).transform
 }
 
@@ -49,6 +52,13 @@ export async function checkWinter() {
   await pause(60)
   openSettingsPane('appearance')
   await pause(150)
+  snowPixels('.winterSample .snow')
+  snowPixels('aside>.snow')
+  const sidebar = document.querySelector('aside>.snow canvas')
+  choose('Снегопад', 'Лёгкий')
+  snowPixels('aside>.snow')
+  choose('Снегопад', 'Густой')
+  if (document.querySelector('aside>.snow canvas') !== sidebar) throw Error('Replaced the static snow buffer')
   const wasPlaying = document.body.classList.contains('playing')
   document.body.classList.add('playing')
   await Promise.resolve()
@@ -69,6 +79,8 @@ export async function checkWinter() {
   const heroY = () => content.querySelector('.bannerPage:not([inert]) h1').offsetTop
   const beforeSnow = heroY()
   const firstSnow = snowPixels('.headline .snow')
+  if (getComputedStyle(content.querySelector('.headline .snow')).maskImage === 'none')
+    throw Error('Missing moving snow mask')
   await capture('winter')
   snowPixels('aside>.snow')
   const secondSnow = snowPixels('.headline .snow')

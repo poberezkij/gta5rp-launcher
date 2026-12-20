@@ -16,7 +16,7 @@ function picture() {
   return { values, img: values as unknown as HTMLImageElement }
 }
 
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 it('keeps the preview until a full image decodes and ignores stale completions', async () => {
   const { img, values } = picture()
@@ -108,7 +108,72 @@ it('defers distant thumbnails, shares the list observer and ignores detached slo
   intersect([{ target: visible, isIntersecting: true }, { target: detached, isIntersecting: true }])
   expect(a.values.src).toContain('covers.localhost')
   expect(b.values.src).toBe('')
-  expect(disconnect).toHaveBeenCalledOnce()
+  expect(disconnect).not.toHaveBeenCalled()
   first()
+  expect(disconnect).toHaveBeenCalledOnce()
   expect(a.values.removeAttribute).toHaveBeenCalledWith('src')
+})
+
+function scrollSlot() {
+  vi.useFakeTimers()
+  const slot = { closest: () => ({}) }
+  const { values, img } = picture()
+  Object.assign(values, { parentElement: slot })
+  let move: (visible: boolean) => void = () => {}
+  const disconnect = vi.fn()
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(receive: (entries: { target: object; isIntersecting: boolean }[]) => void) {
+      move = isIntersecting => receive([{ target: slot, isIntersecting }])
+    }
+    observe = vi.fn()
+    unobserve = vi.fn()
+    disconnect = disconnect
+  })
+  const close = loadThumbnail(img, { ...article, image: large + '?small' })
+  move(true)
+  return { values, close, move, disconnect }
+}
+
+it('reclaims distant large thumbnails and resumes at the last successful source without repeating failed URLs', () => {
+  const { values, close, move, disconnect } = scrollSlot()
+  values.onerror!()
+  values.onerror!()
+  const cached = values.src
+  expect(cached).toContain('covers.localhost')
+  expect(cached).not.toContain('small')
+  move(false)
+  values.onload!()
+  vi.advanceTimersByTime(1000)
+  move(true)
+  vi.advanceTimersByTime(1500)
+  expect(values.removeAttribute).not.toHaveBeenCalled()
+  move(false)
+  vi.advanceTimersByTime(1500)
+  expect(values.removeAttribute).toHaveBeenCalledWith('src')
+  expect(values.onload).toBeNull()
+  values.src = ''
+  move(true)
+  expect(values.src).toBe(cached)
+  values.onload!()
+  move(false)
+  close()
+  expect(disconnect).toHaveBeenCalledOnce()
+  expect(vi.getTimerCount()).toBe(0)
+  move(true)
+  expect(values.onload).toBeNull()
+})
+
+it('keeps small and direct-network thumbnails resident while scrolling', () => {
+  for (const direct of [false, true]) {
+    const { values, close, move, disconnect } = scrollSlot()
+    if (direct) values.onerror!()
+    else values.naturalWidth = 128
+    values.onload!()
+    expect(disconnect).toHaveBeenCalledOnce()
+    move(false)
+    vi.advanceTimersByTime(2000)
+    expect(values.removeAttribute).not.toHaveBeenCalled()
+    close()
+    expect(values.removeAttribute).toHaveBeenCalledWith('src')
+  }
 })
