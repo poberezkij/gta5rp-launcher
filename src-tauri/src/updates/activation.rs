@@ -1,7 +1,8 @@
 //! Windows restart handshake and replacement. The backup rotates only after
 //! the child confirms that its UI is ready.
 use super::{
-    backup, digest, platform, replace::replace_and_confirm, send, Package, State, Window, VERSION,
+    backup, digest, installed, platform, replace::replace_and_confirm, send, Package, State,
+    Version, Window, VERSION,
 };
 use anyhow::{ensure, Result};
 use serde_json::json;
@@ -89,15 +90,29 @@ pub(super) fn activate(w: &Window, p: &Package, target: &Path, temp: &Path) -> R
     // The parent still runs from this file. Rotate it only after the new UI responds.
     // If Windows refuses a move, keep the original backup available for recovery.
     let dir = backup::dir();
-    if archive_previous(&backup, &dir).is_ok() {
+    if archive_previous(&backup, &dir, temp, p.v).unwrap_or(false) {
         let receipt = w.state::<State>().rollback_receipt.lock().unwrap().clone();
         let _ = backup::store(&dir, receipt.as_ref());
     }
     Ok(())
 }
-fn archive_previous(backup: &Path, dir: &Path) -> std::io::Result<()> {
+fn archive_previous(
+    backup: &Path,
+    dir: &Path,
+    scratch: &Path,
+    destination: Version,
+) -> std::io::Result<bool> {
+    // A repair replaces a damaged EXE. A downgrade replaces a newer EXE that
+    // cannot serve as a previous patch either. Keep the existing backup and
+    // its signed receipt together. The original, now vacant, staging path
+    // belongs to HeldPackage and is cleaned up when Windows releases the file.
+    if destination <= installed() {
+        fs::rename(backup, scratch)?;
+        return Ok(false);
+    }
     fs::create_dir_all(dir)?;
-    fs::rename(backup, dir.join("previous.exe.bak"))
+    fs::rename(backup, dir.join("previous.exe.bak"))?;
+    Ok(true)
 }
 // Temporary file locks are common just after process exit. Wait only on the
 // installer worker, and only for transient Windows access/sharing errors.
@@ -137,6 +152,26 @@ mod tests {
         assert_eq!(calls, 3);
     }
     #[test]
+    fn repair_keeps_the_existing_offline_backup() -> Result<()> {
+        let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir(&dir)?;
+        let saved = dir.join("previous.exe.bak");
+        let replaced = dir.join("replaced.bak");
+        let scratch = dir.join("stage.download");
+        fs::write(&saved, b"known previous release")?;
+        for version in [installed(), [0, 0, 1]] {
+            fs::write(&replaced, b"not a rollback candidate")?;
+            assert!(!archive_previous(&replaced, &dir, &scratch, version)?);
+            assert_eq!(fs::read(&saved)?, b"known previous release");
+            assert_eq!(fs::read(&scratch)?, b"not a rollback candidate");
+            fs::remove_file(&scratch)?;
+        }
+        fs::remove_file(saved)?;
+        fs::remove_dir(dir)?;
+        Ok(())
+    }
+
+    #[test]
     fn file_rollback() -> Result<()> {
         let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
         fs::create_dir(&dir)?;
@@ -154,10 +189,10 @@ mod tests {
         assert_eq!(fs::read(&backup)?, b"previous");
         assert_eq!(fs::read(&target)?, b"new");
         let archive = dir.join("Backups");
-        archive_previous(&backup, &archive)?;
+        assert!(archive_previous(&backup, &archive, &temp, [u32::MAX; 3])?);
         assert!(!backup.exists());
         fs::write(&backup, b"second")?;
-        archive_previous(&backup, &archive)?;
+        assert!(archive_previous(&backup, &archive, &temp, [u32::MAX; 3])?);
         assert_eq!(fs::read(archive.join("previous.exe.bak"))?, b"second");
         assert_eq!(fs::read_dir(archive)?.count(), 1);
         fs::remove_dir_all(dir)?;

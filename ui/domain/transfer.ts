@@ -38,23 +38,37 @@ export function startTransfer(s: Transfer, command: string) {
   s.updateProgress = 0
 }
 
+export function downloading(s: Pick<Transfer, 'updatePhase' | 'updateProgress' | 'downloadId'>) {
+  return !!s.downloadId && s.updateProgress !== null && s.updateProgress < 100 &&
+    (s.updatePhase === 'download' || s.updatePhase === 'retry')
+}
+
 export function applyProgress(s: Transfer, event: ProgressEvent) {
+  const phase = event.phase || 'download'
+  const network = phase === 'download' || phase === 'retry'
+  // Only the first download event carries an ID. A late byte count must
+  // never reopen an ended transfer or release the lock on EXE replacement.
+  if (s.updatePhase === 'restart' && phase !== 'restart') return false
+  if (blocksLaunch(s) && phase !== 'install' && phase !== 'restart') return false
+  if (network && (s.updatePhase === 'verify' || (!event.downloadId && s.updateProgress === null))) return false
+
   // A new download must not inherit cancellation or byte counters from a prior attempt.
   if (event.downloadId && event.downloadId !== s.downloadId) {
     resetTransfer(s)
     s.downloadId = event.downloadId
   }
-  if (event.progress >= 100) {
+  if (!network || event.progress >= 100) {
     s.downloadId = ''
     s.cancelling = false
   }
-  s.updatePhase = event.phase || 'download'
+  s.updatePhase = phase
   if (event.total) s.downloadSize = event.total
   if (event.bytes !== undefined) s.updateBytes = event.bytes
   s.downloadSource = event.source || ''
   s.updateSpeed = event.speed || 0
   s.updateEta = event.eta || 0
   s.updateProgress = event.progress
+  return true
 }
 
 export function blocksLaunch(s: Pick<Transfer, 'updateProgress' | 'updatePhase'>) {

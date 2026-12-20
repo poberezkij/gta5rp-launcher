@@ -61,19 +61,30 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
     }).map(row => row.textContent))
     expect(collisions, 'server names at ' + width).toEqual([])
   }
+  await page.setViewportSize({ width: 1920, height: 1080 })
   const snow = await page.evaluate(async () => {
     const body = document.body
     const saved = body.className
-    const pixels = () => Array.from(document.querySelectorAll<HTMLCanvasElement>('.headline .snow canvas'))
-      .reduce((sum, canvas) => sum + canvas.width * canvas.height, 0)
+    const canvases = () => [...document.querySelectorAll<HTMLCanvasElement>('.headline .snow canvas')]
+    const pixels = () => canvases().map(canvas => canvas.width * canvas.height)
+    const bright = () => {
+      const far = canvases()[0]!
+      return far.getContext('2d')!.getImageData(0, 0, far.width, far.height / 2)
+        .data.some((value, i) => i % 4 === 3 && value > 120)
+    }
     try {
       // A resize keeps the old textures until the debounce fires. Mount the
       // idle and playing layers at the same final viewport, even in December.
-      body.classList.remove('still', 'winter')
+      body.classList.remove('still', 'winter', 'playing', 'unfocused')
       await Promise.resolve()
       body.classList.add('winter')
       await Promise.resolve()
       const idle = pixels()
+      const idleBright = bright()
+      body.classList.add('unfocused')
+      await Promise.resolve()
+      const paused = getComputedStyle(canvases()[0]!).animationPlayState
+      body.classList.remove('unfocused')
       body.classList.add('still')
       await Promise.resolve()
       const still = pixels()
@@ -82,19 +93,39 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       body.classList.add('playing')
       await Promise.resolve()
       const playing = pixels()
-      const canvas = document.querySelector('.headline .snow canvas')!
+      const playingBright = bright()
+      const previous = [...document.querySelectorAll<HTMLCanvasElement>('.snow canvas')]
       body.classList.add('unfocused')
-      const behindGame = getComputedStyle(canvas).animationPlayState
+      await Promise.resolve()
+      const behindGame = document.querySelectorAll('.snow').length
+      const released = previous.every(canvas => !canvas.width && !canvas.height)
+      body.classList.remove('unfocused')
+      await Promise.resolve()
+      const restored = pixels()
+      const resumed = getComputedStyle(canvases()[0]!).animationPlayState
       body.classList.add('asleep')
       await Promise.resolve()
-      return { idle, still, playing, behindGame, tray: pixels() }
+      return { idle, idleBright, paused, still, playing, playingBright, behindGame, released, restored, resumed, tray: pixels() }
     } finally { body.className = saved }
   })
-  expect(snow.still * 2).toBe(snow.idle)
-  expect(snow.playing).toBeGreaterThan(0)
-  expect(snow.playing).toBeLessThan(snow.idle)
-  expect(snow.behindGame).toBe('paused')
-  expect(snow.tray).toBe(0)
+  expect(snow.idle).toHaveLength(2)
+  expect(snow.playing).toHaveLength(2)
+  expect(snow.still.map(area => area * 2)).toEqual(snow.idle)
+  expect(snow.idle[0]).toBeLessThanOrEqual(192_000)
+  expect(snow.idle[1]).toBeLessThanOrEqual(512_000)
+  expect(snow.playing[0]).toBeLessThanOrEqual(128_000)
+  expect(snow.playing[1]).toBeLessThanOrEqual(288_000)
+  for (const [index, area] of snow.playing.entries()) {
+    expect(area).toBeGreaterThan(0)
+    expect(area).toBeLessThan(snow.idle[index]!)
+  }
+  expect(snow.idleBright && snow.playingBright).toBe(true)
+  expect(snow.paused).toBe('paused')
+  expect(snow.behindGame).toBe(0)
+  expect(snow.released).toBe(true)
+  expect(snow.restored).toEqual(snow.playing)
+  expect(snow.resumed).toBe('running')
+  expect(snow.tray).toEqual([])
   await page.setViewportSize({ width: 850, height: 620 })
   const active = page.locator('.bannerPage:not([inert])')
   await expect(active.locator('b')).toBeInViewport()

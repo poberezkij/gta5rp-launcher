@@ -4,33 +4,49 @@ use serde_json::Value;
 use std::{sync::atomic::Ordering, thread, time::Duration};
 use tauri::Manager;
 
-fn low_memory(hidden: bool, focused: bool) -> bool {
-    hidden || !focused
+// A suspended WebView manages its own memory target. While awake, use
+// the low target only when the user has left the launcher.
+fn low_memory(hidden: bool, focused: bool, asleep: bool) -> Option<bool> {
+    (!asleep).then_some(hidden || !focused)
 }
 
 // Only request a transition. Recheck on the UI thread in case focus changed
 // before the queued COM call ran. Older WebView2 versions keep their defaults.
 pub(crate) fn memory_preference(window: &Window) {
-    let state = window.state::<State>();
-    let low = low_memory(
+    let current = window.clone();
+    let _ = window.with_webview(move |web| {
+        apply_budget(&current.state::<State>(), &web.controller());
+    });
+}
+
+// TrySuspend and Resume change the target themselves. Never cache the previous
+// target across those calls. Apply the current policy on the UI thread after
+// resume, including when a background event wakes an otherwise hidden window.
+pub(crate) fn apply_budget(
+    state: &State,
+    controller: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller,
+) {
+    let Some(low) = low_memory(
         state.hidden.load(Ordering::Acquire),
         state.focused.load(Ordering::Acquire),
-    );
-    if state.low_memory.swap(low, Ordering::AcqRel) == low {
+        state.suspended.load(Ordering::Acquire),
+    ) else {
         return;
-    }
-    let current = window.clone();
-    let _ = window.with_webview(move |web| unsafe {
-        use webview2_com::Microsoft::Web::WebView2::Win32::{
-            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
-            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
-        };
-        use windows_core::Interface;
-        if current.state::<State>().low_memory.load(Ordering::Acquire) != low {
-            return;
-        }
-        if let Ok(view) = web
-            .controller()
+    };
+    set_budget(controller, low);
+}
+
+pub(crate) fn set_budget(
+    controller: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller,
+    low: bool,
+) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
+    unsafe {
+        if let Ok(view) = controller
             .CoreWebView2()
             .and_then(|v| v.cast::<ICoreWebView2_19>())
         {
@@ -40,7 +56,7 @@ pub(crate) fn memory_preference(window: &Window) {
                 COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
             });
         }
-    });
+    }
 }
 
 fn playing_game(status: &Value) -> bool {
@@ -126,10 +142,12 @@ mod tests {
     use serde_json::json;
     #[test]
     fn memory_budget_follows_visibility_even_before_game_launch() {
-        assert!(low_memory(true, false));
-        assert!(low_memory(true, true));
-        assert!(low_memory(false, false));
-        assert!(!low_memory(false, true));
+        assert_eq!(low_memory(true, false, false), Some(true));
+        assert_eq!(low_memory(true, true, false), Some(true));
+        assert_eq!(low_memory(false, false, false), Some(true));
+        assert_eq!(low_memory(false, true, false), Some(false));
+        assert_eq!(low_memory(true, false, true), None);
+        assert_eq!(low_memory(false, true, true), None);
     }
     #[test]
     fn only_a_settled_session_can_sleep() {

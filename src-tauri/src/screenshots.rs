@@ -87,6 +87,22 @@ pub(crate) fn report(window: Window, data: Value) {
     }
 }
 
+pub(crate) fn wake_deferred(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(11));
+        if app.get_webview_window("main").is_some() {
+            let _ = fs::write(
+                "rust-preview.json",
+                r#"{"error":"Window created before first restore"}"#,
+            );
+            app.exit(1);
+            return;
+        }
+        crate::restore(&app);
+        crate::restore(&app);
+    });
+}
+
 fn suspended(window: &Window) -> Option<bool> {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
     use windows_core::Interface;
@@ -113,14 +129,12 @@ fn tray_sample(window: Window, mut data: Value) {
     let state = window.state::<crate::State>();
     state.hidden.store(true, Ordering::Release);
     state.suspended.store(true, Ordering::Release);
-    crate::background::memory_preference(&window);
     crate::suspend(&window, true);
     sleep(Duration::from_secs(2));
     data["traySuspended"] = Value::Bool(suspended(&window) == Some(true));
     sleep(Duration::from_secs(24));
     state.hidden.store(false, Ordering::Release);
     state.suspended.store(false, Ordering::Release);
-    crate::background::memory_preference(&window);
     crate::suspend(&window, false);
     data["trayResumed"] = Value::Bool(suspended(&window) == Some(false));
     let _ = fs::write("rust-preview.json", data.to_string());

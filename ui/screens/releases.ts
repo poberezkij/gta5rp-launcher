@@ -1,5 +1,5 @@
 import { appStorage as localStorage, preference, savePreference } from '../core/storage.ts'
-import { startTransfer } from '../domain/transfer.ts'
+import { downloading, startTransfer } from '../domain/transfer.ts'
 import { canDefer, deferredReady, launchInProgress, recordUpdate, transferLabel } from '../domain/updateHistory.ts'
 import { changes } from '../domain/changelog.ts'
 import { post, requestHistory } from '../core/bridge.ts'
@@ -14,7 +14,11 @@ function syncReleaseMonitor() {
   if (enabled && !window.startInTray) checkUpdates()
 }
 function checkUpdates(manual = false) {
-  if (state.updateProgress !== null || state.checkingRelease) return
+  if (state.updateProgress !== null) {
+    if (manual) toast('Дождитесь завершения обновления')
+    return
+  }
+  if (state.checkingRelease) return
   state.manualUpdateCheck = manual
   state.checkingRelease = true
   requestHistory(manual)
@@ -59,23 +63,50 @@ export function checkDeferred() {
 }
 
 export function canCancelDownload() {
-  return !!state.downloadId && state.updateProgress !== null && state.updateProgress < 100
+  return downloading(state)
+}
+
+let cancellation: { id: string; timer: ReturnType<typeof setTimeout> } | undefined
+
+function clearCancellation() {
+  if (cancellation) clearTimeout(cancellation.timer)
+  cancellation = undefined
 }
 
 export function cancelDownload() {
   if (!canCancelDownload() || state.cancelling) return
+  clearCancellation()
+  const id = state.downloadId
   state.cancelling = true
-  void post('cancelDownload:' + state.downloadId)
+  // A successful dispatch only acknowledges the command. If the result is
+  // lost, allow another request for this download, never a parallel install.
+  const timer = setTimeout(() => {
+    if (cancellation?.timer !== timer) return
+    cancellation = undefined
+    if (state.downloadId !== id || !state.cancelling || !canCancelDownload()) return
+    state.cancelling = false
+    updateBar()
+    toast('Нет подтверждения отмены. Можно повторить запрос.')
+  }, 15_000)
+  cancellation = { id, timer }
   updateBar()
+  void post('cancelDownload:' + id)
 }
 
-function updateBar() {
+let lastSample: number | undefined
+
+function updateBar(sampledAt?: number) {
+  // A UI refresh (for example a cancellation timeout) is not new progress.
+  lastSample = canCancelDownload() ? sampledAt ?? lastSample ?? performance.now() : undefined
+  if (cancellation && (!state.cancelling || state.downloadId !== cancellation.id || !canCancelDownload()))
+    clearCancellation()
   const offered = state.availableVersion
   const transfer = state.updateProgress === null ? null : transferLabel(state)
   runtime?.updatesUi.bar({
     available: offered,
     afterGame: state.afterGame,
     progress: state.updateProgress,
+    sampledAt: lastSample,
     progressText: transfer?.text,
     detail: transfer?.detail,
     source: state.downloadSource,
@@ -120,16 +151,17 @@ export function showRelease(offered: string) {
   $('title').tabIndex = -1
   $('title').focus({ preventScroll: true })
 }
+export function releaseErrorNote() {
+  const deadline = new Date(state.releaseRetryAt)
+  if (deadline.getTime() > Date.now())
+    return 'Лимит запросов GitHub · повторите после ' + deadline.toLocaleTimeString('ru-RU')
+  return 'Не удалось проверить обновления'
+}
+
 function updateNote() {
   if (state.updateProgress !== null) return 'Обновление…'
   if (state.checkingRelease) return 'Проверяем обновления…'
-  if (state.releaseFailed) {
-    if (state.releaseRetryAt > Date.now()) {
-      const time = new Date(state.releaseRetryAt).toLocaleTimeString('ru-RU')
-      return 'Лимит запросов GitHub · повторите после ' + time
-    }
-    return 'Не удалось проверить обновления'
-  }
+  if (state.releaseFailed) return releaseErrorNote()
   if (!state.releases) return 'Проверка ещё не выполнялась'
   if (!state.releases.length) return 'Нет данных об обновлениях'
   if (state.unsigned) return 'Новый выпуск без проверенной подписи'

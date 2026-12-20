@@ -15,12 +15,13 @@ use std::{
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Emitter, Manager, WebviewUrl, WebviewWindow as Window, WebviewWindowBuilder,
+    Emitter, Manager, WebviewWindow as Window,
 };
 mod background;
 mod blog;
 mod cache;
 mod commands;
+mod desktop;
 mod game;
 mod legal;
 mod masterlist;
@@ -60,10 +61,10 @@ struct State {
     hidden: AtomicBool,
     focused: AtomicBool,
     start_in_tray: bool,
+    window_gate: desktop::Gate,
     poller: OnceLock<thread::Thread>,
     suspended: AtomicBool,
     playing: AtomicBool,
-    low_memory: AtomicBool,
     refreshing: [AtomicBool; 3],
     portal: portal::Requests,
     blog: blog::Archive,
@@ -157,6 +158,9 @@ fn start(w: &Window) -> Result<()> {
             hide(w)?
         } else if !preview() {
             w.show()?;
+            if let Some(tray) = w.app_handle().tray_by_id("orbit") {
+                let _ = tray.set_visible(false);
+            }
             let _ = w.set_focus();
         }
     }
@@ -209,8 +213,19 @@ fn suspend(w: &Window, pause: bool) {
             return;
         };
         if !pause {
-            let _ = view.Resume();
+            // Resume resets the browser target to normal. Re-evaluate only
+            // after resume (a slot alert can wake us while still hidden).
+            if view.Resume().is_ok() {
+                background::apply_budget(&state, &controller);
+            }
             return;
+        }
+        // The flag reserves this transition before the UI thread runs.
+        // Set LOW while the renderer is still awake, even if the earlier
+        // focus/visibility callback was overtaken by this suspend request.
+        let mut asleep = windows_core::BOOL::default();
+        if view.IsSuspended(&mut asleep).is_ok() && !asleep.as_bool() {
+            background::set_budget(&controller, true);
         }
         if controller.SetIsVisible(false).is_err() {
             state.suspended.store(false, Ordering::Release);
@@ -224,11 +239,14 @@ fn suspend(w: &Window, pause: bool) {
             if hr.is_err() || !paused {
                 let _ = callback_controller.SetIsVisible(true);
                 state.suspended.store(false, Ordering::Release);
+                background::apply_budget(&state, &callback_controller);
             } else if !state.hidden.load(Ordering::Acquire)
                 || !state.suspended.load(Ordering::Acquire)
             {
                 let _ = callback_controller.SetIsVisible(true);
-                let _ = callback_view.Resume();
+                if callback_view.Resume().is_ok() {
+                    background::apply_budget(&state, &callback_controller);
+                }
             }
             Ok(())
         }));
@@ -258,12 +276,17 @@ fn hide(w: &Window) -> Result<()> {
     Ok(())
 }
 fn restore(app: &tauri::AppHandle) {
+    if desktop::open_if_deferred(app) || preview() {
+        return;
+    }
     if let Some(w) = app.get_webview_window("main") {
         let state = w.state::<State>();
         state.hidden.store(false, Ordering::Release);
-        state.suspended.store(false, Ordering::Release);
-        background::memory_preference(&w);
-        suspend(&w, false);
+        if state.suspended.swap(false, Ordering::AcqRel) {
+            suspend(&w, false);
+        } else {
+            background::memory_preference(&w);
+        }
         if let Some(thread) = state.poller.get() {
             thread.unpark();
         }
@@ -310,8 +333,13 @@ fn run() {
         retired::cleanup();
     }
     let recovery = startup::begin();
-    let start_in_tray = !preview() && !recovery && std::env::args().any(|a| a == "--tray");
-    let restart_smoke = preview() && upgraded && std::env::args().any(|a| a == "--restart-smoke");
+    let tray_check = preview() && std::env::args().any(|arg| arg == "--tray-start-smoke");
+    let tray_requested =
+        !preview() && !recovery && !upgraded && std::env::args().any(|a| a == "--tray");
+    // Active slot alerts need the JS poller. Do not defer agreement, migration,
+    // a recovery screen or the restart acknowledgement after an update.
+    let defer = tray_check || (tray_requested && accepted && settings::can_defer_window(&folder()));
+    let start_in_tray = tray_requested && !defer;
     let context = tauri::generate_context!();
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("covers", |_, request, responder| {
@@ -319,7 +347,14 @@ fn run() {
                 responder.respond(cache::cover(request.uri().query().unwrap_or_default()));
             });
         })
-        .manage(State{recovery,upgraded,start_in_tray,accepted:AtomicBool::new(accepted),..State::default()})
+        .manage(State {
+            recovery,
+            upgraded,
+            start_in_tray,
+            window_gate: desktop::Gate::new(defer),
+            accepted: AtomicBool::new(accepted),
+            ..State::default()
+        })
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
             blog::blog_lines,
@@ -361,57 +396,25 @@ fn run() {
                     }
                 })
                 .build(app)?;
-            tray.set_visible(false)?;
-            let monitor = app.primary_monitor()?;
-            let (width, height) = monitor
-                .map(|m| {
-                    let s = m.work_area().size;
-                    let dpi = m.scale_factor();
-                    (
-                        (s.width as f64 / dpi).min(1320.),
-                        (s.height as f64 / dpi).min(820.),
-                    )
-                })
-                .unwrap_or((1200., 760.));
-            let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("GTA5RP Launcher · Неофициальный")
-                .decorations(false)
-                .visible(false)
-                .inner_size(width, height)
-                .center()
-                .min_inner_size(width.min(960.), height.min(620.))
-                .disable_drag_drop_handler()
-                .background_color(tauri::window::Color(16, 16, 18, 255))
-                .data_directory(migration::profile()?)
-                .initialization_script(format!(
-                    "window.orbitPreview={};window.uiSmoke={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.safeMode={recovery};window.startInTray={start_in_tray};window.restartSmoke={restart_smoke};",
-                    preview(),
-                    preview() && std::env::args().any(|a| a == "--ui-smoke"),
-                    std::env::var("GTA5RP_PREVIEW_START")
-                        .unwrap_or_default()
-                        .parse::<u64>()
-                        .unwrap_or_default(),
-                    preview() && std::env::args().any(|a| a == "--soak"),
-                    preview() && std::env::args().any(|a| a == "--short-soak"),
-                    preview() && std::env::args().any(|a| a == "--quick-soak")
-                ))
-                .on_navigation(|url| {
-                    url.port().is_none()
-                        && match (url.scheme(), url.host_str()) {
-                            ("http", Some("tauri.localhost")) | ("tauri", Some("localhost")) => {
-                                matches!(url.path(), "/" | "/index.html")
-                            }
-                            ("https", Some("orbit.invalid")) => url.path() == "/transfer.html",
-                            _ => false,
-                        }
-                })
-                .build()?;
+            tray.set_visible(defer && !tray_check)?;
+            if defer {
+                startup::ready();
+                if tray_check {
+                    screenshots::wake_deferred(app.handle().clone());
+                }
+            } else {
+                desktop::create(app.handle())?;
+            }
             if let Some(event) = instance {
                 let handle = app.handle().clone();
                 thread::spawn(move || unsafe {
                     use windows_sys::Win32::{Foundation::*, System::Threading::*};
                     let event = platform::Handle(event as HANDLE);
                     while WaitForSingleObject(event.0, INFINITE) == WAIT_OBJECT_0 {
+                        if handle.state::<State>().window_gate.deferred() {
+                            restore(&handle);
+                            continue;
+                        }
                         while !handle.state::<State>().rendered.load(Ordering::Acquire) {
                             thread::sleep(Duration::from_millis(50));
                         }
@@ -424,31 +427,16 @@ fn run() {
                     }
                 });
             }
-            let app = app.handle().clone();
-            w.on_window_event(move |event| {
-                if let tauri::WindowEvent::Focused(focus) = event {
-                    let state = app.state::<State>();
-                    state.focused.store(*focus, Ordering::Release);
-                    if let Some(window) = app.get_webview_window("main") {
-                        background::memory_preference(&window);
-                    }
-                    if *focus {
-                        if let Some(thread) = state.poller.get() {
-                            thread.unpark();
-                        }
-                    }
-                }
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    if app.state::<State>().installing.load(Ordering::Acquire) {
-                        api.prevent_close()
-                    }
-                }
-            });
+
             Ok(())
         })
         .build(context)
         .expect("GTA5RP Launcher")
-        .run(|_,event|if matches!(event,tauri::RunEvent::Exit){startup::finish()});
+        .run(|_, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                startup::finish()
+            }
+        });
 }
 #[no_mangle]
 pub extern "system" fn orbit_start() {

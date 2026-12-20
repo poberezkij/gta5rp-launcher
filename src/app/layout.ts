@@ -5,7 +5,6 @@ import { updateSidebar } from '../features/home/summary'
 import { $, content } from '../../ui/core/dom.ts'
 import { state } from '../../ui/core/state.ts'
 import { checkUpdates } from '../../ui/screens/releases.ts'
-import { animatePage } from '../../ui/shell/desktop.ts'
 import { noticeCount } from '../../ui/shell/notifications.ts'
 import { current } from '../../ui/core/select.ts'
 import { preference } from '../../ui/core/storage.ts'
@@ -43,7 +42,6 @@ export function navigate(value: Page) {
   state.slotsOnly = false
   render(false, true)
   content.scrollTop = value === 'settings' ? 0 : positions.get(value) || 0
-  animatePage()
   slideMarker(value, previous.top)
 }
 

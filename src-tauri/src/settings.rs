@@ -132,6 +132,16 @@ fn load(dir: &Path) -> Result<Option<Snapshot>> {
     }
 }
 
+// Unknown, damaged or migrating preferences must take the regular startup path.
+pub(crate) fn can_defer_window(dir: &Path) -> bool {
+    let Ok(Some(snapshot)) = read_file(&dir.join(PRIMARY)) else {
+        return false;
+    };
+    snapshot.values.get("watchSlots").is_none_or(|value| {
+        serde_json::from_str::<Vec<String>>(value).is_ok_and(|slots| slots.is_empty())
+    })
+}
+
 fn replace(path: &Path, snapshot: &Snapshot) -> Result<()> {
     let data = serde_json::to_vec(snapshot).map_err(|_| INVALID)?;
     if data.len() > MAX_SIZE {
@@ -252,6 +262,24 @@ mod tests {
             ("skin".into(), skin.into()),
             ("gameFor.server26".into(), "Legacy".into()),
         ])
+    }
+
+    #[test]
+    fn tray_waits_for_open_only_with_known_settings_and_no_slot_alerts() {
+        fixture(|dir| {
+            assert!(!can_defer_window(dir));
+            let mut values = prefs("original");
+            save(dir, 0, values.clone()).unwrap();
+            assert!(can_defer_window(dir));
+            values.insert("watchSlots".into(), "[\"server26\"]".into());
+            save(dir, 1, values.clone()).unwrap();
+            assert!(!can_defer_window(dir));
+            values.insert("watchSlots".into(), "[]".into());
+            save(dir, 2, values).unwrap();
+            assert!(can_defer_window(dir));
+            fs::write(dir.join(PRIMARY), b"{").unwrap();
+            assert!(!can_defer_window(dir));
+        });
     }
 
     #[test]

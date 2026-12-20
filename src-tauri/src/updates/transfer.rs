@@ -1,5 +1,5 @@
 //! Signed-package transport. A saved prefix is untrusted until the complete digest matches.
-use super::{client, digest, feed, send, Package, Window};
+use super::{digest, send, Cancelled, Package, Window};
 use anyhow::{ensure, Context, Result};
 use reqwest::{
     header::{CONTENT_RANGE, RANGE},
@@ -8,36 +8,82 @@ use reqwest::{
 use serde_json::json;
 use std::{
     fs,
+    future::{poll_fn, Future},
     io::{Read, Seek, Write},
     os::windows::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
+    task::{Poll, Waker},
     time::{Duration, Instant},
 };
 use uuid::Uuid;
 
+struct Active {
+    id: Uuid,
+    cancelled: bool,
+    waiting: Option<Waker>,
+}
+
 #[derive(Default)]
-pub struct Download(std::sync::Mutex<Option<(Uuid, bool)>>);
+pub struct Download(std::sync::Mutex<Option<Active>>);
 
 impl Download {
     pub(super) fn begin(&self) -> Uuid {
         let id = Uuid::new_v4();
-        *self.0.lock().unwrap() = Some((id, false));
+        *self.0.lock().unwrap() = Some(Active {
+            id,
+            cancelled: false,
+            waiting: None,
+        });
         id
     }
     pub fn cancel(&self, token: &str) {
-        let mut current = self.0.lock().unwrap();
-        if let Some((id, cancelled)) = current.as_mut() {
-            if Uuid::parse_str(token).is_ok_and(|value| value == *id) {
-                *cancelled = true;
+        let wake = {
+            let mut current = self.0.lock().unwrap();
+            let Some(active) = current.as_mut() else {
+                return;
+            };
+            if Uuid::parse_str(token).ok() != Some(active.id) {
+                return;
             }
+            active.cancelled = true;
+            active.waiting.take()
+        };
+        if let Some(waiting) = wake {
+            waiting.wake();
         }
     }
+
     fn cancelled(&self) -> bool {
-        matches!(*self.0.lock().unwrap(), Some((_, true)))
+        self.0.lock().unwrap().as_ref().is_some_and(|s| s.cancelled)
     }
+
+    // The blocking installer worker drives one request at a time. Wake its
+    // pending send/read on cancel so it drops the future and the connection,
+    // instead of waiting for a stalled network or leaving a reader thread.
+    async fn wait<F: Future>(&self, io: F) -> Result<F::Output> {
+        let mut io = std::pin::pin!(io);
+        poll_fn(|cx| {
+            {
+                let mut current = self.0.lock().unwrap();
+                let Some(active) = current.as_mut().filter(|s| !s.cancelled) else {
+                    return Poll::Ready(Err(Cancelled.into()));
+                };
+                if active
+                    .waiting
+                    .as_ref()
+                    .is_none_or(|w| !w.will_wake(cx.waker()))
+                {
+                    active.waiting = Some(cx.waker().clone());
+                }
+            }
+            io.as_mut().poll(cx).map(Ok)
+        })
+        .await
+    }
+
     // Seal the download before verification. A late click cannot cancel a replacement.
     pub(super) fn finish(&self) -> bool {
-        matches!(self.0.lock().unwrap().take(), Some((_, true)))
+        self.0.lock().unwrap().take().is_some_and(|s| s.cancelled)
     }
 }
 
@@ -138,6 +184,52 @@ pub(super) fn save_prefix(temp: &Path, target: &Path, p: &Package) {
     }
 }
 
+// A broken range response only disqualifies that source for resume. The
+// other source can still deliver the missing bytes of this signed release.
+#[derive(Default)]
+struct Resume {
+    full_only: [bool; 2],
+}
+
+impl Resume {
+    fn offset(&self, mirror: bool, bytes: u64) -> u64 {
+        if self.full_only[usize::from(mirror)] {
+            0
+        } else {
+            bytes
+        }
+    }
+
+    fn reject(&mut self, mirror: bool, status: StatusCode) {
+        if matches!(
+            status,
+            StatusCode::RANGE_NOT_SATISFIABLE | StatusCode::PARTIAL_CONTENT
+        ) {
+            self.full_only[usize::from(mirror)] = true;
+        }
+    }
+}
+
+fn request(p: &Package, mirror: Option<&str>, offset: u64) -> Result<reqwest::RequestBuilder> {
+    let mut client = reqwest::Client::builder()
+        .user_agent(concat!("GTA5RP-Launcher/", env!("CARGO_PKG_VERSION")))
+        .https_only(true)
+        .connect_timeout(Duration::from_secs(5))
+        // Slow connections can keep making progress. A stalled stream should
+        // fail over much sooner than the overall deadline.
+        .read_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(300));
+    if mirror.is_some() {
+        client = client.redirect(reqwest::redirect::Policy::none());
+    }
+    let request = client.build()?.get(mirror.unwrap_or(&p.url));
+    Ok(if offset > 0 {
+        request.header(RANGE, format!("bytes={offset}-"))
+    } else {
+        request
+    })
+}
+
 pub(super) fn download(
     w: &Window,
     p: &Package,
@@ -148,12 +240,16 @@ pub(super) fn download(
     let partial = partial_path(target, p);
     read_prefix(&partial, file, p.size)?;
     let _ = fs::remove_file(&partial);
-    let primary = p.mirror.as_ref();
+    let mut resume = Resume::default();
     let mut invalid = false;
     for attempt in 0..4 {
-        ensure!(!gate.cancelled());
+        ensure!(!gate.cancelled(), Cancelled);
         let offset = file.stream_position()?;
-        let mirror = if attempt % 2 == 0 { primary } else { None };
+        let mirror = if attempt % 2 == 0 {
+            p.mirror.as_deref()
+        } else {
+            None
+        };
         let source = if mirror.is_some() {
             "5rphub.ru"
         } else {
@@ -166,20 +262,18 @@ pub(super) fn download(
             );
             for _ in 0..(5 << attempt) {
                 std::thread::sleep(Duration::from_millis(100));
-                ensure!(!gate.cancelled());
+                ensure!(!gate.cancelled(), Cancelled);
             }
         }
-        let request = match mirror {
-            Some(url) => feed::mirror_client()?.get(url),
-            None => client().get(&p.url),
-        }
-        .timeout(Duration::from_secs(90));
-        let request = if offset > 0 {
-            request.header(RANGE, format!("bytes={offset}-"))
-        } else {
-            request
-        };
-        let Ok(mut src) = request.send() else {
+        let requested = resume.offset(mirror.is_some(), offset);
+        send(
+            w,
+            json!({"progress":(offset*100/p.size).min(99),"phase":"download","bytes":offset,"total":p.size,"source":source}),
+        );
+        let request = request(p, mirror, requested)?;
+        let Ok(mut src) =
+            tauri::async_runtime::block_on(async { gate.wait(request.send()).await })?
+        else {
             continue;
         };
         let Some(start) = response_offset(
@@ -188,26 +282,25 @@ pub(super) fn download(
                 .get(CONTENT_RANGE)
                 .map(|h| h.to_str().unwrap_or("")),
             src.content_length(),
-            offset,
+            requested,
             p.size,
         ) else {
-            if matches!(
-                src.status(),
-                StatusCode::RANGE_NOT_SATISFIABLE | StatusCode::PARTIAL_CONTENT
-            ) {
-                reset(file)?;
-            }
+            resume.reject(mirror.is_some(), src.status());
             continue;
         };
         if start == 0 && offset > 0 {
             reset(file)?;
+            send(
+                w,
+                json!({"progress":0,"phase":"download","bytes":0,"total":p.size,"source":source}),
+            );
         }
-        let complete = copy_package(
+        let complete = tauri::async_runtime::block_on(copy_package(
             &mut src,
+            gate,
             file,
             p.size,
             start,
-            || gate.cancelled(),
             |bytes, speed| {
                 send(
                     w,
@@ -215,13 +308,13 @@ pub(super) fn download(
                 "bytes":bytes,"total":p.size,"source":source,"eta":((p.size-bytes) as f64/speed).ceil() as u64}),
                 );
             },
-        );
+        ));
         if complete.as_ref().is_err_and(|e| e.is::<Oversized>()) {
             invalid = true;
             reset(file)?;
             continue;
         }
-        if complete? || file.stream_position()? == p.size {
+        if complete? {
             if digest(file)? == p.hash {
                 return Ok(());
             }
@@ -251,43 +344,111 @@ impl std::fmt::Display for Oversized {
 }
 impl std::error::Error for Oversized {}
 
-fn copy_package(
-    src: &mut impl Read,
+async fn copy_package(
+    src: &mut reqwest::Response,
+    gate: &Download,
     file: &mut impl Write,
     size: u64,
     start: u64,
-    cancelled: impl Fn() -> bool,
     mut progress: impl FnMut(u64, f64),
 ) -> Result<bool> {
-    let mut buf = [0; 65536];
-    let (mut bytes, mut last) = (start, 0);
+    let (mut bytes, mut last) = (start, start * 100 / size);
     let started = Instant::now();
-    loop {
-        ensure!(!cancelled());
-        let n = match src.read(&mut buf) {
-            Ok(0) => return Ok(bytes == size),
-            Ok(n) => n,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(_) => return Ok(false),
-        };
-        bytes += n as u64;
+    let mut notified = started;
+    while let Ok(Some(buf)) = gate.wait(src.chunk()).await? {
+        if buf.is_empty() {
+            continue;
+        }
+        bytes += buf.len() as u64;
         ensure!(bytes <= size, Oversized);
-        file.write_all(&buf[..n])
+        file.write_all(&buf)
             .context("Не удалось записать обновление на диск")?;
         let percent = bytes * 100 / size;
-        if percent > last {
+        if percent > last || notified.elapsed() >= Duration::from_secs(1) {
             last = percent;
+            notified = Instant::now();
             progress(
                 bytes,
                 (bytes - start) as f64 / started.elapsed().as_secs_f64().max(0.001),
             );
         }
     }
+    Ok(bytes == size)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn response(bytes: &'static [u8]) -> reqwest::Response {
+        tauri::http::Response::new(bytes).into()
+    }
+
+    #[test]
+    fn cancelled_stalled_request_wakes_immediately() {
+        use std::{
+            sync::{
+                atomic::{AtomicBool, Ordering},
+                Arc,
+            },
+            task::Wake,
+        };
+        struct Flag(AtomicBool);
+        impl Wake for Flag {
+            fn wake(self: Arc<Self>) {
+                self.0.store(true, Ordering::SeqCst);
+            }
+        }
+        let flag = Arc::new(Flag(AtomicBool::new(false)));
+        let waker = Waker::from(flag.clone());
+        let mut cx = std::task::Context::from_waker(&waker);
+        let gate = Download::default();
+        let token = gate.begin().to_string();
+        let mut request = std::pin::pin!(gate.wait(std::future::pending::<()>()));
+        assert!(request.as_mut().poll(&mut cx).is_pending());
+        gate.cancel("unrelated");
+        assert!(!flag.0.load(Ordering::SeqCst));
+        gate.cancel(&token);
+        assert!(flag.0.load(Ordering::SeqCst));
+        assert!(
+            matches!(request.as_mut().poll(&mut cx), Poll::Ready(Err(e)) if e.is::<Cancelled>())
+        );
+        assert!(gate.finish());
+    }
+
+    #[test]
+    fn installer_worker_can_cancel_between_http_chunks() {
+        let worker = tauri::async_runtime::spawn_blocking(|| {
+            let gate = Download::default();
+            let token = gate.begin().to_string();
+            let mut out = Vec::new();
+            let result = tauri::async_runtime::block_on(copy_package(
+                &mut response(b"prefix"),
+                &gate,
+                &mut out,
+                12,
+                0,
+                |_, _| gate.cancel(&token),
+            ));
+            assert!(result.unwrap_err().is::<Cancelled>());
+            assert!(gate.finish());
+            assert_eq!(out, b"prefix");
+        });
+        tauri::async_runtime::block_on(worker).unwrap();
+    }
+
+    #[test]
+    fn resume_survives_range_rejection_by_one_host() {
+        let mut resume = Resume::default();
+        resume.reject(true, StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(resume.offset(true, 400), 0);
+        assert_eq!(resume.offset(false, 400), 400);
+        resume.reject(false, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(resume.offset(false, 400), 400);
+        resume.reject(false, StatusCode::PARTIAL_CONTENT);
+        assert_eq!(resume.offset(false, 400), 0);
+    }
+
     #[test]
     fn exact_range_or_clean_restart() {
         let partial = StatusCode::PARTIAL_CONTENT;
@@ -335,14 +496,16 @@ mod tests {
         };
         let temp = dir.join("download");
         let mut f = fs::File::create_new(&temp)?;
-        assert!(!copy_package(
-            &mut &b"abc"[..],
+        let gate = Download::default();
+        gate.begin();
+        assert!(!tauri::async_runtime::block_on(copy_package(
+            &mut response(b"abc"),
+            &gate,
             &mut f,
             6,
             0,
-            || false,
             |_, _| {}
-        )?);
+        ))?);
         drop(f);
         save_prefix(&temp, &target, &p);
         let mut f = fs::File::create_new(&temp)?;
@@ -352,14 +515,14 @@ mod tests {
         );
         let offset = read_prefix(&partial_path(&target, &p), &mut f, p.size)?;
         assert_eq!(offset, 3);
-        assert!(copy_package(
-            &mut &b"def"[..],
+        assert!(tauri::async_runtime::block_on(copy_package(
+            &mut response(b"def"),
+            &gate,
             &mut f,
             6,
             offset,
-            || false,
             |n, _| assert_eq!(n, 6)
-        )?);
+        ))?);
         drop(f);
         assert_eq!(fs::read(&temp)?, b"abcdef");
         fs::remove_dir_all(dir)?;
@@ -381,8 +544,17 @@ mod tests {
         handle.cancel(&next);
         assert!(!handle.cancelled());
         let mut dest = Vec::new();
-        let result = copy_package(&mut &b"abc"[..], &mut dest, 3, 0, || true, |_, _| {});
-        assert!(result.is_err() && dest.is_empty());
+        let id = handle.begin().to_string();
+        handle.cancel(&id);
+        let result = tauri::async_runtime::block_on(copy_package(
+            &mut response(b"abc"),
+            &handle,
+            &mut dest,
+            3,
+            0,
+            |_, _| {},
+        ));
+        assert!(result.unwrap_err().is::<Cancelled>() && dest.is_empty());
     }
     #[test]
     fn cleanup_preserves_other_files() -> Result<()> {
@@ -411,14 +583,16 @@ mod tests {
     #[test]
     fn limits_and_incomplete_downloads() {
         let copy = |size| {
-            copy_package(
-                &mut &b"abc"[..],
+            let gate = Download::default();
+            gate.begin();
+            tauri::async_runtime::block_on(copy_package(
+                &mut response(b"abc"),
+                &gate,
                 &mut Vec::new(),
                 size,
                 0,
-                || false,
                 |_, _| {},
-            )
+            ))
         };
         assert!(copy(2).is_err());
         assert!(copy(3).unwrap());

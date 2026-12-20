@@ -64,7 +64,7 @@ pub(super) fn prepare(
         send(w, json!({"progress":0,"phase":"verify"}));
         backup::stage(&backup::dir(), pkg, &fresh.path)?;
     } else if let Err(e) = download_file(w, pkg, target, &fresh.path) {
-        if e.is::<transfer::Interrupted>() {
+        if e.is::<transfer::Interrupted>() || e.is::<Cancelled>() {
             transfer::save_prefix(&fresh.path, target, pkg);
         }
         return Err(e);

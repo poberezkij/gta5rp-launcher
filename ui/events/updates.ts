@@ -92,9 +92,12 @@ export function receiveUpdate(d: OrbitEvent) {
     }
   } else if (hasProgress(d)) {
     const locked = blocksLaunch(state)
-    applyProgress(state, d)
+    if (!applyProgress(state, d)) return true
     if (locked !== blocksLaunch(state)) launchStatus()
-    updateBar()
+    updateBar(performance.now())
+  } else if (d.downloadCancelled && (blocksLaunch(state) || state.updatePhase === 'verify')) {
+    // The native downloader seals cancellation before verifying the file.
+    return true
   } else if (d.installDeferred || 'integrity' in d || d.installError || d.downloadCancelled ||
     (d.error && /^(repair$|recover:|install:|installAfter:)/.test(d.command ?? ''))) {
     finishTransfer(d)

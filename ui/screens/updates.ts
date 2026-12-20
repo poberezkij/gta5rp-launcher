@@ -8,7 +8,7 @@ import { content } from '../core/dom.ts'
 import { render } from '../core/navigation.ts'
 import { stamp } from '../core/format.ts'
 import { post } from '../core/bridge.ts'
-import { checkUpdates, updateNote } from './releases.ts'
+import { checkUpdates, releaseErrorNote } from './releases.ts'
 
 export const pageSize = 20
 
@@ -44,7 +44,7 @@ export function showUpdates() {
   }
   const failed = game
     ? !items?.length && state.blogIssue ? portalMessage(state.blogIssue) : undefined
-    : state.releaseFailed ? updateNote() : undefined
+    : state.releaseFailed ? releaseErrorNote() : undefined
   runtime.updatesUi.render(content, {
     tab: state.updatesTab,
     version: state.version,

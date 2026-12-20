@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 # Timings and private memory of disposable WebView2 profiles. Never start the game.
-param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray)
+param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray, [switch]$TrayStartup)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $batch=New-Item -ItemType Directory -Path "$root/out/check/measure-$([guid]::NewGuid().ToString('N'))"
@@ -20,7 +20,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
     $proc=[Diagnostics.Process]::Start($start)
     $points=@()
     try {
-        if ($name -in 'navigation','tray') {
+        if ($name -in 'navigation','tray','tray-start') {
             # Include only this EXE and its own WebView2 descendants.
             while(!$proc.WaitForExit(4500) -and $clock.Elapsed.TotalSeconds -lt $seconds){
                 $rows=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -Property ParentProcessId,ProcessId,CommandLine
@@ -63,6 +63,14 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
         $data=Get-Content -LiteralPath "$dir/rust-preview.json" -Raw | ConvertFrom-Json
         if($proc.ExitCode -or $data.error){throw "Preview failed in $name $($data.error)"}
         if ($name -eq 'tray' -and (!$data.traySuspended -or !$data.trayResumed)) {throw "WebView2 suspension or resume was not confirmed"}
+        if ($name -eq 'tray-start') {
+            # The launcher waits 11 s before the first simulated double activation.
+            # Ignore later samples, which can include a fully started browser.
+            $points = @($points | Where-Object { $_.sec -lt 11 })
+            if (!$points.Count -or @($points | Where-Object { $_.processes -ne 1 -or !$_.residentMiB }).Count) {
+                throw 'Expected only the native tray process before opening the window'
+            }
+        }
         $elapsed = $clock.ElapsedMilliseconds
         $feeds = $null
         if ($name -eq 'navigation') {
@@ -87,6 +95,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
 $measurements=@(foreach($i in 1..$Runs){ Measure-Preview "cold-$i" '--ui-smoke' 35 })
 if(!$SmokeOnly){$measurements+=Measure-Preview 'navigation' '--soak --quick-soak' 85}
 if($Tray){$measurements+=Measure-Preview 'tray' '--ui-smoke --tray-smoke' 50}
+if($TrayStartup){$measurements+=Measure-Preview 'tray-start' '--ui-smoke --tray-start-smoke' 46}
 $result=[ordered]@{version=$source.VersionInfo.ProductVersion;measurements=$measurements}
 $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM
 Write-Output "$batch/results.json"

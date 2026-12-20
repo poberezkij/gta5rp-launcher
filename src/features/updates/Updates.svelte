@@ -4,10 +4,13 @@
   import { ErrorState, Icon, Skeleton, Tabs } from '../../components/ui'
   import type { ArchiveModel } from './archive'
   import ArchiveEntry from './ArchiveEntry.svelte'
+  import { releaseBar } from './release'
 
   let { model }: { model: ArchiveModel } = $props()
   const tabs = [{ id: 'game', label: 'Игра' }, { id: 'launcher', label: 'Лаунчер' }]
   const game = $derived(model.tab === 'game')
+  const updating = $derived(!game && $releaseBar?.progress != null)
+  const checkBlocked = $derived(model.checking || updating)
   const items = $derived(model.items ?? [])
   let page = $state(untrack(() => model.page))
   const rows = $derived(model.archive ? items.slice(0, (page + 1) * model.pageSize) : items)
@@ -38,10 +41,11 @@
     </div>
   {:else}
     <div class="blogTools">
-      <button id="checkRelease" aria-busy={model.checking} aria-disabled={model.checking}
-        aria-label="Проверить обновления лаунчера" title="Проверить обновления лаунчера"
-        onclick={() => { if (!model.checking) model.check() }}>
-        <Icon name="refresh-cw" /><span>{model.checking ? 'Проверяем…' : 'Проверить'}</span>
+      <button id="checkRelease" aria-busy={model.checking} aria-disabled={checkBlocked}
+        aria-label="Проверить обновления лаунчера"
+        title={updating ? 'Дождитесь завершения обновления' : 'Проверить обновления лаунчера'}
+        onclick={() => { if (!checkBlocked) model.check() }}>
+        <Icon name="refresh-cw" /><span>{updating ? 'Обновление…' : model.checking ? 'Проверяем…' : 'Проверить'}</span>
       </button>
     </div>
   {/if}
@@ -51,15 +55,17 @@
   <div class="updatesPanel" role="tabpanel" aria-labelledby={'updates-tab-' + tab.id}
     id={'updates-' + tab.id} tabindex="0" hidden={tab.id !== model.tab}>
     {#if tab.id === model.tab}
-      {#if model.failed && items.length && !model.checking}
+      {#if model.failed && items.length && !model.checking && !updating}
         <p>{model.failed}. Показана сохранённая история.</p>
       {/if}
       {#if !items.length}
-        {#if (!game && model.checking) || (!model.items && !model.failed)}
+        {#if updating}
+          <p role="status">Историю можно проверить после завершения обновления.</p>
+        {:else if game ? !model.items && !model.failed : model.checking}
           <Skeleton label="Загружаем историю…" />
         {:else}
-          <ErrorState text={model.failed || 'Не удалось загрузить список'}
-            retry={() => model.open(game ? 'devRefresh' : 'history')} />
+          <ErrorState text={model.failed || (!game && !model.items ? 'История ещё не загружена' : 'Не удалось загрузить список')}
+            retry={game ? () => model.open('devRefresh') : model.check} />
         {/if}
       {:else}
         {#if model.archive}

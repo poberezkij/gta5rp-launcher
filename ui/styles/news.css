@@ -54,12 +54,13 @@ dialog:has(.fullCover) #body{display:block;max-height:none;overflow:hidden;paddi
 .bannerArt img{position:absolute;inset:0}
 .bannerArt img:not(.loaded),.newsThumb img:not(.loaded){opacity:0}
 @keyframes newsFade{from{opacity:0}to{opacity:1}}
-body:not(.still) .headline .bannerArt img.loaded,body:not(.still) :is(.articleCover,.movieCover,.newsThumb) img.loaded{animation:newsFade .23s ease-out}
+/* Fade the final artwork over its thumbnail, without promoting every preview. */
+body:is(.playing,.unfocused){--cover-fade:0s}
+body:not(.still) :is(.bannerArt,.articleCover,.movieCover) img.loaded:not([data-preview]){animation:newsFade var(--cover-fade,.23s) ease-out}
 :is(.bannerArt,.newsThumb):not(:has(img.loaded)){background:linear-gradient(125deg,var(--soft),var(--surface))}
 /* Keep the thumbnail under the incoming image through the entire fade. */
 .bannerArt:has(img.loaded:not([data-preview])) [data-preview]{visibility:hidden}
-body:not(.still) .bannerArt:has(img.loaded:not([data-preview])) [data-preview]{transition:visibility 0s .23s}
-body:is(.playing,.unfocused) .headline .bannerArt img.loaded,body:is(.playing,.unfocused) :is(.articleCover,.movieCover,.newsThumb) img.loaded{animation-duration:0s}
+body:not(.still) .bannerArt:has(img.loaded:not([data-preview])) [data-preview]{transition:visibility 0s var(--cover-fade,.23s)}
 .bannerArt:has(img.failed:not([data-preview])):not(:has(img.loaded)):before{content:'Обложка недоступна';position:absolute;top:16%;left:0;right:0;text-align:center;color:var(--hint);font-size:13px}
 .newsThumb:has(.failed):before{content:'—';display:grid;place-items:center;height:100%;color:var(--hint)}
 

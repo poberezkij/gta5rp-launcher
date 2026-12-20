@@ -83,7 +83,8 @@ export function transferLabel(s: Transfer) {
   const phase = labels[s.updatePhase]
   if (s.cancelling) return { text: 'Отменяем…' }
   if (phase) return { text: phase, detail: s.updatePhase === 'retry' ? s.downloadSource : '' }
-  const text = 'Загрузка ' + s.updateProgress + '%'
+  const resumed = s.updatePhase === 'download' && s.updateBytes > 0 && !s.updateSpeed && !s.updateEta
+  const text = (resumed ? 'Докачка ' : 'Загрузка ') + s.updateProgress + '%'
   if (!(s.downloadSize > 0)) return { text }
   const mb = (bytes: number) => (bytes / 1048576).toFixed(1).replace('.', ',')
   const size = mb(s.updateBytes) + ' из ' + mb(s.downloadSize) + ' МБ'

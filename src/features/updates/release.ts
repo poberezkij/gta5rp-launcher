@@ -4,6 +4,7 @@ export interface ReleaseBar {
   available: string
   afterGame: string
   progress: number | null
+  sampledAt?: number
   progressText?: string
   detail?: string
   source: string

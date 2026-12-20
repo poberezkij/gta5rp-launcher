@@ -11,8 +11,15 @@ function snowPixels(selector) {
   const canvas = layers[0]?.querySelector('canvas')
   if (layers.length !== 1 || layers[0].children.length !== 2 || !canvas?.clientWidth || !canvas.clientHeight ||
       getComputedStyle(canvas).pointerEvents !== 'none') throw Error('Snow layer: ' + selector)
-  const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
-  if (!pixels.some((v,i) => i % 4 === 3 && v > 100)) throw Error('Empty snow: ' + selector)
+  const playing = document.body.classList.contains('playing')
+  const repeat = document.body.classList.contains('still') ? 1 : 2
+  const limits = playing ? [64_000,144_000] : [96_000,256_000]
+  for (const [i, layer] of [...layers[0].children].entries()) {
+    const area = layer.width * layer.height
+    if (!area || area > limits[i] * repeat) throw Error('Snow texture budget: ' + selector)
+  }
+  const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height / repeat).data
+  if (!pixels.some((v,i) => i % 4 === 3 && v > 120)) throw Error('Faint distant snow: ' + selector)
   return getComputedStyle(canvas).transform
 }
 
@@ -68,16 +75,17 @@ export async function checkWinter() {
   if (firstSnow === secondSnow) throw Error('Frozen snowfall')
   const canvas = () => document.querySelector('.headline .snow canvas')
   if (getComputedStyle(canvas()).animationPlayState !== 'running') throw Error('Snow paused with GTA open')
-  document.body.classList.add('unfocused')
-  if (getComputedStyle(canvas()).animationPlayState !== 'paused') throw Error('Snow active behind game')
-  document.body.classList.remove('unfocused')
-  for (const flag of ['asleep', 'backgrounded']) {
+  for (const flag of ['unfocused', 'asleep', 'backgrounded']) {
+    const previous = [...document.querySelectorAll('.snow canvas')]
     document.body.classList.add(flag)
     await Promise.resolve()
-    if (document.querySelector('.snow')) throw Error('Snow still allocated: ' + flag)
+    if (document.querySelector('.snow') || previous.some(layer => layer.width || layer.height))
+      throw Error('Snow still allocated: ' + flag)
     document.body.classList.remove(flag)
     await Promise.resolve()
     snowPixels('.headline .snow')
+    snowPixels('aside>.snow')
+    if (getComputedStyle(canvas()).animationPlayState !== 'running') throw Error('Snow not restored: ' + flag)
   }
   document.body.classList.toggle('playing', wasPlaying)
   if (heroY() !== beforeSnow) throw Error('Snow moved the headline')
