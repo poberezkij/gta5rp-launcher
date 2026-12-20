@@ -7,10 +7,18 @@ import { openArticle } from '../screens/news.js'
 import { clean } from '../core/format.js'
 import { post } from '../core/bridge.js'
 import { navigate } from '../core/navigation.js'
-import { journal, showJournal } from '../screens/diagnostics.js'
+import { journal, showJournal, redactPaths } from '../screens/diagnostics.js'
 import { remedy } from '../domain/remedies.js'
 import { recordFailure } from '../domain/feed.js'
 import { checkUpdates } from '../screens/releases.js'
+
+function savedNotices(key) {
+  return storedArray(key).filter(item => typeof item?.id === 'string' &&
+    typeof item.title === 'string' && typeof item.date === 'string' &&
+    (key !== 'failures' || (typeof item.desc === 'string' && item.desc.length > 0)))
+    .slice(0, 5)
+    .map(item => ({ ...item, desc: typeof item.desc === 'string' ? redactPaths(item.desc) : undefined }))
+}
 
 function noticeCount() {
   const read = new Set(storedArray('readItems'))
@@ -29,7 +37,7 @@ function noticeCount() {
     }
     savePreference('newsBaselineV1', '1')
   }
-  for (const alert of storedArray('slotAlerts'))
+  for (const alert of savedNotices('slotAlerts'))
     entries.push({ ...alert, kind: 'bell', open: () => navigate('servers') })
   const latest = state.availableVersion || state.version
   if (latest) {
@@ -50,8 +58,7 @@ function noticeCount() {
     })
   }
   entries.unshift(
-    ...storedArray('failures')
-      .filter((item) => item?.desc)
+    ...savedNotices('failures')
       .map((item) => ({
         ...item,
         kind: 'circle-alert',
@@ -76,13 +83,13 @@ function noticeCount() {
 function failure(message, source = '') {
   const [code, title] = remedy(message, source)
   journal(code, message)
-  const errors = storedArray('failures')
+  const errors = savedNotices('failures')
   const groups = recordFailure(errors, {
     id: 'err-' + crypto.randomUUID(),
     date: new Date().toISOString(),
     title: code + ' · ' + title,
     source,
-    desc: message,
+    desc: redactPaths(message),
     kind: 'circle-alert',
   })
   savePreference('failures', JSON.stringify(groups))

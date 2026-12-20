@@ -66,6 +66,7 @@ bindRuntime({
       el.disabled = view.disabled
       el.textContent = view.action
       el.dataset.phase = view.phase
+      el.dataset.ping = view.ping
     },
     missingEdition(model) { editionDialog = model; return element('div') },
   },
@@ -455,4 +456,65 @@ test('same id edits and cache clearing discard stale articles and pending replie
   receive({articleId:id,lines:['late'],articleRequest:current})
   assert.equal(state.excerpts[id],undefined)
   assert.deepEqual(state.excerpts.blog,['keep'])
+})
+
+test('a late RAGE confirmation cannot launch over a pending launcher replacement', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const phase of ['install', 'restart']) {
+    ready()
+    Object.assign(state, {page:'home', updateProgress:null, updatePhase:'', runningEdition:'',
+      rageRunning:false, rageInstalling:false, gameStarting:false})
+    receive({games, rage:false})
+    play()
+    const confirmation = launchPrompt
+    assert.equal(confirmation.install.server, 'Mirror')
+    receive({progress:100, phase})
+    assert.equal(get('play').disabled, true)
+    confirmation.proceed()
+    assert.deepEqual(requests(), [])
+    assert.equal(state.launchChecking, false)
+  }
+  Object.assign(state, {updateProgress:null, updatePhase:''})
+})
+
+test('temporary disappearance of a saved server never writes another server’s edition', () => {
+  ready()
+  disk.set('server', 'server1')
+  disk.set('edition', 'Legacy')
+  state.servers = [list[1]]
+  assert.equal(current(), undefined)
+  selectEdition('Enhanced')
+  assert.equal(disk.get('edition'), 'Legacy')
+  assert.equal(disk.get('gameFor.server1'), 'Enhanced')
+  state.servers = list
+  assert.equal(selectedGame(), games[1])
+  choose(list[1])
+  assert.equal(selectedGame(), games[0])
+})
+
+test('launch bar expires ICMP after 90 seconds, including time away in the tray', t => {
+  ready()
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
+  disk.set('ping','true')
+  receive({ping:'server1', ms:28})
+  assert.equal(get('play').dataset.ping, ' · 28 мс')
+  t.mock.timers.tick(90_000)
+  launchStatus()
+  assert.equal(get('play').dataset.ping, ' · ICMP —')
+})
+
+test('a late progress event cannot restart a timed out or completed attempt', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const game of ['', 'Legacy']) {
+    ready()
+    const pending = {game:'', pending:'Mirror', waitId:'trial-' + game, elapsed:80}
+    receive(pending)
+    receive({game, timedOut:!game})
+    receive(pending)
+    assert.equal(state.pendingServer, '')
+    assert.equal(state.runningEdition, game)
+    assert.equal(state.waitId, '')
+    get('dialog').close()
+    receive({game:''})
+  }
 })

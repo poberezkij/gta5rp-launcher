@@ -69,6 +69,6 @@ export function serverStatus(state, data, now = Date.now()) {
   state.savedAt = 0
   state.lastRefresh = now
   state.servers = data.list
-  state.news = data.news
+  if (Array.isArray(data.news)) state.news = data.news
   return true
 }

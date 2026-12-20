@@ -12,7 +12,7 @@ pub(super) struct Signals {
     pub rockstar: u32,
     rockstar_ui: u32,
     pub eac: u32,
-    pub bootstrap: bool,
+    pub bootstrap: u32,
 }
 impl Signals {
     pub fn resolve_store_window(&mut self, helpers: &[(u32, u32)]) {
@@ -57,7 +57,7 @@ impl Signals {
         } else if is(b"EasyAntiCheat_EOS.exe") || is(b"EasyAntiCheat.exe") {
             self.eac = pid;
         } else if is(b"EACLauncher.exe") {
-            self.bootstrap = true;
+            self.bootstrap = pid;
         }
     }
 }
@@ -122,7 +122,8 @@ impl Progress {
         self.observe("rockstar", signals.rockstar != 0);
         self.observe(
             "eac",
-            signals.bootstrap || (signals.eac != 0 && signals.eac != self.initial.eac),
+            (signals.bootstrap != 0 && signals.bootstrap != self.initial.bootstrap)
+                || (signals.eac != 0 && signals.eac != self.initial.eac),
         );
         self.observe("process", starting);
         if self.released || self.fresh {
@@ -211,7 +212,7 @@ mod tests {
         assert!(p.seen.is_empty());
         p.update(
             Signals {
-                bootstrap: true,
+                bootstrap: 31,
                 ..old
             },
             7,
@@ -223,6 +224,20 @@ mod tests {
         assert_eq!(p.seen, ["rage", "eac", "process"]);
         p.release();
         assert!(p.released);
+    }
+    #[test]
+    fn a_bootstrap_that_predates_play_does_not_confirm_anti_cheat() {
+        let old = Signals {
+            bootstrap: 11,
+            ..Signals::default()
+        };
+        let mut p = Progress::new("steam".into(), "Legacy", old, PathBuf::new(), true, 0);
+        p.update(old, 0, 0, false);
+        assert!(p.seen.is_empty());
+        let mut next = old;
+        next.bootstrap = 12;
+        p.update(next, 0, 0, false);
+        assert_eq!(p.seen, ["eac"]);
     }
     #[test]
     fn a_new_service_is_observed_even_when_its_bootstrap_is_missed() {

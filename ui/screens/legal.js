@@ -1,6 +1,6 @@
 import { invoke as send, runtime } from '../core/runtime.js'
 import { post } from '../core/bridge.js'
-import { savePreference } from '../core/storage.js'
+import { appStorage as localStorage, savePreference } from '../core/storage.js'
 
 const invoke = action => send('agreement', { action })
 

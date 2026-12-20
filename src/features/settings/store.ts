@@ -8,11 +8,11 @@ const migrationWarning = 'Не удалось перенести настрой�
 const writeWarning = 'Не удалось записать настройки. Изменения могут пропасть после перезапуска.'
 
 // Only after legacy repair. Do not copy URLs, the activity log or any consent flags.
-function migrate(storage: Storage): Values {
+function migrate(storage: Storage, repairs: ReadonlyMap<string, string>): Values {
   const values: Values = {}
-  for (const key of Object.keys(storage)) {
+  for (const key of new Set([...Object.keys(storage), ...repairs.keys()])) {
     if (!managed(key)) continue
-    const value = storage.getItem(key)
+    const value = repairs.get(key) ?? storage.getItem(key)
     if (value === null) continue
     if (key === 'developerSettings' && value !== 'true') continue
     if (key === 'slotThresholds') continue
@@ -49,11 +49,12 @@ export class LocalSettings {
     private warn: (message: string) => void,
   ) {}
 
-  static async open(backend: Backend, legacy: Storage, temporary: boolean, warn: (message: string) => void) {
+  static async open(backend: Backend, legacy: Storage, temporary: boolean, warn: (message: string) => void,
+    repairs: ReadonlyMap<string, string> = new Map()) {
     try {
       const existing = await backend.read()
       if (!existing && temporary) return
-      const values = existing?.values ?? migrate(legacy)
+      const values = existing?.values ?? migrate(legacy, repairs)
       const store = new LocalSettings(backend, existing?.revision ?? 0, values, warn)
       if (!existing || existing.recovered) {
         if (existing) warn('Настройки восстановлены из резервной копии.')

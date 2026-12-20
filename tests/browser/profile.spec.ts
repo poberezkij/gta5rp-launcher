@@ -34,6 +34,10 @@ async function openLauncher(page: Page, width: number) {
           if (id && token) sessionStorage.setItem(id, token)
         }
         if (name === 'dispatch' && input.message === 'wiki') sessionStorage.openedWiki = '1'
+        if (name === 'dispatch' && sessionStorage.failCommand && sessionStorage.failCommand === input.message) {
+          delete sessionStorage.failCommand
+          throw Error('test IPC failure')
+        }
         if (name === 'dispatch' && input.message === 'history' && sessionStorage.retry) {
           send({ payload: { history: [{ tag: 'v0.8.92', body: 'Описание выпуска', date: '2026-12-19' }] } })
         }
@@ -249,6 +253,51 @@ test('home prioritises the selected cover, then prepares neighbours and reuses a
   expect(errors).toEqual([])
 })
 
+test('release checks recover after a rejected command and after a lost reply', async ({ page }) => {
+  const errors = await openLauncher(page, 1320)
+  await page.locator('#settings').click()
+  await page.locator('[data-pane=launcher]').click()
+  const check = page.getByRole('button', { name: /^Проверить · Проверять обновления/ })
+  await page.evaluate(() => { sessionStorage.failCommand = 'manualHistory' })
+  await check.click()
+  await expect(check).toBeEnabled({ timeout: 2000 })
+  await expect(page.locator('.settingsPane:visible')).toContainText('Не удалось проверить обновления')
+  await page.clock.install()
+  await check.click()
+  await expect(check).toBeDisabled()
+  await page.clock.fastForward(61000)
+  await expect(check).toBeEnabled()
+  await check.click()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', { detail: {
+    history: [{ tag: 'v0.8.98', date: '2026-12-01', body: 'Готово' }],
+  } })))
+  await expect(page.locator('.settingsPane:visible')).toContainText('Установлена актуальная версия')
+  expect(errors).toEqual([])
+})
+
+test('failed cancellation can be retried without resetting another download', async ({ page }) => {
+  const errors = await openLauncher(page, 1320)
+  await page.locator('#servers').click()
+  await page.evaluate(() => {
+    sessionStorage.failCommand = 'cancelDownload:active'
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: {
+      progress: 10, downloadId: 'active', phase: 'download',
+    } }))
+  })
+  const cancel = page.locator('#cancelDownload')
+  await cancel.click()
+  await expect(cancel).toBeEnabled({ timeout: 2000 })
+  await cancel.click()
+  await expect(cancel).toBeDisabled()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', {
+    detail: { error: 'late', command: 'cancelDownload:old' },
+  })))
+  await expect(cancel).toBeDisabled()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', { detail: { downloadCancelled: true } })))
+  await expect(cancel).toBeHidden()
+  expect(errors).toEqual([])
+})
+
 test('article retry rejects late replies, preserves cached text and stops playback', async ({ page }) => {
   const errors = await openLauncher(page, 1320)
   await page.locator('#news').click()
@@ -274,6 +323,9 @@ test('article retry rejects late replies, preserves cached text and stops playba
   await send({ articleId, articleRequest: second, lines: ['Сохранённый текст'], savedStory: true })
   await story.getByRole('button', { name: 'Обновить' }).click()
   await expect(story).toContainText('Сохранённый текст')
+  await send({ articleId, articleRequest: await token(), lines: [] })
+  await expect(story).toContainText('Сохранённый текст')
+  await story.getByRole('button', { name: /Обновить|Повторить/ }).click()
   await send({ articleId, articleRequest: await token(), lines: ['Новая версия'], video: 'test_123456' })
   await expect(story).toContainText('Новая версия')
   await expect(story).not.toContainText('Сохранённый текст')
@@ -282,5 +334,27 @@ test('article retry rejects late replies, preserves cached text and stops playba
   await page.locator('.newsList [data-id="article2"]').click()
   await expect(story.locator('iframe')).toHaveCount(0)
   await expect(story).toContainText('Вторая статья')
+  expect(errors).toEqual([])
+})
+
+test('damaged notifications are skipped and local paths are masked before storage', async ({ page }) => {
+  const errors = await openLauncher(page, 1320)
+  await expect(page.locator('#news')).toBeVisible()
+  const records = await page.evaluate(() => {
+    localStorage.slotAlerts = JSON.stringify([null, 'broken'])
+    localStorage.failures = JSON.stringify([null, { desc: 45 },
+      { id: 'previous', date: '2026-12-19', title: 'Старый отчёт', desc: 'Ошибка C:\\Private\\old' }])
+    const send = (detail: unknown) => window.dispatchEvent(new CustomEvent('test-reply', { detail }))
+    send({ list: [{ id: 'server26', name: 'Mirror', players: 123, max: 4000, online: true }] })
+    send({ error: 'Ошибка записи D:\\Private\\new' })
+    return { failures: localStorage.failures, journal: localStorage.journal }
+  })
+  for (const log of [records.failures, records.journal]) {
+    expect(log).toContain('[локальный путь]')
+    expect(log).not.toContain('Private')
+  }
+  expect(JSON.parse(records.failures)).toHaveLength(2)
+  await page.getByRole('button', { name: 'Уведомления' }).click()
+  await expect(page.getByText('Старый отчёт')).toBeVisible()
   expect(errors).toEqual([])
 })

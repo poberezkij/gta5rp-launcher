@@ -18,8 +18,8 @@ export function sameReader() {
     view.dataset.selected === selection() && view.dataset.feed === feedKey()
 }
 
-export function receiveArticle(id, video, cached) {
-  storeStory(id, video, cached)
+export function receiveArticle(id, video, cached, lines) {
+  storeStory(id, video, cached, lines)
   if (state.page === 'home') resumeBanner()
   if (state.page === 'news' && selection() === id) runtime.newsUi.refresh(id, story(id))
   if (state.page === 'updates' && state.updatesTab === 'game' && !state.patches?.length)

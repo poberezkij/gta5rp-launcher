@@ -75,3 +75,23 @@ test('favorites keep their order and unknown servers retain theirs', () => {
   )
   assert.equal(moveFavorite(ids, 'c', 'b'), ids)
 })
+
+test('invalid player counts never produce free slots, negative bars or false trends', () => {
+  const item = { id: 'a', online: true, players: 2, max: 10 }
+  const now = 1_000_000
+  for (const bad of [null, -1, 0.1, '7', Infinity, NaN]) {
+    const invalid = { ...item, players: bad }
+    assert.equal(free(invalid), false)
+    assert.equal(occupancy(invalid), null)
+    assert.equal(occupancy({ ...item, max: bad }), null)
+    assert.deepEqual(sample([], [invalid], now)[0].counts, {})
+    const history = [{time: now - 900_000, counts: {a: bad}}]
+    assert.equal(recentChange(history, 'a', 2, now), null)
+  }
+  const mixed = [
+    { time: now - 900_000, counts: {a: -1} },
+    { time: now - 898_000, counts: {a: 9} },
+    { time: now - 900_500, counts: {a: 6} },
+  ]
+  assert.equal(recentChange(mixed, 'a', 2, now), -4)
+})

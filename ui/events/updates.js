@@ -1,7 +1,8 @@
 import { state } from '../core/state.js'
 import { render } from '../core/navigation.js'
 import { toast } from '../core/dom.js'
-import { storedArray } from '../core/storage.js'
+import { finishHistoryRequest } from '../core/bridge.js'
+import { appStorage as localStorage, storedArray } from '../core/storage.js'
 import { recordUpdate } from '../domain/updateHistory.js'
 import { applyProgress, blocksLaunch, resetTransfer } from '../domain/transfer.js'
 import { journal } from '../screens/diagnostics.js'
@@ -38,6 +39,7 @@ function releaseAvailable(d) {
 }
 
 function finishCheck(d) {
+  finishHistoryRequest()
   state.checkingRelease = false
   if (d.releaseError) releaseFailed(d)
   else releaseAvailable(d)
@@ -72,6 +74,12 @@ function finishTransfer(d) {
 export function receiveUpdate(d) {
   if (d.previousPatch || d.previousError || (d.error && d.command === 'previousRelease')) {
     previousResult(d.previousPatch, d.previousError || d.error, d.localBackup)
+  } else if (d.error && d.command?.startsWith('cancelDownload:')) {
+    if (state.cancelling && d.command === 'cancelDownload:' + state.downloadId) {
+      state.cancelling = false
+      updateBar()
+      toast('Не удалось отменить загрузку. Попробуйте ещё раз.')
+    }
   } else if ('progress' in d) {
     const locked = blocksLaunch(state)
     applyProgress(state, d)

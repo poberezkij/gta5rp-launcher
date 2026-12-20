@@ -59,6 +59,7 @@ function receive(d) {
   }
   runtime.startupProgress(d, state.offline)
   if (!window.orbitPreview) retryPortal(d)
+  if (d.command === 'refresh' && d.error) d = { offline: true, portalIssue: 'request' }
   if (receiveNews(d)) return
   if (d.desktop) {
     state.desktop = d.desktop
@@ -147,7 +148,7 @@ function receive(d) {
   }
   if (d.started) return toast(d.started)
   if (d.list || d.offline) {
-    if (d.list && !state.projectNews?.length) invalidateArticles(d.news)
+    if (d.list && d.news && !state.projectNews?.length) invalidateArticles(d.news)
     if (!serverStatus(state, d)) {
       $('refresh').title = 'Повторить запрос списка серверов'
       state.timings = {}

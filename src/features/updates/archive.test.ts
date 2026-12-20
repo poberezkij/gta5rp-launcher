@@ -30,3 +30,11 @@ it('reuses summary data on return but recomputes when a new snapshot keeps the t
   expect(entrySummary(patch).title).toBe('Зима')
   expect(entrySummary({ ...patch, lines: ['Зима', 'Другое'] }).title).toBe('Обновление GTA5RP')
 })
+
+it('retains the additional paragraphs of a fallback news article surrounding a list', () => {
+  const update = groupPatch('article42', ['Введение', 'Подробнее', 'Зима', '- Снег', 'Доступно до января'])
+  expect(update.intro).toBe('Введение')
+  expect(update.rest).toBe('Подробнее')
+  expect(update.topics[0]?.items).toEqual(['Снег Доступно до января'])
+  expect(update.count).toBe(1)
+})

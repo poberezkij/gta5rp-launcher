@@ -111,8 +111,9 @@ export function groupPatch(key: string, raw: string[]) {
       const icon = topicIcons.find(([pattern]) => pattern.test(line))?.[1] ?? 'sparkles'
       active = { title: line, icon, items: [] }
       topics.push(active)
-    } else if (active && bullet.test(line)) active.items.push(line.replace(bullet, ''))
-    else if (!active) intro.push(line)
+    } else if (!active) intro.push(line)
+    else if (bullet.test(line)) active.items.push(line.replace(bullet, ''))
+    else if (active.items.length) active.items[active.items.length - 1] += ' ' + line
   }
   const columns: [Topic[], Topic[]] = [[], []]
   const weights: [number, number] = [0, 0]
@@ -125,7 +126,7 @@ export function groupPatch(key: string, raw: string[]) {
   }
   return {
     blog, topics, columns, count, intro: intro[0],
-    rest: lines.length ? lines.slice(1).join(' ') : 'Текст доступен на сайте GTA5RP.',
+    rest: lines.length ? intro.slice(1).join(' ') : 'Текст доступен на сайте GTA5RP.',
   }
 }
 

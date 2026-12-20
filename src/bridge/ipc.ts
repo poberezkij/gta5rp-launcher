@@ -14,13 +14,29 @@ type OrbitEvent = Record<string, unknown> & {
   error?: string
 }
 
+function strings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(item => typeof item === 'string')
+}
+
 function isEvent(value: unknown): value is OrbitEvent {
   if (!record(value)) return false
-  for (const key of ['version', 'error']) {
+  for (const key of ['version', 'error', 'command', 'phase', 'downloadId', 'articleId', 'articleRequest']) {
     if (key in value && typeof value[key] !== 'string') return false
   }
   for (const key of ['rage', 'inTray', 'gameStarting']) {
     if (key in value && typeof value[key] !== 'boolean') return false
+  }
+  if ('progress' in value && (typeof value.progress !== 'number' ||
+    !Number.isInteger(value.progress) || value.progress < 0 || value.progress > 100)) return false
+  if ('history' in value && !(Array.isArray(value.history) && value.history.every(row =>
+    record(row) && typeof row.tag === 'string' && typeof row.date === 'string' &&
+    typeof row.body === 'string'))) return false
+  if ('articleId' in value && !strings(value.lines)) return false
+  for (const key of ['project', 'news', 'patches']) {
+    const rows = value[key]
+    if (key in value && !(Array.isArray(rows) && rows.every(row => record(row) &&
+      typeof row.id === 'string' && typeof row.title === 'string' && typeof row.date === 'string' &&
+      (key !== 'patches' || strings(row.lines))))) return false
   }
   if ('games' in value && !(Array.isArray(value.games) &&
     value.games.every(game => record(game) && typeof game.edition === 'string'))) return false
@@ -79,6 +95,7 @@ export function desktop(native: Native) {
   function listen(receive: (data: OrbitEvent) => void) {
     return native.event.listen('orbit', ({ payload }) => {
       if (isEvent(payload)) receive(payload)
+      else if (record(payload) && 'history' in payload) receive({ releaseError: true })
     })
   }
   return {

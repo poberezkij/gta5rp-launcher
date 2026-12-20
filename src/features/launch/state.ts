@@ -14,7 +14,7 @@ export interface LaunchState {
   reveal: boolean
   rageRunning: boolean
   ping: string
-  latency?: number
+  latency?: number | null
   server: string
   steps: { name: string; tone: 'idle' | 'active' | 'done'; status: string }[]
 }

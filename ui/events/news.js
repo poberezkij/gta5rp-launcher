@@ -7,15 +7,22 @@ import { receiveArticle, invalidateArticles, acceptsArticle } from '../screens/n
 import { noticeCount } from '../shell/notifications.js'
 
 export function receiveNews(d) {
-  if (d.unavailable)
+  // A rejected IPC command has no feed payload. Use the same terminal state as a failed fetch.
+  if (d.error && (d.command === 'projects' || d.command === 'devRefresh')) {
+    const key = d.command === 'projects' ? 'project' : 'patches'
+    d = { [key]: [], unavailable: key, portalIssue: 'request' }
+  }
+  const issue = d.unavailable ? d.portalIssue || 'request' : ''
+  if (issue)
     journal(
       'Сеть',
-      (d.unavailable === 'project' ? 'Новости · ' : 'Dev Blog · ') + portalMessage(d.portalIssue),
+      (d.unavailable === 'project' ? 'Новости · ' : 'Dev Blog · ') + portalMessage(issue),
     )
   if ('patches' in d) {
-    state.blogIssue = d.unavailable ? d.portalIssue : ''
-    if (d.patches.length) state.cacheBlog = d.cached || ''
-    if (d.patches.length || !state.patches?.length) {
+    state.blogIssue = issue
+    // A disk fallback may predate the last successful response in this session.
+    if (!state.patches?.length || (!issue && d.patches.length)) {
+      state.cacheBlog = d.cached || ''
       // Drop obsolete blog lines without touching the news reader's excerpts.
       for (const item of state.patches ?? []) delete state.excerpts[item.id]
       state.patches = d.patches
@@ -25,12 +32,12 @@ export function receiveNews(d) {
     return true
   }
   if ('project' in d) {
-    state.newsIssue = d.unavailable ? d.portalIssue : ''
-    if (d.project.length) {
-      invalidateArticles(d.project)
+    state.newsIssue = issue
+    if (!state.projectNews?.length || (!issue && d.project.length)) {
+      if (d.project.length) invalidateArticles(d.project)
       state.cacheNews = d.cached || ''
+      state.projectNews = d.project
     }
-    if (d.project.length || !state.projectNews?.length) state.projectNews = d.project
     if (
       state.page === 'home' ||
       state.page === 'news' ||
@@ -42,8 +49,7 @@ export function receiveNews(d) {
   }
   if ('articleId' in d) {
     if (!acceptsArticle(d.articleId, d.articleRequest)) return true
-    state.excerpts[d.articleId] = d.lines
-    receiveArticle(d.articleId, d.video, d.savedStory)
+    receiveArticle(d.articleId, d.video, d.savedStory, d.lines ?? [])
     return true
   }
   return false

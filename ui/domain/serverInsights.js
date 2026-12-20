@@ -1,5 +1,12 @@
 // ICMP replies are ephemeral. No extra probes are sent for the statistics.
 const replies = new Map()
+export function measuredPing(state, server, now = Date.now()) {
+  if (state.offline || !server?.online) return null
+  const age = now - state.measuredAt[server.id]
+  const ms = state.timings[server.id]
+  return age >= 0 && age < 90_000 && Number.isFinite(ms) && ms >= 0 ? ms : null
+}
+
 export function recordPing(id, ms) {
   if (!Number.isFinite(ms) || ms < 0) return
   const samples = replies.get(id) || []

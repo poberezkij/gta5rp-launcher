@@ -1,6 +1,7 @@
 import { appStorage as localStorage } from '../core/storage.js'
 import { blocksLaunch } from '../domain/transfer.js'
 import { measure } from '../core/probes.js'
+import { measuredPing } from '../domain/serverInsights.js'
 import { confirmDirect } from '../screens/legal.js'
 import { checkPaths } from '../screens/maintenance.js'
 import { gameForServer, launchView } from '../domain/launch.js'
@@ -37,7 +38,7 @@ function launchStatus() {
   const preferred = preferredEdition()
   const choice = gameForServer(state.games, preferred)
   const missing = !state.offline && state.servers.length > 0 && !target
-  const latency = state.timings[target?.id]
+  const latency = measuredPing(state, target)
   const view = !state.scanned && !state.runningEdition && !state.gameStarting
     ? { phase: 'scanning', action: 'Проверка…', label: 'Проверяем установку', hint: 'Ищем GTA V и RAGE MP', disabled: true }
     : launchView(state, choice, ready, missing, preferred)
@@ -72,6 +73,7 @@ export { launchStatus, refreshPing, selectEdition }
 function startLaunch(target, edition, onceFor = null) {
   const install = !state.rage
   const unchanged = () =>
+    state.scanned && !blocksLaunch(state) &&
     target.id === current()?.id && current()?.online && !state.offline &&
     !state.runningEdition && !state.gameStarting && !state.pendingServer && !state.launchChecking &&
     !state.rageRunning && !state.rageInstalling && install === !state.rage &&

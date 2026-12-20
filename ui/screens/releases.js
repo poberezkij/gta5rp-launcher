@@ -2,7 +2,7 @@ import { appStorage as localStorage } from '../core/storage.js'
 import { startTransfer } from '../domain/transfer.js'
 import { canDefer, deferredReady, launchInProgress, recordUpdate, transferLabel } from '../domain/updateHistory.js'
 import { changes } from '../domain/changelog.js'
-import { post } from '../core/bridge.js'
+import { post, requestHistory } from '../core/bridge.js'
 import { state } from '../core/state.js'
 import { preference, savePreference } from '../core/storage.js'
 import { render } from '../core/navigation.js'
@@ -18,7 +18,7 @@ function checkUpdates(manual = false) {
   if (state.updateProgress !== null || state.checkingRelease) return
   state.manualUpdateCheck = manual
   state.checkingRelease = true
-  post(manual ? 'manualHistory' : 'history')
+  requestHistory(manual)
   if (state.page === 'settings') render()
 }
 function beginUpdate(offered, deferred = false) {

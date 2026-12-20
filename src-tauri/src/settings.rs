@@ -18,6 +18,7 @@ const PRIMARY: &str = "settings.json";
 const BACKUP: &str = "settings.previous.json";
 const IO_ERROR: &str = "Не удалось прочитать или сохранить локальные настройки";
 const INVALID: &str = "Некорректные настройки";
+const TOO_LARGE: &str = "Файл настроек слишком большой для этой версии лаунчера";
 const FUTURE: &str = "Настройки созданы более новой версией лаунчера";
 type Values = BTreeMap<String, String>;
 type Result<T> = std::result::Result<T, &'static str>;
@@ -100,7 +101,8 @@ fn read_file(path: &Path) -> Result<Option<Snapshot>> {
         .read_to_end(&mut bytes)
         .map_err(|_| IO_ERROR)?;
     if bytes.len() > MAX_SIZE {
-        return Err(INVALID);
+        // An unreadable schema may belong to a newer version. Never overwrite it on recovery.
+        return Err(TOO_LARGE);
     }
     let raw: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
     if raw["schema"].as_u64().is_some_and(|v| v > SCHEMA as u64) {
@@ -178,7 +180,13 @@ fn save(dir: &Path, expected: u64, values: Values) -> Result<u64> {
     let previous = load(dir)?;
     let snapshot = next(previous.as_ref(), expected, values)?;
     match previous {
-        Some(ref old) if !old.recovered => replace(&dir.join(BACKUP), old)?,
+        Some(ref old) if !old.recovered => {
+            let backup = dir.join(BACKUP);
+            match read_file(&backup) {
+                Ok(_) | Err(INVALID) => replace(&backup, old)?,
+                Err(reason) => return Err(reason),
+            }
+        }
         None => replace(&dir.join(BACKUP), &snapshot)?,
         _ => {} // Preserve the last known good copy during recovery.
     }
@@ -274,7 +282,7 @@ mod tests {
             fs::write(dir.join(PRIMARY), br#"{"schema":2,"newKey":true}"#).unwrap();
             assert_eq!(save(dir, 1, prefs("white")), Err(FUTURE));
             assert_eq!(load(dir).unwrap_err(), FUTURE);
-            fs::write(dir.join(PRIMARY), vec![0; MAX_SIZE + 1]).unwrap();
+            fs::write(dir.join(PRIMARY), b"{").unwrap();
             fs::write(dir.join(BACKUP), b"bad").unwrap();
             assert_eq!(save(dir, 0, Values::new()), Err(INVALID));
         });
@@ -294,6 +302,31 @@ mod tests {
             "slotThresholds",
             r#"[{"id":"server26","count":1}]"#
         ));
+    }
+
+    #[test]
+    fn protect_unrecognized_settings_in_either_slot() {
+        fixture(|dir| {
+            save(dir, 0, prefs("oled")).unwrap();
+            let original = fs::read(dir.join(PRIMARY)).unwrap();
+            let mut large = br#"{"schema":2,"values":{}}"#.to_vec();
+            large.resize(MAX_SIZE + 1, b' ');
+            fs::write(dir.join(PRIMARY), &large).unwrap();
+            assert_eq!(load(dir).unwrap_err(), TOO_LARGE);
+            assert_eq!(save(dir, 1, prefs("white")), Err(TOO_LARGE));
+            assert_eq!(fs::read(dir.join(PRIMARY)).unwrap(), large);
+
+            fs::write(dir.join(PRIMARY), &original).unwrap();
+            let future = br#"{"schema":2}"#;
+            fs::write(dir.join(BACKUP), future).unwrap();
+            assert_eq!(save(dir, 1, prefs("white")), Err(FUTURE));
+            assert_eq!(fs::read(dir.join(PRIMARY)).unwrap(), original);
+            assert_eq!(fs::read(dir.join(BACKUP)).unwrap(), future.as_slice());
+
+            fs::write(dir.join(BACKUP), b"{").unwrap();
+            assert_eq!(save(dir, 1, prefs("white")), Ok(2));
+            assert_eq!(fs::read(dir.join(BACKUP)).unwrap(), original);
+        });
     }
 
     #[test]

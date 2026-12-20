@@ -7,10 +7,16 @@ let store
 export let appStorage
 
 export async function connectSettings(notify) {
-  store = await runtime.openSettings(runtime.ipc, appStorage, volatile, notify)
+  // Repairs performed before reading the native profile may have hit WebView's quota.
+  // They may seed a first migration, but must never override an existing Rust snapshot.
+  const repairs = new Map(['server', 'favorites', 'watchSlots']
+    .filter(key => temporary.has(key)).map(key => [key, temporary.get(key)]))
+  store = await runtime.openSettings(runtime.ipc, appStorage, volatile, notify, repairs)
   if (store) {
-    try { appStorage = store.adapter(appStorage) }
-    catch {
+    try {
+      appStorage = store.adapter(appStorage)
+      for (const key of repairs.keys()) temporary.delete(key)
+    } catch {
       store = undefined
       notify('Не удалось подключить локальный профиль. Проверьте доступ к хранилищу.')
     }
@@ -80,8 +86,10 @@ export function savePreference(key, value) {
   }
 }
 
-export function forgetTemporaryPreferences(keys) {
-  for (const key of temporary.keys()) if (keys.includes(key) || key.startsWith('gameFor.')) temporary.delete(key)
+export function forgetTemporaryPreferences(keys, resetGames = false) {
+  for (const key of temporary.keys()) {
+    if (keys.includes(key) || (resetGames && key.startsWith('gameFor.'))) temporary.delete(key)
+  }
 }
 
 function storedArray(key) {

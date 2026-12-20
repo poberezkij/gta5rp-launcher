@@ -1,7 +1,7 @@
 <script lang="ts">
   import { flushSync, untrack } from 'svelte'
   import { Icon, Input, Tabs } from '../../components/ui'
-  import { filterRows, rows, sortOptions, type Actions, type Latency, type Model } from './model'
+  import { filterRows, rows, sortOptions, updateLatency, type Actions, type Latency, type Model } from './model'
   import ServerRow from './ServerRow.svelte'
 
   let props: { initial: Model; handlers: Actions } = $props()
@@ -17,11 +17,8 @@
   const withTrend = $derived(list.some(row => row.delta != null))
   const unavailable = $derived(!list.length || (model.offline && slotsOnly))
 
-  // A probe changes one cell. Only a full refresh reorders the keyed rows.
   export function latency(id: string, value: Latency) {
-    const row = list.find(item => item.server.id === id)
-    if (row && (row.latency?.value !== value.value || row.latency?.summary !== value.summary))
-      row.latency = value
+    updateLatency(list, id, value, model.order)
   }
   export function threshold(id: string, count?: number) {
     const row = list.find(item => item.server.id === id)

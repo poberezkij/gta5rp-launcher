@@ -2,7 +2,7 @@ import { runtime } from '../core/runtime.js'
 import { appStorage as localStorage, savePreference } from '../core/storage.js'
 import { measure } from '../core/probes.js'
 import { checkSlots, configureSlots, threshold } from './slotWatch.js'
-import { pingSummary } from '../domain/serverInsights.js'
+import { measuredPing, pingSummary } from '../domain/serverInsights.js'
 import { lastSuccess, localPopulation, showHistory } from './serverHistory.js'
 import { post } from '../core/bridge.js'
 import { sample, reorder } from '../domain/population.js'
@@ -36,14 +36,10 @@ function move(id, target) {
   row?.scrollIntoView({ block: 'nearest' })
 }
 let order = 'favorites'
-let lastProbe = 0
+let lastProbe = -Infinity
 const wantsPing = () => order === 'ping' || localStorage.ping === 'true'
-function pingFor(item) {
-  if (state.offline || !item?.online || !state.measuredAt[item.id] || Date.now() - state.measuredAt[item.id] >= 90000) return null
-  return state.timings[item.id] ?? null
-}
 function latency(item) {
-  return { value: pingFor(item), summary: pingSummary(item.id) }
+  return { value: measuredPing(state, item), summary: pingSummary(item.id) }
 }
 export function displayLatency(id) {
   const item = state.servers.find(s => s.id === id)
@@ -57,11 +53,9 @@ export function collect(list) {
 }
 export function probe() {
   if (!wantsPing() || state.inTray || state.page !== 'servers' || !state.servers.length ||
-      Date.now() - lastProbe < 29000 || state.offline) return
-  lastProbe = Date.now()
-  Promise.all(state.servers.filter((s) => s.online).map((s) => measure(s.id))).then(() => {
-    if (state.page === 'servers' && order === 'ping' && !state.inTray) showServers()
-  })
+      performance.now() - lastProbe < 29000 || state.offline) return
+  lastProbe = performance.now()
+  for (const server of state.servers) if (server.online) measure(server.id)
 }
 function showServers() {
   probe()

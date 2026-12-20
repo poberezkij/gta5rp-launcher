@@ -1,4 +1,7 @@
 const hour = 3600000
+const validCount = n => Number.isSafeInteger(n) && n >= 0
+const capacityKnown = item =>
+  !!item.online && validCount(item.players) && Number.isSafeInteger(item.max) && item.max > 0
 const midnight = now => new Date(now).setHours(0, 0, 0, 0)
 const hourLabel = index => String(index % 24).padStart(2, '0') + ':00'
 export const dayAxis = [0, 6, 12, 18, 24].map(hourLabel)
@@ -12,14 +15,16 @@ export function sample(history, servers, now) {
   // Keep the 15-minute comparison across midnight, and the full day when clocks go back.
   const oldest = Math.min(now - 24 * hour + 1, midnight(now))
   const previous = history.filter(
-    (row) => row?.time >= oldest && Math.floor(row.time / 120000) < bucket,
+    (row) => Number.isFinite(row?.time) && row.time >= oldest && Math.floor(row.time / 120000) < bucket,
   )
-  const counts = Object.fromEntries(servers.filter((s) => s.online).map((s) => [s.id, s.players]))
+  const counts = Object.fromEntries(servers
+    .filter(s => s.online && validCount(s.players))
+    .map(s => [s.id, s.players]))
   return [...previous, { time: now, counts }].slice(-750)
 }
 
 export function free(s) {
-  return s.online && s.max > 0 && s.players < s.max
+  return capacityKnown(s) && s.players < s.max
 }
 export function byFavorite(ids) {
   const ranks = new Map([...ids].map((id, i) => [id, i]))
@@ -34,7 +39,7 @@ export function moveFavorite(ids, id, other) {
   return new Set(order)
 }
 export function occupancy(item) {
-  if (!item.online || !(item.max > 0) || !Number.isFinite(item.players)) return null
+  if (!capacityKnown(item)) return null
   const ratio = item.players / item.max
   return {
     remaining: Math.max(0, item.max - item.players),
@@ -44,11 +49,18 @@ export function occupancy(item) {
 }
 
 export function recentChange(samples, id, players, now) {
+  if (!validCount(players)) return null
   const cutoff = now - 15 * 60000
-  const nearby = samples.filter(row => Number.isFinite(row?.counts?.[id]) &&
-    Math.abs(row.time - cutoff) <= 120000)
-  const closest = nearby.sort((a,b) => Math.abs(a.time - cutoff) - Math.abs(b.time - cutoff))[0]
-  return closest && Number.isFinite(players) ? players - closest.counts[id] : null
+  let nearest = Infinity
+  let delta = null
+  for (const row of samples) {
+    if (!Number.isFinite(row?.time)) continue
+    const distance = Math.abs(row.time - cutoff)
+    if (distance > 120000 || distance >= nearest || !validCount(row.counts?.[id])) continue
+    nearest = distance
+    delta = players - row.counts[id]
+  }
+  return delta
 }
 
 export function reorder(ids, id, target) {

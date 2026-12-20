@@ -18,8 +18,12 @@ export function receiveGame(d) {
     return true
   }
   if (!('game' in d)) return false
+  const previousWait = state.waitId
   const result = applyGameStatus(state, d)
   if (!result) return true
+  // A progress snapshot already queued by the poller must not reopen a
+  // completed attempt. Use the same token guard as explicit cancellation.
+  if (previousWait && (d.game || d.timedOut)) state.cancelledWait = previousWait
   if (result.rescan) post('scan')
   if (d.cancelled) toast('Ожидание отменено. Запущенные приложения остались открыты.')
   if (d.timedOut) failure(

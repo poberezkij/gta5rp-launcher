@@ -1,16 +1,40 @@
 import { runtime, invoke } from './runtime.js'
-import { temporaryStorage, flushSettings } from './storage.js'
+import { appStorage as localStorage, temporaryStorage, flushSettings } from './storage.js'
 import { migratedEntries } from '../domain/preferences.js'
 
 export const loadPopulation = (server, range) => invoke('population', { server, range })
 let receive
+let historyTimeout
+
+export function finishHistoryRequest() {
+  clearTimeout(historyTimeout)
+  historyTimeout = undefined
+}
+
+// The dispatch promise only acknowledges the command. The catalog travels
+// separately, so a lost event must not permanently disable a manual retry.
+export function requestHistory(manual) {
+  finishHistoryRequest()
+  const command = manual ? 'manualHistory' : 'history'
+  const timeout = receive ? setTimeout(() => {
+    if (historyTimeout === timeout) receive({ releaseError: true })
+  }, 45000) : undefined
+  historyTimeout = timeout
+  void invoke('dispatch', { message: command }).catch(() => {
+    if (receive && historyTimeout === timeout) receive({ releaseError: true })
+  })
+}
+
 async function post(message) {
-  if (message === 'close' || message === 'tray' || /^(install|installAfter|recover):/.test(message)) {
-    const pending = flushSettings()
-    if (pending) await pending
+  try {
+    if (['close', 'tray', 'repair'].includes(message) || /^(install|installAfter|recover):/.test(message)) {
+      const pending = flushSettings()
+      if (pending) await pending
+    }
+    await invoke('dispatch', { message })
+  } catch (error) {
+    receive({ error: String(error), command: message })
   }
-  return invoke('dispatch', { message })
-    .catch((error) => receive({ error: String(error), command: message }))
 }
 async function connect(handler) {
   receive = handler

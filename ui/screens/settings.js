@@ -3,7 +3,7 @@ import { appStorage as storage, forgetTemporaryPreferences } from '../core/stora
 import { checkPaths, confirmRepair } from './maintenance.js'
 import { showDocuments } from './legal.js'
 import { cancel, hideDeveloperSettings, showDialog } from './settingsView.js'
-import { applyPreferences, afterLaunch, setAfterLaunch, settingKeys, importedSettings } from '../domain/preferences.js'
+import { applyPreferences, afterLaunch, setAfterLaunch, settingKeys, exportSettings, importedSettings } from '../domain/preferences.js'
 import { $, content, dialog, toast } from '../core/dom.js'
 import { machine, showJournal, showServices, versionHistory } from './diagnostics.js'
 import { appearance, themeModel } from './appearance.js'
@@ -90,7 +90,7 @@ export function showSettings() {
       hide: hideDeveloperSettings, services: showServices, history: versionHistory, journal: showJournal,
       copy: () => copy(JSON.stringify({
         version: state.version,
-        editions: state.games.map(g => g.edition),
+        editions: state.games.map(g => g.edition).filter(id => id === 'Legacy' || id === 'Enhanced'),
         rage: !!state.rage,
         offline: state.offline,
         cacheBytes: state.cacheBytes,
@@ -112,8 +112,8 @@ function clearCache() {
   })
 }
 
-function refreshPreferences() {
-  forgetTemporaryPreferences(settingKeys)
+function refreshPreferences(resetGames = false) {
+  forgetTemporaryPreferences(settingKeys, resetGames)
   dialog.close()
   appearance()
   syncReleaseMonitor()
@@ -133,7 +133,7 @@ function resetPreferences() {
       if (state.desktop.startup) post('autoOff')
       state.settingsQuery = ''
       state.settingsPane = 'launcher'
-      refreshPreferences()
+      refreshPreferences(true)
     } }, cancel],
   })
 }
@@ -147,14 +147,9 @@ async function copy(value) {
   }
 }
 function transfer() {
-  const values = {}
-  for (const key of settingKeys) {
-    const value = storage.getItem(key)
-    if (value !== null) values[key] = value
-  }
   showDialog('Перенос настроек', {
     kind: 'transfer',
-    copy: () => copy(JSON.stringify({ format: 'GTA5RP-1', values })),
+    copy: () => copy(exportSettings(storage)),
     apply(text) {
       if (state.pendingServer) return 'Дождитесь завершения запуска игры.'
       let imported

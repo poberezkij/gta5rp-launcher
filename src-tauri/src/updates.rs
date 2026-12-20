@@ -102,6 +102,28 @@ fn verify(release: &Value, current: Version) -> Option<Package> {
         hash: hash.into(),
     })
 }
+// Catalog metadata is for display only. Package verification is independent.
+fn release_entry(row: &Value) -> Option<Value> {
+    if row["draft"] != false || row["prerelease"] != false {
+        return None;
+    }
+    let tag = row["tag_name"].as_str()?;
+    version(tag)?;
+    let date = row["published_at"].as_str()?.trim();
+    if date.is_empty() {
+        return None;
+    }
+    let body = row["body"]
+        .as_str()
+        .unwrap_or_default()
+        .split("<!--")
+        .next()?
+        .split("SHA-256")
+        .next()?
+        .trim();
+    Some(json!({"tag":tag, "date":date, "body":body}))
+}
+
 pub fn history(w: &Window, manual: bool) -> Result<()> {
     let state = w.state::<State>();
     let _guard = state.release_lock.lock().unwrap();
@@ -124,23 +146,7 @@ pub fn history(w: &Window, manual: bool) -> Result<()> {
     let available = package
         .as_ref()
         .map(|p| format!("{}.{}.{}", p.v[0], p.v[1], p.v[2]));
-    let mut items: Vec<_> = data
-        .iter()
-        .filter(|r| r["draft"] == false && r["prerelease"] == false)
-        .map(|r| {
-            let body = r["body"]
-                .as_str()
-                .unwrap_or("")
-                .split("<!--")
-                .next()
-                .unwrap()
-                .split("SHA-256")
-                .next()
-                .unwrap()
-                .trim();
-            json!({"tag":r["tag_name"],"date":r["published_at"],"body":body})
-        })
-        .collect();
+    let mut items: Vec<_> = data.iter().filter_map(release_entry).collect();
     let tag = format!("v{VERSION}");
     if !items.iter().any(|i| i["tag"] == tag) {
         let date = executable()?.metadata()?.modified()?;

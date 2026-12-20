@@ -5,7 +5,8 @@ import { resolveServer, gameForServer } from '../domain/launch.js'
 
 const current = () => resolveServer(state.servers, preference('server'))
 function editionKey() {
-  const id = current()?.id
+  // A temporarily missing server still owns its per-server edition.
+  const id = preference('server') || current()?.id
   return /^server\d+$/.test(id) ? 'gameFor.' + id : null
 }
 export function rememberEdition(value) {

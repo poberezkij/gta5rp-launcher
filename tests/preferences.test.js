@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { importedSettings, repairPreferences, settingKeys, validPreference } from '../ui/domain/preferences.js'
+import { exportSettings, importedSettings, repairPreferences, settingKeys, validPreference } from '../ui/domain/preferences.js'
 import { base, encode } from '../ui/domain/themes.js'
 
 test('Recovery only clears corrupt preferences and preserves history', () => {
@@ -36,4 +36,37 @@ test('Old news switches are ignored without rejecting the rest of the transfer',
   assert.deepEqual(importedSettings(values, false), {skin:'oled',season:'off'})
   assert.equal(settingKeys.includes('covers') || settingKeys.includes('rotate'), false)
   assert.throws(() => importedSettings({...values, covers: 'bad'}, false))
+})
+
+test('empty codes and retired-only exports cannot wipe the current preferences', () => {
+  for (const empty of [{}, { launchMode: 'direct' }, { rotate: 'false', covers: 'true' }])
+    assert.throws(() => importedSettings(empty, false))
+  const defaults = JSON.parse(exportSettings({ getItem: () => null }))
+  assert.deepEqual(importedSettings(defaults.values, false), { skin: 'original' })
+})
+
+test('portable settings exclude profile, history, local paths and corrupt values', () => {
+  const values = {
+    skin: 'oled', season: 'on', check: 'false', scale: 'bad', developerSettings: 'true',
+    edition: 'Enhanced', 'gameFor.server26': 'Legacy', journal: 'log', favorites: '["server26"]',
+    server: 'server26', directNoticeV1: 'updater', gamePath: 'local',
+  }
+  const code = JSON.parse(exportSettings({ getItem: key => values[key] ?? null }))
+  assert.equal(code.format, 'GTA5RP-1')
+  assert.deepEqual(code.values, { skin: 'oled', season: 'on', check: 'false', edition: 'Enhanced' })
+  assert.deepEqual(importedSettings(code.values, false), code.values)
+})
+
+test('compact valid lists before migration without reporting damaged preferences', () => {
+  const values = {
+    favorites: '[' + ' '.repeat(4096) + '"server26"]',
+    watchSlots: '["\\u0073erver2", "server3"]',
+  }
+  const repaired = repairPreferences({
+    getItem: key => values[key] ?? null,
+    setItem: (key, value) => { values[key] = value },
+  })
+  assert.deepEqual(repaired, [])
+  assert.equal(values.favorites, '["server26"]')
+  assert.equal(values.watchSlots, '["server2","server3"]')
 })

@@ -58,7 +58,7 @@
 </script>
 
 {#if !items.length}
-  <div class={['headline', model.error ? 'offlineHero' : 'waiting']}>
+  <div class={['headline', model.error ? 'offlineHero' : 'waiting']} data-feed={model.feed}>
     <h2>{model.error || 'Загружаем новости…'}</h2><button onclick={model.retry}>Обновить</button>
     <Snow />
   </div>

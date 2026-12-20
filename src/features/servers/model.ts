@@ -44,6 +44,12 @@ export const sortOptions = [
   { id: 'ping', label: 'По пингу' },
 ]
 
+function byPing(a: { latency?: Latency }, b: { latency?: Latency }) {
+  const left = a.latency?.value ?? Infinity
+  const right = b.latency?.value ?? Infinity
+  return left === right ? 0 : left - right
+}
+
 export function rows(model: Model) {
   const now = Date.now()
   const list = model.servers.map(server => {
@@ -60,12 +66,21 @@ export function rows(model: Model) {
     }
   })
   if (model.order === 'online') return list.sort((a, b) => b.server.players - a.server.players)
-  if (model.order === 'ping')
-    return list.sort((a, b) => (a.latency?.value ?? Infinity) - (b.latency?.value ?? Infinity))
+  if (model.order === 'ping') return list.sort(byPing)
   const ranks = byFavorite(model.favorites)
   return list.sort((a, b) => ranks(a.server, b.server))
 }
 export type Row = ReturnType<typeof rows>[number]
+
+// The selected server can be probed independently of the full batch.
+export function updateLatency(list: Row[], id: string, next: Latency, order: Sort) {
+  const row = list.find(item => item.server.id === id)
+  if (!row?.latency) return
+  const changed = row.latency.value !== next.value
+  if (!changed && row.latency.summary === next.summary) return
+  row.latency = next
+  if (changed && order === 'ping') list.sort(byPing)
+}
 
 export function filterRows(list: Row[], filters: Filters) {
   const query = filters.query.trim().toLowerCase()

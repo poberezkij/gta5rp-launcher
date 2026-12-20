@@ -93,3 +93,12 @@ test('saved servers survive a cold offline start but cannot offer a launch or sl
   assert.equal(state.lastRefresh, 200)
   assert.equal(state.servers[0].players, 140)
 })
+
+test('a partial refresh keeps the last news array available to notifications', () => {
+  const news = [{ id: 'article1', title: 'News', date: '2026-12-01' }]
+  const state = { news }
+  assert.ok(serverStatus(state, { list: [] }))
+  assert.equal(state.news, news)
+  assert.ok(serverStatus(state, { list: [], news: [] }))
+  assert.deepEqual(state.news, [])
+})

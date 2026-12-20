@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { filterRows, rows, type Model, type Row } from './model'
+import { filterRows, rows, updateLatency, type Model, type Row } from './model'
 
 function model(): Model {
   return {
@@ -45,4 +45,17 @@ it('reuses unfiltered rows and keeps the configured order when filtering', () =>
   expect(filterRows(items, { ...view, query: '  ' })).toBe(items)
   expect(names(filterRows(items, { ...view, favoritesOnly: true }))).toEqual(['Blaine', 'Mirror'])
   expect(names(items)).toEqual(['Blaine', 'Mirror', 'Eclipse'])
+})
+
+it('reorders only a ping-sorted list when a single reply changes rank or expires', () => {
+  const view = model()
+  const items = rows({ ...view, order: 'ping' })
+  const mirror = items.find(row => row.server.id === 'server1')
+  updateLatency(items, 'server1', { value: 10, summary: '10' }, 'ping')
+  expect(items[0]).toBe(mirror)
+  updateLatency(items, 'server1', { value: null, summary: 'no reply' }, 'ping')
+  expect(items[0]?.server.name).toBe('Eclipse')
+  const favorites = rows(view)
+  updateLatency(favorites, 'server2', { value: 1, summary: '1' }, 'favorites')
+  expect(names(favorites)).toEqual(['Blaine', 'Mirror', 'Eclipse'])
 })

@@ -114,10 +114,22 @@ export function migratedEntries(values) {
   })
 }
 
+export function exportSettings(storage) {
+  const values = { skin: 'original' }
+  for (const key of settingKeys) {
+    const value = storage.getItem(key)
+    if (validPreference(key, value)) values[key] = value
+  }
+  return JSON.stringify({ format: 'GTA5RP-1', values })
+}
+
 export function importedSettings(values, systemLight) {
   if (!values || typeof values !== 'object' || Array.isArray(values) ||
       Object.entries(values).some(([k,v]) => !validPreference(k,v) && !retiredNewsPreference(k,v) &&
         !(k === 'launchMode' && ['direct','official','rage'].includes(v)))) throw Error('Invalid settings')
+  // Imports replace every transferable preference. A blank/retired-only code must not reset them.
+  if (!Object.keys(values).some(key => settingKeys.includes(key) || legacyKeys.includes(key)))
+    throw Error('Empty settings')
   const current = Object.fromEntries(Object.entries(values).filter(([k]) => settingKeys.includes(k)))
   if ('minimize' in current || 'tray' in current) {
     current.afterLaunch = afterLaunch(current)
@@ -155,10 +167,11 @@ export function repairPreferences(storage, save = (key, value) => storage.setIte
     let list
     try { list = JSON.parse(raw) } catch {}
     const clean = Array.isArray(list) ? [...new Set(list.filter(v => typeof v === 'string' && id.test(v)))].slice(0, favoriteLimit) : []
-    if (!Array.isArray(list) || list.length !== clean.length) {
-      save(key, JSON.stringify(clean))
-      invalid.push(key)
-    }
+    // Whitespace and escaped ASCII do not count as corruption, but they can exceed
+    // the native per-value byte limit even with fewer than 64 valid server IDs.
+    const normalized = JSON.stringify(clean)
+    if (normalized !== raw) save(key, normalized)
+    if (!Array.isArray(list) || list.length !== clean.length) invalid.push(key)
   }
   return invalid
 }

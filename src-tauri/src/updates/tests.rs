@@ -3,6 +3,25 @@ use super::{recovery::previous, staging::reusable};
 use uuid::Uuid;
 
 #[test]
+fn archive_skips_broken_metadata_and_keeps_public_notes() {
+    let mut row = json!({"tag_name":"v0.8.93", "published_at":"2026-12-19", "body":"note <!-- metadata -->", "prerelease":false, "draft":false});
+    assert_eq!(release_entry(&row).unwrap()["body"], "note");
+    row["body"] = Value::Null;
+    assert_eq!(release_entry(&row).unwrap()["body"], "");
+    for (field, invalid) in [
+        ("tag_name", json!("bad")),
+        ("published_at", Value::Null),
+        ("published_at", json!("  ")),
+        ("draft", json!(true)),
+        ("prerelease", json!(true)),
+    ] {
+        let mut bad = row.clone();
+        bad[field] = invalid;
+        assert!(release_entry(&bad).is_none());
+    }
+}
+
+#[test]
 fn deferred_install_waits_for_a_second_game_and_reuses_only_verified_bytes() -> Result<()> {
     let state = State::default();
     let path = std::env::temp_dir().join(Uuid::new_v4().to_string());

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { flushSync, onMount, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { Icon, Input } from '../../components/ui'
+  import { ErrorState, Icon, Input } from '../../components/ui'
   import { newsMatches } from '../../../ui/domain/feed.js'
   import { clean, stamp } from '../../../ui/core/format.js'
   import { hasCover } from './media'
@@ -143,8 +143,8 @@
       {/key}
     </article>
   </div>
+{:else if model.unavailable}
+  <ErrorState text="Не удалось загрузить новости" retry={() => model.open('projects')} />
 {:else}
-  <p role="status" class={{waiting: !model.unavailable}}>
-    {model.unavailable ? 'Не удалось загрузить новости' : 'Загрузка…'}
-  </p>
+  <p role="status" class="waiting">Загрузка…</p>
 {/if}

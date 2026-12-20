@@ -6,7 +6,7 @@ import { content } from '../core/dom.js'
 import { render } from '../core/navigation.js'
 import { stamp } from '../core/format.js'
 import { post } from '../core/bridge.js'
-import { updateNote } from './releases.js'
+import { checkUpdates, updateNote } from './releases.js'
 
 export const pageSize = 20
 
@@ -40,11 +40,14 @@ export function showUpdates() {
     }
     state.archivePage = Math.min(state.archivePage, Math.ceil(total / pageSize) - 1)
   }
+  const failed = game
+    ? !items?.length && state.blogIssue ? portalMessage(state.blogIssue) : undefined
+    : state.releaseFailed ? updateNote() : undefined
   runtime.updatesUi.render(content, {
     tab: state.updatesTab,
     version: state.version,
     label: caption(),
-    failed: !game && state.releaseFailed ? updateNote() : undefined,
+    failed,
     items,
     archive,
     year: state.archiveYear,
@@ -69,6 +72,6 @@ export function showUpdates() {
     toggle: (key, value) => state.expanded.set(key, value),
     lines: id => state.excerpts[id],
     request: requestArticle,
-    open: post,
+    open: command => command === 'history' ? checkUpdates() : post(command),
   })
 }

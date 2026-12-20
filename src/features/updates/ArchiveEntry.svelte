@@ -71,6 +71,7 @@
     {:else if !notes}
       <div class="patch" id={'excerpt' + key}>
         {#if patch}
+          {#if patch.rest}<p>{patch.rest}</p>{/if}
           {#if patch.topics.length}
             <div class={['topicGrid', { single: patch.topics.length === 1 }]}>
               {#each patch.columns as column}
@@ -88,8 +89,6 @@
                 </div>
               {/each}
             </div>
-          {:else if patch.rest}
-            <p>{patch.rest}</p>
           {/if}
           <button class="source" onclick={() => model.open(key)}>
             {patch.blog ? 'Открыть в Dev Blog' : 'Открыть на GTA5RP'}<Icon name="external-link" />

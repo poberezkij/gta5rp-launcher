@@ -22,7 +22,10 @@ function feedRevision(items) {
 }
 
 export function feedKey() {
-  return JSON.stringify([feedRevision(articles()), !!state.cacheNews, state.newsIssue, state.serverIssue])
+  const items = articles()
+  // The server poll affects only the empty placeholder. Keep focus, playback and scroll otherwise.
+  const emptyIssue = items.length ? '' : state.serverIssue || (state.offline ? 'offline' : '')
+  return JSON.stringify([feedRevision(items), state.cacheNews, state.newsIssue, emptyIssue])
 }
 
 export function openArticle(article) {
@@ -40,7 +43,7 @@ export function requestArticle(id) {
 }
 
 export function acceptsArticle(id, token) {
-  return token ? loading.get(id) === token : !loading.has(id)
+  return typeof token === 'string' && !!token && loading.get(id) === token
 }
 
 export function invalidateArticles(next = []) {
@@ -77,10 +80,18 @@ export function selectStory(id, force = false) {
   return story(id)
 }
 
-export function storeStory(id, video, cached) {
-  if (cached) saved.add(id)
-  else saved.delete(id)
-  videos.delete(id)
-  if (/^[A-Za-z0-9_-]{11}$/.test(video || '')) videos.set(id, video)
+export function storeStory(id, video, cached, lines = state.excerpts[id]) {
   loading.delete(id)
+  const validVideo = typeof video === 'string' && /^[A-Za-z0-9_-]{11}$/.test(video)
+  const text = Array.isArray(lines) && lines.every(line => typeof line === 'string') ? lines : []
+  // The native reader returns empty lines without a video on failure. Keep the last readable copy.
+  if (!text.length && !validVideo && (state.excerpts[id]?.length || videos.has(id))) {
+    saved.add(id)
+    return
+  }
+  state.excerpts[id] = text
+  if (cached && (text.length || validVideo)) saved.add(id)
+  else saved.delete(id)
+  if (validVideo) videos.set(id, video)
+  else videos.delete(id)
 }

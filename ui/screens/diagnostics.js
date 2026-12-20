@@ -28,17 +28,33 @@ export function diagnostics(edition) {
   return runtime.settingsUi.computer(machine(edition))
 }
 
+// Paths may contain a Windows account name. URLs can contain query tokens.
+// Apply before persistence and again when reading older records.
+export function redactPaths(message) {
+  return String(message).replace(/(?:https?:\/\/|file:\/+|[a-z]:[\\/]|\\\\)[^\r\n]*/gi,
+    fragment => /^https?:/i.test(fragment) ? '[ссылка]' : '[локальный путь]')
+}
+
+function journalEntry(area, at, version, message) {
+  return {
+    area: typeof area === 'string' ? redactPaths(area).slice(0, 100) : 'Лаунчер',
+    at,
+    version: typeof version === 'string' && /^v?\d+\.\d+\.\d+$/.test(version) ? version : '',
+    message: redactPaths(message).slice(0, 350),
+  }
+}
+
 const journalLimit = 40
 const journalRows = (limit = journalLimit) => storedArray('journal')
   .filter(row => Number.isFinite(row?.at) && typeof row.message === 'string')
   .slice(0, limit)
+  .map(row => journalEntry(row.area, row.at, row.version, row.message))
 
 export function journal(area, message) {
   const now = Date.now()
   const log = journalRows(journalLimit - 1)
-  const text = String(message).slice(0, 350)
-  if (log[0]?.message === text && now - log[0].at < 60000) return
-  const entry = { area, at: now, version: state.version, message: text }
+  const entry = journalEntry(area, now, state.version, message)
+  if (log[0]?.area === entry.area && log[0].message === entry.message && now - log[0].at < 60000) return
   savePreference('journal', JSON.stringify([entry, ...log]))
 }
 
@@ -55,7 +71,7 @@ export function showJournal() {
   ]
   showDialog('Журнал диагностики', {
     kind: 'journal',
-    text: report.join('\n').replace(/[a-z]:[\\/][^\n]*/gi, '[локальный путь]'),
+    text: redactPaths(report.join('\n')),
     clear() {
       savePreference('journal', '[]')
       showJournal()
