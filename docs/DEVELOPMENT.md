@@ -77,7 +77,7 @@ Assert-VerifiedBuild $record (Get-CleanReleaseCommit $PWD.Path) $tag "$dir/GTA5R
 $record.commit | Set-Content "$dir/commit" -NoNewline
 ./scripts/New-ReleaseBody.ps1 -File "$dir/GTA5RP-Launcher.exe" | Set-Content "$dir/release-notes.md" -NoNewline -Encoding utf8NoBOM
 git tag $tag
-git push --atomic origin main "refs/tags/$tag"
+git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
 ./scripts/Publish-Release.ps1 -Tag $tag
 ./scripts/Publish-Release.ps1 -Tag $tag -Publish
 ```
