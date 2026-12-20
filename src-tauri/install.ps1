@@ -70,7 +70,7 @@ public static class LauncherLink {
     }
 
     [DllImport("shell32.dll", CharSet=CharSet.Unicode)]
-    private static extern void SHChangeNotify(int what, uint flags, string path, IntPtr other);
+    private static extern void SHChangeNotify(int what, uint flags, string path, string other);
     [DllImport("shell32.dll", CharSet=CharSet.Unicode)]
     private static extern void SHUpdateImageW(string source, int index, uint flags, int slot);
     [DllImport("shell32.dll", CharSet=CharSet.Unicode)]
@@ -87,18 +87,18 @@ public static class LauncherLink {
         ShellInfo info;
         if (SHGetFileInfoW(path, 0, out info, Marshal.SizeOf(typeof(ShellInfo)), 0x4000) != IntPtr.Zero && info.index > 0)
             SHUpdateImageW(path, 0, 0, info.index);
-        Changed(path);
+        SHChangeNotify(0x2000, 0x2005, path, null);
     }
-    private static void Changed(string path) {
-        // SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT. No global cache reset.
-        SHChangeNotify(0x2000, 0x2005, path, IntPtr.Zero);
+    public static void Renamed(string previous, string current) {
+        SHChangeNotify(0x0001, 0x2005, previous, current);
     }
 
     public static void Save(string file, string exe, string icon) {
         var link = (IShellLinkW)new ShellLink();
         try {
             var store = (IPersistFile)link;
-            if (File.Exists(file)) {
+            bool exists = File.Exists(file);
+            if (exists) {
                 if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0 || !PointsTo(file, exe)) return;
                 // Keep hotkey, description, flags and command-line arguments on upgrade.
                 store.Load(file, 0);
@@ -116,7 +116,9 @@ public static class LauncherLink {
             }
             link.SetIconLocation(icon, 0);
             store.Save(file, true);
-            Changed(file);
+            // Notify Explorer about the link and refresh stale listings from earlier upgrades.
+            SHChangeNotify(exists ? 0x2000 : 0x0002, 0x2005, file, null);
+            SHChangeNotify(0x1000, 0x2005, Path.GetDirectoryName(file), null);
         } finally { Marshal.ReleaseComObject(link); }
     }
 }
@@ -126,6 +128,7 @@ function Update-LauncherLinkName($oldPath, $newPath) {
     if ([LauncherLink]::PointsTo($newPath, $exe)) { return $newPath }
     try { [IO.File]::Move($oldPath, $newPath) }
     catch { return $oldPath }
+    [LauncherLink]::Renamed($oldPath, $newPath)
     return $newPath
 }
 # Windows caches shell icons by path. Use a new path only when the artwork changes.

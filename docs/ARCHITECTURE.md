@@ -20,7 +20,7 @@
 | Изменить новости и Dev Blog | `src/features/news/`, `src/features/updates/`, `ui/events/news.ts`, `ui/screens/newsFeed.ts`, `ui/screens/news.ts`, `ui/screens/updates.ts` | `portal.rs` загружает публикации, `cache.rs` хранит тексты, `cache/covers.rs` проверяет и загружает обложки |
 | Изменить уведомления | `src/features/notifications/`, `ui/shell/notifications.ts`, `src/app/dialog.ts` | События `orbit` и локальные действия интерфейса |
 | Изменить обновление самого лаунчера | `src/features/updates/ReleaseControls.svelte`, `src/features/updates/Prompt.svelte`, `ui/screens/releases.ts`, `ui/events/updates.ts`, `ui/domain/transfer.ts`, `ui/domain/updateHistory.ts` | `updates.rs` проверяет подписи и координирует установку. В `updates/` находятся каталог (`feed.rs`), докачка (`transfer.rs`), подготовка файла (`staging.rs`), перезапуск (`activation.rs`), восстановление (`recovery.rs`) и резервные копии (`backup.rs`) |
-| Изменить значок Windows | `launcher.ico` содержит 9 размеров от 16 до 256 пикселей. Исходник — `src-tauri/icons/star.png` (1024×1024) | Конфигурация Tauri задаёт значок EXE и окна. Трей и ярлыки используют тот же ресурс |
+| Изменить значок Windows | `launcher.ico` содержит 9 размеров от 16 до 256 пикселей. Исходник — `src-tauri/icons/star.png` (1024×1024) | Tauri задаёт значок EXE и малый значок окна. `platform::set_taskbar_icon` назначает большой значок из ресурса EXE при каждом создании окна. `install.ps1` сообщает Проводнику о смене имени и обновлении ярлыков |
 | Изменить общие элементы | [Дизайн-система](DESIGN_SYSTEM.md), `src/components/ui/`, `src/styles/` | Состояние приходит через существующий IPC |
 | Изменить настройки | `src/features/settings/`, `ui/screens/settings.ts`, `ui/core/storage.ts` | `settings.rs` проверяет и сохраняет локальный снимок |
 | Изменить оформление | `src/features/settings/ThemePanel.svelte`, `ui/screens/appearance.ts`, `ui/domain/themes.ts` (три палитры и перенос прежних настроек), `ui/styles/theme.css` | Tauri встраивает логотипы из `ui/*.svg` и шрифты из `ui/fonts` при сборке |
@@ -53,6 +53,7 @@
 ## Память и повторные запросы в 0.9.3
 
 - `src-tauri/src/portal/requests.rs` объединяет одновременные обращения к статье. Сводка серверов до 64 КиБ используется повторно до трёх секунд, пока не менялись адреса. При запросе свежего адреса для запуска уже завершённый опрос не подходит. Для лент хранится только время успешной записи на диск.
+- `src/features/news/media.ts` запрашивает обложки по `http://covers.localhost/news?src=…`. Отдельный путь исключает повторное использование старых ответов WebView2 с архивными картинками. В `src-tauri/src/cache/covers.rs` ключ дискового кэша зависит только от исходного URL. Все статьи используют адреса из ленты GTA5RP. При сбое локального обработчика интерфейс пробует тот же адрес напрямую. Для превью YouTube сохранён прежний путь.
 - `src-tauri/src/cache/covers.rs` ограничивает повторы после HTTP 404 и 410. Очистка кэша сбрасывает эту паузу.
 - `src/features/news/visibility.ts` управляет загрузкой изображений при смене видимости окна. `src/app/snow.ts` использует две поверхности для разных скоростей падения. В статичном режиме оба плана рисуются на одном холсте с однократной маской.
 - `ui/domain/catalog.ts` сравнивает поступившие данные. В архиве версий Svelte освобождает свёрнутые подробности после завершения анимации.

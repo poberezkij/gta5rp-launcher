@@ -109,9 +109,39 @@ impl BudgetProbe {
     }
 }
 
+fn window_icons_ready(window: &Window) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SendMessageTimeoutW, ICON_BIG, ICON_SMALL, SMTO_ABORTIFHUNG, WM_GETICON,
+    };
+    let Ok(hwnd) = window.hwnd() else {
+        return false;
+    };
+    [ICON_SMALL, ICON_BIG].into_iter().all(|kind| {
+        let mut icon = 0;
+        unsafe {
+            SendMessageTimeoutW(
+                hwnd.0,
+                WM_GETICON,
+                kind as usize,
+                0,
+                SMTO_ABORTIFHUNG,
+                250,
+                &mut icon,
+            ) != 0
+                && icon != 0
+        }
+    })
+}
+
 #[tauri::command]
 pub(crate) fn report(window: Window, mut data: Value) {
     if preview() {
+        if let Some(row) = data.as_object_mut() {
+            row.insert(
+                "windowIcons".into(),
+                Value::Bool(window_icons_ready(&window)),
+            );
+        }
         if let Some(probe) = &window.state::<crate::State>().budget_probe {
             if let Some(row) = data.as_object_mut() {
                 row.insert(

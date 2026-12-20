@@ -38,8 +38,7 @@ export function articlePictures({ image, large }: Picture, small = false) {
   })
 }
 
-// The native cache can supply a wide edition or a previously viewed cover.
-// If it fails, WebView2 can still request the original directly.
+// Retry the same URL directly if the native cache cannot supply it.
 export function pictureSources(article: Picture, small: boolean, cache: (url: string) => string) {
   return articlePictures(article, small).flatMap(url => [cache(url), url])
 }

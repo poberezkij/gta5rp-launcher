@@ -1,4 +1,7 @@
-param([switch]$Fixture)
+param(
+    [switch]$Fixture,
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$PreviousVersion = '0.8.31'
+)
 $ErrorActionPreference='Stop'
 $id=[guid]::NewGuid().ToString("N")
 $test=New-Item -ItemType Directory -Path "obj\install тест 中文 $id"
@@ -46,7 +49,7 @@ $exercise = @'
     if (!$window.FindName('Agree').IsChecked -or !$window.FindName('Install').IsEnabled) { throw 'default agreement' }
     if ($env:SETUP_STAGE -eq 'upgrade') {
         if ($window.FindName('Heading').Text -ne 'Обновление лаунчера' -or
-            $window.FindName('Build').Text -notlike '0.8.31* → *' -or
+            $window.FindName('Build').Text -notlike "$($env:SETUP_PREVIOUS)* → *" -or
             $window.FindName('Install').Content -ne 'Обновить и запустить') { throw 'Incorrect upgrade labels' }
         $busy = [Threading.EventWaitHandle]::new($false,'AutoReset',$env:SETUP_TEST_EVENT)
         try {
@@ -103,6 +106,7 @@ function Invoke-SetupTest([string]$stage) {
  $p.Environment['LOCALAPPDATA']=$test.FullName
  $p.Environment['GTA5RP_SOURCE']=$source
  $p.Environment['SETUP_STAGE']=$stage
+ $p.Environment['SETUP_PREVIOUS']=$PreviousVersion
  $p.Environment['SETUP_TEST_EVENT']=$eventName
  $p.Environment['GTA5RP_ICON_FILE']=$iconSource
  $p.Environment['GTA5RP_INSTALL_UI']=Get-Content src-tauri/installer.xaml -Raw
@@ -132,10 +136,13 @@ if (!$receipt.acceptedAt -or $receipt.sha256 -ne [Convert]::ToHexString([Securit
 Set-Content -LiteralPath $dest -Value 'damaged'
 Invoke-SetupTest 'repair'
 Invoke-SetupTest 'reinstall'
-$oldExe='out/v0.8.31/GTA5RP-Launcher.exe'
+$oldExe="out/v$PreviousVersion/GTA5RP-Launcher.exe"
+if ($PSBoundParameters.ContainsKey('PreviousVersion') -and ($Fixture -or !(Test-Path -LiteralPath $oldExe))) {
+    throw "Explicit upgrade test requires a real $PreviousVersion installer"
+}
 if ($Fixture -or !(Test-Path -LiteralPath $oldExe)) {
     $oldExe=Join-Path $test.FullName 'previous.exe'
-    New-LauncherFixture $oldExe '0.8.31'
+    New-LauncherFixture $oldExe $PreviousVersion
 }
 $settingsFiles=@("$test\GTA5RP Launcher\settings.json","$test\OrbitGTA5RP\settings.json")
 $settings=@{schema=1;revision=12;values=@{server='server26';favorites='["server26","server2"]';skin='oled'}} | ConvertTo-Json -Compress
@@ -172,6 +179,7 @@ function Assert-TestIcon($file, $expected) {
     $index=$link.GetIconLocation([ref]$path)
     if ($index -ne 0 -or $path -ne $expected) { throw "Unexpected shortcut icon in $file ($path, $index)" }
 }
+foreach ($file in $desktopFile,$startFile) { Assert-TestIcon $file $icon }
 # Simulate the old EXE-backed shortcuts and a user-defined launch option.
 foreach ($file in $desktopFile,$startFile) {
     $edit=Get-TestLink $file
@@ -218,4 +226,4 @@ foreach($path in $settingsFiles) {
 Invoke-SetupTest 'uninstall'
 if ((Test-Path -LiteralPath $icon) -or !(Test-Path -LiteralPath $otherIcon)) { throw 'Wrong icon cleanup' }
 if((Get-ChildItem $desk -Filter '*.lnk') -or (Test-Path $dest) -or (Test-Path "HKCU:\Software\GTA5RP-Test-$id") -or (Get-ChildItem $test -Filter '*.lnk')){throw 'uninstall'}
-'install, repair, running launcher guard, 0.8.31 upgrade, silent icon update, shortcut preferences, cleanup, uninstall passed'
+"install, repair, running launcher guard, $PreviousVersion upgrade, silent icon update, shortcut preferences, cleanup, uninstall passed"

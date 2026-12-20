@@ -1,7 +1,7 @@
 import { articlePictures, isWideCover, pictureSources } from '../../../ui/domain/feed.ts'
 import type { Article } from './model'
 
-const cached = (url: string) => 'http://covers.localhost/?src=' + encodeURIComponent(url)
+const cached = (url: string, path: 'news' | '' = '') => 'http://covers.localhost/' + path + '?src=' + encodeURIComponent(url)
 export const hasCover = ({ image, large }: Article) => articlePictures({ image, large }).length > 0
 const wide = (image: HTMLImageElement) => isWideCover(image.naturalWidth, image.naturalHeight)
 
@@ -19,7 +19,7 @@ function release(img: HTMLImageElement) {
 export function loadCover(img: HTMLImageElement, { image, large }: Article, thumbnail = false,
   settled?: () => void, resume?: string) {
   let active = true
-  const sources: string[] = pictureSources({ image, large }, thumbnail, cached)
+  const sources: string[] = pictureSources({ image, large }, thumbnail, url => cached(url, 'news'))
   // Restore a previously successful fallback first. Never request an
   // arbitrary saved URL or retry failed thumbnails on every scroll.
   const index = resume ? sources.indexOf(resume) : -1

@@ -107,6 +107,7 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
                 }
         })
         .build()?;
+    crate::platform::set_taskbar_icon(&w);
     let app = app.clone();
     w.on_window_event(move |event| {
         if let tauri::WindowEvent::Focused(focus) = event {

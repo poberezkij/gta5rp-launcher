@@ -37,7 +37,7 @@ export function loadThumbnail(img: HTMLImageElement, article: Article) {
       queues.delete(list)
     }
   }
-  // A "thumbnail" can resolve to a multi-megapixel archive cover. Keep
+  // A "thumbnail" can resolve to a multi-megapixel cover. Keep
   // small or direct-network images in place and reclaim only large cached
   // sources (roughly 1 MiB or more decoded) well outside the viewport.
   let nearby = false

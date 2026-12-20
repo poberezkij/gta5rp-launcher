@@ -414,6 +414,44 @@ test('the simulated desktop bridge stays in the launcher window', async ({ page 
   expect(errors).toEqual([])
 })
 
+test('portal covers bypass old WebView entries and compact articles keep their full text', async ({ page }) => {
+  const errors = await openLauncher(page, 1600)
+  const project = [
+    { id: 'article135', title: 'Улучшения для организаций', date: '2026-10-14',
+      large: 'https://storage.gta5rp.com/images/news/173e4645f911fc28d95f.jpg' },
+    { id: 'article138', title: 'Дух Вайс-Сити', date: '2026-11-18',
+      large: 'https://storage.gta5rp.com/images/news/625fd87815f9a65c1404.jpg' },
+  ] as const
+  await page.route('http://covers.localhost/**', route => {
+    const url = new URL(route.request().url())
+    const [width, height] = url.pathname === '/' ? [1920, 1080] :
+      url.searchParams.get('src') === project[0].large ? [1000, 1000] : [348, 185]
+    return route.fulfill({ contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>` })
+  })
+  const send = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  await page.locator('#news').click()
+  await send({ project })
+  const box = page.locator('.newsStory .articleCover')
+  const cover = box.locator('img')
+  for (const { id, large } of project) {
+    await page.locator(`.newsList [data-id="${id}"]`).click()
+    const articleRequest = await page.evaluate(key => sessionStorage.getItem(key), id)
+    await send({ articleId: id, articleRequest, lines: ['Начало публикации', 'Последний абзац'] })
+    await expect(cover).toHaveClass(/compactCover/)
+    await expect(cover).toHaveAttribute('src', 'http://covers.localhost/news?src=' + encodeURIComponent(large))
+    await expect(page.locator('.newsText p').last()).toHaveText('Последний абзац')
+    await expect(box).toHaveCSS('float', 'right')
+    expect(await box.evaluate(node => node.clientHeight)).toBeLessThanOrEqual(260)
+  }
+  await page.setViewportSize({ width: 1100, height: 760 })
+  await expect(box).toHaveCSS('float', 'none')
+  await expect(cover).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 test('article retry rejects late replies, preserves cached text and stops playback', async ({ page }) => {
   const errors = await openLauncher(page, 1320)
   await page.locator('#news').click()

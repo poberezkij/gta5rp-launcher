@@ -1,3 +1,4 @@
+import { isWideCover } from '../domain/feed.ts'
 import { state } from '../core/state.ts'
 import { content, dialog } from '../core/dom.ts'
 import { navigate } from '../core/navigation.ts'
@@ -114,7 +115,7 @@ export async function checkNews() {
     if (!title.isConnected || title.getBoundingClientRect().left !== left)
       throw Error('Article header moved while loading')
   }
-  for (const id of ['article135','article127']) {
+  for (const id of ['article135','article138','article127']) {
     const row = content.querySelector('.newsList button[data-id="' + id + '"]')
     if (!row) continue
     row.click()
@@ -124,18 +125,22 @@ export async function checkNews() {
     const img = content.querySelector('.articleCover img.loaded')
     if (img && !/^(?:http:\/\/covers\.localhost\/|https:\/\/(?:storage\.gta5rp\.com|i\.ytimg\.com)\/)/.test(img.src))
       throw Error('Unexpected packaged cover')
-    if (img && id === 'article135' && img.naturalWidth >= 720) {
+    if (!img) continue
+    const compact = !isWideCover(img.naturalWidth, img.naturalHeight)
+    if (img.classList.contains('compactCover') !== compact) throw Error('Unexpected cover size')
+    if (id === 'article135') {
       content.querySelector('.zoomCover').click()
       const full = dialog.querySelector('.fullCover')
       await full.decode()
       if (full.src !== img.src || full.naturalWidth !== img.naturalWidth) throw Error('Viewer image changed')
       dialog.close()
       await capturePreview('organizations')
-    } else if (img && img.naturalWidth < 720) {
+    }
+    if (compact) {
       const box = img.parentElement
       const column = box.closest('.newsColumn')
       if (getComputedStyle(box).float !== (column.clientWidth >= 640 ? 'right' : 'none'))
-        throw Error('Unexpected archive cover alignment')
+        throw Error('Unexpected compact cover alignment')
       if (box.clientWidth > img.naturalWidth || box.clientHeight > img.naturalHeight ||
           Math.abs(box.clientHeight - img.clientHeight) > 1) throw Error('Empty space around small cover')
       await capturePreview('archiveCover')

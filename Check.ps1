@@ -38,6 +38,7 @@ try {
         $report = & ./scripts/Invoke-LauncherPreview.ps1 -File "$dir\GTA5RP-Launcher.exe"
         $result = Get-Content $report -Raw | ConvertFrom-Json
         if ($result.error) { throw "Preview failed. See $report" }
+        if (!$result.windowIcons) { throw 'Preview window is missing a small or large Windows icon' }
         foreach ($page in 'home','servers','news','profile','updates','settings') {
             if (!$result.screens.$page) { throw "Empty preview for $page" }
         }

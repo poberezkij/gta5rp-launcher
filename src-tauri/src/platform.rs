@@ -12,6 +12,26 @@ pub fn reg(h: winreg::HKEY, path: &str, key: &str) -> Option<String> {
         .get_value(key)
         .ok()
 }
+pub(crate) fn set_taskbar_icon(window: &crate::Window) {
+    use windows_sys::Win32::{
+        System::LibraryLoader::GetModuleHandleW,
+        UI::WindowsAndMessaging::{LoadIconW, PostMessageW, ICON_BIG, WM_SETICON},
+    };
+    let Ok(hwnd) = window.hwnd() else { return };
+    // Tauri sets ICON_SMALL. LoadIconW shares the EXE resource for the process lifetime.
+    unsafe {
+        let module = GetModuleHandleW(std::ptr::null());
+        if module.is_null() {
+            return;
+        }
+        let id = tauri::utils::platform::WINDOWS_APP_ICON_RESOURCE_ID;
+        let icon = LoadIconW(module, id as usize as *const u16);
+        if !icon.is_null() {
+            PostMessageW(hwnd.0, WM_SETICON, ICON_BIG as usize, icon as isize);
+        }
+    }
+}
+
 // The updater replaces the executable in place. Invalidate this item only.
 pub fn refresh_launcher_icon() {
     use windows_sys::Win32::UI::Shell::{
