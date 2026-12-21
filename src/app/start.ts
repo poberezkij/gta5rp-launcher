@@ -7,7 +7,9 @@ import { connect, post, startupStep } from '../bridge/commands.ts'
 import { $, brand, dialog, popup, toast, whenWindowReady } from '../core/dom.ts'
 import { toggle } from '../core/navigation.ts'
 import { connectSettings, onStorageFailure, savePreference, storedArray } from '../core/storage.ts'
-import { state } from '../core/state.ts'
+import { restoreFavorites } from '../features/servers/state.ts'
+import { updates } from '../features/updates/state.ts'
+import { windowState } from '../core/windowState.ts'
 import { bindLaunch } from '../features/launch/controller.ts'
 import { initDesktop } from './desktop.ts'
 import { appearance } from '../features/settings/appearance.ts'
@@ -36,7 +38,7 @@ function recoveryNotice(repaired: string[]) {
   if (!window.safeMode && !repaired.length) return
   function notify(): void {
     if (!window.safeMode) return toast('Повреждённые настройки восстановлены · ' + repaired.length)
-    if (!state.version) return void setTimeout(() => whenWindowReady(notify), 500)
+    if (!updates.version) return void setTimeout(() => whenWindowReady(notify), 500)
     popup('Безопасный запуск', [runtime.prompts.recovery({
       close: () => dialog.close(), restore: findPrevious,
     })])
@@ -61,11 +63,11 @@ export async function start() {
   migrateServer(localStorage, savePreference)
   await startupStep(connectSettings((message: string) => toast(message)))
   await startupStep(initializeSlots())
-  state.favorites = new Set(storedArray('favorites'))
+  restoreFavorites(storedArray('favorites'))
   runtime.bindShell({
     post: command => post(command === 'close' && localStorage.onClose === 'tray' ? 'tray' : command),
-    navigate: id => { if (state.page !== id) navigate(id) },
-    select: () => toggle(state.page !== 'servers'),
+    navigate: id => { if (windowState.page !== id) navigate(id) },
+    select: () => toggle(windowState.page !== 'servers'),
     refresh: () => post('refresh'),
     noticeCount,
     escape: () => toggle(false),

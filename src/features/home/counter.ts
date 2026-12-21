@@ -1,8 +1,9 @@
 import { num } from '../../core/format.ts'
-import { state } from '../../core/state.ts'
+import { windowState } from '../../core/windowState.ts'
+import { launch } from '../launch/session.ts'
 
 export function animateCounts() {
-  return !state.inTray && !state.runningEdition && !document.hidden &&
+  return !windowState.inTray && !launch.runningEdition && !document.hidden &&
     !document.body.matches('.still,.unfocused,.playing,.asleep,.backgrounded')
 }
 

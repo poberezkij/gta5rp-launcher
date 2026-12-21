@@ -1,11 +1,13 @@
 import type { OrbitEvent } from '../../bridge/ipc.ts'
-import { blogSnapshot } from '../../domain/catalog.ts'
-import { state } from '../../core/state.ts'
+import { windowState } from '../../core/windowState.ts'
+import { updates } from '../updates/state.ts'
+import { receiveProject } from './requests.ts'
+import { newsFeed, setPatches } from './state.ts'
 import { toast } from '../../core/dom.ts'
 import { render } from '../../core/navigation.ts'
 import { portalMessage } from '../../domain/portalStatus.ts'
 import { journal } from '../diagnostics/controller.ts'
-import { receiveArticle, invalidateArticles, acceptsArticle } from './controller.ts'
+import { receiveArticle, acceptsArticle } from './controller.ts'
 import { noticeCount } from '../notifications/controller.ts'
 
 export function receiveNews(d: OrbitEvent) {
@@ -22,44 +24,17 @@ export function receiveNews(d: OrbitEvent) {
       (d.unavailable === 'project' ? 'Новости · ' : 'Dev Blog · ') + portalMessage(issue),
     )
   if (d.patches) {
-    const previous = state.patches
-    const previousIssue = state.blogIssue
-    const previousCache = state.cacheBlog
-    state.blogIssue = issue
-    // A disk fallback may predate the last successful response in this session.
-    if (!state.patches?.length || (!issue && d.patches.length)) {
-      state.cacheBlog = d.cached || ''
-      const next = blogSnapshot(previous, d.patches)
-      if (next !== previous) {
-        const removed = new Set(previous?.map(item => item.id))
-        for (const { id, lines, bodyRevision } of next) {
-          removed.delete(id)
-          if (bodyRevision) delete state.excerpts[id]
-          else if (state.excerpts[id] !== lines) state.excerpts[id] = lines
-        }
-        // Only evict entries from this blog, never the reader's news excerpts.
-        for (const id of removed) {
-          delete state.excerpts[id]
-          state.expanded.delete(id)
-        }
-        state.patches = next
-      }
-    } else toast('Не удалось обновить Dev Blog. Показаны предыдущие записи.')
-    const changed = previous !== state.patches || previousIssue !== issue || previousCache !== state.cacheBlog
-    if (changed && (state.page === 'home' || (state.page === 'updates' && state.updatesTab === 'game'))) render()
+    const { kept, changed } = setPatches(d.patches, issue, d.cached)
+    if (kept) toast('Не удалось обновить Dev Blog. Показаны предыдущие записи.')
+    if (changed && (windowState.page === 'home' || (windowState.page === 'updates' && updates.updatesTab === 'game'))) render()
     return true
   }
   if (d.project) {
-    state.newsIssue = issue
-    if (!state.projectNews?.length || (!issue && d.project.length)) {
-      if (d.project.length) invalidateArticles(d.project)
-      state.cacheNews = d.cached || ''
-      state.projectNews = d.project
-    }
+    receiveProject(d.project, issue, d.cached)
     if (
-      state.page === 'home' ||
-      state.page === 'news' ||
-      (state.page === 'updates' && state.updatesTab === 'game' && !state.patches?.length)
+      windowState.page === 'home' ||
+      windowState.page === 'news' ||
+      (windowState.page === 'updates' && updates.updatesTab === 'game' && !newsFeed.patches?.length)
     )
       render()
     else noticeCount()

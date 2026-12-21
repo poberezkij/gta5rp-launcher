@@ -1,10 +1,10 @@
 import type { OrbitEvent } from '../../bridge/ipc.ts'
 import { appStorage as localStorage } from '../../core/storage.ts'
-import { state } from '../../core/state.ts'
+import { windowState } from '../../core/windowState.ts'
+import { receiveStatus, setSetupStage } from './session.ts'
 import { toast } from '../../core/dom.ts'
 import { render } from '../../core/navigation.ts'
 import { post } from '../../bridge/commands.ts'
-import { applyGameStatus } from '../../domain/gameStatus.ts'
 import { afterLaunch } from '../../domain/preferences.ts'
 import { checkDeferred } from '../updates/releases.ts'
 import { launchStatus } from './controller.ts'
@@ -17,14 +17,11 @@ export function receiveGame(d: OrbitEvent) {
     return true
   }
   if (d.rageSetupStage) {
-    if (state.launchChecking && (d.rageSetupStage === 'download' || d.rageSetupStage === 'confirm')) {
-      state.rageSetupStage = d.rageSetupStage
-      launchStatus()
-    }
+    if (setSetupStage(d.rageSetupStage)) launchStatus()
     return true
   }
   if (!('game' in d)) return false
-  const result = applyGameStatus(state, d)
+  const result = receiveStatus(d)
   if (!result) return !d.version
   if (result.rescan) void post('scan')
   if (d.cancelled) toast('Ожидание отменено. Запущенные приложения остались открыты.')
@@ -41,7 +38,7 @@ export function receiveGame(d: OrbitEvent) {
     const action = afterLaunch(localStorage)
     if (action !== 'open') void post(action)
   }
-  if (result.changed && state.page === 'profile') render()
+  if (result.changed && windowState.page === 'profile') render()
   else if (result.changed || result.controlsChanged) launchStatus()
   return true
 }

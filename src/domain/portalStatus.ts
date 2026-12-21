@@ -1,10 +1,16 @@
 import type { OrbitEvent } from '../bridge/ipc.ts'
-import type { LauncherState } from '../core/state.ts'
+import type { Server } from '../features/servers/model.ts'
 
 type Command = 'refresh' | 'projects' | 'devRefresh'
 type RetryEvent = Pick<OrbitEvent, 'error' | 'command' | 'list' | 'offline' | 'project' | 'patches' | 'portalIssue' | 'unavailable'>
-type ServerFeed = Pick<OrbitEvent, 'offline' | 'snapshot' | 'portalIssue' | 'list' | 'news'>
-type PortalState = Pick<LauncherState, 'offline' | 'serverIssue' | 'servers' | 'savedAt' | 'lastRefresh' | 'news'>
+type ServerResponse = Pick<OrbitEvent, 'offline' | 'snapshot' | 'portalIssue' | 'list'>
+export interface ServerFeed {
+  servers: readonly Server[]
+  offline: boolean
+  serverIssue: string
+  savedAt: number
+  lastRefresh: number
+}
 
 interface Retry {
   attempt: number
@@ -68,7 +74,7 @@ export function portalRetries(post: (command: Command) => void | Promise<void>, 
 }
 
 // A snapshot is only for display. It never counts as a poll or triggers a slot notification.
-export function serverStatus(state: PortalState, data: ServerFeed, now = Date.now()) {
+export function serverStatus(state: ServerFeed, data: ServerResponse, now = Date.now()) {
   if (data.offline || !data.list) {
     state.offline = true
     state.serverIssue = data.portalIssue ?? ''
@@ -85,6 +91,5 @@ export function serverStatus(state: PortalState, data: ServerFeed, now = Date.no
   state.savedAt = 0
   state.lastRefresh = now
   state.servers = data.list
-  if (Array.isArray(data.news)) state.news = data.news
   return true
 }

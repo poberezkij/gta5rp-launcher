@@ -61,7 +61,7 @@ export function byFavorite(ids: ReadonlySet<string>) {
   const ranks = new Map([...ids].map((id, i) => [id, i]))
   return (a: Identity, b: Identity) => (ranks.get(a.id) ?? ids.size) - (ranks.get(b.id) ?? ids.size)
 }
-export function moveFavorite(ids: Set<string>, id: string, other: string) {
+export function moveFavorite(ids: ReadonlySet<string>, id: string, other: string) {
   const order = [...ids]
   const i = order.indexOf(id),
     j = order.indexOf(other)
@@ -97,7 +97,7 @@ export function recentChange(samples: readonly PopulationRecord[], id: string, p
   return delta
 }
 
-export function reorder(ids: Set<string>, id: string, target: string) {
+export function reorder(ids: ReadonlySet<string>, id: string, target: string) {
   const items = [...ids]
   const at = items.indexOf(id)
   const index = items.indexOf(target)

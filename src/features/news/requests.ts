@@ -1,5 +1,8 @@
 import type { Article, Story } from './model.ts'
-import { state } from '../../core/state.ts'
+import { windowState } from '../../core/windowState.ts'
+import { serverState } from '../servers/state.ts'
+import { updates } from '../updates/state.ts'
+import { clearExcerpt, forgetEntry, newsFeed, setExcerpt, setProjectNews } from './state.ts'
 import { post } from '../../bridge/commands.ts'
 import { navigate } from '../../core/navigation.ts'
 import { runtime } from '../../core/runtime.ts'
@@ -13,7 +16,12 @@ let selected: string | undefined
 let sequence = 0
 
 export function articles(): Article[] {
-  return state.projectNews?.length ? state.projectNews : state.news
+  return newsFeed.projectNews?.length ? newsFeed.projectNews : newsFeed.news
+}
+
+export function receiveProject(rows: Article[], issue = '', cached = '') {
+  const previous = articles()
+  if (setProjectNews(rows, issue, cached) && rows.length) invalidateArticles(rows, previous)
 }
 
 // IPC replaces the list as a whole. Store only a short revision in data-feed.
@@ -30,8 +38,8 @@ function feedRevision(items: Article[]) {
 export function feedKey() {
   const items = articles()
   // The server poll affects only the empty placeholder. Keep focus, playback and scroll otherwise.
-  const emptyIssue = items.length ? '' : state.serverIssue || (state.offline ? 'offline' : '')
-  return JSON.stringify([feedRevision(items), state.cacheNews, state.newsIssue, emptyIssue])
+  const emptyIssue = items.length ? '' : serverState.serverIssue || (serverState.offline ? 'offline' : '')
+  return JSON.stringify([feedRevision(items), newsFeed.cacheNews, newsFeed.newsIssue, emptyIssue])
 }
 
 export function openArticle(article: Article) {
@@ -67,8 +75,7 @@ function sameArticle(left: Article, right?: Article) {
     left.image === right.image && left.large === right.large && left.video === right.video
 }
 
-export function invalidateArticles(next: Article[] = []) {
-  const previous = articles()
+export function invalidateArticles(next: Article[] = [], previous = articles()) {
   // The common case is a periodic copy of the same feed. Compare its visible
   // fields without serializing every row or depending on JSON key order.
   if (previous.length === next.length && previous.every((row, i) => sameArticle(row, next[i]))) {
@@ -79,14 +86,13 @@ export function invalidateArticles(next: Article[] = []) {
   for (const article of previous) {
     const { id } = article
     if (sameArticle(article, byId.get(id))) continue
-    state.expanded.delete(id)
-    delete state.excerpts[id]
+    forgetEntry(id)
     saved.delete(id)
     details.delete(id)
     stopLoading(id)
   }
   if (!next.length) {
-    for (const id of Object.keys(state.excerpts)) if (id.startsWith('article')) delete state.excerpts[id]
+    for (const id of Object.keys(newsFeed.excerpts)) if (id.startsWith('article')) clearExcerpt(id)
     details.clear()
     saved.clear()
     for (const id of loading.keys()) stopLoading(id)
@@ -94,33 +100,33 @@ export function invalidateArticles(next: Article[] = []) {
 }
 
 export function story(id: string): Story {
-  return { lines: state.excerpts[id], video: undefined, ...details.get(id), cached: saved.has(id), loading: loading.has(id) }
+  return { lines: newsFeed.excerpts[id], video: undefined, ...details.get(id), cached: saved.has(id), loading: loading.has(id) }
 }
 
 export function refreshStory(id: string) {
-  if (state.page === 'news' && selected === id) runtime.newsUi.refresh(id, story(id))
-  if (state.page === 'updates' && state.updatesTab === 'game' && !state.patches?.length)
-    runtime?.updatesUi.receive(id, state.excerpts[id] ?? [])
+  if (windowState.page === 'news' && selected === id) runtime.newsUi.refresh(id, story(id))
+  if (windowState.page === 'updates' && updates.updatesTab === 'game' && !newsFeed.patches?.length)
+    runtime?.updatesUi.receive(id, newsFeed.excerpts[id] ?? [])
 }
 
 export function selectStory(id: string, force = false) {
   selected = id
-  if (!state.excerpts[id]?.length && !bannerVideo(id)) delete state.excerpts[id]
-  if (force || !state.excerpts[id]) requestArticle(id)
+  if (!newsFeed.excerpts[id]?.length && !bannerVideo(id)) clearExcerpt(id)
+  if (force || !newsFeed.excerpts[id]) requestArticle(id)
   return story(id)
 }
 
 export function storeStory(id: string, video: string | null | undefined, cached: boolean,
-  lines = state.excerpts[id] ?? [], extra?: Pick<Story, 'moreVideos' | 'truncated'>) {
+  lines = newsFeed.excerpts[id] ?? [], extra?: Pick<Story, 'moreVideos' | 'truncated'>) {
   stopLoading(id)
   const validVideo = typeof video === 'string' && /^[A-Za-z0-9_-]{11}$/.test(video)
   const text = Array.isArray(lines) && lines.every(line => typeof line === 'string') ? lines : []
   // The native reader returns empty lines without a video on failure. Keep the last readable copy.
-  if (!text.length && !validVideo && (state.excerpts[id]?.length || bannerVideo(id))) {
+  if (!text.length && !validVideo && (newsFeed.excerpts[id]?.length || bannerVideo(id))) {
     saved.add(id)
     return
   }
-  state.excerpts[id] = text
+  setExcerpt(id, text)
   if (cached && (text.length || validVideo)) saved.add(id)
   else saved.delete(id)
   const media: Details = { video: validVideo ? video : undefined }

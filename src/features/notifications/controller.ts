@@ -3,7 +3,9 @@ import { appStorage as localStorage } from '../../core/storage.ts'
 import { runtime } from '../../core/runtime.ts'
 import { $, dialog, popup, toast } from '../../core/dom.ts'
 import { preference, savePreference, storedArray } from '../../core/storage.ts'
-import { state } from '../../core/state.ts'
+import { newsFeed } from '../news/state.ts'
+import { updates } from '../updates/state.ts'
+import { windowState } from '../../core/windowState.ts'
 import { openArticle } from '../news/controller.ts'
 import { clean } from '../../core/format.ts'
 import { post } from '../../bridge/commands.ts'
@@ -24,7 +26,7 @@ function savedNotices(key: 'slotAlerts' | 'failures') {
 
 function noticeCount() {
   const read = new Set(storedArray('readItems'))
-  const entries: Entry[] = (state.projectNews?.length ? state.projectNews : state.news).slice(0, 3).map((a) => ({
+  const entries: Entry[] = (newsFeed.projectNews?.length ? newsFeed.projectNews : newsFeed.news).slice(0, 3).map((a) => ({
     id: a.id,
     title: clean(a.title),
     date: a.date,
@@ -34,24 +36,24 @@ function noticeCount() {
   if (!preference('newsBaselineV1') && entries.length) {
     if (!preference('readItems')) {
       for (const e of entries) read.add(e.id)
-      if (state.version) read.add('installed' + state.version)
+      if (updates.version) read.add('installed' + updates.version)
       savePreference('readItems', JSON.stringify([...read]))
     }
     savePreference('newsBaselineV1', '1')
   }
   for (const alert of savedNotices('slotAlerts'))
     entries.push({ ...alert, kind: 'bell', open: () => navigate('servers') })
-  const latest = state.availableVersion || state.version
+  const latest = updates.availableVersion || updates.version
   if (latest) {
-    const release = state.releases?.find((r) => r.tag === 'v' + latest)
+    const release = updates.releases?.find((r) => r.tag === 'v' + latest)
     entries.unshift({
-      id: (state.availableVersion ? 'new' : 'installed') + latest,
-      title: state.availableVersion ? 'Доступна версия ' + latest : 'Установлена версия ' + latest,
+      id: (updates.availableVersion ? 'new' : 'installed') + latest,
+      title: updates.availableVersion ? 'Доступна версия ' + latest : 'Установлена версия ' + latest,
       kind: 'download',
       date: release?.date,
-      desc: state.availableVersion ? 'Скачать обновление и перезапустить' : release?.body?.split('\n')[0],
+      desc: updates.availableVersion ? 'Скачать обновление и перезапустить' : release?.body?.split('\n')[0],
       open: () => {
-        if (state.availableVersion) $('updateNow').click()
+        if (updates.availableVersion) $('updateNow').click()
         else openLauncherUpdates()
       },
     })
@@ -97,7 +99,7 @@ function failure(message: string, source = '') {
   savePreference('failures', JSON.stringify(groups))
   noticeCount()
   toast(code + ' · ' + message)
-  if (!dialog.open && !state.inTray && ['install', 'launch', 'timeout'].includes(source))
+  if (!dialog.open && !windowState.inTray && ['install', 'launch', 'timeout'].includes(source))
     showFailure(message, source)
 }
 function showFailure(message: string, source = '') {

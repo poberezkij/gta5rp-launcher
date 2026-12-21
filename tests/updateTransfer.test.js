@@ -1,21 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bindRuntime } from '../src/core/runtime.ts'
-import { state } from '../src/core/state.ts'
+import { updates } from '../src/features/updates/state.ts'
 import { prepareStorage } from '../src/core/storage.ts'
 import { receiveUpdate } from '../src/features/updates/events.ts'
 import { blocksLaunch } from '../src/domain/transfer.ts'
 import { cancelDownload, checkUpdates, updateBar } from '../src/features/updates/releases.ts'
 import { showUpdates } from '../src/features/updates/controller.ts'
 
-const initial = { ...state }
+const initial = { ...updates }
 
 function setup(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const window = globalThis.window
   globalThis.window = { orbitPreview: false }
   t.after(() => {
-    Object.assign(state, initial)
+    Object.assign(updates, initial)
     updateBar()
     if (window === undefined) delete globalThis.window
     else globalThis.window = window
@@ -46,10 +46,10 @@ test('lost cancellation acknowledgement permits a retry for the same ID without 
   assert.equal(view.bar.canCancel, true)
   assert.equal(view.bar.progress, 10)
   assert.equal(view.bar.sampledAt, sample)
-  assert.equal(state.downloadId, 'live')
+  assert.equal(updates.downloadId, 'live')
   assert.match(view.notices.at(-1), /Нет подтверждения/)
   checkUpdates(true)
-  assert.equal(state.checkingRelease, false)
+  assert.equal(updates.checkingRelease, false)
   cancelDownload()
   assert.deepEqual(view.commands, ['cancelDownload:live', 'cancelDownload:live'])
   receiveUpdate({ downloadCancelled: true })
@@ -59,7 +59,7 @@ test('lost cancellation acknowledgement permits a retry for the same ID without 
   t.mock.timers.tick(20_000)
   assert.equal(view.notices.at(-1), 'Загрузка отменена')
   receiveUpdate({ progress: 35, bytes: 35, phase: 'download' })
-  assert.equal(state.updateProgress, null)
+  assert.equal(updates.updateProgress, null)
 })
 
 test('retries reset stale speed and continue from the reported prefix or zero on a server reset', t => {
@@ -71,13 +71,13 @@ test('retries reset stale speed and continue from the reported prefix or zero on
   assert.match(view.bar.detail, /~11 с/)
   receiveUpdate({ progress: 38, phase: 'retry', bytes: 38, source: 'GitHub' })
   assert.equal(view.bar.detail, 'GitHub')
-  assert.equal(state.updateSpeed, 0)
-  assert.equal(state.updateEta, 0)
+  assert.equal(updates.updateSpeed, 0)
+  assert.equal(updates.updateEta, 0)
   assert.equal(view.bar.canCancel, true)
   receiveUpdate({ progress: 0, phase: 'download', bytes: 0 })
   assert.equal(view.bar.progressText, 'Загрузка 0%')
-  assert.equal(state.updateBytes, 0)
-  assert.equal(state.downloadId, 'active')
+  assert.equal(updates.updateBytes, 0)
+  assert.equal(updates.downloadId, 'active')
 })
 
 test('old cancellation timers and failures cannot affect another download or a sealed install', t => {
@@ -100,15 +100,15 @@ test('old cancellation timers and failures cannot affect another download or a s
     receiveUpdate({ progress: 91, phase: 'retry' })
     receiveUpdate({ progress: 99, phase: 'download', downloadId: 'one' })
     receiveUpdate({ downloadCancelled: true })
-    assert.equal(state.updatePhase, phase)
-    assert.equal(blocksLaunch(state), phase !== 'verify')
+    assert.equal(updates.updatePhase, phase)
+    assert.equal(blocksLaunch(updates), phase !== 'verify')
   }
   assert.equal(view.notices.length, 0)
 })
 
 test('a failed archive check retains its own status during a concurrent download', t => {
   const view = setup(t)
-  Object.assign(state, { updatesTab: 'launcher', releaseFailed: true })
+  Object.assign(updates, { updatesTab: 'launcher', releaseFailed: true })
   receiveUpdate({ progress: 2, downloadId: 'live' })
   showUpdates()
   assert.equal(view.archive.failed, 'Не удалось проверить обновления')

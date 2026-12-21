@@ -1,10 +1,11 @@
-import { state } from './state.ts'
-import { preference, savePreference } from './storage.ts'
+import { launch } from './session.ts'
+import { serverState } from '../servers/state.ts'
+import { preference, savePreference } from '../../core/storage.ts'
 
-import { isEdition, type Edition } from '../domain/gameStatus.ts'
-import { resolveServer, gameForServer } from '../domain/launch.ts'
+import { isEdition, type Edition } from '../../domain/gameStatus.ts'
+import { resolveServer, gameForServer } from '../../domain/launch.ts'
 
-const current = () => resolveServer(state.servers, preference('server'))
+const current = () => resolveServer(serverState.servers, preference('server'))
 function editionKey() {
   // A temporarily missing server still owns its per-server edition.
   const id = preference('server') || current()?.id
@@ -20,6 +21,6 @@ export function preferredEdition(): Edition | '' {
   return isEdition(value) ? value : ''
 }
 function selectedGame() {
-  return gameForServer(state.games, preferredEdition())
+  return gameForServer(launch.games, preferredEdition())
 }
 export { current, selectedGame }

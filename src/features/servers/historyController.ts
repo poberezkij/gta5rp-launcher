@@ -4,7 +4,8 @@ import { serverReading } from '../../domain/serverFreshness.ts'
 import { dialog, popup } from '../../core/dom.ts'
 import { loadPopulation } from '../../bridge/commands.ts'
 import { runtime } from '../../core/runtime.ts'
-import { state } from '../../core/state.ts'
+import { serverState } from './state.ts'
+import { windowState } from '../../core/windowState.ts'
 import { preference } from '../../core/storage.ts'
 
 // A day can contain 750 samples. Share one parsed snapshot between the list
@@ -27,13 +28,13 @@ export function refreshHistory(pingId?: string) {
 export function showHistory(item: Server) {
   const panel = runtime.serversUi.history({
     item,
-    servers: state.servers,
+    servers: serverState.servers,
     load: loadPopulation,
-    current: () => state.servers.find(s => s.id === item.id),
+    current: () => serverState.servers.find(s => s.id === item.id),
     local: localPopulation,
-    reading: now => serverReading(state, now),
-    lastRefresh: () => state.lastRefresh,
-    paused: () => (document.hidden || state.inTray) && !window.orbitPreview,
+    reading: now => serverReading(serverState, now),
+    lastRefresh: () => serverState.lastRefresh,
+    paused: () => (document.hidden || windowState.inTray) && !window.orbitPreview,
   })
   popup(item.name + ' · Онлайн', [panel])
   refreshHistory()

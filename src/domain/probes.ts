@@ -1,5 +1,4 @@
 interface Activity {
-  inTray: boolean
   runningEdition: string
   pendingServer: string
   gameStarting: boolean
@@ -8,8 +7,8 @@ interface Activity {
 }
 
 // Slot alerts are user-requested. They need server counts, never latency probes.
-export function allowBackgroundRefresh(s: Activity, hidden: boolean, focused: boolean) {
-  return !hidden && !s.inTray && !s.pendingServer && !s.gameStarting &&
+export function allowBackgroundRefresh(s: Activity, hidden: boolean, focused: boolean, inTray: boolean) {
+  return !hidden && !inTray && !s.pendingServer && !s.gameStarting &&
     !s.launchChecking && !s.rageInstalling && (!s.runningEdition || focused)
 }
 

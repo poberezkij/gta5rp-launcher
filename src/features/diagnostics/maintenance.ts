@@ -2,9 +2,11 @@ import type { OrbitEvent } from '../../bridge/ipc.ts'
 import type { DialogModel } from './model.ts'
 import { $, dialog } from '../../core/dom.ts'
 import { cancel, showDialog } from '../settings/view.ts'
-import { state } from '../../core/state.ts'
+import { launch } from '../launch/session.ts'
+import { windowState } from '../../core/windowState.ts'
+import { updates } from '../updates/state.ts'
 import { post } from '../../bridge/commands.ts'
-import { preferredEdition } from '../../core/select.ts'
+import { preferredEdition } from '../launch/select.ts'
 import { gameForServer, launchChecks, storeCheck } from '../../domain/launch.ts'
 import { startMaintenance } from '../updates/releases.ts'
 
@@ -19,7 +21,7 @@ function focusResult() {
 }
 
 function restoreFocus() {
-  if (dialog.open || state.page !== 'settings' || document.activeElement !== document.body) return
+  if (dialog.open || windowState.page !== 'settings' || document.activeElement !== document.body) return
   document.querySelector<HTMLElement>('#settings-game .checkPaths')?.focus({ preventScroll: true })
 }
 
@@ -81,12 +83,12 @@ export function skipPathResult(event: OrbitEvent) {
 export function pathResults({ gameDiagnostics, stores }: OrbitEvent) {
   if (!dialog.open || !$('pathChecks')) return
   const preferred = preferredEdition()
-  const selected = gameForServer(state.games, preferred)
+  const selected = gameForServer(launch.games, preferred)
   if (gameDiagnostics) {
     showDialog('Проверка запуска', {
       kind: 'game',
       report: { diagnostics: gameDiagnostics, running: stores,
-        selected: preferred || selected?.edition || '', repair: state.rageRepair },
+        selected: preferred || selected?.edition || '', repair: launch.rageRepair },
       select(command) {
         dialog.close()
         void post(command)
@@ -101,11 +103,11 @@ export function pathResults({ gameDiagnostics, stores }: OrbitEvent) {
   // Isolated previews and older path responses lack file-level diagnostics.
   let text = 'Файлы для запуска через RAGE MP найдены.'
   if (!selected) text = 'Выберите папку с GTA5.exe (Legacy) или GTA5_Enhanced.exe (Enhanced). Путь можно посмотреть в свойствах игры в магазине.'
-  else if (state.rageRepair) text = 'Восстановите RAGE MP в панели запуска или выберите другую папку.'
-  else if (!state.rage) text = 'Нажмите «Играть», чтобы установить RAGE MP, или укажите готовый клиент.'
-  const checks: NonNullable<PathView['checks']> = launchChecks(state, selected, preferred).map(({ name, ok, file, command }) => ({
+  else if (launch.rageRepair) text = 'Восстановите RAGE MP в панели запуска или выберите другую папку.'
+  else if (!launch.rage) text = 'Нажмите «Играть», чтобы установить RAGE MP, или укажите готовый клиент.'
+  const checks: NonNullable<PathView['checks']> = launchChecks(launch, selected, preferred).map(({ name, ok, file, command }) => ({
     name, ok,
-    detail: ok || (state.rageRepair && command === 'pickRage') ? file : 'Не найдено · ' + file,
+    detail: ok || (launch.rageRepair && command === 'pickRage') ? file : 'Не найдено · ' + file,
     pick: ok ? undefined : () => {
       dialog.close()
       post(command)
@@ -125,7 +127,7 @@ function confirm(label: string, command: string) {
 export function confirmRepair() {
   showDialog('Проверить и восстановить лаунчер?', {
     kind: 'notice',
-    text: 'Сверим файл с подписанным выпуском ' + state.version + '. Если он повреждён, скачаем его заново и перезапустим лаунчер.',
+    text: 'Сверим файл с подписанным выпуском ' + updates.version + '. Если он повреждён, скачаем его заново и перезапустим лаунчер.',
     note: 'Избранное и настройки сохранятся. Файлы игры останутся без изменений.',
     actions: [confirm('Проверить и восстановить', 'repair'), cancel],
   })

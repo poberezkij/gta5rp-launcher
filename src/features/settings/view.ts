@@ -4,7 +4,8 @@ import { appStorage as localStorage } from '../../core/storage.ts'
 import { runtime } from '../../core/runtime.ts'
 import { content, dialog, popup, toast } from '../../core/dom.ts'
 import { render } from '../../core/navigation.ts'
-import { state } from '../../core/state.ts'
+import { selectPane } from './state.ts'
+import { windowState } from '../../core/windowState.ts'
 import { applyPreferences, settingsClicks } from '../../domain/preferences.ts'
 
 export const cancel = { label: 'Отмена', click: () => dialog.close() }
@@ -18,7 +19,7 @@ export function bindSettingsShortcut() {
   document.addEventListener('click', event => {
     const target = event.target instanceof Element ? event.target.closest('#settings, .subnav h2') : null
     const source = target ? target.id || 'title' : null
-    if (!clicked(source, performance.now()) || state.page !== 'settings') return
+    if (!clicked(source, performance.now()) || windowState.page !== 'settings') return
     const error = applyPreferences(localStorage, { developerSettings: 'true' })
     if (error) return toast(error)
     openPane('developer')
@@ -27,8 +28,7 @@ export function bindSettingsShortcut() {
 }
 
 function openPane(id: PaneId) {
-  state.settingsPane = id
-  state.settingsQuery = ''
+  selectPane(id)
   render()
   content.scrollTop = 0
   content.querySelector<HTMLElement>('.subnav .chosen')?.focus({ preventScroll: true })

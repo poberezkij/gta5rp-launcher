@@ -6,19 +6,22 @@ import { portalMessage } from '../../domain/portalStatus.ts'
 import { attempts, recordUpdate, resultNames } from '../../domain/updateHistory.ts'
 import { showDialog } from '../settings/view.ts'
 import { runtime } from '../../core/runtime.ts'
-import { preferredEdition, selectedGame } from '../../core/select.ts'
-import { state } from '../../core/state.ts'
+import { preferredEdition, selectedGame } from '../launch/select.ts'
+import { launch } from '../launch/session.ts'
+import { settingsState } from '../settings/state.ts'
+import { updates } from '../updates/state.ts'
+import { serverState } from '../servers/state.ts'
 import { assess } from '../../domain/hardware.ts'
 import { post } from '../../bridge/commands.ts'
 import { appStorage, savePreference, storedArray } from '../../core/storage.ts'
 import { updateNote } from '../updates/releases.ts'
 
 export function machine(edition: Edition = selectedGame()?.edition || preferredEdition() || 'Legacy'): Machine {
-  const hardware = state.hardware
+  const hardware = settingsState.hardware
   const actions = { refresh: () => post('system'), requirements: () => post('requirements') }
   if (!hardware.volumes) return actions
-  const { scanned, rageRepair, rage } = state
-  const installed = state.games.some(g => g.edition === edition)
+  const { scanned, rageRepair, rage } = launch
+  const installed = launch.games.some(g => g.edition === edition)
   return {
     ...actions,
     data: {
@@ -67,18 +70,18 @@ const journalRows = (limit = journalLimit) => storedArray('journal')
 export function journal(area: string, message: string) {
   const now = Date.now()
   const log = journalRows(journalLimit - 1)
-  const entry = journalEntry(area, now, state.version, message)
+  const entry = journalEntry(area, now, updates.version, message)
   if (log[0]?.area === entry.area && log[0].message === entry.message && now >= log[0].at && now - log[0].at < 60000) return
   savePreference('journal', JSON.stringify([entry, ...log]))
 }
 
 export function showJournal() {
   const report = [
-    launcherTitle + ' · ' + state.version + ' · Windows x64',
-    'GTA V · ' + (!state.scanned ? 'проверяем' : state.games.map((g) => g.edition).join(', ') || 'не найдена'),
-    'RAGE MP · ' + (!state.scanned ? 'проверяем' : state.rage ? 'найден' : state.rageRepair ? 'нужно восстановление' : 'не найден'),
-    'Серверы · ' + (state.offline ? portalMessage(state.serverIssue) : state.servers.length),
-    (state.releaseSource || 'Обновления') + ' · ' + updateNote(),
+    launcherTitle + ' · ' + updates.version + ' · Windows x64',
+    'GTA V · ' + (!launch.scanned ? 'проверяем' : launch.games.map((g) => g.edition).join(', ') || 'не найдена'),
+    'RAGE MP · ' + (!launch.scanned ? 'проверяем' : launch.rage ? 'найден' : launch.rageRepair ? 'нужно восстановление' : 'не найден'),
+    'Серверы · ' + (serverState.offline ? portalMessage(serverState.serverIssue) : serverState.servers.length),
+    (updates.releaseSource || 'Обновления') + ' · ' + updateNote(),
     '',
     ...journalRows().map(x => new Date(x.at).toLocaleString('ru') + ' · ' + x.area +
       (x.version ? ' · ' + x.version : '') + '\n' + x.message),
@@ -115,7 +118,7 @@ export function versionHistory() {
   showDialog('История версий', {
     kind: 'history',
     versions: versions.map((item, index) => ({
-      title: item.version + (!index && item.version === state.version ? ' · Текущая' : ''), status: status(item),
+      title: item.version + (!index && item.version === updates.version ? ' · Текущая' : ''), status: status(item),
     })),
     attempts: attempts(appStorage).map(item => ({
       title: item.version + ' · ' + resultNames[item.result], status: status(item),

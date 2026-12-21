@@ -2,16 +2,18 @@ import { journal } from '../features/diagnostics/controller.ts'
 import { observeDelays } from '../domain/responsiveness.ts'
 import { storedArray } from '../core/storage.ts'
 import { probe } from '../features/servers/controller.ts'
-import { state } from '../core/state.ts'
+import { windowState } from '../core/windowState.ts'
+import { launch } from '../features/launch/session.ts'
+import { serverState } from '../features/servers/state.ts'
 import { refreshPing } from '../features/launch/controller.ts'
 import { post } from '../bridge/commands.ts'
 import { refreshContent } from './contentRefresh.ts'
-import { canRefresh } from '../core/probes.ts'
+import { canRefresh } from '../features/servers/probes.ts'
 
 export function initDesktop() {
   observeDelays(window.PerformanceObserver, () => ({
-    visible: !document.hidden && !state.inTray && (!state.runningEdition || document.hasFocus()),
-    page: state.page,
+    visible: !document.hidden && !windowState.inTray && (!launch.runningEdition || document.hasFocus()),
+    page: windowState.page,
   }), journal)
   function focusState() {
     document.body.classList.toggle('backgrounded', document.hidden)
@@ -24,23 +26,23 @@ export function initDesktop() {
   let lastPoll = Date.now()
   setInterval(() => {
     const now = Date.now()
-    const refreshVisible = canRefresh() && (!state.runningEdition || state.page === 'servers')
-    if (now - lastPoll >= 119000 && now - state.lastRefresh >= 110000 &&
+    const refreshVisible = canRefresh() && (!launch.runningEdition || windowState.page === 'servers')
+    if (now - lastPoll >= 119000 && now - serverState.lastRefresh >= 110000 &&
         (refreshVisible || storedArray('watchSlots').length)) {
       lastPoll = now
       void post('refresh')
     }
     if (!refreshVisible) return
     refreshContent()
-    if (state.page === 'servers') probe()
+    if (windowState.page === 'servers') probe()
     else refreshPing()
   }, 30000)
   let lastScan = Date.now()
   window.addEventListener('focus', () => {
     if (!canRefresh()) return
     refreshContent()
-    if (state.page === 'servers') probe()
-    if (!state.runningEdition && Date.now() - lastScan > 15000) {
+    if (windowState.page === 'servers') probe()
+    if (!launch.runningEdition && Date.now() - lastScan > 15000) {
       lastScan = Date.now()
       void post('scan')
     }

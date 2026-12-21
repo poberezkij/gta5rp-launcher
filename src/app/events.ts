@@ -5,12 +5,17 @@ import { receiveGame } from '../features/launch/events.ts'
 import { receiveNews } from '../features/news/events.ts'
 import { observeContent, refreshContent } from './contentRefresh.ts'
 import { hasFreshServers, SERVER_FRESH_MS } from '../domain/serverFreshness.ts'
-import { portalMessage, portalRetries, serverStatus } from '../domain/portalStatus.ts'
+import { portalMessage, portalRetries } from '../domain/portalStatus.ts'
 import { pathResults, skipPathResult } from '../features/diagnostics/maintenance.ts'
 import { recordPing } from '../domain/serverInsights.ts'
 import { refreshHistory } from '../features/servers/historyController.ts'
 import { collect, displayLatency } from '../features/servers/controller.ts'
-import { state } from '../core/state.ts'
+import { updates, setVersion, markPreviewUpdate } from '../features/updates/state.ts'
+import { windowState, setInTray, recordDuplicateNotice } from '../core/windowState.ts'
+import { setDesktop, setPaths, setHardwareGames, setCacheBytes, setSystem } from '../features/settings/state.ts'
+import { launch, setGames, setRageStatus, failLaunch } from '../features/launch/session.ts'
+import { serverState, applyServers, setLatency } from '../features/servers/state.ts'
+import { newsFeed, setNews } from '../features/news/state.ts'
 import { resumeBanner, stopPlayback, invalidateArticles } from '../features/news/controller.ts'
 import { render } from '../core/navigation.ts'
 import { $, toast } from '../core/dom.ts'
@@ -27,19 +32,19 @@ const resumeUpdates = resumeChecks(() => checkUpdates())
 let recoveryBound = false
 let expires: ReturnType<typeof setTimeout> | undefined
 function redrawOldCounts() {
-  if (state.inTray || document.hidden || !state.servers.length || hasFreshServers(state)) return
-  render(state.page !== 'servers' && state.page !== 'profile')
+  if (windowState.inTray || document.hidden || !serverState.servers.length || hasFreshServers(serverState)) return
+  render(windowState.page !== 'servers' && windowState.page !== 'profile')
   refreshHistory()
 }
 const retryPortal = portalRetries(command => {
   if (command !== 'refresh') observeContent({ command })
   return post(command)
-}, () => state.inTray || document.hidden || window.navigator?.onLine === false)
+}, () => windowState.inTray || document.hidden || window.navigator?.onLine === false)
 function resumeNetwork() {
-  if (state.inTray || document.hidden || window.navigator?.onLine === false) return
+  if (windowState.inTray || document.hidden || window.navigator?.onLine === false) return
   retryPortal.resume()
   refreshContent()
-  resumeUpdates(state, localStorage.check !== 'false')
+  resumeUpdates(updates, localStorage.check !== 'false')
 }
 export function bindPortalRecovery() {
   if (recoveryBound) return
@@ -63,12 +68,12 @@ function receive(d: OrbitEvent) {
   if (receiveUpdate(d)) return
   if (d.alreadyRunning) {
     toast('Лаунчер уже запущен')
-    state.duplicate = !!document.querySelector('output')?.textContent?.includes('Лаунчер уже запущен')
+    recordDuplicateNotice(!!document.querySelector('output')?.textContent?.includes('Лаунчер уже запущен'))
     return
   }
   if (d.shellReady) return post('rendered')
   if (typeof d.inTray === 'boolean') {
-    state.inTray = d.inTray
+    setInTray(d.inTray)
     if (d.inTray) stopPlayback()
     else {
       resumeNetwork()
@@ -81,42 +86,38 @@ function receive(d: OrbitEvent) {
         if (localStorage.check !== 'false') checkUpdates()
       }
       resumeBanner()
-      if (state.page === 'home') render(true)
+      if (windowState.page === 'home') render(true)
       refreshPing()
     }
-    document.body.classList.toggle('asleep', state.inTray)
-    if (!state.inTray && Date.now() - state.lastRefresh > 110000) {
+    document.body.classList.toggle('asleep', windowState.inTray)
+    if (!windowState.inTray && Date.now() - serverState.lastRefresh > 110000) {
       redrawOldCounts()
       if (!retryPortal.waitingForServers()) post('refresh')
     }
     return
   }
-  runtime.startupProgress(d, state.offline)
+  runtime.startupProgress(d, serverState.offline)
   if (!window.orbitPreview) retryPortal(d)
   if (d.command === 'refresh' && d.error) d = { offline: true, portalIssue: 'request' }
   observeContent(d)
   if (receiveNews(d)) return
   if (d.desktop) {
-    state.desktop = d.desktop
-    if (state.page === 'settings') render()
+    setDesktop(d.desktop)
+    if (windowState.page === 'settings') render()
     return
   }
   if (d.ping) {
-    state.measuredAt[d.ping] = Date.now()
-    state.timings[d.ping] = d.ms ?? null
+    setLatency(d.ping, d.ms ?? null)
     recordPing(d.ping, d.ms ?? null)
     refreshHistory(d.ping)
-    if (state.page === 'servers') displayLatency(d.ping)
-    if (!state.pendingServer && !state.runningEdition) launchStatus()
+    if (windowState.page === 'servers') displayLatency(d.ping)
+    if (!launch.pendingServer && !launch.runningEdition) launchStatus()
     return
   }
-  if (typeof d.rage === 'boolean') {
-    state.rage = d.rage
-    state.rageRepair = !!d.rageRepair
-  }
-  if (d.paths) Object.assign(state.hardware, d.paths)
+  if (typeof d.rage === 'boolean') setRageStatus(d.rage, d.rageRepair)
+  if (d.paths) setPaths(d.paths)
   if (d.version) {
-    state.version = d.version
+    setVersion(d.version)
     rememberVersion(d.version)
   }
   if (d.uiStall) {
@@ -126,32 +127,31 @@ function receive(d: OrbitEvent) {
   if (d.releaseNotes) {
     if (window.orbitPreview) {
       delete localStorage.seenNotes
-      state.previewUpdate = true
+      markPreviewUpdate()
     }
     whatsNew(d.releaseNotes)
   }
   if (d.games) {
-    state.games = d.games
-    state.scanned = true
-    state.hardware.games = state.games
+    setGames(d.games)
+    setHardwareGames(d.games)
     if (d.checkedPaths) pathResults(d)
-    if (state.page === 'settings' || state.page === 'profile') render()
+    if (windowState.page === 'settings' || windowState.page === 'profile') render()
     else launchStatus()
     return
   }
   if ('cacheBytes' in d || 'cacheSize' in d) {
     const cleared = 'cacheBytes' in d
-    state.cacheBytes = (cleared ? d.cacheBytes : d.cacheSize) ?? null
+    setCacheBytes((cleared ? d.cacheBytes : d.cacheSize) ?? null)
     if (cleared) {
       invalidateArticles()
       toast('Кэш очищен')
     }
-    if (state.page === 'settings' && $('launcherData')) render()
+    if (windowState.page === 'settings' && $('launcherData')) render()
     return
   }
   if ('system' in d) {
-    state.hardware = { ...state.hardware, ...d.system, games: state.games, ragePath: state.hardware.ragePath }
-    if (state.page === 'settings') render()
+    setSystem(d.system, launch.games)
+    if (windowState.page === 'settings') render()
     return
   }
   if (d.diagnosticSaved) return toast('Сводка сохранена')
@@ -162,11 +162,8 @@ function receive(d: OrbitEvent) {
       return receiveNews({ articleId, articleRequest, lines: [] })
     }
     if (d.command?.startsWith('server')) {
-      state.launchChecking = false
-      state.rageSetupStage = ''
+      failLaunch()
       post('scan')
-      state.pendingServer = ''
-      state.retry = true
       if (d.error.includes('отменён в Windows')) {
         launchStatus()
         return toast(d.error)
@@ -180,23 +177,22 @@ function receive(d: OrbitEvent) {
   }
   if (d.started) return toast(d.started)
   if (d.list || d.offline) {
-    if (d.list && d.news && !state.projectNews?.length) invalidateArticles(d.news)
+    if (d.list && d.news && !newsFeed.projectNews?.length) invalidateArticles(d.news)
     clearTimeout(expires)
-    if (!serverStatus(state, d)) {
+    if (!applyServers(d)) {
       $('refresh').title = 'Повторить запрос списка серверов'
-      state.timings = {}
-      state.measuredAt = {}
-      journal('Серверы', portalMessage(state.serverIssue))
+      journal('Серверы', portalMessage(serverState.serverIssue))
     } else {
+      if (Array.isArray(d.news)) setNews(d.news)
       if (recoveryBound) expires = setTimeout(redrawOldCounts, SERVER_FRESH_MS)
       $('refresh').title =
-        'Обновить серверы · данные на ' + new Date(state.lastRefresh).toLocaleTimeString('ru')
+        'Обновить серверы · данные на ' + new Date(serverState.lastRefresh).toLocaleTimeString('ru')
       if (d.list) collect(d.list)
       refreshPing()
     }
     refreshHistory()
   }
-  render(!!(d.list || d.offline) && ['settings', 'updates'].includes(state.page))
+  render(!!(d.list || d.offline) && ['settings', 'updates'].includes(windowState.page))
 }
 
 export { receive }

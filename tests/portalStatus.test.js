@@ -77,28 +77,19 @@ test('HTTP and format failures do not cause repeated portal requests', t => {
 })
 
 test('saved servers survive a cold offline start but cannot offer a launch or slots', () => {
-  const state = { servers: [], rage: true, lastRefresh: 0 }
+  const state = { servers: [], lastRefresh: 0 }
   const server = { id: 'server26', name: 'Mirror', players: 123, max: 3500, online: true }
   const failure = { offline: true, portalIssue: 'format', snapshot: {rows: [server], time: 100} }
   assert.equal(serverStatus(state, failure), false)
   assert.equal(state.servers[0].online, false)
   assert.equal(state.lastRefresh, 0)
   assert.equal(state.savedAt, 100)
-  assert.equal(launchView(state, {edition:'Legacy'}, false).phase, 'refresh')
-  assert.ok(serverStatus(state, { list: [{...server, players: 140}], news: [] }, 200))
+  assert.equal(launchView({ rage: true }, state, {edition:'Legacy'}, false).phase, 'refresh')
+  assert.ok(serverStatus(state, { list: [{...server, players: 140}] }, 200))
   assert.equal(state.serverIssue, '')
   assert.equal(state.savedAt, 0)
   assert.equal(state.offline, false)
   assert.equal(serverStatus(state, failure), false)
   assert.equal(state.lastRefresh, 200)
   assert.equal(state.servers[0].players, 140)
-})
-
-test('a partial refresh keeps the last news array available to notifications', () => {
-  const news = [{ id: 'article1', title: 'News', date: '2026-12-01' }]
-  const state = { news }
-  assert.ok(serverStatus(state, { list: [] }))
-  assert.equal(state.news, news)
-  assert.ok(serverStatus(state, { list: [], news: [] }))
-  assert.deepEqual(state.news, [])
 })

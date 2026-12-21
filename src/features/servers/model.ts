@@ -15,9 +15,9 @@ export interface Latency { value: number | null; summary: string }
 export interface Filters { query: string; slotsOnly: boolean; favoritesOnly: boolean }
 export type Sort = 'online' | 'ping' | 'favorites'
 export interface Model extends Filters {
-  servers: Server[]
+  servers: readonly Server[]
   selected?: string
-  favorites: Set<string>
+  favorites: ReadonlySet<string>
   order: Sort
   ping: boolean
   checked: string

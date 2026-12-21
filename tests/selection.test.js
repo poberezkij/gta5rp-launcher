@@ -7,8 +7,8 @@ test('A missing saved server never silently redirects to Mirror or the first ava
   assert.equal(resolveServer(list, 'server3'), undefined)
   assert.equal(resolveServer(list, undefined), list[1])
   assert.equal(resolveServer(list, 'server1'), list[0])
-  assert.equal(launchView({rage:true},{},false,true).phase,'choose')
-  assert.equal(launchView({rage:true, pendingServer:'Eclipse'},{},false,true).phase,'pending')
+  assert.equal(launchView({rage:true},{},{},false,true).phase,'choose')
+  assert.equal(launchView({rage:true, pendingServer:'Eclipse'},{},{},false,true).phase,'pending')
 })
 test('A missing preferred game never silently changes editions', () => {
   const editions = [{edition:'Legacy'}, {edition:'Enhanced'}]

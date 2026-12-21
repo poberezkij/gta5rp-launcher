@@ -1,8 +1,16 @@
 import type { Article } from '../features/news/model.ts'
 import type { Server } from '../features/servers/model.ts'
 import type { Patch, ReleaseEntry } from '../features/updates/archive.ts'
-import type { Hardware } from '../core/state.ts'
 import { isEdition, isGameStatusEvent, type GameInstallation, type GameStatusEvent } from '../domain/gameStatus.ts'
+
+export interface Hardware {
+  games?: readonly GameInstallation[]
+  ragePath?: string | null
+  volumes?: unknown
+  usage?: number | null
+  available?: number
+  usable?: number
+}
 
 export interface LaunchRequest {
   serverId: string

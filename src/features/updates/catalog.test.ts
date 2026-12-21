@@ -1,6 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { prepareStorage, appStorage } from '../../core/storage.ts'
-import { state } from '../../core/state.ts'
+import { windowState } from '../../core/windowState.ts'
+import { newsFeed, setExcerpt, setExpanded } from '../news/state.ts'
+import { updates } from './state.ts'
 import { receiveNews } from '../news/events.ts'
 import { receiveUpdate } from './events.ts'
 import { archiveView, blogSnapshot } from '../../domain/catalog.ts'
@@ -10,12 +12,15 @@ const { render } = vi.hoisted(() => ({ render: vi.fn() }))
 vi.mock('../../core/runtime.ts', () => ({
   runtime: { render, updatesUi: { bar: vi.fn() }, notices: vi.fn(), notify: vi.fn() },
 }))
-const initial = { ...state }
+const initialNews = { ...newsFeed }
+const initialUpdates = { ...updates }
 const patch = { id: 'p-11', title: 'Праздник', date: '2026-01-01', lines: ['Зима', '- Снег'] }
 
 beforeEach(() => {
   render.mockClear()
-  Object.assign(state, initial, { page: 'updates', updatesTab: 'game', excerpts: {}, expanded: new Map() })
+  Object.assign(windowState, { page: 'updates' })
+  Object.assign(newsFeed, initialNews, { excerpts: {}, expanded: new Map() })
+  Object.assign(updates, initialUpdates)
   prepareStorage({})
 })
 
@@ -24,31 +29,31 @@ it('preserves the mounted blog on identical IPC data, but rerenders a changed so
   receiveNews({ patches, cached: patch.date })
   receiveNews({ patches: structuredClone(patches), cached: patch.date })
   expect(render).toHaveBeenCalledTimes(1)
-  expect(state.patches).toBe(patches)
-  expect(state.excerpts[patch.id]).toBe(patch.lines)
+  expect(newsFeed.patches).toBe(patches)
+  expect(newsFeed.excerpts[patch.id]).toBe(patch.lines)
   receiveNews({ patches: structuredClone(patches) })
   expect(render).toHaveBeenCalledTimes(2)
-  expect(state.cacheBlog).toBe('')
+  expect(newsFeed.cacheBlog).toBe('')
   const revised = { ...patch, lines: ['Весна', '- Дождь'] }
   receiveNews({ patches: [revised] })
   expect(render).toHaveBeenCalledTimes(3)
-  expect(state.excerpts[patch.id]).toBe(revised.lines)
-  expect(state.patches?.[0]).toBe(revised)
+  expect(newsFeed.excerpts[patch.id]).toBe(revised.lines)
+  expect(newsFeed.patches?.[0]).toBe(revised)
 })
 
 it('reuses unchanged rows after a prepend and evicts only obsolete Dev Blog metadata', () => {
   const obsolete = { ...patch, id: 'p-1' }
   const fresh = { ...patch, id: 'p-12' }
-  state.excerpts.article = ['Новость']
-  state.expanded.set('article', true)
-  state.expanded.set(obsolete.id, true)
+  setExcerpt('article', ['Новость'])
+  setExpanded('article', true)
+  setExpanded(obsolete.id, true)
   receiveNews({ patches: [patch, obsolete] })
   receiveNews({ patches: [fresh, structuredClone(patch)] })
-  expect(state.patches?.[1]).toBe(patch)
-  expect(state.expanded.has(obsolete.id)).toBe(false)
-  expect(state.excerpts[obsolete.id]).toBeUndefined()
-  expect(state.excerpts.article).toEqual(['Новость'])
-  expect(state.expanded.get('article')).toBe(true)
+  expect(newsFeed.patches?.[1]).toBe(patch)
+  expect(newsFeed.expanded.has(obsolete.id)).toBe(false)
+  expect(newsFeed.excerpts[obsolete.id]).toBeUndefined()
+  expect(newsFeed.excerpts.article).toEqual(['Новость'])
+  expect(newsFeed.expanded.get('article')).toBe(true)
   expect(blogSnapshot([patch], [{ ...patch, count: 2 }])[0]?.count).toBe(2)
 })
 
@@ -83,25 +88,25 @@ it('retries failed persistence, skips redundant writes and still updates the ver
     },
   }) })
   receiveUpdate({ history })
-  expect(state.releases).toBe(history)
+  expect(updates.releases).toBe(history)
   receiveUpdate({ history: structuredClone(history) })
   receiveUpdate({ history: structuredClone(history), available: '0.9.3', updateSize: 85 })
   expect(write).toHaveBeenCalledTimes(2)
-  expect(state.availableVersion).toBe('0.9.3')
-  expect(state.updateSize).toBe(85)
-  expect(state.releases).toBe(history)
+  expect(updates.availableVersion).toBe('0.9.3')
+  expect(updates.updateSize).toBe(85)
+  expect(updates.releases).toBe(history)
   expect(entrySummary(release).notes).toEqual({ first: 'Версия', count: 1 })
   const corrected = [{ ...release, body: release.body + '\n- Опечатка' }]
   receiveUpdate({ history: corrected, available: null })
   expect(write).toHaveBeenCalledTimes(3)
   expect(appStorage.releaseCache).toBe(JSON.stringify(corrected))
-  expect(state.availableVersion).toBe('')
+  expect(updates.availableVersion).toBe('')
 })
 
 it('keeps condensed headings out of the reader and invalidates a revised blog body', () => {
   const summary = { ...patch, lines: ['Зима'], bodyRevision: 'a'.repeat(64) }
   receiveNews({ patches: [summary] })
-  expect(state.excerpts[summary.id]).toBeUndefined()
+  expect(newsFeed.excerpts[summary.id]).toBeUndefined()
   receiveNews({ patches: [structuredClone(summary)] })
   expect(render).toHaveBeenCalledTimes(1)
   receiveNews({ patches: [{ ...summary, bodyRevision: 'b'.repeat(64) }] })

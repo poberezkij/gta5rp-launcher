@@ -1,16 +1,14 @@
-import type { LauncherState } from '../core/state.ts'
 import type { Server } from '../features/servers/model.ts'
 import { num } from './numbers.ts'
-import { portalMessage } from './portalStatus.ts'
+import { portalMessage, type ServerFeed } from './portalStatus.ts'
 
-type Feed = Pick<LauncherState, 'servers' | 'offline' | 'lastRefresh' | 'savedAt' | 'serverIssue'>
 export const SERVER_FRESH_MS = 180_000
 
 export function freshSample(at: number, now: number) {
   return at > 0 && at <= now && now - at < SERVER_FRESH_MS
 }
 
-export function hasFreshServers(feed: Feed, now = Date.now()) {
+export function hasFreshServers(feed: ServerFeed, now = Date.now()) {
   return feed.servers.length > 0 && !feed.offline && !feed.savedAt && freshSample(feed.lastRefresh, now)
 }
 
@@ -21,7 +19,7 @@ function timestamp(at: number, now: number) {
   return (today ? '' : date.toLocaleDateString('ru') + ' ') + date.toLocaleTimeString('ru')
 }
 
-export function serverReading(feed: Feed, now = Date.now()) {
+export function serverReading(feed: ServerFeed, now = Date.now()) {
   const fresh = hasFreshServers(feed, now)
   const previous = !fresh && !!feed.servers.length
   const snapshot = !!feed.savedAt

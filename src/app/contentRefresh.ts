@@ -1,6 +1,6 @@
 import { post } from '../bridge/commands.ts'
-import { state } from '../core/state.ts'
-import { canRefresh } from '../core/probes.ts'
+import { launch } from '../features/launch/session.ts'
+import { canRefresh } from '../features/servers/probes.ts'
 import { contentSchedule } from '../domain/contentSchedule.ts'
 import type { OrbitEvent } from '../bridge/ipc.ts'
 
@@ -14,7 +14,7 @@ export function observeContent(data: OrbitEvent) {
 }
 
 export function refreshContent() {
-  const active = !window.startInTray && !state.runningEdition && canRefresh() &&
+  const active = !window.startInTray && !launch.runningEdition && canRefresh() &&
     window.navigator?.onLine !== false && !window.orbitPreview
   for (const command of clock.due(active)) void post(command)
 }

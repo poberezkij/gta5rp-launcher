@@ -1,6 +1,6 @@
 import { appStorage as localStorage } from '../../src/core/storage.ts'
 import { appearance } from '../../src/features/settings/appearance.ts'
-import { state } from '../../src/core/state.ts'
+import { launch } from '../../src/features/launch/session.ts'
 import { $, content } from '../../src/core/dom.ts'
 import { navigate } from '../../src/core/navigation.ts'
 import { pause, capture } from './common.js'
@@ -108,6 +108,6 @@ export async function checkWinter() {
     if (v === null) localStorage.removeItem(k)
     else localStorage[k] = v
   }
-  document.body.classList.toggle('playing', !!state.runningEdition)
+  document.body.classList.toggle('playing', !!launch.runningEdition)
   appearance()
 }

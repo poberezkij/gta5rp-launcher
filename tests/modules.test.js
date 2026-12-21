@@ -5,18 +5,29 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
 import { changes } from '../src/domain/changelog.ts'
 
 const ui = fileURLToPath(new URL('../ui/', import.meta.url))
 const source = resolve(ui, '../src')
 const read = path => readFileSync(path, 'utf8')
 
-test('archive navigation and play states each have a single owner', () => {
+test('feature state has a single writer per field and no shared root object', () => {
+  const metrics = JSON.parse(execFileSync(process.execPath, [resolve(source, '../scripts/Architecture-Metrics.mjs')]))
+  assert.equal(existsSync(resolve(source, 'core/state.ts')), false)
+  assert.deepEqual(Object.keys(metrics.storeImporters), [
+    'core/windowState.ts', 'features/launch/session.ts', 'features/news/state.ts',
+    'features/servers/state.ts', 'features/settings/state.ts', 'features/updates/state.ts',
+  ])
+  assert.deepEqual(metrics.outsideWriteSites, [])
+  assert.deepEqual(metrics.directWrites.sharedFieldNames, [])
+  for (const file of Object.keys(metrics.storeImporters)) assert.ok(metrics.writesByFile[file] > 0, file)
+})
+
+test('play styles have a single owner', () => {
   for (const root of [ui, source]) {
     for (const name of readdirSync(root, { recursive: true })) {
       const file = resolve(root, name)
-      if (/\.(ts|svelte)$/.test(name) && !name.includes('.test.') && file !== resolve(source, 'features/updates/controller.ts'))
-        assert.doesNotMatch(read(file), /\bstate\.(archivePage|archiveYear|updatesTab)\s*=(?!=)/, name)
       if (name.endsWith('.css') && file !== resolve(source, 'styles/launch.css'))
         assert.doesNotMatch(read(file), /#play(?:\[|\.running|:disabled|\s*\{)/, name)
     }

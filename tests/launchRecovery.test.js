@@ -1,8 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { state } from '../src/core/state.ts'
+import { launch as session, setGames, setRageStatus } from '../src/features/launch/session.ts'
+import { serverState, applyServers } from '../src/features/servers/state.ts'
+import { updates } from '../src/features/updates/state.ts'
+import { newsFeed } from '../src/features/news/state.ts'
+import { settingsState } from '../src/features/settings/state.ts'
+import { selectPage, setInTray } from '../src/core/windowState.ts'
 import { bindDom } from '../src/core/dom.ts'
-import { current, selectedGame } from '../src/core/select.ts'
+import { current, selectedGame } from '../src/features/launch/select.ts'
 import { prepareStorage, onStorageFailure, storedArray } from '../src/core/storage.ts'
 import { launchChecks } from '../src/domain/launch.ts'
 import { remedy } from '../src/domain/remedies.ts'
@@ -95,8 +100,10 @@ function option(label) {
   return { 'Отмена': cancel, 'Указать папку': locate, ['Играть один раз в ' + alternate]: once }[label]()
 }
 function ready() {
-  Object.assign(state, { servers: list, games, scanned:true, rage: true, rageRepair: false,
-    pendingServer: '', launchChecking: false, offline: false, savedAt: 0, lastRefresh: Date.now() })
+  applyServers({ list })
+  setGames(games)
+  setRageStatus(true)
+  Object.assign(session, { pendingServer: '', launchChecking: false })
   full = false
   disk.clear()
   commands.length = 0
@@ -109,12 +116,12 @@ test('quota error keeps the first list, slot history, selection and a single lau
   t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
   const warnings = []
   onStorageFailure(message => warnings.push(message))
-  Object.assign(state, { servers: [], offline: true })
+  Object.assign(serverState, { servers: [], offline: true })
   disk.set('watchSlots', '["server1"]')
   full = true
   receive({ list, news: [{id:'test', title:'Example'}] })
-  assert.equal(state.servers, list)
-  assert.equal(state.offline, false)
+  assert.equal(serverState.servers, list)
+  assert.equal(serverState.offline, false)
   assert.equal(get('play').disabled, false)
   assert.equal(storedArray('slotAlerts').length, 1)
   receive({ list, news: [] })
@@ -130,7 +137,7 @@ test('quota error keeps the first list, slot history, selection and a single lau
   assert.equal(disk.has('server'), false)
   assert.equal(disk.has('gameFor.server2'), false)
   full = false
-  Object.assign(state, {pendingServer:'', launchChecking:false})
+  Object.assign(session, { pendingServer: '', launchChecking: false })
   selectEdition('Legacy')
   assert.equal(disk.get('gameFor.server2'), 'Legacy')
   choose(list[0])
@@ -149,7 +156,7 @@ test('an unsaved launch acknowledgement still needs a click and is asked again',
   panel.proceed()
   assert.deepEqual(requests(), [launch('server1', 'Legacy')])
   assert.equal(disk.has('directNoticeV1'), false)
-  Object.assign(state, {pendingServer:'', launchChecking:false})
+  Object.assign(session, { pendingServer: '', launchChecking: false })
   launchStatus()
   play()
   assert.notEqual(launchPrompt, panel)
@@ -169,7 +176,7 @@ for (const [missing, other] of [games, [...games].reverse()]) {
     receive({ games: [other], rage: true })
     assert.equal(selectedGame(), undefined)
     assert.equal(get('play').dataset.phase, 'edition')
-    const check = launchChecks(state, selectedGame(), missing.edition)[0]
+    const check = launchChecks(session, selectedGame(), missing.edition)[0]
     assert.equal(check.ok, false)
     assert.equal(check.command, 'pickGame:' + missing.edition)
     play()
@@ -200,7 +207,7 @@ test('an invalid updater offers another folder or a separately confirmed install
   ready()
   receive({games, rage:false, rageRepair:true})
   assert.equal(get('play').textContent, 'Восстановить')
-  assert.equal(launchChecks(state, games[0])[1].ok, false)
+  assert.equal(launchChecks(session, games[0])[1].ok, false)
   play()
   assert.equal(launchPrompt.install.repair, true)
   launchPrompt.pick()
@@ -221,7 +228,7 @@ test('saved tray subscription is armed before the first free slot and delivered 
   t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
   for (const offline of [false, true]) {
     ready()
-    state.inTray = true
+    setInTray(true)
     savePreference('watchSlots', '["server1"]')
     savePreference('slotThresholds', '[{"id":"server1","count":9}]')
     savePreference('slotAlerts','[]')
@@ -235,7 +242,7 @@ test('saved tray subscription is armed before the first free slot and delivered 
     assert.equal(storedArray('slotAlerts').length, 1)
     assert.deepEqual(storedArray('watchSlots'), [])
   }
-  state.inTray = false
+  setInTray(false)
 })
 
 test('expired counts and disk snapshots cannot consume a notification or start the game', async () => {
@@ -245,7 +252,7 @@ test('expired counts and disk snapshots cannot consume a notification or start t
   savePreference('watchSlots', '["server1"]')
   savePreference('slotAlerts', '[]')
   await initializeSlots()
-  state.lastRefresh = Date.now() - 180000
+  serverState.lastRefresh = Date.now() - 180000
   await checkSlots(list)
   launchStatus()
   assert.equal(get('play').dataset.phase, 'refresh')
@@ -253,8 +260,8 @@ test('expired counts and disk snapshots cannot consume a notification or start t
   play()
   assert.deepEqual(commands, ['watchSlots', 'refresh'])
   assert.deepEqual(requests(), [])
-  Object.assign(state, { lastRefresh: 0, savedAt: Date.now(), offline: true })
-  await checkSlots(state.servers)
+  Object.assign(serverState, { lastRefresh: 0, savedAt: Date.now(), offline: true })
+  await checkSlots(serverState.servers)
   assert.deepEqual(storedArray('watchSlots'), ['server1'])
   assert.deepEqual(storedArray('slotAlerts'), [])
   ready()
@@ -267,27 +274,29 @@ test('a deferred package waits for another game, resumes once and can be cancell
   const timer = globalThis.setTimeout
   t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
   const version = '0.8.69'
-  Object.assign(state, {availableVersion:version, updateProgress:80, runningEdition:'Legacy',
-    rageInstalling:false, rageRunning:false, page:'home'})
+  selectPage('home')
+  Object.assign(updates, { availableVersion: version, updateProgress: 80 })
+  Object.assign(session, { runningEdition: 'Legacy', rageInstalling: false, rageRunning: false })
   receive({installDeferred:version, packageReady:true})
   checkDeferred()
-  assert.equal(state.heldVersion, version)
-  assert.equal(state.updateProgress, null)
+  assert.equal(updates.heldVersion, version)
+  assert.equal(updates.updateProgress, null)
   assert.deepEqual(commands, [])
-  state.runningEdition = ''
+  session.runningEdition = ''
   checkDeferred()
   checkDeferred()
   assert.deepEqual(commands, ['installAfter:' + version])
   receive({installDeferred:version, packageReady:true})
   cancelDeferred()
   checkDeferred()
-  assert.equal(state.heldVersion, '')
+  assert.equal(updates.heldVersion, '')
   assert.deepEqual(commands, ['installAfter:' + version,'cancelDeferred'])
 })
 
 test('Play can start a second game mid-download but not during EXE replacement', () => {
   ready()
-  Object.assign(state, {updateProgress:32, updatePhase:'download', runningEdition:'', rageInstalling:false, rageRunning:false})
+  Object.assign(updates, { updateProgress: 32, updatePhase: 'download' })
+  Object.assign(session, { runningEdition: '', rageInstalling: false, rageRunning: false })
   launchStatus()
   assert.equal(get('play').disabled, false)
   play()
@@ -303,49 +312,51 @@ test('Play can start a second game mid-download but not during EXE replacement',
 
 test('a combined startup snapshot and repeated game polls never hide the launcher twice', () => {
   ready()
-  Object.assign(state, {page:'home', runningEdition:'', updateProgress:null, updatePhase:'',
-    lastLaunchTarget:null, cancelledWait:'', afterGame:''})
+  selectPage('home')
+  Object.assign(updates, { updateProgress: null, updatePhase: '', afterGame: '' })
+  Object.assign(session, { runningEdition: '', lastLaunchTarget: null, cancelledWait: '' })
   disk.set('minimize', 'true')
   disk.set('tray', 'true')
   receive({version:'0.8.72', game:'Legacy', pid:7})
-  assert.equal(state.runningEdition, 'Legacy')
+  assert.equal(session.runningEdition, 'Legacy')
   assert.deepEqual(commands, [])
   receive({game:''})
-  assert.equal(state.reconnect, null)
+  assert.equal(session.reconnect, null)
   receive({game:'', pending:'Mirror', waitId:'live'})
   receive({game:'Legacy', pid:21})
   receive({game:'Legacy', pid:21})
   assert.deepEqual(commands, ['tray'])
   receive({game:''})
-  assert.equal(state.reconnect, 'Mirror')
+  assert.equal(session.reconnect, 'Mirror')
 })
 
 test('a late startup envelope still updates version and paths without reviving an exited game', () => {
   ready()
-  Object.assign(state, {page:'home', runningEdition:'', hasGameStatus:false, updateProgress:null,
-    lastLaunchTarget:null, cancelledWait:'', afterGame:''})
-  const version = state.version
-  const oldPath = state.hardware.ragePath
+  selectPage('home')
+  Object.assign(updates, { updateProgress: null, afterGame: '' })
+  Object.assign(session, { runningEdition: '', hasGameStatus: false, lastLaunchTarget: null, cancelledWait: '' })
+  const version = updates.version
+  const oldPath = settingsState.hardware.ragePath
   try {
     receive({game:''})
     receive({version:'0.9.11', game:'Legacy', paths:{ragePath:'sample-rage-path'}})
-    assert.equal(state.runningEdition, '')
-    assert.equal(state.version, '0.9.11')
-    assert.equal(state.hardware.ragePath, 'sample-rage-path')
+    assert.equal(session.runningEdition, '')
+    assert.equal(updates.version, '0.9.11')
+    assert.equal(settingsState.hardware.ragePath, 'sample-rage-path')
     assert.equal(get('play').disabled, false)
     receive({game:'Legacy'})
     receive({gameStatusUnavailable:true})
-    assert.equal(state.runningEdition, 'Legacy')
+    assert.equal(session.runningEdition, 'Legacy')
   } finally {
     receive({game:''})
-    state.version = version
-    state.hardware.ragePath = oldPath
+    updates.version = version
+    settingsState.hardware.ragePath = oldPath
   }
 })
 
 test('running status disables Play and never sends an exit or launch command', () => {
   ready()
-  Object.assign(state, {runningEdition:'', gameStarting:false, rageRunning:false, lastLaunchTarget:null,
+  Object.assign(session, {runningEdition:'', gameStarting:false, rageRunning:false, lastLaunchTarget:null,
     reconnect:null, cancelledWait:''})
   for (const game of ['Legacy','Enhanced']) {
     receive({game})
@@ -373,18 +384,18 @@ test('an open RAGE MP client blocks clicks without sending a command to its wind
 
 test('an idle poll cannot interrupt checks or resume a cancelled wait', () => {
   ready()
-  Object.assign(state, {runningEdition:'', launchChecking:true, pendingServer:'Mirror'})
+  Object.assign(session, {runningEdition:'', launchChecking:true, pendingServer:'Mirror'})
   receive({rageSetupStage:'download'})
   receive({game:''})
-  assert.equal(state.launchChecking, true)
-  assert.equal(state.rageSetupStage,'download')
+  assert.equal(session.launchChecking, true)
+  assert.equal(session.rageSetupStage,'download')
   receive({game:'', pending:'Mirror', waitId:'w1'})
   receive({game:'', cancelled:'w1'})
   receive({game:'', pending:'Mirror', waitId:'w1'})
-  assert.equal(state.pendingServer,'')
-  assert.equal(state.retry,true)
+  assert.equal(session.pendingServer,'')
+  assert.equal(session.retry,true)
   receive({game:'', pending:'Eclipse', waitId:'w2'})
-  assert.equal(state.pendingServer,'Eclipse')
+  assert.equal(session.pendingServer,'Eclipse')
   receive({game:''})
 })
 
@@ -396,20 +407,20 @@ test('cancellation and repair clear progress, speed, ETA and the previous downlo
   receive({progress:42, downloadId:'a', bytes:42, total:100, speed:3, eta:19, source:'mirror'})
   assert.equal(canCancelDownload(), true)
   cancelDownload()
-  assert.equal(state.cancelling, true)
+  assert.equal(updates.cancelling, true)
   receive({downloadCancelled:true})
-  assert.equal(state.updateProgress, null)
-  assert.equal(state.downloadId, '')
-  assert.equal(state.cancelling, false)
-  assert.equal(state.updatePhase, '')
+  assert.equal(updates.updateProgress, null)
+  assert.equal(updates.downloadId, '')
+  assert.equal(updates.cancelling, false)
+  assert.equal(updates.updatePhase, '')
   assert.equal(canCancelDownload(), false)
   startMaintenance('repair')
-  assert.equal(state.updatePhase, 'repair')
-  assert.equal(state.updateSpeed + state.downloadSize + state.updateBytes + state.updateEta, 0)
-  assert.equal(state.downloadSource, '')
+  assert.equal(updates.updatePhase, 'repair')
+  assert.equal(updates.updateSpeed + updates.downloadSize + updates.updateBytes + updates.updateEta, 0)
+  assert.equal(updates.downloadSource, '')
   receive({integrity:true})
-  assert.equal(state.updateProgress, null)
-  assert.equal(state.updatePhase, '')
+  assert.equal(updates.updateProgress, null)
+  assert.equal(updates.updatePhase, '')
   assert.equal(get('play').disabled, false)
   assert.deepEqual(commands, ['cancelDownload:a','repair'])
 })
@@ -417,32 +428,33 @@ test('cancellation and repair clear progress, speed, ETA and the previous downlo
 test('an unavailable news or blog response keeps content and retries only the missing feed', t => {
   ready()
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  state.page = 'servers'
+  selectPage('servers')
   const posts = [{id:'article72', title:'Example'}]
   const patches = [{id:'change72', lines:['Fix']}]
   receive({project:posts})
   receive({patches})
   receive({unavailable:'project',portalIssue:'network',project:[]})
   receive({unavailable:'blog',portalIssue:'network',patches:[]})
-  assert.equal(state.projectNews, posts)
-  assert.equal(state.patches, patches)
-  assert.deepEqual(state.excerpts.change72, ['Fix'])
-  assert.equal(state.newsIssue, 'network')
-  assert.equal(state.blogIssue, 'network')
+  assert.equal(newsFeed.projectNews, posts)
+  assert.equal(newsFeed.patches, patches)
+  assert.deepEqual(newsFeed.excerpts.change72, ['Fix'])
+  assert.equal(newsFeed.newsIssue, 'network')
+  assert.equal(newsFeed.blogIssue, 'network')
   receive({project:posts})
   t.mock.timers.tick(3000)
   assert.deepEqual(commands, ['devRefresh'])
   receive({patches})
-  assert.equal(state.blogIssue, '')
-  assert.equal(state.newsIssue, '')
+  assert.equal(newsFeed.blogIssue, '')
+  assert.equal(newsFeed.newsIssue, '')
 })
 
 test('a completed download waits through Mirror startup, game and exit before replacing the launcher', t => {
   ready()
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const version = '0.8.76'
-  Object.assign(state, {page:'home', availableVersion:version, updateProgress:56, updatePhase:'download',
-    runningEdition:'', rageInstalling:false, rageRunning:false, gameStarting:false, afterGame:'', heldVersion:''})
+  selectPage('home')
+  Object.assign(updates, { availableVersion: version, updateProgress: 56, updatePhase: 'download', afterGame: '', heldVersion: '' })
+  Object.assign(session, { runningEdition: '', rageInstalling: false, rageRunning: false, gameStarting: false })
   play()
   receive({installDeferred:version, packageReady:true})
   t.mock.timers.tick(3000)
@@ -453,7 +465,7 @@ test('a completed download waits through Mirror startup, game and exit before re
   receive({game:'', rageRunning:true})
   const installs = () => commands.filter(c => typeof c === 'string' && c.startsWith('install'))
   assert.deepEqual(installs(), [])
-  assert.equal(state.heldVersion, version)
+  assert.equal(updates.heldVersion, version)
   receive({game:'', rageRunning:false})
   receive({game:'', rageRunning:false})
   assert.deepEqual(installs(), ['installAfter:' + version])
@@ -464,24 +476,25 @@ test('a failed install restores Play for native errors and rejected commands', t
   ready()
   const timer = globalThis.setTimeout
   t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref())
-  state.inTray = true
+  setInTray(true)
   try {
     for (const error of [{installError:'Error'}, {command:'installAfter:0.8.72', error:'Error'}]) {
       receive({progress:100, phase:'install'})
       assert.equal(get('play').disabled, true)
       receive(error)
-      assert.equal(state.updateProgress, null)
-      assert.equal(state.updatePhase, '')
+      assert.equal(updates.updateProgress, null)
+      assert.equal(updates.updatePhase, '')
       assert.equal(get('play').disabled, false)
     }
   } finally {
-    state.inTray = false
+    setInTray(false)
   }
 })
 
 test('ready acknowledges the UI while Play waits for the scan', () => {
   ready()
-  Object.assign(state,{ scanned:false, runningEdition:'', gameStarting:false, updatePhase:'', updateProgress:null })
+  Object.assign(session, { scanned: false, runningEdition: '', gameStarting: false })
+  Object.assign(updates, { updatePhase: '', updateProgress: null })
   receive({shellReady:true})
   launchStatus()
   assert.deepEqual(commands,['rendered'])
@@ -490,12 +503,12 @@ test('ready acknowledges the UI while Play waits for the scan', () => {
   assert.equal(requests().length,0)
   receive({games:[games[1]],rage:true,paths:{ragePath:'new'}})
   receive({system:{games:[games[0]],ragePath:null,rageRepair:true,volumes:{}}})
-  assert.equal(state.scanned,true)
-  assert.equal(state.games[0].edition,'Enhanced')
-  assert.equal(state.hardware.games,state.games)
-  assert.equal(state.rage,true)
-  assert.equal(state.hardware.ragePath,'new')
-  assert.equal(state.rageRepair,false)
+  assert.equal(session.scanned,true)
+  assert.equal(session.games[0].edition,'Enhanced')
+  assert.equal(settingsState.hardware.games,session.games)
+  assert.equal(session.rage,true)
+  assert.equal(settingsState.hardware.ragePath,'new')
+  assert.equal(session.rageRepair,false)
 })
 
 test('same id edits and cache clearing discard stale articles and pending replies', async () => {
@@ -503,30 +516,32 @@ test('same id edits and cache clearing discard stale articles and pending replie
   const {requestArticle,feedKey} = await import('../src/features/news/controller.ts')
   const id = 'article9'
   const first = {id,title:'before',date:'2026-01-01'}
-  Object.assign(state,{page:'settings',projectNews:[first],excerpts:{[id]:['old'],blog:['keep']}})
+  selectPage('settings')
+  Object.assign(newsFeed, { projectNews: [first], excerpts: { [id]: ['old'], blog: ['keep'] } })
   const before = feedKey()
   requestArticle(id)
   const articleRequest = commands.at(-1).split(':').at(-1)
   receive({project:[{...first,title:'after'}]})
   assert.notEqual(feedKey(),before)
-  assert.equal(state.excerpts[id],undefined)
+  assert.equal(newsFeed.excerpts[id],undefined)
   requestArticle(id)
   const current = commands.at(-1).split(':').at(-1)
   assert.notEqual(current,articleRequest)
   receive({articleId:id,lines:['stale'],articleRequest})
-  assert.equal(state.excerpts[id],undefined)
+  assert.equal(newsFeed.excerpts[id],undefined)
   receive({cacheBytes:0})
   receive({articleId:id,lines:['late'],articleRequest:current})
-  assert.equal(state.excerpts[id],undefined)
-  assert.deepEqual(state.excerpts.blog,['keep'])
+  assert.equal(newsFeed.excerpts[id],undefined)
+  assert.deepEqual(newsFeed.excerpts.blog,['keep'])
 })
 
 test('a late RAGE confirmation cannot launch over a pending launcher replacement', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   for (const phase of ['install', 'restart']) {
     ready()
-    Object.assign(state, {page:'home', updateProgress:null, updatePhase:'', runningEdition:'',
-      rageRunning:false, rageInstalling:false, gameStarting:false})
+    selectPage('home')
+    Object.assign(updates, { updateProgress: null, updatePhase: '' })
+    Object.assign(session, { runningEdition: '', rageRunning: false, rageInstalling: false, gameStarting: false })
     receive({games, rage:false})
     play()
     const confirmation = launchPrompt
@@ -535,21 +550,21 @@ test('a late RAGE confirmation cannot launch over a pending launcher replacement
     assert.equal(get('play').disabled, true)
     confirmation.proceed()
     assert.deepEqual(requests(), [])
-    assert.equal(state.launchChecking, false)
+    assert.equal(session.launchChecking, false)
   }
-  Object.assign(state, {updateProgress:null, updatePhase:''})
+  Object.assign(updates, { updateProgress: null, updatePhase: '' })
 })
 
 test('temporary disappearance of a saved server never writes another server’s edition', () => {
   ready()
   disk.set('server', 'server1')
   disk.set('edition', 'Legacy')
-  state.servers = [list[1]]
+  serverState.servers = [list[1]]
   assert.equal(current(), undefined)
   selectEdition('Enhanced')
   assert.equal(disk.get('edition'), 'Legacy')
   assert.equal(disk.get('gameFor.server1'), 'Enhanced')
-  state.servers = list
+  serverState.servers = list
   assert.equal(selectedGame(), games[1])
   choose(list[1])
   assert.equal(selectedGame(), games[0])
@@ -569,16 +584,18 @@ test('launch bar expires ICMP after 90 seconds, including time away in the tray'
 test('returning from tray requests fresh counts and restores Play only after a response', t => {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
   ready()
-  Object.assign(state, { inTray: true, page: 'servers', runningEdition: '', pendingServer: '' })
+  setInTray(true)
+  selectPage('servers')
+  Object.assign(session, { runningEdition: '', pendingServer: '' })
   t.mock.timers.tick(180_000)
   receive({ inTray: false })
-  assert.equal(state.offline, false)
+  assert.equal(serverState.offline, false)
   assert.equal(get('play').dataset.phase, 'refresh')
   assert.equal(get('play').dataset.label, 'Данные серверов устарели')
   assert.ok(commands.includes('refresh'))
   receive({ list })
   assert.equal(get('play').dataset.phase, 'ready')
-  state.page = 'home'
+  selectPage('home')
 })
 
 test('a late pending event cannot restart a timed out or completed attempt', t => {
@@ -589,9 +606,9 @@ test('a late pending event cannot restart a timed out or completed attempt', t =
     receive(pending)
     receive({game, timedOut:!game})
     receive(pending)
-    assert.equal(state.pendingServer, '')
-    assert.equal(state.runningEdition, game)
-    assert.equal(state.waitId, '')
+    assert.equal(session.pendingServer, '')
+    assert.equal(session.runningEdition, game)
+    assert.equal(session.waitId, '')
     get('dialog').close()
     receive({game:''})
   }
@@ -599,8 +616,10 @@ test('a late pending event cannot restart a timed out or completed attempt', t =
 
 test('Play distinguishes the first server request from a failed connection and recovers', () => {
   ready()
-  Object.assign(state, {page:'home', servers:[], lastRefresh:0, runningEdition:'', reconnect:null,
-    rageRunning:false, gameStarting:false, rageInstalling:false, updateProgress:null})
+  selectPage('home')
+  updates.updateProgress = null
+  Object.assign(serverState, { servers: [], lastRefresh: 0 })
+  Object.assign(session, { runningEdition: '', reconnect: null, rageRunning: false, gameStarting: false, rageInstalling: false })
   launchStatus()
   assert.equal(get('play').dataset.label, 'Получаем список серверов')
   assert.equal(get('play').dataset.phase, 'refresh')
@@ -610,4 +629,28 @@ test('Play distinguishes the first server request from a failed connection and r
   receive({list, news:[]})
   assert.equal(get('play').dataset.phase, 'ready')
   assert.deepEqual(requests(), [])
+})
+
+test('a partial refresh keeps the last news array available to notifications', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  ready()
+  const news = [{ id: 'article1', title: 'News', date: '2026-12-01' }]
+  receive({ list, news })
+  receive({ list })
+  assert.equal(newsFeed.news, news)
+  receive({ list, news: [] })
+  assert.deepEqual(newsFeed.news, [])
+})
+
+test('news and release outages cannot disable Play with a fresh server feed', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  ready()
+  receive({ unavailable: 'project', portalIssue: 'network', project: [] })
+  receive({ releaseError: true })
+  assert.equal(newsFeed.newsIssue, 'network')
+  assert.equal(updates.releaseFailed, true)
+  launchStatus()
+  assert.equal(get('play').disabled, false)
+  play()
+  assert.deepEqual(requests(), [launch('server1', 'Legacy')])
 })

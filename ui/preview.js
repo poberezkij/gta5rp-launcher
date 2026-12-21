@@ -1,7 +1,8 @@
 import { appStorage as localStorage } from '../src/core/storage.ts'
 // Loaded only in the isolated preview profile. Keep the full set of screen
 // checks out of the smoke and soak paths.
-import { state } from '../src/core/state.ts'
+import { launch } from '../src/features/launch/session.ts'
+import { updates } from '../src/features/updates/state.ts'
 import { $ } from '../src/core/dom.ts'
 import { runtime } from '../src/core/runtime.ts'
 import { checkUpdates } from '../src/features/updates/releases.ts'
@@ -14,8 +15,8 @@ export async function smoke(receive) {
 }
 
 function ready() {
-  return state.scanned && runtime.startupSteps.size >= 4 && state.releases && $('intro').hidden &&
-    (!state.previewUpdate || document.querySelector('dialog[open]'))
+  return launch.scanned && runtime.startupSteps.size >= 4 && updates.releases && $('intro').hidden &&
+    (!updates.previewUpdate || document.querySelector('dialog[open]'))
 }
 
 export async function runPreview() {
@@ -45,9 +46,9 @@ export async function runPreview() {
   const timer = setInterval(async () => {
     try {
       if (window.restartSmoke) {
-        if (state.previewUpdate && $('title').textContent.includes(state.version) &&
+        if (updates.previewUpdate && $('title').textContent.includes(updates.version) &&
             document.querySelector('dialog[open] .releasePrompt li')) {
-          return finish({ readyMs, updateNotes: true, version: state.version })
+          return finish({ readyMs, updateNotes: true, version: updates.version })
         }
         return
       }

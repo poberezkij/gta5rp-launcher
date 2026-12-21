@@ -1,5 +1,10 @@
 import { appStorage as localStorage } from '../../src/core/storage.ts'
-import { state } from '../../src/core/state.ts'
+import { updates } from '../../src/features/updates/state.ts'
+import { windowState } from '../../src/core/windowState.ts'
+import { serverState } from '../../src/features/servers/state.ts'
+import { newsFeed } from '../../src/features/news/state.ts'
+import { slide } from '../../src/features/home/carousel.ts'
+import { launch } from '../../src/features/launch/session.ts'
 import { $, brand } from '../../src/core/dom.ts'
 import { checkPrompts } from './welcome.js'
 import { checkServers } from './servers.js'
@@ -15,9 +20,9 @@ import { checkAppearance, checkDiagnostics } from './appearance.js'
 // returns only measurements, keeping DOM references local to that screen.
 export async function runSuite(readyMs) {
   await checkAssets()
-  if (state.previewUpdate) {
+  if (updates.previewUpdate) {
     if (
-      !$('title').textContent.includes(state.version) ||
+      !$('title').textContent.includes(updates.version) ||
       !document.querySelector('.releasePrompt li')
     )
       throw Error('Missing update notes')
@@ -43,20 +48,20 @@ export async function runSuite(readyMs) {
     ...diagnosticsResult,
     readyMs, last, story, nodeCounts,
     recoveryTest: true,
-    duplicate: !!state.duplicate,
-    updateNotes: !!state.previewUpdate,
-    version: state.version,
-    offline: state.offline,
-    cacheNews: state.cacheNews,
-    cacheBlog: state.cacheBlog,
-    slide: state.slide,
+    duplicate: !!windowState.duplicate,
+    updateNotes: !!updates.previewUpdate,
+    version: updates.version,
+    offline: serverState.offline,
+    cacheNews: newsFeed.cacheNews,
+    cacheBlog: newsFeed.cacheBlog,
+    slide: slide,
     logo: brand.naturalWidth,
-    servers: state.servers.length,
-    news: state.projectNews.length,
-    patches: state.patches.length,
-    games: state.games.map((g) => g.edition),
-    rage: state.rage,
-    releases: state.releases.length,
+    servers: serverState.servers.length,
+    news: newsFeed.projectNews.length,
+    patches: newsFeed.patches.length,
+    games: launch.games.map((g) => g.edition),
+    rage: launch.rage,
+    releases: updates.releases.length,
     imported: localStorage.orbitImported,
   }
 }

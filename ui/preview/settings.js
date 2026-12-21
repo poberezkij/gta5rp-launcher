@@ -1,6 +1,7 @@
 import { appStorage as localStorage } from '../../src/core/storage.ts'
 import { checkPaths, confirmRepair } from '../../src/features/diagnostics/maintenance.ts'
-import { state } from '../../src/core/state.ts'
+import { launch } from '../../src/features/launch/session.ts'
+import { updates } from '../../src/features/updates/state.ts'
 import { $, content, dialog } from '../../src/core/dom.ts'
 import { navigate, render } from '../../src/core/navigation.ts'
 import { pause, capturePreview } from './common.js'
@@ -32,7 +33,7 @@ export async function checkSettings() {
   if (document.activeElement !== method.nextElementSibling) throw Error('Segment keyboard focus')
   openSettingsPane('game')
   const pathRows = activeSettingsPane().querySelectorAll('#gamePaths .pref')
-  if (pathRows.length !== state.games.length + Number(!!state.rage)) throw Error('Unexpected game paths')
+  if (pathRows.length !== launch.games.length + Number(!!launch.rage)) throw Error('Unexpected game paths')
   checkPaths()
   for (let i=0; i<40 && !dialog.querySelector('.pathChecks .serviceRow'); i++)
     await pause(75)
@@ -43,7 +44,7 @@ export async function checkSettings() {
   await capturePreview('paths')
   dialog.close()
   confirmRepair()
-  if (!dialog.querySelector('.installRelease') || !dialog.textContent.includes(state.version))
+  if (!dialog.querySelector('.installRelease') || !dialog.textContent.includes(updates.version))
     throw Error('Repair confirmation')
   dialog.close()
   openSettingsPane('about')

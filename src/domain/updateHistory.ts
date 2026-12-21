@@ -11,7 +11,7 @@ interface Launch {
   rageInstalling: boolean
   rageRunning: boolean
 }
-interface Offer extends Launch {
+interface Offer {
   availableVersion?: string | null
   afterGame: string
   updateProgress: number | null
@@ -60,14 +60,14 @@ export function launchInProgress(s: Launch) {
   return !s.runningEdition && !!(s.gameStarting || s.pendingServer || s.launchChecking || s.rageInstalling || s.rageRunning)
 }
 
-export function canDefer(s: Offer, version: string) {
-  return (!!s.runningEdition || launchInProgress(s)) && !!version && version === s.availableVersion &&
+export function canDefer(s: Offer, version: string, launch: Launch) {
+  return (!!launch.runningEdition || launchInProgress(launch)) && !!version && version === s.availableVersion &&
     s.updateProgress === null && versionPattern.test(version)
 }
 
-export function deferredReady(s: Offer) {
+export function deferredReady(s: Offer, launch: Launch) {
   return !!s.afterGame && s.availableVersion === s.afterGame &&
-    !s.runningEdition && !launchInProgress(s) && s.updateProgress === null
+    !launch.runningEdition && !launchInProgress(launch) && s.updateProgress === null
 }
 
 const labels: Readonly<Record<string, string>> = {

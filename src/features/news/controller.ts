@@ -1,6 +1,8 @@
 import { portalMessage } from '../../domain/portalStatus.ts'
 import { content, dialog, popup } from '../../core/dom.ts'
-import { state } from '../../core/state.ts'
+import { windowState } from '../../core/windowState.ts'
+import { serverState } from '../servers/state.ts'
+import { newsFeed } from './state.ts'
 import { runtime } from '../../core/runtime.ts'
 import { post } from '../../bridge/commands.ts'
 import { stamp } from '../../core/format.ts'
@@ -15,26 +17,26 @@ export { acceptsArticle, invalidateArticles, feedKey, openArticle, requestArticl
 
 export function sameReader() {
   const view = content.querySelector<HTMLElement>('.newsReader')
-  return !!view && view.dataset.issue === state.newsIssue &&
+  return !!view && view.dataset.issue === newsFeed.newsIssue &&
     view.dataset.selected === selection() && view.dataset.feed === feedKey()
 }
 
 export function receiveArticle(id: string, video: string | null | undefined, cached: boolean, lines: string[],
   details?: Pick<Story, 'moreVideos' | 'truncated'>) {
   storeStory(id, video, cached, lines, details)
-  if (state.page === 'home') resumeBanner()
+  if (windowState.page === 'home') resumeBanner()
   refreshStory(id)
 }
 
 export function showNews() {
   const items = articles()
-  const issue = state.newsIssue || (items.length ? '' : state.serverIssue)
-  const saved = state.cacheNews ? ' · копия от ' + stamp(state.cacheNews) : ''
+  const issue = newsFeed.newsIssue || (items.length ? '' : serverState.serverIssue)
+  const saved = newsFeed.cacheNews ? ' · копия от ' + stamp(newsFeed.cacheNews) : ''
   runtime.newsUi.render(content, {
     feed: feedKey(),
     title: 'Новости проекта' + (issue ? ' · ' + portalMessage(issue) : '') + saved,
-    issue: state.newsIssue,
-    unavailable: !!(issue || state.offline),
+    issue: newsFeed.newsIssue,
+    unavailable: !!(issue || serverState.offline),
     items,
     selected: selection(),
     read: storedArray('readArticles'),

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { state } from '../src/core/state.ts'
+import { launch } from '../src/features/launch/session.ts'
 import { applyGameStatus, watchLaunchResult } from '../src/domain/gameStatus.ts'
 import { launchView, gameForServer } from '../src/domain/launch.ts'
 
 const game = { edition: 'Legacy' }
 const checking = () => ({
-  ...state, launchChecking: true, pendingServer: 'Mirror', rage: true,
+  ...launch, launchChecking: true, pendingServer: 'Mirror', rage: true,
 })
 const poll = { game: '', pending: 'Mirror', waitId: 'w1' }
 
@@ -14,11 +14,11 @@ test('a late initial game snapshot cannot override a newer exit or open game', (
   for (const initial of [{ initialGame: true }, { version: '0.9.11' }]) {
     for (const [first, latest] of [['Legacy', ''], ['', 'Enhanced']]) {
       for (const reversed of [true, false]) {
-        const s = { ...state }
+        const s = { ...launch }
         const events = [{ ...initial, game: first }, { game: latest }]
         for (const event of reversed ? events.reverse() : events) applyGameStatus(s, event)
         assert.equal(s.runningEdition, latest)
-        assert.equal(!!launchView(s, game, true).disabled, !!latest)
+        assert.equal(!!launchView(s, {}, game, true).disabled, !!latest)
       }
     }
   }
@@ -27,9 +27,9 @@ test('a late initial game snapshot cannot override a newer exit or open game', (
 test('a process without a game window never triggers the after-launch action', () => {
   const s = checking()
   assert.equal(applyGameStatus(s, { ...poll, gameStarting: true }).started, false)
-  assert.equal(launchView(s, game, true).action, 'Запуск игры…')
+  assert.equal(launchView(s, {}, game, true).action, 'Запуск игры…')
   assert.equal(applyGameStatus(s, { game: '', gameStarting: true, cancelled: 'w1' }).started, false)
-  assert.equal(launchView(s, game, true).disabled, true)
+  assert.equal(launchView(s, {}, game, true).disabled, true)
   assert.equal(applyGameStatus(s, poll), null)
   assert.equal(applyGameStatus(s, { game: 'Legacy' }).started, true)
   assert.equal(s.gameStarting, false)
@@ -48,7 +48,7 @@ test('late cancellation cannot end another wait and old polls cannot replace a r
   const s = checking()
   applyGameStatus(s, poll)
   applyGameStatus(s, { game: '', cancelled: 'w1' })
-  assert.equal(launchView(s, game, true).action, 'Повторить')
+  assert.equal(launchView(s, {}, game, true).action, 'Повторить')
   applyGameStatus(s, { ...poll, waitId: 'w2' })
   assert.equal(applyGameStatus(s, { game: '', cancelled: 'w1' }), null)
   assert.equal(applyGameStatus(s, poll), null)
@@ -56,8 +56,8 @@ test('late cancellation cannot end another wait and old polls cannot replace a r
   assert.equal(applyGameStatus(s, { game: 'Legacy' }).started, true)
   for (const late of [poll, { ...poll, waitId: 'w2' }, { game: '', timedOut: true }, { game: '', cancelled: 'w2' }]) {
     assert.equal(applyGameStatus(s, late), null)
-    assert.equal(launchView(s, game, true).disabled, true)
-    assert.equal(launchView(s, game, true).action, 'Игра запущена')
+    assert.equal(launchView(s, {}, game, true).disabled, true)
+    assert.equal(launchView(s, {}, game, true).action, 'Игра запущена')
   }
   assert.equal(applyGameStatus(s, { game: '' }).reconnect, true)
   assert.equal(s.reconnect, 'Mirror')
@@ -96,7 +96,7 @@ test('delivery timeout starts after the native command returns, never during con
   assert.equal(s.launchChecking, false)
   assert.equal(s.rageSetupStage, '')
   assert.equal(s.pendingServer, '')
-  assert.equal(launchView(s, game, true).action, 'Повторить')
+  assert.equal(launchView(s, {}, game, true).action, 'Повторить')
 })
 
 test('the delivery timer cannot interrupt an accepted launch, GTA V or a later retry', async t => {
@@ -122,5 +122,5 @@ test('a cancel acknowledgement after the idle poll still refreshes the retry act
   const result = applyGameStatus(s, { game: '', cancelled: 'w1' })
   assert.equal(result.changed, false)
   assert.equal(result.controlsChanged, true)
-  assert.equal(launchView(s, game, true).action, 'Повторить')
+  assert.equal(launchView(s, {}, game, true).action, 'Повторить')
 })

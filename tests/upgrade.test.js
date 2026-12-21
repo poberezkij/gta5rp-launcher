@@ -98,11 +98,11 @@ test('Custom colours use a standard theme and their original values stay local',
   assert.deepEqual(importedSettings({themeDark},false),{skin:'original'})
 })
 
-test('News and Hub outages do not block an available game client', () => {
-  const state = {news:[],projectNews:null,patches:null,releaseFailed:true,rage:true}
-  assert.equal(launchView(state,{edition:'Enhanced'},true).phase,'ready')
-  assert.equal(launchView({...state,offline:true},null,false).phase,'setup')
-  assert.equal(launchView({...state,offline:true},{edition:'Legacy'},false).phase,'refresh')
+test('Play depends only on the game session and fresh server data', () => {
+  const session = { rage: true }
+  assert.equal(launchView(session, {}, {edition:'Enhanced'}, true).phase,'ready')
+  assert.equal(launchView(session, {offline:true}, null, false).phase,'setup')
+  assert.equal(launchView(session, {offline:true}, {edition:'Legacy'}, false).phase,'refresh')
 })
 
 test('Windows icon resources include square RGBA images for the tray and desktop', () => {

@@ -1,5 +1,5 @@
 import { isWideCover } from '../../src/domain/feed.ts'
-import { state } from '../../src/core/state.ts'
+import { newsFeed } from '../../src/features/news/state.ts'
 import { content, dialog } from '../../src/core/dom.ts'
 import { navigate } from '../../src/core/navigation.ts'
 import { receiveArticle, stopPlayback } from '../../src/features/news/controller.ts'
@@ -99,7 +99,7 @@ export async function checkNews() {
     story.posterRestored = true
   }
   const articleId = content.querySelector('.newsColumn')?.dataset.id
-  if (articleId && state.excerpts[articleId]?.length) {
+  if (articleId && newsFeed.excerpts[articleId]?.length) {
     const expected = content.querySelector('.newsStory p').textContent
     receiveArticle(articleId, null, true)
     if (!content.querySelector('.storyStatus button') || content.querySelector('.newsStory p')?.textContent !== expected)

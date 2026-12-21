@@ -102,6 +102,13 @@ export function applyGameStatus(s: GameStatusState, d: unknown) {
   return { changed, controlsChanged, rescan, started, reconnect: ended && !!s.reconnect }
 }
 
+export function markLaunchFailed(s: GameStatusState) {
+  s.launchChecking = false
+  s.rageSetupStage = ''
+  s.pendingServer = ''
+  s.retry = true
+}
+
 // The native dispatch completes after it emits a status or error. Its timing
 // includes download and UAC. Only guard delivery after dispatch has settled.
 export async function watchLaunchResult(
@@ -111,10 +118,7 @@ export async function watchLaunchResult(
   const waiting = () => s.launchChecking && s.launchAttempt === attempt && !s.waitId && !s.runningEdition
   const recover = () => {
     if (!waiting()) return
-    s.launchChecking = false
-    s.rageSetupStage = ''
-    s.pendingServer = ''
-    s.retry = true
+    markLaunchFailed(s)
     onLost()
   }
   try {

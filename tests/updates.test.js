@@ -16,22 +16,24 @@ function storage(seed) {
 }
 
 test('Deferred installation requires the same offer, a stopped game and no pending launch', () => {
-  const state = { runningEdition: 'Enhanced', availableVersion: '0.8.27', updateProgress: null }
-  assert.equal(canDefer(state, '0.8.27'), true)
-  assert.equal(canDefer(state, '0.8.28'), false)
-  assert.equal(deferredReady(state), false)
-  state.afterGame = '0.8.27'
-  assert.equal(deferredReady(state), false)
-  state.runningEdition = ''
-  assert.equal(deferredReady(state), true)
-  assert.equal(canDefer(state, '0.8.27'), false)
+  const offer = { availableVersion: '0.8.27', updateProgress: null }
+  const launch = { runningEdition: 'Enhanced' }
+  assert.equal(canDefer(offer, '0.8.27', launch), true)
+  assert.equal(canDefer(offer, '0.8.28', launch), false)
+  assert.equal(deferredReady(offer, launch), false)
+  offer.afterGame = '0.8.27'
+  assert.equal(deferredReady(offer, launch), false)
+  launch.runningEdition = ''
+  assert.equal(deferredReady(offer, launch), true)
+  assert.equal(canDefer(offer, '0.8.27', launch), false)
   for (const change of [{ pendingServer: 'Mirror' }, { launchChecking: true }, { rageInstalling: true }, { rageRunning: true }, {gameStarting: true}]) {
-    assert.ok(canDefer({...state, ...change}, '0.8.27'))
-    assert.equal(deferredReady({ ...state, ...change }), false)
+    const pending = { ...launch, ...change }
+    assert.ok(canDefer(offer, '0.8.27', pending))
+    assert.equal(deferredReady(offer, pending), false)
   }
   for (const change of [{ updateProgress: 0 },
     { availableVersion: '0.8.28' }, { afterGame: '' }])
-    assert.equal(deferredReady({ ...state, ...change }), false)
+    assert.equal(deferredReady({ ...offer, ...change }, launch), false)
 })
 
 test('Success is recorded only on startup of the requested version', () => {

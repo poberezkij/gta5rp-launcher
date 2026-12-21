@@ -19,7 +19,7 @@ test('Direct launch requires both game and RAGE MP, never the official launcher'
 })
 
 test('running GTA takes priority over an installation signal', () => {
-  const result = launchView({ runningEdition: 'Enhanced', rageInstalling: true }, {}, true)
+  const result = launchView({ runningEdition: 'Enhanced', rageInstalling: true }, {}, {}, true)
   assert.equal(result.phase, 'running')
   assert.equal(result.disabled, true)
 })

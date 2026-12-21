@@ -12,9 +12,12 @@ import { appearance, themeModel } from './appearance.ts'
 import { checkUpdates, syncReleaseMonitor, updateNote } from '../updates/releases.ts'
 import { noticeCount } from '../notifications/controller.ts'
 import { launchStatus, refreshPing, selectEdition } from '../launch/controller.ts'
-import { state } from '../../core/state.ts'
+import { settingsState, selectPane } from './state.ts'
+import { launch } from '../launch/session.ts'
+import { updates } from '../updates/state.ts'
+import { serverState } from '../servers/state.ts'
 import { post } from '../../bridge/commands.ts'
-import { preferredEdition } from '../../core/select.ts'
+import { preferredEdition } from '../launch/select.ts'
 import { gameForServer } from '../../domain/launch.ts'
 import { render } from '../../core/navigation.ts'
 
@@ -49,9 +52,8 @@ function inspect(command: Inspection) {
 }
 
 function display(pane: PaneId, query: string) {
-  if (pane !== state.settingsPane || query !== state.settingsQuery) content.scrollTop = 0
-  state.settingsPane = pane
-  state.settingsQuery = query
+  if (pane !== settingsState.settingsPane || query !== settingsState.settingsQuery) content.scrollTop = 0
+  selectPane(pane, query)
   if (!query.trim()) {
     if (pane === 'computer') inspect('system')
     if (pane === 'launcher') inspect('cacheSize')
@@ -60,47 +62,47 @@ function display(pane: PaneId, query: string) {
 
 export function showSettings() {
   const preferred = preferredEdition()
-  const choice = gameForServer(state.games, preferred)
+  const choice = gameForServer(launch.games, preferred)
   let pc: Machine | undefined
   runtime.settingsUi.show(content, {
-    pane: state.settingsPane,
-    query: state.settingsQuery,
+    pane: settingsState.settingsPane,
+    query: settingsState.settingsQuery,
     display, prefs: storage,
-    scanned: state.scanned,
-    games: state.games,
+    scanned: launch.scanned,
+    games: launch.games,
     choice, preferred,
-    running: !!state.runningEdition,
-    rage: state.rage,
-    ragePath: state.hardware.ragePath ?? undefined,
-    rageRepair: state.rageRepair,
-    startup: !!state.desktop.startup,
-    available: !!state.availableVersion,
-    checking: state.checkingRelease,
-    updating: state.updateProgress !== null,
-    integrity: state.integrity,
+    running: !!launch.runningEdition,
+    rage: launch.rage,
+    ragePath: settingsState.hardware.ragePath ?? undefined,
+    rageRepair: launch.rageRepair,
+    startup: !!settingsState.desktop.startup,
+    available: !!updates.availableVersion,
+    checking: updates.checkingRelease,
+    updating: updates.updateProgress !== null,
+    integrity: updates.integrity,
     note: updateNote(),
     afterLaunch: afterLaunch(storage),
-    cacheBytes: state.cacheBytes,
+    cacheBytes: settingsState.cacheBytes,
     theme: themeModel(),
     winter: document.body.classList.contains('winter'),
-    version: state.version,
+    version: updates.version,
     hardware: () => pc ??= machine(choice?.edition || preferred || 'Legacy'),
     post, toggle, change, edition: selectEdition,
     action: {
       checkPaths,
-      check: () => state.availableVersion ? $('updateNow').click() : checkUpdates(true),
+      check: () => updates.availableVersion ? $('updateNow').click() : checkUpdates(true),
       repair: confirmRepair, transfer, cache: clearCache, reset: resetPreferences,
       documents: () => showDocuments('terms'),
       hide: hideDeveloperSettings, services: showServices, history: versionHistory, journal: showJournal,
       copy: () => copy(JSON.stringify({
-        version: state.version,
-        editions: state.games.map(g => g.edition).filter(id => id === 'Legacy' || id === 'Enhanced'),
-        rage: !!state.rage,
-        offline: state.offline,
-        cacheBytes: state.cacheBytes,
-        updateFailed: !!state.releaseFailed,
+        version: updates.version,
+        editions: launch.games.map(g => g.edition).filter(id => id === 'Legacy' || id === 'Enhanced'),
+        rage: !!launch.rage,
+        offline: serverState.offline,
+        cacheBytes: settingsState.cacheBytes,
+        updateFailed: !!updates.releaseFailed,
       }, null, 2)),
-      save: () => post('saveDiagnostic:' + Number(!!state.offline) + Number(!!state.releaseFailed)),
+      save: () => post('saveDiagnostic:' + Number(!!serverState.offline) + Number(!!updates.releaseFailed)),
     },
   })
 }
@@ -125,18 +127,17 @@ function refreshPreferences(resetGames = false) {
 }
 
 function resetPreferences() {
-  if (state.pendingServer) return toast('Дождитесь запуска игры')
+  if (launch.pendingServer) return toast('Дождитесь запуска игры')
   showDialog('Восстановить настройки?', {
     kind: 'notice',
     text: 'Вернутся стандартное оформление, режим запуска и уведомления. Автозапуск отключится. Пути и избранное сохранятся.',
     actions: [{ label: 'Восстановить', click() {
-      if (state.pendingServer) return toast('Дождитесь запуска игры')
+      if (launch.pendingServer) return toast('Дождитесь запуска игры')
       const keys = [...settingKeys, 'developerSettings', ...Object.keys(storage).filter(k => /^gameFor\.server\d+$/.test(k))]
       const error = applyPreferences(storage, { ...Object.fromEntries(keys.map(k => [k, null])), skin: 'original' })
       if (error) return toast(error)
-      if (state.desktop.startup) post('autoOff')
-      state.settingsQuery = ''
-      state.settingsPane = 'launcher'
+      if (settingsState.desktop.startup) post('autoOff')
+      selectPane('launcher')
       refreshPreferences(true)
     } }, cancel],
   })
@@ -155,7 +156,7 @@ function transfer() {
     kind: 'transfer',
     copy: () => copy(exportSettings(storage)),
     apply(text) {
-      if (state.pendingServer) return 'Дождитесь завершения запуска игры.'
+      if (launch.pendingServer) return 'Дождитесь завершения запуска игры.'
       let imported: Record<string, string>
       try {
         const data: unknown = JSON.parse(text)

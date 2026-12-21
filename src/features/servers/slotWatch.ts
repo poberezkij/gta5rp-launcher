@@ -4,7 +4,8 @@ import { runtime } from '../../core/runtime.ts'
 import { num } from '../../core/format.ts'
 import { savePreference, storedArray } from '../../core/storage.ts'
 import { post } from '../../bridge/commands.ts'
-import { state } from '../../core/state.ts'
+import { serverState } from './state.ts'
+import { windowState } from '../../core/windowState.ts'
 import { reached } from '../../domain/serverInsights.ts'
 import { hasFreshServers } from '../../domain/serverFreshness.ts'
 
@@ -33,7 +34,7 @@ function syncWatch() {
 }
 
 export function checkSlots(list: readonly Server[]) {
-  if (!hasFreshServers(state) || list !== state.servers) return
+  if (!hasFreshServers(serverState) || list !== serverState.servers) return
   if (!initialized) readTargets()
   const freed: string[] = []
   for (const item of list) {
@@ -50,7 +51,7 @@ export function checkSlots(list: readonly Server[]) {
     toast(alert.title)
   }
   if (!freed.length) return
-  if (state.inTray) {
+  if (windowState.inTray) {
     const message = 'slotsFree:' + freed.slice(0, 8).join(',')
     delivery = delivery.then(() => post(message))
   }
@@ -68,11 +69,11 @@ export function configureSlots(item: Server, remaining?: number) {
     remaining,
     save(count?: number) {
       if (count != null) {
-        const current = state.servers.find(s => s.id === item.id)
+        const current = serverState.servers.find(s => s.id === item.id)
         const limit = current?.max || item.max || 100000
         if (!Number.isSafeInteger(count) || count < 1 || count > limit)
           return 'Укажите целое число от 1 до ' + limit
-        if (hasFreshServers(state) && current && reached(current, count)) {
+        if (hasFreshServers(serverState) && current && reached(current, count)) {
           if (current.players === 0) return 'На сервере уже свободны все места.'
           return 'Уже свободно мест ' + num(current.max - current.players) + '. Укажите больше.'
         }

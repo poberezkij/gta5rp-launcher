@@ -2,7 +2,11 @@ import { appStorage as localStorage } from '../../src/core/storage.ts'
 import { invoke } from '../../src/core/runtime.ts'
 import { updateBar } from '../../src/features/updates/releases.ts'
 import { launchStatus } from '../../src/features/launch/controller.ts'
-import { state } from '../../src/core/state.ts'
+import { updates } from '../../src/features/updates/state.ts'
+import { launch } from '../../src/features/launch/session.ts'
+import { slide } from '../../src/features/home/carousel.ts'
+import { newsFeed } from '../../src/features/news/state.ts'
+import { serverState } from '../../src/features/servers/state.ts'
 import { $, content } from '../../src/core/dom.ts'
 import { navigate, render } from '../../src/core/navigation.ts'
 import { switchSlide } from '../../src/features/news/controller.ts'
@@ -13,11 +17,11 @@ async function checkRotation(hero, count) {
   const current = hero.querySelector('.dots .current')
   const timer = current.getAnimations({subtree:true}).find(a => a.animationName === 'bannerTime')
   if (timer?.effect.getTiming().duration !== 11000) throw Error('Missing 11s banner timer')
-  const expected = (state.slide + 1) % count
+  const expected = (slide + 1) % count
   timer.finish()
-  for (let n = 0; n < 30 && state.slide !== expected; n++)
+  for (let n = 0; n < 30 && slide !== expected; n++)
     await pause(40)
-  if (state.slide !== expected || current.classList.contains('current'))
+  if (slide !== expected || current.classList.contains('current'))
     throw Error('Timer did not advance the carousel')
 }
 
@@ -41,28 +45,28 @@ export async function checkHome() {
   if (content.querySelector('.headline[tabindex]')) {
     const banner = content.querySelector('.headline')
     const count = banner.querySelectorAll('.dots button').length
-    const start = state.slide
+    const start = slide
     for (const [key, expected] of [['ArrowLeft', (start + count - 1) % count], ['ArrowRight', start]]) {
       banner.dispatchEvent(new KeyboardEvent('keydown', { key }))
-      if (Number(banner.dataset.requested ?? state.slide) !== expected)
+      if (Number(banner.dataset.requested ?? slide) !== expected)
         throw Error('Wrong banner after rapid keyboard navigation')
     }
     switchSlide(1)
   }
   await pause(700)
   const demo = {pendingServer:'Mirror', waitId:'preview', rageRunning:true}
-  const restore = Object.fromEntries(Object.keys(demo).map(key => [key, state[key]]))
+  const restore = Object.fromEntries(Object.keys(demo).map(key => [key, launch[key]]))
   try {
-    Object.assign(state, demo)
+    Object.assign(launch, demo)
     launchStatus()
     await capture('launchPending')
   } finally {
-    Object.assign(state, restore)
+    Object.assign(launch, restore)
     launchStatus()
   }
   let serverSwitches = 0
   const hero = content.querySelector('.headline')
-  const stories = state.projectNews?.length ? state.projectNews : state.news
+  const stories = newsFeed.projectNews?.length ? newsFeed.projectNews : newsFeed.news
   const dots = hero.querySelectorAll('.dots button')
   if (dots.length !== Math.min(stories.length, 4)) throw Error('Missing news slides')
   for (const [index, page] of [...hero.querySelectorAll('.bannerPage')].entries()) {
@@ -90,7 +94,7 @@ export async function checkHome() {
   const quick = [...$('short').children]
   const start = quick.find((el) => el.classList.contains('selected'))
   function checkServerSwitches() {
-    if (!start || quick.length < 2 || state.pendingServer) return
+    if (!start || quick.length < 2 || launch.pendingServer) return
     const before = hero.getBoundingClientRect()
     const slide = hero.querySelector('.current')
     const timer = slide?.getAnimations({ subtree: true })[0]
@@ -115,10 +119,10 @@ export async function checkHome() {
   }
   const quickBefore = [...$('short').children]
   const playBefore = $('play').getBoundingClientRect()
-  const beforeRefresh = state.servers
-  state.servers = beforeRefresh.map(item => ({...item, players:item.players + 1}))
+  const beforeRefresh = serverState.servers
+  serverState.servers = beforeRefresh.map(item => ({...item, players:item.players + 1}))
   render()
-  state.servers = beforeRefresh
+  serverState.servers = beforeRefresh
   render()
   const playAfter = $('play').getBoundingClientRect()
   if (!hero.isConnected || playAfter.x !== playBefore.x || playAfter.y !== playBefore.y ||
@@ -163,8 +167,8 @@ async function checkScales(hero, checkServerSwitches) {
     throw Error('Sidebar icons missing')
   const sample = {updateProgress: 67, updateBytes: 18184576, downloadSize: 27193344,
     updateSpeed: 901120, updateEta: 10, updatePhase: 'download', downloadId:'preview'}
-  const savedTransfer = Object.fromEntries(Object.keys(sample).map(key => [key, state[key]]))
-  Object.assign(state, sample)
+  const savedTransfer = Object.fromEntries(Object.keys(sample).map(key => [key, updates[key]]))
+  Object.assign(updates, sample)
   updateBar()
   if (!$('updateNow').textContent.includes('МБ') || $('cancelDownload').hidden)
     throw Error('Missing download details')
@@ -197,7 +201,7 @@ async function checkScales(hero, checkServerSwitches) {
         throw Error('Control out of bounds: ' + id + ' at ' + scale)
     }
   }
-  Object.assign(state, savedTransfer)
+  Object.assign(updates, savedTransfer)
   updateBar()
   await invoke('dispatch', { message: 'scale:' + (localStorage.scale || 100) })
   await pause(250)

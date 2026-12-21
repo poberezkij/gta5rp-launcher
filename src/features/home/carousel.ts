@@ -1,11 +1,14 @@
 import { runtime } from '../../core/runtime.ts'
-import { state } from '../../core/state.ts'
+import { windowState } from '../../core/windowState.ts'
+import { serverState } from '../servers/state.ts'
+import { newsFeed } from '../news/state.ts'
 import { content } from '../../core/dom.ts'
 import { post } from '../../bridge/commands.ts'
 import { navigate } from '../../core/navigation.ts'
 import { portalMessage } from '../../domain/portalStatus.ts'
 import { articles, openArticle, feedKey, requestArticle, bannerVideo } from '../news/requests.ts'
 
+export let slide = 0
 let stripLeft = 0
 let selectedSlide: string | undefined
 const fallbacks = new Map<string, ReturnType<typeof setTimeout> | null>()
@@ -21,8 +24,8 @@ export function stopCoverTimer() {
 
 // Request a story only for the selected or explicitly preloaded slide. Each
 // story gets its own deadline so late neighbours don't trigger a second cover.
-export function resumeBanner(index = state.slide) {
-  if (state.inTray || state.page !== 'home' || globalThis.document?.hidden) return
+export function resumeBanner(index = slide) {
+  if (windowState.inTray || windowState.page !== 'home' || globalThis.document?.hidden) return
   const items = articles().slice(0, 4)
   const ready = new Map<string, string | undefined>()
   let request: string | undefined
@@ -30,7 +33,7 @@ export function resumeBanner(index = state.slide) {
     const { id } = item
     const video = bannerVideo(id) || item.video || undefined
     const timer = fallbacks.get(id)
-    if (!video && !state.cacheNews && !state.excerpts[id]) {
+    if (!video && !newsFeed.cacheNews && !newsFeed.excerpts[id]) {
       if (position === index) {
         request = id
         if (timer === undefined) {
@@ -56,21 +59,21 @@ export function homepage() {
   const slides = items.slice(0, 4)
   const previous = slides.findIndex(item => item.id === selectedSlide)
   const changed = (index: number) => {
-    state.slide = index
+    slide = index
     selectedSlide = slides[index]?.id
   }
-  if (slides.length) changed(previous < 0 ? state.slide % slides.length : previous)
-  const issue = state.newsIssue || state.serverIssue
+  if (slides.length) changed(previous < 0 ? slide % slides.length : previous)
+  const issue = newsFeed.newsIssue || serverState.serverIssue
   stopCoverTimer()
   runtime.homeUi.show(content, {
-    items, feed: feedKey(), initial: state.slide, changed, left: stripLeft,
+    items, feed: feedKey(), initial: slide, changed, left: stripLeft,
     prepare: resumeBanner, suspend: stopCoverTimer,
-    saved: !!state.cacheNews, error: issue || state.offline ? portalMessage(issue) : '',
+    saved: !!newsFeed.cacheNews, error: issue || serverState.offline ? portalMessage(issue) : '',
     open: openArticle, all: () => navigate('news'), retry: () => post('projects'),
   })
   if (items.length) resumeBanner()
 }
 
 export function switchSlide(i: number, step?: number) {
-  if (!state.inTray && !document.hidden) runtime.homeUi.slide(i, step)
+  if (!windowState.inTray && !document.hidden) runtime.homeUi.slide(i, step)
 }

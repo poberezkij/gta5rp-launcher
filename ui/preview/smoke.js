@@ -2,7 +2,10 @@ import { flushSettings, savePreference } from '../../src/core/storage.ts'
 import { runtime } from '../../src/core/runtime.ts'
 import { launchStatus } from '../../src/features/launch/controller.ts'
 import { previousResult } from '../../src/features/diagnostics/maintenance.ts'
-import { state } from '../../src/core/state.ts'
+import { updates } from '../../src/features/updates/state.ts'
+import { newsFeed } from '../../src/features/news/state.ts'
+import { windowState } from '../../src/core/windowState.ts'
+import { serverState } from '../../src/features/servers/state.ts'
 import { $, content, dialog } from '../../src/core/dom.ts'
 import { navigate, pages } from '../../src/core/navigation.ts'
 import { report, pause } from './common.js'
@@ -24,7 +27,9 @@ export async function smoke(receive) {
     if ($('play').dataset.phase !== 'setup' || !$('editions').querySelector('.setupScan'))
       throw Error('Missing first-launch directory and scan actions')
     const server = {id:'server26', name:'Mirror', players:321, max:2000, online:true}
-    Object.assign(state, {games:[{edition:'Legacy',active:true}], rage:true, releases:[], patches:[]})
+    receive({ games: [{ edition: 'Legacy', active: true }], rage: true })
+    updates.releases = []
+    newsFeed.patches = []
     receive({offline:true, portalIssue:'format', snapshot:{time:Date.now()-60000, rows:[server]}})
     function checkSaved(reason) {
       const status = $('status')
@@ -41,7 +46,7 @@ export async function smoke(receive) {
       const start = performance.now()
       const first = content.firstElementChild
       $(page).click()
-      if (!first || first !== content.firstElementChild || state.page !== page || !content.clientWidth)
+      if (!first || first !== content.firstElementChild || windowState.page !== page || !content.clientWidth)
         throw Error('Unstable page ' + page)
       if (page === 'servers' && (!content.querySelector('.serverCount')?.textContent.includes('321 / 2 000 · ранее') ||
           !content.textContent.includes('Копия') || content.querySelector('.capacityBar')))
@@ -76,7 +81,7 @@ export async function smoke(receive) {
     }
     navigate('home')
     receive({list:[server],news:[]})
-    if (state.offline || state.savedAt || !$('status').title.includes('Обновлено в') ||
+    if (serverState.offline || serverState.savedAt || !$('status').title.includes('Обновлено в') ||
         !$('status').classList.contains('on') || !$('play').textContent.includes('Играть'))
       throw Error('Refresh did not restore play')
     const wait = {game:'', pending:'Mirror', waitId:'ui-test', rageRunning:true}

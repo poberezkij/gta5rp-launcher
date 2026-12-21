@@ -17,7 +17,7 @@ interface Feed {
 }
 interface Source {
   item: Server
-  servers: Server[]
+  servers: readonly Server[]
   load(id: string, range: Range): Promise<Sample[]>
   current(): Server | undefined
   local(): Model['history']

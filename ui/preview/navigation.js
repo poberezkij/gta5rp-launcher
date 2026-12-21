@@ -1,6 +1,6 @@
 import { glyphs } from '../../src/components/ui/icons.ts'
 import { brands } from '../../src/components/ui/brands.ts'
-import { state } from '../../src/core/state.ts'
+import { serverState, restoreFavorites } from '../../src/features/servers/state.ts'
 import { runtime } from '../../src/core/runtime.ts'
 import { $, brand, content } from '../../src/core/dom.ts'
 import { navigate, pages, render } from '../../src/core/navigation.ts'
@@ -40,10 +40,10 @@ export async function checkNavigation() {
   }
   tray.remove()
   const screens = {}
-  const originalFavorites = state.favorites
-  const sampleFavorites = state.servers.slice(0, 3).map(server => server.id)
+  const originalFavorites = serverState.favorites
+  const sampleFavorites = serverState.servers.slice(0, 3).map(server => server.id)
   for (const name of pages) {
-    if (name === 'profile') state.favorites = new Set(sampleFavorites)
+    if (name === 'profile') restoreFavorites(sampleFavorites)
     navigate(name)
     screens[name] = content.children.length
     const first = content.firstElementChild
@@ -68,7 +68,7 @@ export async function checkNavigation() {
     throw Error('Unverified play statistics are still shown')
   if (content.querySelectorAll('.favoriteEntry').length !== sampleFavorites.length)
     throw Error('Favorite servers missing from profile')
-  state.favorites = originalFavorites
+  restoreFavorites(originalFavorites)
   render()
   return { screens, glyphCount: iconsToTest.length }
 }

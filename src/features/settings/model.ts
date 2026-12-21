@@ -20,7 +20,7 @@ export type SettingsModel = {
   display: (pane: PaneId, query: string) => void
   prefs: Pick<Storage, 'getItem'>
   scanned: boolean
-  games: Game[]
+  games: readonly Game[]
   choice?: Game | null
   preferred: string
   running: boolean

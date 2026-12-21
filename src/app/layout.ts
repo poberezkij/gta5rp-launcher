@@ -3,10 +3,13 @@ import { serverReading } from '../domain/serverFreshness.ts'
 import { refreshContent } from './contentRefresh.ts'
 import { updateSidebar } from '../features/home/summary'
 import { $, content } from '../core/dom.ts'
-import { state } from '../core/state.ts'
+import { windowState, selectPage } from '../core/windowState.ts'
+import { settingsState, selectPane } from '../features/settings/state.ts'
+import { serverState, setFilters } from '../features/servers/state.ts'
+import { updates } from '../features/updates/state.ts'
 import { checkUpdates } from '../features/updates/releases.ts'
 import { noticeCount } from '../features/notifications/controller.ts'
-import { current } from '../core/select.ts'
+import { current } from '../features/launch/select.ts'
 import { preference } from '../core/storage.ts'
 import { showServers } from '../features/servers/controller.ts'
 import { launchStatus } from '../features/launch/controller.ts'
@@ -22,24 +25,21 @@ let mounted: Page | undefined
 
 export function navigate(value: Page) {
   if (value === 'settings') {
-    state.settingsPane = 'game'
-    state.settingsQuery = ''
-    if (state.page === value) content.scrollTop = 0
+    selectPane('game')
+    if (windowState.page === value) content.scrollTop = 0
   }
-  if (state.page === value) {
+  if (windowState.page === value) {
     // Programmatic links may change the article or tab inside the same section.
     if (value !== 'home') render()
     return
   }
-  positions.set(state.page, content.scrollTop)
-  const previous = $(state.page)!.getBoundingClientRect()
-  state.settingsQuery = ''
-  state.page = value
+  positions.set(windowState.page, content.scrollTop)
+  const previous = $(windowState.page)!.getBoundingClientRect()
+  if (settingsState.settingsQuery) selectPane(settingsState.settingsPane)
+  selectPage(value)
   refreshContent()
-  if (value === 'updates' && (!state.releases || state.releaseFailed)) checkUpdates()
-  state.serverFilter = ''
-  state.favoritesOnly = false
-  state.slotsOnly = false
+  if (value === 'updates' && (!updates.releases || updates.releaseFailed)) checkUpdates()
+  setFilters()
   render(false, true)
   content.scrollTop = value === 'settings' ? 0 : positions.get(value) || 0
   slideMarker(value, previous.top)
@@ -48,20 +48,20 @@ export function navigate(value: Page) {
 function updateChrome(navigating: boolean) {
   if (!navigating) noticeCount()
   const s = current()
-  const { fresh, previous, total, compact, status, checked, issue } = serverReading(state)
-  const saved = state.servers.length > 0
+  const { fresh, previous, total, compact, status, checked, issue } = serverReading(serverState)
+  const saved = serverState.servers.length > 0
   const oldCount = $('status')!.textContent
   runtime.frame({
-    page: state.page, server: s,
+    page: windowState.page, server: s,
     serverName: s?.name || (preference('server') && saved ? 'Недоступен' : '—'),
     hasData: fresh, total, status, title: previous && issue ? issue + ' · ' + checked : checked,
-    checkedAt: !saved && state.offline ? 'Нет данных' : compact,
-    lastSuccess: checked, offline: state.offline || previous,
+    checkedAt: !saved && serverState.offline ? 'Нет данных' : compact,
+    lastSuccess: checked, offline: serverState.offline || previous,
   } satisfies Frame)
   launchStatus()
   if (oldCount !== status && !document.body.classList.contains('still'))
     $('status')!.animate([{ opacity: 0.3 }, { opacity: 1 }], 220)
-  if (state.page === 'home' && !state.inTray) updateSidebar(s)
+  if (windowState.page === 'home' && !windowState.inTray) updateSidebar(s)
 }
 
 const pages = { home: homepage, profile: showProfile, settings: showSettings,
@@ -70,7 +70,7 @@ const pages = { home: homepage, profile: showProfile, settings: showSettings,
 export function render(chromeOnly = false, navigating = false) {
   updateChrome(navigating)
   if (chromeOnly === true) return
-  const next = state.page
+  const next = windowState.page
   const same = mounted === next
   if (same) {
     if (next === 'home' && content.querySelector<HTMLElement>('.headline')?.dataset.feed === feedKey()) return

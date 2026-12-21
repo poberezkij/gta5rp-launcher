@@ -1,4 +1,4 @@
-import { state } from '../../src/core/state.ts'
+import { serverState } from '../../src/features/servers/state.ts'
 import { $, content, dialog } from '../../src/core/dom.ts'
 import { navigate, render } from '../../src/core/navigation.ts'
 import { pause, capturePreview } from './common.js'
@@ -6,7 +6,7 @@ import { pause, capturePreview } from './common.js'
 export async function checkServers() {
   navigate('servers')
   const historyButtons = content.querySelectorAll('.serverHistory')
-  if (historyButtons.length !== state.servers.length || $('short').getClientRects().length)
+  if (historyButtons.length !== serverState.servers.length || $('short').getClientRects().length)
     throw Error('Server list layout')
   if (historyButtons.length) {
     const page = content.querySelector('.serverPage')
@@ -44,14 +44,14 @@ export async function checkServers() {
     if (!periods[1].matches('.chosen[aria-pressed=true]') || periods[0].matches('.chosen'))
       throw Error('Incorrect chart period')
     const chips = document.querySelectorAll('.compareServers button')
-    if (chips.length !== state.servers.length) throw Error('Compare choices')
+    if (chips.length !== serverState.servers.length) throw Error('Compare choices')
     if (chips.length >= 3) {
       chips[1].click()
       chips[2].click()
       if (document.querySelectorAll('.compareServers button[aria-pressed=true]').length !== 3 ||
           (chips[3] && !chips[3].disabled)) throw Error('Comparison limit')
       periods[2].click()
-      if (state.servers[0].max && document.querySelectorAll('.weekdaySummary>div').length !== 7)
+      if (serverState.servers[0].max && document.querySelectorAll('.weekdaySummary>div').length !== 7)
         throw Error('Weekday stats')
       chips[1].click()
       chips[2].click()
@@ -68,13 +68,13 @@ export async function checkServers() {
   }
   const slots = content.querySelector('.availableSlots')
   slots.click()
-  const expected = state.offline ? 0 : state.servers.filter((s) => s.online && s.players < s.max).length
+  const expected = serverState.offline ? 0 : serverState.servers.filter((s) => s.online && s.players < s.max).length
   if (content.querySelectorAll('.row').length !== expected) throw Error('Free slot filter')
   slots.click()
   const field = content.querySelector('.tools input')
   field.value = 'xxxxx'
   field.dispatchEvent(new Event('input'))
-  if (state.servers.length) {
+  if (serverState.servers.length) {
     field.focus()
     field.setSelectionRange(1, 3)
     render()
@@ -82,7 +82,7 @@ export async function checkServers() {
     if (current.value !== 'xxxxx' || current.selectionStart !== 1 || current.selectionEnd !== 3)
       throw Error('Search selection lost on refresh')
     content.querySelector('.serverEmpty button').click()
-    if (state.serverFilter || state.slotsOnly || state.favoritesOnly) throw Error('Filter reset')
+    if (serverState.serverFilter || serverState.slotsOnly || serverState.favoritesOnly) throw Error('Filter reset')
   }
   content.querySelector('.tools .segments button:nth-child(2)').click()
   const online = [...content.querySelectorAll('.row .serverCount strong')]

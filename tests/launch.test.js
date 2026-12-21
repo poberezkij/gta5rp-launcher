@@ -12,7 +12,7 @@ test('Store checks keep unknown, closed and open separate without claiming accou
   assert.equal(storeCheck(null).name, 'Магазин')
   assert.equal(storeCheck({platform:'custom'}).name, 'Магазин')
 })
-const view = (s, choice = game, online = true) => launchView({ rage: true, ...s }, choice, online)
+const view = (s, choice = game, online = true) => launchView({ rage: true, ...s }, {}, choice, online)
 
 test('the launch button stays stable while the client and the game start', () => {
   const pending = { pendingServer: 'Mirror' }
@@ -50,7 +50,7 @@ test('Installation requires the game and an online server, and never enables a s
   const clean = { rage: false }
   assert.equal(view(clean, null).phase, 'setup')
   assert.equal(view(clean, game, false).phase, 'refresh')
-  assert.equal(launchView(clean, game, false, true).phase, 'choose')
+  assert.equal(launchView(clean, {}, game, false, true).phase, 'choose')
   assert.equal(view(clean).phase, 'ready')
   for (const stage of ['download', 'confirm']) {
     const v = view({ ...clean, rageSetupStage: stage, pendingServer: 'Mirror' })

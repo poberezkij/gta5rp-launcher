@@ -1,16 +1,12 @@
 import type { LaunchState } from '../features/launch/state.ts'
 import type { Server } from '../features/servers/model.ts'
 import { isEdition, type Edition, type GameInstallation, type GameStatusState } from './gameStatus.ts'
-import { portalMessage } from './portalStatus.ts'
+import { portalMessage, type ServerFeed } from './portalStatus.ts'
 import { freshSample } from './serverFreshness.ts'
 
 export type LaunchView = Pick<LaunchState, 'phase' | 'action' | 'label' | 'hint'> & { disabled?: boolean }
 interface LauncherStatus extends GameStatusState {
-  games: GameInstallation[]
-  servers: Server[]
-  offline: boolean
-  serverIssue: string
-  lastRefresh: number
+  games: readonly GameInstallation[]
   rageRepair: boolean
 }
 
@@ -27,6 +23,7 @@ export function gameForServer(games: readonly GameInstallation[], preferred?: st
 
 export function launchView(
   s: LauncherStatus,
+  feed: ServerFeed,
   choice: GameInstallation | null | undefined,
   ready: boolean,
   missing = false,
@@ -84,14 +81,14 @@ export function launchView(
       action: 'Серверы',
       phase: 'choose',
     }
-  if (!ready && !s.offline && !s.lastRefresh && s.servers?.length === 0)
+  if (!ready && !feed.offline && !feed.lastRefresh && feed.servers?.length === 0)
     return {
       label: 'Получаем список серверов',
       hint: 'Для запуска нужен адрес сервера',
       action: 'Обновить',
       phase: 'refresh',
     }
-  if (!ready && !s.offline && s.servers?.length && !freshSample(s.lastRefresh, Date.now()))
+  if (!ready && !feed.offline && feed.servers?.length && !freshSample(feed.lastRefresh, Date.now()))
     return {
       label: 'Данные серверов устарели',
       hint: 'Обновите список перед запуском',
@@ -100,8 +97,8 @@ export function launchView(
     }
   if (!ready)
     return {
-      label: s.offline ? portalMessage(s.serverIssue) : 'Сервер недоступен',
-      hint: s.offline ? 'Для входа нужен свежий список серверов' : 'Обновите список серверов',
+      label: feed.offline ? portalMessage(feed.serverIssue) : 'Сервер недоступен',
+      hint: feed.offline ? 'Для входа нужен свежий список серверов' : 'Обновите список серверов',
       action: 'Обновить',
       phase: 'refresh',
     }

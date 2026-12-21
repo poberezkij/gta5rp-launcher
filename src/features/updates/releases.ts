@@ -1,9 +1,13 @@
 import { appStorage as localStorage, preference, savePreference } from '../../core/storage.ts'
-import { downloading, startTransfer } from '../../domain/transfer.ts'
+import { downloading } from '../../domain/transfer.ts'
 import { canDefer, deferredReady, launchInProgress, recordUpdate, transferLabel } from '../../domain/updateHistory.ts'
 import { changes } from '../../domain/changelog.ts'
 import { post, requestHistory } from '../../bridge/commands.ts'
-import { state } from '../../core/state.ts'
+import { windowState } from '../../core/windowState.ts'
+import { launch } from '../launch/session.ts'
+import {
+  updates, beginReleaseCheck, beginTransfer, clearDeferred, deferInstallation, beginCancellation, cancellationFailed,
+} from './state.ts'
 import { render } from '../../core/navigation.ts'
 import { runtime } from '../../core/runtime.ts'
 import { $, dialog, popup, toast, whenWindowReady } from '../../core/dom.ts'
@@ -14,56 +18,48 @@ function syncReleaseMonitor() {
   if (enabled && !window.startInTray) checkUpdates()
 }
 function checkUpdates(manual = false) {
-  if (state.updateProgress !== null) {
-    if (manual) toast('Дождитесь завершения обновления')
+  if (!beginReleaseCheck(manual)) {
+    if (manual && updates.updateProgress !== null) toast('Дождитесь завершения обновления')
     return
   }
-  if (state.checkingRelease) return
-  state.manualUpdateCheck = manual
-  state.checkingRelease = true
   requestHistory(manual)
-  if (state.page === 'settings' || (state.page === 'updates' && state.updatesTab === 'launcher')) render()
+  if (windowState.page === 'settings' || (windowState.page === 'updates' && updates.updatesTab === 'launcher')) render()
 }
 function beginUpdate(offered: string, deferred = false) {
-  if (!offered || offered !== state.availableVersion || state.updateProgress !== null) {
+  if (!offered || offered !== updates.availableVersion || updates.updateProgress !== null) {
     toast('Список обновлений изменился. Проверьте доступную версию.')
     return
   }
-  if (!window.orbitPreview && state.heldVersion !== offered) recordUpdate(localStorage, offered, 'pending')
+  if (!window.orbitPreview && updates.heldVersion !== offered) recordUpdate(localStorage, offered, 'pending')
   startMaintenance((deferred ? 'installAfter:' : 'install:') + offered)
 }
 
 export function startMaintenance(command: string) {
-  if (state.updateProgress !== null) return toast('Дождитесь завершения обновления')
-  state.afterGame = ''
-  state.heldVersion = ''
-  state.integrity = ''
-  startTransfer(state, command)
+  if (!beginTransfer(command)) return toast('Дождитесь завершения обновления')
   updateBar()
-  if (state.page === 'settings') render()
+  if (windowState.page === 'settings') render()
   void post(command)
 }
 
 export function cancelDeferred() {
-  if (state.heldVersion) {
+  if (updates.heldVersion) {
     void post('cancelDeferred')
     if (!window.orbitPreview) recordUpdate(localStorage, '', 'cancelled')
   }
-  state.afterGame = ''
-  state.heldVersion = ''
+  clearDeferred()
   updateBar()
 }
 
 export function checkDeferred() {
-  if (!state.afterGame) return
-  if (state.afterGame !== state.availableVersion) {
+  if (!updates.afterGame) return
+  if (updates.afterGame !== updates.availableVersion) {
     cancelDeferred()
     toast('Выпуск изменился. Выберите обновление заново.')
-  } else if (deferredReady(state)) beginUpdate(state.afterGame, true)
+  } else if (deferredReady(updates, launch)) beginUpdate(updates.afterGame, true)
 }
 
 export function canCancelDownload() {
-  return downloading(state)
+  return downloading(updates)
 }
 
 let cancellation: { id: string; timer: ReturnType<typeof setTimeout> } | undefined
@@ -74,17 +70,15 @@ function clearCancellation() {
 }
 
 export function cancelDownload() {
-  if (!canCancelDownload() || state.cancelling) return
+  const id = beginCancellation()
+  if (!id) return
   clearCancellation()
-  const id = state.downloadId
-  state.cancelling = true
   // A successful dispatch only acknowledges the command. If the result is
   // lost, allow another request for this download, never a parallel install.
   const timer = setTimeout(() => {
     if (cancellation?.timer !== timer) return
     cancellation = undefined
-    if (state.downloadId !== id || !state.cancelling || !canCancelDownload()) return
-    state.cancelling = false
+    if (!cancellationFailed(id)) return
     updateBar()
     toast('Нет подтверждения отмены. Можно повторить запрос.')
   }, 15_000)
@@ -98,19 +92,19 @@ let lastSample: number | undefined
 function updateBar(sampledAt?: number) {
   // A UI refresh (for example a cancellation timeout) is not new progress.
   lastSample = canCancelDownload() ? sampledAt ?? lastSample ?? performance.now() : undefined
-  if (cancellation && (!state.cancelling || state.downloadId !== cancellation.id || !canCancelDownload()))
+  if (cancellation && (!updates.cancelling || updates.downloadId !== cancellation.id || !canCancelDownload()))
     clearCancellation()
-  const offered = state.availableVersion
-  const transfer = state.updateProgress === null ? null : transferLabel(state)
+  const offered = updates.availableVersion
+  const transfer = updates.updateProgress === null ? null : transferLabel(updates)
   runtime?.updatesUi.bar({
     available: offered,
-    afterGame: state.afterGame,
-    progress: state.updateProgress,
+    afterGame: updates.afterGame,
+    progress: updates.updateProgress,
     sampledAt: lastSample,
     progressText: transfer?.text,
     detail: transfer?.detail,
-    source: state.downloadSource,
-    cancelling: state.cancelling,
+    source: updates.downloadSource,
+    cancelling: updates.cancelling,
     canCancel: canCancelDownload(),
     cancel: cancelDownload,
     open: () => showRelease(offered),
@@ -118,17 +112,17 @@ function updateBar(sampledAt?: number) {
 }
 
 export function showRelease(offered: string) {
-  const release = state.releases?.find(row => row.tag === 'v' + offered)
+  const release = updates.releases?.find(row => row.tag === 'v' + offered)
   const panel = runtime.updatesUi.prompt({
     ...changes(release?.body || ''),
-    installed: state.version,
+    installed: updates.version,
     offered,
-    size: state.updateSize ?? undefined,
-    isDeferred: state.afterGame === offered,
-    held: state.heldVersion === offered,
-    canDefer: canDefer(state, offered),
-    launching: launchInProgress(state),
-    running: !!state.runningEdition,
+    size: updates.updateSize ?? undefined,
+    isDeferred: updates.afterGame === offered,
+    held: updates.heldVersion === offered,
+    canDefer: canDefer(updates, offered, launch),
+    launching: launchInProgress(launch),
+    running: !!launch.runningEdition,
     close: () => dialog.close(),
     cancel: () => {
       cancelDeferred()
@@ -137,8 +131,8 @@ export function showRelease(offered: string) {
     },
     defer: () => {
       dialog.close()
-      if (!canDefer(state, offered)) return toast('Статус изменился. Откройте обновление ещё раз.')
-      state.afterGame = offered
+      if (!canDefer(updates, offered, launch)) return toast('Статус изменился. Откройте обновление ещё раз.')
+      deferInstallation(offered)
       updateBar()
       toast('Установим после выхода из GTA V и RAGE MP. Оставьте лаунчер открытым.')
     },
@@ -152,33 +146,33 @@ export function showRelease(offered: string) {
   $('title').focus({ preventScroll: true })
 }
 export function releaseErrorNote() {
-  const deadline = new Date(state.releaseRetryAt)
+  const deadline = new Date(updates.releaseRetryAt)
   if (deadline.getTime() > Date.now())
     return 'Лимит запросов GitHub · повторите после ' + deadline.toLocaleTimeString('ru-RU')
   return 'Не удалось проверить обновления'
 }
 
 function updateNote() {
-  if (state.updateProgress !== null) return 'Обновление…'
-  if (state.checkingRelease) return 'Проверяем обновления…'
-  if (state.releaseFailed) return releaseErrorNote()
-  if (!state.releases) return 'Проверка ещё не выполнялась'
-  if (!state.releases.length) return 'Нет данных об обновлениях'
-  if (state.unsigned) return 'Новый выпуск без проверенной подписи'
-  return state.availableVersion ? 'Доступна версия ' + state.availableVersion : 'Установлена актуальная версия'
+  if (updates.updateProgress !== null) return 'Обновление…'
+  if (updates.checkingRelease) return 'Проверяем обновления…'
+  if (updates.releaseFailed) return releaseErrorNote()
+  if (!updates.releases) return 'Проверка ещё не выполнялась'
+  if (!updates.releases.length) return 'Нет данных об обновлениях'
+  if (updates.unsigned) return 'Новый выпуск без проверенной подписи'
+  return updates.availableVersion ? 'Доступна версия ' + updates.availableVersion : 'Установлена актуальная версия'
 }
 
 export { checkUpdates, syncReleaseMonitor, updateBar, updateNote }
 
 export function whatsNew(notes: string) {
-  if (preference('seenNotes') === state.version) return
+  if (preference('seenNotes') === updates.version) return
   function show() {
-    if (preference('seenNotes') === state.version) return
+    if (preference('seenNotes') === updates.version) return
     const panel = runtime.updatesUi.prompt({
-      ...changes(notes), installed: state.version, close: () => dialog.close(),
+      ...changes(notes), installed: updates.version, close: () => dialog.close(),
     })
-    popup('Что нового в ' + state.version, [panel])
-    savePreference('seenNotes', state.version)
+    popup('Что нового в ' + updates.version, [panel])
+    savePreference('seenNotes', updates.version)
   }
   setTimeout(() => whenWindowReady(show), 1000)
 }
