@@ -54,6 +54,9 @@ pub fn profile() -> Result<PathBuf> {
 // It copies only launcher preferences to the new origin. No network request.
 #[tauri::command]
 pub async fn legacy(window: Window) -> Result<bool, String> {
+    if crate::safe_mode() {
+        return Ok(false);
+    }
     tauri::async_runtime::spawn_blocking(move || transfer(window))
         .await
         .map_err(|_| "Не удалось перенести настройки".to_owned())?

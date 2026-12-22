@@ -74,6 +74,9 @@ pub async fn population(
     server: String,
     range: String,
 ) -> Result<Vec<Sample>, String> {
+    if crate::safe_mode() {
+        return Err("Сеть недоступна в безопасном режиме".into());
+    }
     let state = window.state::<State>();
     if window.label() != "main" || !state.accepted.load(Ordering::Acquire) {
         return Err("Недоступно до принятия соглашения".into());

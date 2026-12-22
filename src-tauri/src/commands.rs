@@ -4,6 +4,32 @@ use anyhow::{ensure, Context, Result};
 use serde_json::json;
 use std::{path::PathBuf, sync::atomic::Ordering};
 use tauri::Manager;
+const ISOLATED: &str = "Действие недоступно в безопасном режиме";
+
+// Apply the same allowlist to both dispatch and the typed launch route,
+// before queuing any work or looking up a server address.
+fn authorize_action(isolated: bool, command: &str) -> Result<(), &'static str> {
+    if !isolated
+        || matches!(
+            command,
+            "ready"
+                | "rendered"
+                | "drag"
+                | "min"
+                | "max"
+                | "close"
+                | "system"
+                | "cacheSize"
+                | "checkPaths"
+        )
+        || command.starts_with("checkPaths:")
+        || command.starts_with("scale:")
+    {
+        Ok(())
+    } else {
+        Err(ISOLATED)
+    }
+}
 pub(crate) fn open_link(url: &str) -> Result<()> {
     ensure!(url.starts_with("https://"));
     let ret = unsafe {
@@ -129,6 +155,7 @@ pub(crate) async fn launch_game(
     if window.label() != "main" {
         return Err("Некорректная команда".into());
     }
+    authorize_action(crate::safe_mode(), "launch_game")?;
     crate::startup::note("server");
     tauri::async_runtime::spawn_blocking(move || launch(&window, request))
         .await
@@ -161,7 +188,9 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         "rendered" if state.started.load(Ordering::Acquire) => {
             crate::startup::ready();
             state.rendered.store(true, Ordering::Release);
-            updates::signal();
+            if !crate::safe_mode() {
+                updates::signal();
+            }
         }
         s if s.starts_with("stopWait:") => send(w, game::stop_waiting(&state.game, &s[9..])?),
         "scan" => {
@@ -281,6 +310,7 @@ pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), Stri
     if window.label() != "main" || message.len() > 160 {
         return Err("Некорректная команда".into());
     }
+    authorize_action(crate::safe_mode(), &message)?;
     crate::startup::note(&message);
     if message == "drag" {
         return window.start_dragging().map_err(|e| e.to_string());
@@ -305,7 +335,57 @@ pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), Stri
 
 #[cfg(test)]
 mod tests {
-    use super::path_request;
+    use super::{authorize_action, path_request};
+
+    #[test]
+    fn isolation_rejects_actions_before_handlers_and_keeps_window_and_checks_available() {
+        let mut calls = 0;
+        for command in [
+            "launch_game",
+            "server2:Legacy",
+            "server1",
+            "refresh",
+            "devRefresh",
+            "projects",
+            "ping:server1",
+            "excerpt:post",
+            "history",
+            "manualHistory",
+            "repair",
+            "previousRelease",
+            "recover:local:1.2.3",
+            "install:1.2.3",
+            "installAfter:1.2.3",
+            "autoOn",
+            "autoOff",
+            "pickRage",
+            "pickGame:Legacy",
+            "tray",
+            "watchSlots",
+            "watchReleases",
+            "clearCache",
+            "saveDiagnostic:11",
+            "unknown-link",
+        ] {
+            assert!(authorize_action(true, command).map(|_| calls += 1).is_err());
+            assert!(authorize_action(false, command).is_ok());
+        }
+        assert_eq!(calls, 0);
+        for command in [
+            "ready",
+            "rendered",
+            "close",
+            "min",
+            "max",
+            "drag",
+            "scale:100",
+            "system",
+            "cacheSize",
+            "checkPaths:1",
+        ] {
+            assert!(authorize_action(true, command).is_ok());
+        }
+    }
 
     #[test]
     fn path_checks_allow_only_short_numeric_correlations() {

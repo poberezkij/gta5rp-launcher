@@ -78,7 +78,9 @@ fn handle_agreement(window: Window, action: String) -> Result<bool, String> {
             }
             startup::ready();
             state.rendered.store(true, Ordering::Release);
-            updates::signal();
+            if !crate::safe_mode() {
+                updates::signal();
+            }
         }
         "accept" if !accepted && state.rendered.load(Ordering::Acquire) => {
             if !preview() {

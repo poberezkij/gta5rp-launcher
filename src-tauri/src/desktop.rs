@@ -58,7 +58,8 @@ pub(crate) fn open_if_deferred(app: &tauri::AppHandle) -> bool {
 
 pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
     let state = app.state::<State>();
-    let recovery = state.recovery;
+    let isolated = crate::safe_mode();
+    let recovery = state.recovery || isolated;
     let start_in_tray = state.start_in_tray;
     let restart_smoke =
         preview() && state.upgraded && std::env::args().any(|a| a == "--restart-smoke");
@@ -76,15 +77,29 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title(crate::branding::TITLE)
         .decorations(false)
-        .visible(false)
+        .visible(isolated && !preview())
         .inner_size(width, height)
         .center()
         .min_inner_size(width.min(960.), height.min(620.))
         .disable_drag_drop_handler()
         .background_color(tauri::window::Color(16, 16, 18, 255))
-        .data_directory(migration::profile()?)
+        .incognito(isolated)
+        .data_directory(if isolated {
+            crate::folder().join(if preview() { "SafePreview" } else { "SafeWebView" })
+        } else {
+            migration::profile()?
+        })
+        .on_web_resource_request(move |_, response| {
+            if isolated {
+                // The normal HTML policy allows direct CDN images and video embeds.
+                response.headers_mut().append(
+                    tauri::http::header::CONTENT_SECURITY_POLICY,
+                    tauri::http::HeaderValue::from_static("img-src 'self'; frame-src 'none'"),
+                );
+            }
+        })
         .initialization_script(format!(
-            "window.orbitPreview={};window.uiSmoke={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.homeSoak={};window.safeMode={recovery};window.startInTray={start_in_tray};window.restartSmoke={restart_smoke};",
+            "window.orbitPreview={};window.uiSmoke={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.homeSoak={};window.safeMode={recovery};window.isolatedMode={isolated};window.startInTray={start_in_tray};window.restartSmoke={restart_smoke};",
             preview(),
             preview() && std::env::args().any(|a| a == "--ui-smoke"),
             std::env::var("GTA5RP_PREVIEW_START")
@@ -102,7 +117,7 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
                     ("http", Some("tauri.localhost")) | ("tauri", Some("localhost")) => {
                         matches!(url.path(), "/" | "/index.html")
                     }
-                    ("https", Some("orbit.invalid")) => url.path() == "/transfer.html",
+                    ("https", Some("orbit.invalid")) => !crate::safe_mode() && url.path() == "/transfer.html",
                     _ => false,
                 }
         })

@@ -1,7 +1,9 @@
-//! A missing clean exit is a hint, not proof of a crash. Recover after two incomplete boots or a sustained UI stall.
-use crate::{folder, preview, updates};
+//! A missing clean exit is a hint, not proof of a crash. Offer isolation before starting services.
+use crate::{folder, preview};
 use std::{
     fs,
+    io::Read,
+    path::Path,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -23,6 +25,15 @@ const ACTIONS: &[&str] = &[
 ];
 static LAST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static INTERRUPTED: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+static SAFE_MODE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+pub(crate) fn requested() -> bool {
+    std::env::args_os().any(|arg| arg == "--safe-mode")
+}
+
+pub(crate) fn safe_mode() -> bool {
+    SAFE_MODE.get().copied().unwrap_or_default()
+}
 
 fn category(command: &str) -> Option<usize> {
     Some(match command.split(':').next()? {
@@ -60,10 +71,26 @@ enum Boot {
 fn path() -> std::path::PathBuf {
     folder().join("startup-v1")
 }
-fn save(count: impl std::fmt::Display) {
-    if !preview() {
-        let _ = fs::create_dir_all(folder());
-        let _ = fs::write(path(), format!("{} {count}", std::process::id()));
+fn record(path: &Path) -> Option<String> {
+    let mut text = String::new();
+    fs::File::open(path)
+        .ok()?
+        .take(65)
+        .read_to_string(&mut text)
+        .ok()?;
+    (text.len() <= 64).then_some(text)
+}
+fn save(path: &Path, count: impl std::fmt::Display) {
+    // Replace the marker itself, never write through a link in the profile.
+    let scratch = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let Ok(mut file) = fs::File::create_new(&scratch) else {
+        return;
+    };
+    use std::io::Write;
+    let result = write!(file, "{} {count}", std::process::id());
+    drop(file);
+    if result.is_err() || fs::rename(&scratch, path).is_err() {
+        let _ = fs::remove_file(scratch);
     }
 }
 fn previous(text: &str, restarting: bool) -> Option<Boot> {
@@ -81,14 +108,28 @@ fn previous(text: &str, restarting: bool) -> Option<Boot> {
         _ => count.parse().ok().map(Boot::Starting),
     }
 }
-pub fn begin() -> bool {
-    if preview() {
-        return false;
-    }
-    let prior = previous(
-        &fs::read_to_string(path()).unwrap_or_default(),
-        updates::restarting(),
-    );
+fn offer() -> bool {
+    rfd::MessageDialog::new()
+        .set_title(crate::branding::TITLE)
+        .set_description("Предыдущий сеанс не завершился штатно. Такое бывает и при отключении питания.\n\nОткрыть безопасный режим с временными настройками, без сети, обновлений и запуска игры?\n\nВыберите «Нет» для обычного запуска.")
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show() == rfd::MessageDialogResult::Yes
+}
+
+fn choose(requested: bool, prior: Option<&Boot>, ask: impl FnOnce() -> bool) -> bool {
+    requested || (prior.is_some() && ask())
+}
+
+// Only the single-instance owner calls this, once. The previous signed-release
+// rollback flow stays separate and cannot run from an isolated session.
+pub fn begin(upgraded: bool) -> bool {
+    let prior = if preview() {
+        None
+    } else {
+        record(&path()).and_then(|text| previous(&text, upgraded))
+    };
+    let isolated = choose(requested(), prior.as_ref(), offer);
+    SAFE_MODE.set(isolated).expect("Режим запуска уже задан");
     if let Some(Boot::Hung(code)) = prior {
         let _ = INTERRUPTED.set(code);
     }
@@ -96,24 +137,29 @@ pub fn begin() -> bool {
         Some(Boot::Starting(n)) => n,
         _ => 0,
     };
-    save(count.saturating_add(1));
-    matches!(prior, Some(Boot::Hung(_)))
-        || count >= 2
-        || std::env::args().any(|a| a == "--safe-mode")
+    if !preview() {
+        let _ = fs::create_dir_all(folder());
+        save(&path(), count.saturating_add(1));
+    }
+    !isolated && (matches!(prior, Some(Boot::Hung(_))) || count >= 2)
 }
 pub fn ready() {
-    save(0);
+    if !preview() && owns_record(&path()) {
+        save(&path(), 0);
+    }
 }
-fn owns_record() -> bool {
-    fs::read_to_string(path()).is_ok_and(|v| v.starts_with(&format!("{} ", std::process::id())))
+fn owns_record(path: &Path) -> bool {
+    record(path).is_some_and(|v| v.starts_with(&format!("{} ", std::process::id())))
+}
+fn remove_owned(path: &Path) {
+    // During an upgrade the child owns the record before the parent exits.
+    if owns_record(path) {
+        let _ = fs::remove_file(path);
+    }
 }
 pub fn finish() {
-    if preview() {
-        return;
-    }
-    // During an upgrade the child owns the record before the parent exits.
-    if owns_record() {
-        let _ = fs::remove_file(path());
+    if !preview() {
+        remove_owned(&path());
     }
 }
 
@@ -156,12 +202,12 @@ impl Responsiveness {
         let duration = self.stalled.as_secs();
         if let Some(hung) = self.sample(Instant::now(), active) {
             // Avoid touching an upgrade child's or an already closed window's record.
-            if owns_record() {
+            if owns_record(&path()) {
                 if hung {
                     self.action = LAST.load(Ordering::Relaxed);
-                    save(format!("hung {}", self.action));
+                    save(&path(), format!("hung {}", self.action));
                 } else {
-                    save(0);
+                    save(&path(), 0);
                     if !self.pending.load(Ordering::Acquire) {
                         crate::send(
                             window,
@@ -186,6 +232,29 @@ impl Responsiveness {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn incomplete_session_offers_isolation_even_after_render_unless_upgrading() {
+        let marker = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        assert!(!choose(false, None, || panic!("no marker")));
+        assert!(choose(true, None, || panic!("explicit flag")));
+        for count in ["0", "1", "2", "hung 1"] {
+            save(&marker, count);
+            let text = record(&marker).unwrap();
+            let prior = previous(&text, false);
+            assert!(choose(false, prior.as_ref(), || true));
+            assert!(!choose(false, prior.as_ref(), || false));
+            assert!(choose(true, prior.as_ref(), || panic!("double prompt")));
+            assert!(!choose(false, previous(&text, true).as_ref(), || panic!(
+                "upgrade"
+            )));
+        }
+        fs::write(&marker, b"0 1").unwrap();
+        remove_owned(&marker);
+        assert!(marker.exists());
+        save(&marker, 0);
+        remove_owned(&marker);
+        assert!(!marker.exists());
+    }
     #[test]
     fn slow_ui_must_remain_stuck_to_trigger_recovery() {
         let mut probe = Responsiveness::default();

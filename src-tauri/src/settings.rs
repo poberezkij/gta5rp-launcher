@@ -51,14 +51,24 @@ const IO_ERROR: &str = "Не удалось прочитать или сохра
 const INVALID: &str = "Некорректные настройки";
 const TOO_LARGE: &str = "Файл настроек слишком большой для этой версии лаунчера";
 const FUTURE: &str = "Настройки созданы более новой версией лаунчера";
+const RECHECK: &str = "Проверьте резервную копию ещё раз";
 type Values = BTreeMap<String, String>;
 type Result<T> = std::result::Result<T, &'static str>;
 
 // The lock also serializes read/compare/replace across outstanding IPC calls.
 // Previews use process-local state and never touch the user's files.
-static STORE: Mutex<Option<Snapshot>> = Mutex::new(None);
+static STORE: Mutex<Store> = Mutex::new(Store {
+    memory: None,
+    pending: None,
+});
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Default)]
+struct Store {
+    memory: Option<Snapshot>,
+    pending: Option<(String, Originals)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Snapshot {
     schema: u32,
@@ -121,7 +131,12 @@ fn valid(values: &Values) -> bool {
     values.len() <= 256 && values.iter().all(|(k, v)| v.len() <= 4096 && allowed(k, v))
 }
 
-fn read_file(path: &Path) -> Result<Option<Snapshot>> {
+fn read_bytes(path: &Path) -> Result<Option<Vec<u8>>> {
+    match path.symlink_metadata() {
+        Ok(meta) if !meta.is_file() => return Err(IO_ERROR),
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(IO_ERROR),
+        _ => {}
+    }
     let file = match File::open(path) {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -135,8 +150,15 @@ fn read_file(path: &Path) -> Result<Option<Snapshot>> {
         // An unreadable schema may belong to a newer version. Never overwrite it on recovery.
         return Err(TOO_LARGE);
     }
-    let raw: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
-    if raw["schema"].as_u64().is_some_and(|v| v > SCHEMA as u64) {
+    Ok(Some(bytes))
+}
+
+fn parse(bytes: &[u8]) -> Result<Snapshot> {
+    let raw: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| INVALID)?;
+    if raw["schema"]
+        .as_f64()
+        .is_some_and(|v| v > f64::from(SCHEMA))
+    {
         return Err(FUTURE);
     }
     let snapshot: Snapshot = serde_json::from_value(raw).map_err(|_| INVALID)?;
@@ -146,7 +168,11 @@ fn read_file(path: &Path) -> Result<Option<Snapshot>> {
     {
         return Err(INVALID);
     }
-    Ok(Some(snapshot))
+    Ok(snapshot)
+}
+
+fn read_file(path: &Path) -> Result<Option<Snapshot>> {
+    read_bytes(path)?.as_deref().map(parse).transpose()
 }
 
 fn load(dir: &Path) -> Result<Option<Snapshot>> {
@@ -186,6 +212,14 @@ fn replace(path: &Path, snapshot: &Snapshot, overwrite: bool) -> Result<()> {
         .map_err(|_| IO_ERROR)?;
     let result = file.write_all(&data).and_then(|_| file.sync_all());
     drop(file);
+    if result.is_err() || move_file(&temp, path, overwrite).is_err() {
+        let _ = fs::remove_file(temp);
+        return Err(IO_ERROR);
+    }
+    Ok(())
+}
+
+fn move_file(source: &Path, path: &Path, overwrite: bool) -> Result<()> {
     let flags = MOVEFILE_WRITE_THROUGH
         | if overwrite {
             MOVEFILE_REPLACE_EXISTING
@@ -193,16 +227,14 @@ fn replace(path: &Path, snapshot: &Snapshot, overwrite: bool) -> Result<()> {
             0
         };
     // Both names are null-terminated and in the same directory on the same volume.
-    if result.is_err()
-        || unsafe {
-            MoveFileExW(
-                platform::wide(&temp).as_ptr(),
-                platform::wide(path).as_ptr(),
-                flags,
-            )
-        } == 0
+    if unsafe {
+        MoveFileExW(
+            platform::wide(source).as_ptr(),
+            platform::wide(path).as_ptr(),
+            flags,
+        )
+    } == 0
     {
-        let _ = fs::remove_file(temp);
         return Err(IO_ERROR);
     }
     Ok(())
@@ -250,7 +282,7 @@ fn save_with(
             let _ = write(&dir.join(BACKUP), &snapshot, false);
             return Ok(snapshot.revision);
         }
-        _ => {} // Preserve the last known good copy during recovery.
+        Some(_) => return Err(RECHECK),
     }
     write(&dir.join(PRIMARY), &snapshot, true)?;
     Ok(snapshot.revision)
@@ -263,13 +295,170 @@ fn authorize(window: &Window) -> Result<()> {
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Slot {
+    Valid,
+    Missing,
+    Invalid,
+    Future,
+    Unreadable,
+}
+
+impl Slot {
+    fn status<T>(read: &Result<Option<T>>) -> Self {
+        match *read {
+            Ok(Some(_)) => Self::Valid,
+            Ok(None) => Self::Missing,
+            Err(INVALID) => Self::Invalid,
+            Err(FUTURE) => Self::Future,
+            Err(_) => Self::Unreadable,
+        }
+    }
+}
+
+// Only this allowlisted summary may be included in a diagnostics report.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub(crate) struct Health {
+    schema: u32,
+    primary: Slot,
+    backup: Slot,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Recovery {
+    #[serde(flatten)]
+    health: Health,
+    token: Option<String>,
+}
+
+#[derive(PartialEq)]
+struct Originals {
+    damaged: Option<Vec<u8>>,
+    backup: Snapshot,
+}
+
+fn inspect(dir: &Path) -> (Health, Option<Originals>) {
+    let bytes = read_bytes(&dir.join(PRIMARY));
+    let primary = bytes
+        .as_ref()
+        .map_err(|e| *e)
+        .and_then(|raw| raw.as_deref().map(parse).transpose());
+    let backup = read_file(&dir.join(BACKUP));
+    let health = Health {
+        schema: SCHEMA,
+        primary: Slot::status(&primary),
+        backup: Slot::status(&backup),
+    };
+    let restore = match (primary, backup) {
+        (Ok(None) | Err(INVALID), Ok(Some(backup))) => Some(Originals {
+            damaged: bytes.ok().flatten(),
+            backup,
+        }),
+        _ => None,
+    };
+    (health, restore)
+}
+
+impl Store {
+    fn inspect(&self) -> (Health, Option<Originals>) {
+        if preview() {
+            return (
+                Health {
+                    schema: SCHEMA,
+                    primary: if self.memory.is_some() {
+                        Slot::Valid
+                    } else {
+                        Slot::Missing
+                    },
+                    backup: Slot::Missing,
+                },
+                None,
+            );
+        }
+        inspect(&folder())
+    }
+
+    fn prepare(&mut self, (health, originals): (Health, Option<Originals>)) -> Recovery {
+        self.pending = originals.map(|files| (uuid::Uuid::new_v4().to_string(), files));
+        Recovery {
+            health,
+            token: self.pending.as_ref().map(|(id, _)| id.clone()),
+        }
+    }
+
+    fn restore(&mut self, dir: &Path, token: &str) -> Result<()> {
+        let (_, expected) = self
+            .pending
+            .take_if(|(id, _)| id.as_str() == token)
+            .ok_or(RECHECK)?;
+        if inspect(dir).1.as_ref() != Some(&expected) {
+            return Err(RECHECK);
+        }
+        let primary = dir.join(PRIMARY);
+        let Some(original) = expected.damaged else {
+            return replace(&primary, &expected.backup, false);
+        };
+        // Never replace a file installed by another process, including at rollback.
+        let kept = dir.join(format!("settings.{}.damaged", uuid::Uuid::new_v4()));
+        move_file(&primary, &kept, false)?;
+        let result = match read_bytes(&kept) {
+            Ok(Some(bytes)) if bytes == original => replace(&primary, &expected.backup, false),
+            _ => Err(RECHECK),
+        };
+        if result.is_err() {
+            move_file(&kept, &primary, false)?;
+        }
+        result
+    }
+}
+
+pub(crate) fn health() -> Health {
+    STORE
+        .lock()
+        .map(|store| store.inspect().0)
+        .unwrap_or(Health {
+            schema: SCHEMA,
+            primary: Slot::Unreadable,
+            backup: Slot::Unreadable,
+        })
+}
+
+#[tauri::command]
+pub(crate) async fn settings_recovery(window: Window) -> Result<Recovery> {
+    authorize(&window)?;
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut store = STORE.lock().map_err(|_| IO_ERROR)?;
+        let check = store.inspect();
+        Ok(store.prepare(check))
+    })
+    .await
+    .map_err(|_| IO_ERROR)?
+}
+
+#[tauri::command]
+pub(crate) async fn settings_restore(window: Window, token: String) -> Result<()> {
+    authorize(&window)?;
+    if preview() || token.len() != 36 {
+        return Err(RECHECK);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        STORE
+            .lock()
+            .map_err(|_| IO_ERROR)?
+            .restore(&folder(), &token)
+    })
+    .await
+    .map_err(|_| IO_ERROR)?
+}
+
 #[tauri::command]
 pub(crate) async fn settings_read(window: Window) -> Result<Option<Snapshot>> {
     authorize(&window)?;
     tauri::async_runtime::spawn_blocking(|| {
-        let memory = STORE.lock().map_err(|_| IO_ERROR)?;
-        if preview() {
-            Ok(memory.clone())
+        let store = STORE.lock().map_err(|_| IO_ERROR)?;
+        if preview() || crate::safe_mode() {
+            Ok(store.memory.clone())
         } else {
             load(&folder())
         }
@@ -287,10 +476,10 @@ pub(crate) async fn settings_save(
     authorize(&window)?;
     SAVES.begin();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let mut memory = STORE.lock().map_err(|_| IO_ERROR)?;
-        if preview() {
-            let snapshot = next(memory.as_ref(), expected_revision, values)?;
-            *memory = Some(snapshot);
+        let mut store = STORE.lock().map_err(|_| IO_ERROR)?;
+        if preview() || crate::safe_mode() {
+            let snapshot = next(store.memory.as_ref(), expected_revision, values)?;
+            store.memory = Some(snapshot);
             Ok(expected_revision + 1)
         } else {
             save(&folder(), expected_revision, values)
@@ -362,12 +551,94 @@ mod tests {
             let restored = load(dir).unwrap().unwrap();
             assert!(restored.recovered);
             assert_eq!(restored.values, prefs("oled"));
+            assert_eq!(save(dir, 1, prefs("original")), Err(RECHECK));
+            let mut store = Store::default();
+            let recovery = store.prepare(inspect(dir));
+            assert_eq!(
+                serde_json::to_value(recovery.health).unwrap(),
+                serde_json::json!({"schema": 1, "primary":"invalid", "backup":"valid"})
+            );
+            assert_eq!(fs::read(dir.join(PRIMARY)).unwrap(), b"{");
+            let token = recovery.token.unwrap();
+            store.restore(dir, &token).unwrap();
+            assert_eq!(store.restore(dir, &token), Err(RECHECK));
+            let original = fs::read_dir(dir)
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .find(|p| p.extension().is_some_and(|e| e == "damaged"))
+                .unwrap();
+            assert_eq!(fs::read(original).unwrap(), b"{");
+            assert_eq!(load(dir).unwrap().unwrap().values, prefs("oled"));
             assert_eq!(save(dir, 1, prefs("original")), Ok(2));
             assert_eq!(
                 read_file(&dir.join(BACKUP)).unwrap().unwrap().values,
                 prefs("oled")
             );
             assert!(!load(dir).unwrap().unwrap().recovered);
+        });
+    }
+
+    #[test]
+    fn recovery_requires_the_last_preview_and_rechecks_both_files() {
+        fixture(|dir| {
+            save(dir, 0, prefs("white")).unwrap();
+            let backup = dir.join(BACKUP);
+            let primary = dir.join(PRIMARY);
+            let valid = fs::read(&backup).unwrap();
+            let mut store = Store::default();
+            assert!(store.prepare(inspect(dir)).token.is_none());
+            fs::write(&primary, b"damaged").unwrap();
+            let stale = store.prepare(inspect(dir)).token.unwrap();
+            let newer = store.prepare(inspect(dir)).token.unwrap();
+            assert_ne!(newer, stale);
+            assert_eq!(store.restore(dir, &stale), Err(RECHECK));
+            for path in [&primary, &backup] {
+                let token = store.prepare(inspect(dir)).token.unwrap();
+                let original = fs::read(path).unwrap();
+                let future = br#"{"schema":2,"other":"PRIVATE"}"#;
+                fs::write(path, future).unwrap();
+                assert_eq!(store.restore(dir, &token), Err(RECHECK));
+                let preview = store.prepare(inspect(dir));
+                assert!(preview.token.is_none());
+                assert!(!serde_json::to_string(&preview).unwrap().contains("PRIVATE"));
+                assert_eq!(fs::read(path).unwrap(), future);
+                fs::write(path, original).unwrap();
+            }
+            fs::write(&backup, b"broken").unwrap();
+            let broken = store.prepare(inspect(dir));
+            assert_eq!(broken.health.backup, Slot::Invalid);
+            assert!(broken.token.is_none());
+            assert_eq!(fs::read(&primary).unwrap(), b"damaged");
+            fs::write(&backup, &valid).unwrap();
+            fs::remove_file(&primary).unwrap();
+            let missing = store.prepare(inspect(dir));
+            assert_eq!(missing.health.primary, Slot::Missing);
+            store.restore(dir, &missing.token.unwrap()).unwrap();
+            assert_eq!(fs::read(&primary).unwrap(), valid);
+            assert_eq!(fs::read_dir(dir).unwrap().count(), 2);
+        });
+    }
+
+    #[test]
+    fn failed_recovery_leaves_both_files_untouched() {
+        use std::os::windows::fs::OpenOptionsExt;
+        fixture(|dir| {
+            save(dir, 0, prefs("white")).unwrap();
+            let primary = dir.join(PRIMARY);
+            let backup = fs::read(dir.join(BACKUP)).unwrap();
+            fs::write(&primary, b"damaged").unwrap();
+            let mut store = Store::default();
+            let token = store.prepare(inspect(dir)).token.unwrap();
+            let lock = OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(&primary)
+                .unwrap();
+            assert_eq!(store.restore(dir, &token), Err(IO_ERROR));
+            drop(lock);
+            assert_eq!(fs::read(primary).unwrap(), b"damaged");
+            assert_eq!(fs::read(dir.join(BACKUP)).unwrap(), backup);
+            assert_eq!(fs::read_dir(dir).unwrap().count(), 2);
         });
     }
 

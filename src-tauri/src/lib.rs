@@ -23,6 +23,7 @@ mod branding;
 mod cache;
 mod commands;
 mod desktop;
+mod diagnostics;
 mod game;
 mod legal;
 mod masterlist;
@@ -34,6 +35,7 @@ mod screenshots;
 mod settings;
 mod startup;
 mod updates;
+use startup::safe_mode;
 
 #[cfg(test)]
 #[path = "../runtime_file.rs"]
@@ -102,6 +104,7 @@ fn send(w: &Window, msg: Value) {
     let _ = emit(w, msg);
 }
 fn emit(w: &Window, msg: Value) -> tauri::Result<()> {
+    diagnostics::observe(&msg);
     w.emit("orbit", msg)
 }
 fn refresh(w: &Window, cmd: &str) {
@@ -136,6 +139,11 @@ fn refresh(w: &Window, cmd: &str) {
 }
 fn start(w: &Window) -> Result<()> {
     let state = w.state::<State>();
+    if safe_mode() {
+        state.started.store(true, Ordering::Release);
+        send(w, json!({"shellReady":true,"version":VERSION}));
+        return Ok(());
+    }
     let desktop = game::desktop()?;
     let scan = state.game.scan();
     state.game.subscribe();
@@ -305,7 +313,7 @@ fn instance() -> Result<Option<usize>> {
         let h = CreateEventW(std::ptr::null(), 0, 0, name.as_ptr());
         let err = GetLastError();
         ensure!(!h.is_null(), "Не удалось создать событие запуска");
-        if err == ERROR_ALREADY_EXISTS && !updates::restarting() {
+        if err == ERROR_ALREADY_EXISTS && (!updates::restarting() || startup::requested()) {
             SetEvent(h);
             CloseHandle(h);
             return Ok(Some(0));
@@ -319,28 +327,41 @@ fn run() {
         return;
     }
 
+    let upgraded = !startup::requested() && updates::restarting();
+    let recovery = startup::begin(upgraded);
     let accepted = legal::accepted();
-    let upgraded = updates::restarting();
     if upgraded && !preview() {
         platform::refresh_launcher_icon();
     }
-    if !preview() {
+    if !preview() && !safe_mode() {
         retired::cleanup();
     }
-    let recovery = startup::begin();
-    let tray_check = preview() && std::env::args().any(|arg| arg == "--tray-start-smoke");
-    let tray_requested =
-        !preview() && !recovery && !upgraded && std::env::args().any(|a| a == "--tray");
+    let tray_check =
+        !safe_mode() && preview() && std::env::args().any(|arg| arg == "--tray-start-smoke");
+    let tray_requested = !safe_mode()
+        && !preview()
+        && !recovery
+        && !upgraded
+        && std::env::args().any(|a| a == "--tray");
     // Active slot alerts need the JS poller. Do not defer agreement, migration,
     // a recovery screen or the restart acknowledgement after an update.
     let defer = tray_check || (tray_requested && accepted && settings::can_defer_window(&folder()));
     let start_in_tray = tray_requested && !defer;
     // Simulate focus for both navigation and reading, without activating
     // a test window on the real desktop.
-    let probe = preview() && std::env::args().any(|arg| arg == "--soak");
+    let probe = !safe_mode() && preview() && std::env::args().any(|arg| arg == "--soak");
     let context = tauri::generate_context!();
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("covers", |_, request, responder| {
+            if safe_mode() {
+                responder.respond(
+                    tauri::http::Response::builder()
+                        .status(403)
+                        .body(Vec::<u8>::new())
+                        .unwrap(),
+                );
+                return;
+            }
             tauri::async_runtime::spawn_blocking(move || {
                 responder.respond(cache::cover(request.uri().query().unwrap_or_default()));
             });
@@ -362,6 +383,11 @@ fn run() {
             blog::blog_lines,
             settings::settings_read,
             settings::settings_save,
+            settings::settings_recovery,
+            settings::settings_restore,
+            diagnostics::diagnostic_report,
+            diagnostics::diagnostic_save,
+            diagnostics::diagnostic_close,
             masterlist::population,
             legal::agreement,
             screenshots::report,

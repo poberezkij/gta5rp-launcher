@@ -191,9 +191,6 @@ fn setup() -> io::Result<bool> {
     if tray {
         installed.arg("--tray");
     }
-    if env::args().any(|a| a == "--safe-mode") {
-        installed.arg("--safe-mode");
-    }
     let mut child = installed.spawn()?;
     if let Some(token) = restart {
         let name = wide(format!("GTA5RP-{}", token.trim_start_matches("--restart=")));
@@ -218,7 +215,8 @@ fn launch() -> io::Result<()> {
     {
         return Ok(());
     }
-    if !env::args().any(|a| a == "--preview") && setup()? {
+    // A recovery run must not install, uninstall or register this executable.
+    if !env::args().any(|a| a == "--preview" || a == "--safe-mode") && setup()? {
         return Ok(());
     }
     let path =
