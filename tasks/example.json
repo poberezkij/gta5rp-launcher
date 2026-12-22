@@ -1,0 +1,51 @@
+[
+  {
+    "id": "ui",
+    "role": "frontend",
+    "objective": "Проверить клавиатуру",
+    "context": "docs/ARCHITECTURE.md",
+    "scope": "src/features",
+    "files": [
+      "tasks/frontend.md"
+    ],
+    "depends": [],
+    "requirements": "Привести ссылки на код",
+    "constraints": "Код не менять",
+    "acceptance": "Сценарий воспроизводим",
+    "tests": "npm run check",
+    "deliverables": "Отчёт в разрешённом файле"
+  },
+  {
+    "id": "backend",
+    "role": "rust",
+    "objective": "Проверить отказ IPC",
+    "context": "docs/ARCHITECTURE.md",
+    "scope": "src-tauri",
+    "files": [
+      "tasks/rust.md"
+    ],
+    "depends": [],
+    "requirements": "Привести ссылки на код",
+    "constraints": "Код не менять",
+    "acceptance": "Сценарий воспроизводим",
+    "tests": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "deliverables": "Отчёт в разрешённом файле"
+  },
+  {
+    "id": "review",
+    "role": "reviewer",
+    "objective": "Проверить выводы обоих исполнителей",
+    "context": "docs/ARCHITECTURE.md",
+    "scope": "Оба отчёта",
+    "files": [],
+    "depends": [
+      "ui",
+      "backend"
+    ],
+    "requirements": "Привести ссылки на код",
+    "constraints": "Код не менять",
+    "acceptance": "Сценарий воспроизводим",
+    "tests": "Сверить ссылки с git ls-files",
+    "deliverables": "Заключение"
+  }
+]
