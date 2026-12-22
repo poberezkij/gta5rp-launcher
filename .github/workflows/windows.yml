@@ -60,6 +60,17 @@ jobs:
         run: ./Check.ps1
       - name: Check profile and migration in Edge
         run: npm run test:browser
+      - name: Verify bundled CSP and record build inputs
+        shell: pwsh
+        run: |
+          node scripts/CheckBundle.mjs
+          if ($LASTEXITCODE) { throw 'Unsafe web bundle' }
+          node scripts/Architecture-Metrics.mjs > out/check/architecture.json
+          if ($LASTEXITCODE) { throw 'Cannot inspect frontend imports' }
+          npm.cmd run sbom
+          if ($LASTEXITCODE) { throw 'Cannot generate frontend SBOM' }
+          Copy-Item src-tauri/Cargo.lock out/check/Cargo.lock
+          (Get-FileHash out/check/GTA5RP-Launcher.exe).Hash + '  GTA5RP-Launcher.exe' | Set-Content out/check/SHA256SUMS -Encoding ascii
       - name: Find the preceding release tag
         id: versions
         run: |
@@ -100,5 +111,9 @@ jobs:
             out/check/GTA5RP-Launcher.exe
             out/check/build-report.md
             out/check/ui-smoke.json
+            out/check/SHA256SUMS
+            out/check/architecture.json
+            out/check/frontend.cdx.json
+            out/check/Cargo.lock
           if-no-files-found: error
           retention-days: 7

@@ -1,4 +1,5 @@
 body :is(button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+#content[aria-labelledby="settings"]:focus-visible{outline-offset:2px}
 body :is(button,summary):active:not(:disabled){transform:none}
 body :is(aside,#content) button:active:not(:disabled):not([aria-current=page]){filter:brightness(.91)}
 body.light :is(aside,#content) button:active:not(:disabled):not([aria-current=page]){filter:brightness(.96)}

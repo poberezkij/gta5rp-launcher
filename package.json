@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "sbom": "node scripts/FrontendSbom.mjs",
     "test": "node --experimental-strip-types --test \"tests/*.test.*\"",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "build": "vite build",

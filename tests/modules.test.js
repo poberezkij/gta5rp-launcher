@@ -20,6 +20,7 @@ test('feature state has a single writer per field and no shared root object', ()
     'features/servers/state.ts', 'features/settings/state.ts', 'features/updates/state.ts',
   ])
   assert.deepEqual(metrics.outsideWriteSites, [])
+  assert.deepEqual(Object.keys(metrics.layers).filter(key => key.startsWith('domain -> ')), ['domain -> domain'])
   assert.deepEqual(metrics.directWrites.sharedFieldNames, [])
   for (const file of Object.keys(metrics.storeImporters)) assert.ok(metrics.writesByFile[file] > 0, file)
 })

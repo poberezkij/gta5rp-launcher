@@ -20,6 +20,26 @@ function scripts(file) {
 
 // One directed edge per file pair. A value import takes precedence over a type import.
 const edges = []
+const functions = []
+const bodies = new Map()
+function reviewFunction(node, source, file) {
+  let decisions = 0
+  function visit(child) {
+    if (ts.isFunctionLike(child)) return
+    if (ts.isIfStatement(child) || ts.isIterationStatement(child, false) ||
+        ts.isConditionalExpression(child) || ts.isCaseClause(child) || ts.isCatchClause(child)) decisions++
+    ts.forEachChild(child, visit)
+  }
+  visit(node.body)
+  const text = node.body.getText(source)
+  const name = node.name?.getText(source) ?? '<anonymous>'
+  const location = file + ':' + name + '@' + (source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1)
+  functions.push({ location, decisions })
+  if (ts.isBlock(node.body) && node.body.statements.length > 1) {
+    if (!bodies.has(text)) bodies.set(text, [])
+    bodies.get(text).push(location)
+  }
+}
 const writes = []
 // Keep the old binding so the same scanner can measure pre-split revisions.
 const stores = new Map([
@@ -56,7 +76,9 @@ for (const file of files) {
     writes.push({ file, owner: stateNames.get(node.text), field: path[0] ?? '*', kind })
   }
 
+  let source
   function scan(node) {
+    if (ts.isFunctionLike(node) && node.body) reviewFunction(node, source, file)
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       const clause = ts.isImportDeclaration(node) ? node.importClause : node
       const names = (clause?.namedBindings ?? clause?.exportClause)?.elements ?? []
@@ -85,8 +107,10 @@ for (const file of files) {
     ts.forEachChild(node, scan)
   }
 
-  for (const code of scripts(file))
-    scan(ts.createSourceFile(file, code, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS))
+  for (const code of scripts(file)) {
+    source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
+    scan(source)
+  }
   for (const [target, typeOnly] of targets) edges.push({ file, target, typeOnly })
 }
 
@@ -115,6 +139,8 @@ const importsOfStores = runtime.filter(e => stores.has(e.target))
 const outsideWrites = writes.filter(w => w.file !== w.owner)
 console.log(JSON.stringify({
   modules: files.size,
+  mostDecisions: functions.sort((a, b) => b.decisions - a.decisions).slice(0, 10),
+  identicalBodies: [...bodies.values()].filter(group => group.length > 1),
   runtimeEdges: runtime.length,
   typeOnlyEdges: edges.length - runtime.length,
   crossFeatureEdges: cross.length,

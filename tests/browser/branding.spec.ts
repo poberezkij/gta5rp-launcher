@@ -97,5 +97,8 @@ for (const skin of ['original', 'white', 'oled']) {
     const settings = page.locator('#settings')
     await settings.press('Enter')
     await expect(settings).toHaveAttribute('aria-current', 'page')
+    const panel = page.locator('#content')
+    await expect(panel).toBeFocused()
+    await expect(panel).toHaveCSS('outline-offset', '2px')
   })
 }
