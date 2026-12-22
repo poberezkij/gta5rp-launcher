@@ -185,6 +185,19 @@ enum GameEdition {
     Enhanced,
 }
 
+impl GameEdition {
+    fn select(&self, games: Vec<Game>) -> Result<Game> {
+        let choice = match self {
+            Self::Legacy => "Legacy",
+            Self::Enhanced => "Enhanced",
+        };
+        games
+            .into_iter()
+            .find(|g| g.edition == choice)
+            .context("Файлы выбранной версии GTA V не найдены. Проверьте папку в настройках.")
+    }
+}
+
 #[derive(Debug, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct LaunchRequest {
@@ -229,10 +242,6 @@ pub(crate) fn connect(
 ) -> Result<Value> {
     ensure!(!preview(), "Запуск отключён в предпросмотре");
     let id = request.server_id.as_str();
-    let choice = match request.edition {
-        GameEdition::Legacy => "Legacy",
-        GameEdition::Enhanced => "Enhanced",
-    };
     let install = request.install_if_missing;
     // Serialise launches using the named gate. Never hold the status lock while
     // scanning disks, writing the registry or waiting for the OS to spawn a client.
@@ -244,10 +253,7 @@ pub(crate) fn connect(
             !setup::installing(&state.game),
             "Обновление RAGE MP уже запущено"
         );
-        let game = scan()
-            .into_iter()
-            .find(|g| g.edition == choice)
-            .context("Файлы выбранной версии GTA V не найдены. Проверьте папку в настройках.")?;
+        let game = request.edition.select(scan())?;
         let mut updater = match rage() {
             Rage::Ready(client) => setup::Setup::existing(&client)?,
             Rage::Resume(client) if install => setup::Setup::existing(&client)?,
@@ -494,6 +500,51 @@ mod tests {
         assert!(message.contains("Выбранный сервер отсутствует"));
         state.servers.lock().unwrap().clear();
         assert!(launch_server(&state, "server26").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn selected_edition_alone_supplies_rage_settings() -> Result<()> {
+        let server = portal::Endpoint {
+            host: "mirror.gta5rp.com".into(),
+            port: 22005,
+            name: "Mirror".into(),
+            online: true,
+            timestamp: Instant::now(),
+        };
+        let legacy = || Game {
+            dir: PathBuf::from(r"D:\Games\GTA V"),
+            edition: "Legacy",
+            platform: "egs".into(),
+            active: false,
+        };
+        let enhanced = || Game {
+            dir: PathBuf::from(r"E:\Игры\GTA V Enhanced"),
+            edition: "Enhanced",
+            platform: "rgl".into(),
+            active: true,
+        };
+        assert!(GameEdition::Legacy.select(vec![enhanced()]).is_err());
+        assert!(GameEdition::Enhanced.select(vec![legacy()]).is_err());
+        for (edition, expected) in [
+            (GameEdition::Legacy, legacy()),
+            (GameEdition::Enhanced, enhanced()),
+        ] {
+            for games in [vec![legacy(), enhanced()], vec![enhanced(), legacy()]] {
+                let selected = edition.select(games)?;
+                let values = settings(&server, &selected, Path::new(r"C:\RAGE MP\updater.exe"))?;
+                assert_eq!(
+                    values,
+                    vec![
+                        ("launch2.ip", server.host.clone()),
+                        ("launch2.port", server.port.to_string()),
+                        ("rage_path", r"C:\RAGE MP".into()),
+                        ("game_v_path", expected.dir.display().to_string()),
+                        ("type", expected.platform.clone()),
+                    ]
+                );
+            }
+        }
         Ok(())
     }
 
