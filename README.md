@@ -103,3 +103,5 @@
 **Разработка** · [Сборка и тестирование](docs/DEVELOPMENT.md) · [Архитектура](docs/ARCHITECTURE.md) · [Архив аудитов](docs/audits/) · [Безопасность](SECURITY.md)
 
 **Документы** · [Соглашение](ui/legal/terms.txt) · [Конфиденциальность](ui/legal/privacy.txt) · [Права на материалы](ui/legal/rights.txt) · [Лицензии](ui/legal/licenses.txt)
+
+**Участие в проекте** · [Команды и проверки](CONTRIBUTING.md) · [Дизайн](DESIGN.md) · [План](ROADMAP.md) · [Изменения](CHANGELOG.md)
