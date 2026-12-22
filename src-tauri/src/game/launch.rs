@@ -1,4 +1,5 @@
 //! Game state and transactional RAGE MP launch.
+mod recovery;
 use super::library::{rage, scan, Game, Rage, RAGE};
 use super::processes::{processes, Processes};
 use super::{setup, Session};
@@ -7,6 +8,7 @@ use crate::{
     portal, preview, State,
 };
 use anyhow::{ensure, Context, Result};
+use recovery::transaction;
 use serde_json::{json, Value};
 use std::{path::Path, time::Instant};
 use windows_sys::Win32::{Foundation::*, System::Threading::*};
@@ -92,43 +94,6 @@ fn status(
     })
 }
 
-fn transaction(
-    key: &RegKey,
-    values: &[(&str, String)],
-    start: impl FnOnce() -> Result<()>,
-) -> Result<()> {
-    let old: Vec<_> = values
-        .iter()
-        .map(|(k, _)| match key.get_raw_value(k) {
-            Ok(v) => Ok(Some(v)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(e),
-        })
-        .collect::<std::io::Result<_>>()?;
-    let mut written = 0;
-    let result = (|| {
-        for (k, v) in values {
-            key.set_value(k, v)?;
-            written += 1
-        }
-        start()
-    })();
-    if result.is_err() {
-        let mut failed = false;
-        for ((k, _), prior) in values.iter().zip(old).take(written).rev() {
-            if let Some(v) = prior {
-                failed |= key.set_raw_value(k, &v).is_err();
-            } else if let Err(e) = key.delete_value(k) {
-                failed |= e.kind() != std::io::ErrorKind::NotFound;
-            }
-        }
-        ensure!(
-            !failed,
-            "Не удалось полностью восстановить настройки RAGE MP"
-        );
-    }
-    result
-}
 fn validate_server(server: &portal::Endpoint) -> Result<()> {
     ensure!(
         server.online,
@@ -253,6 +218,8 @@ pub(crate) fn connect(
             !setup::installing(&state.game),
             "Обновление RAGE MP уже запущено"
         );
+        // Discovery itself reads rage_path and game_v_path.
+        recovery::recover_previous_launch()?;
         let game = request.edition.select(scan())?;
         let mut updater = match rage() {
             Rage::Ready(client) => setup::Setup::existing(&client)?,
@@ -417,9 +384,11 @@ mod tests {
         assert!(transaction(
             &key,
             &[
-                ("type", "steam".into()),
                 ("launch2.ip", "mirror.gta5rp.com".into()),
-                ("launch2.port", "22005".into())
+                ("launch2.port", "22005".into()),
+                ("rage_path", r"C:\RAGEMP".into()),
+                ("game_v_path", r"C:\GTA".into()),
+                ("type", "steam".into())
             ],
             || {
                 assert_eq!(
