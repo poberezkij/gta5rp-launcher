@@ -100,6 +100,32 @@ fn edited_deleted_and_retyped_values_survive_recovery() -> Result<()> {
 }
 
 #[test]
+fn crash_does_not_replay_unrecognized_values() -> Result<()> {
+    let p = interrupted(5)?;
+    let mut changes = decode(&p.read(JOURNAL)?.unwrap())?;
+    changes[0].before = Prior::Unsupported;
+    p.write(JOURNAL, Some(&encode(&changes)?))?;
+    let observed = p.read("launch2.ip")?;
+    assert!(recover(&p, || Ok(())).is_err());
+    assert_eq!(p.read("launch2.ip")?, observed);
+    assert!(p.read(JOURNAL)?.is_none());
+    Ok(())
+}
+
+#[test]
+fn deleting_an_unsupported_original_is_still_a_conflict() -> Result<()> {
+    let p = interrupted(5)?;
+    let mut changes = decode(&p.read(JOURNAL)?.unwrap())?;
+    changes[0].before = Prior::Unsupported;
+    p.write(JOURNAL, Some(&encode(&changes)?))?;
+    p.write("launch2.ip", None)?;
+    assert!(recover(&p, || Ok(())).is_err());
+    assert!(p.read("launch2.ip")?.is_none());
+    assert!(p.read(JOURNAL)?.is_none());
+    Ok(())
+}
+
+#[test]
 fn failure_before_start_and_during_rollback_is_retryable() -> Result<()> {
     for name in [JOURNAL, "launch2.port", "game_v_path"] {
         let p = profile()?;

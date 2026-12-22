@@ -158,13 +158,16 @@ fn rollback(key: &impl Store, marker: &RegValue, changes: &[Change]) -> Result<(
             failed = true;
             continue;
         };
+        if matches!(change.before, Prior::Unsupported) && change.original.is_none() {
+            conflict = true;
+            continue;
+        }
         if current == change.original {
             continue;
         }
         if current
             .as_ref()
             .is_some_and(|v| v.vtype == REG_SZ && fingerprint(v) == change.expected)
-            && !(matches!(change.before, Prior::Unsupported) && change.original.is_none())
         {
             failed |= key.write(name, change.original.as_ref()).is_err();
         } else {
