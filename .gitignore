@@ -31,3 +31,4 @@ node_modules/
 # Working audit notes. Public release reports live in docs/audits/.
 /PROJECT_AUDIT.md
 /AUDIT-REVIEW-0.9.11.md
+/.worktrees/
