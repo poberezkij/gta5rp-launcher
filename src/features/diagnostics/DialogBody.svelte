@@ -2,6 +2,7 @@
   import { flushSync } from 'svelte'
   import { Button, Icon } from '../../components/ui'
   import GameChecks from './GameChecks.svelte'
+  import Center from './Center.svelte'
   import Services from './Services.svelte'
   import type { DialogModel } from './model'
 
@@ -32,7 +33,9 @@
   }
 </script>
 
-{#if view.kind === 'notice'}
+{#if view.kind === 'diagnostic'}
+  <Center temporary={view.temporary} />
+{:else if view.kind === 'notice'}
   <p id={view.id}>{view.text}</p>
   {#if view.note}<small>{view.note}</small>{/if}
   {#each view.actions as action (action.label)}

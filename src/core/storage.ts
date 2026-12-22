@@ -33,6 +33,7 @@ export async function connectSettings(notify: Notify, services: SettingsServices
       notify('Не удалось подключить локальный профиль. Проверьте доступ к хранилищу.')
     }
   }
+  return store?.recovered ?? false
 }
 
 export function flushSettings() {

@@ -150,6 +150,8 @@ export function panes(m: SettingsModel): Pane[] {
           m.checking || m.updating), toggle('check', true)], 'clock'),
       row('Восстановление лаунчера', m.integrity || 'Проверка файла и замена при повреждении',
         button('Проверить и восстановить', action.repair, undefined, m.updating), 'package-check'),
+      row('Центр диагностики', 'Проверка компонентов и локальный отчёт без личных путей',
+        button('Открыть диагностику', action.save, 'activity'), 'activity'),
     ] },
     { details: { title: 'Данные и настройки', icon: 'hard-drive', id: 'launcherData' }, rows: [
       row('Перенос настроек', 'Скопируйте или вставьте код. Пути и автозапуск останутся на этом ПК.',
@@ -198,7 +200,7 @@ export function panes(m: SettingsModel): Pane[] {
         row('История версий', 'Установленные версии и результаты обновлений', button('Открыть', action.history), 'clock'),
         row('Журнал диагностики', 'Последние 40 ошибок на этом компьютере', button('Открыть', action.journal), 'scroll-text'),
         row('Сводка диагностики', 'Без путей, имён и истории игры',
-          [button('Скопировать', action.copy), button('Сохранить…', action.save, 'download')], 'activity'),
+          [button('Скопировать', action.copy), button('Просмотреть', action.save, 'download')], 'activity'),
       ] },
     ],
   })

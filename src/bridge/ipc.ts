@@ -195,6 +195,11 @@ function isEvent(value: unknown): value is OrbitEvent {
 }
 
 type Commands = {
+  diagnostic_report: [undefined, { id: string; text: string }]
+  diagnostic_save: [{ id: string }, boolean]
+  diagnostic_close: [{ id: string }, void]
+  settings_recovery: [undefined, ConfigHealth & { token: string | null }]
+  settings_restore: [{ token: string }, void]
   launch_game: [{ request: LaunchRequest }, void]
   idle_window: [{ idle: boolean }, void]
   blog_lines: [{ id: string; revision: string }, string[]]
@@ -220,8 +225,43 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+const states = ['valid', 'missing', 'invalid', 'future', 'unreadable'] as const
+type ConfigState = typeof states[number]
+type ConfigHealth = { schema: 1; primary: ConfigState; backup: ConfigState }
+function health(value: unknown): value is ConfigHealth {
+  return record(value) && value.schema === 1 && states.some(v => value.primary === v) && states.some(v => value.backup === v)
+}
+const ticket = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v)
+export type Diagnostic = {
+  schema: 1; version: string; safeMode: boolean; settings: ConfigHealth
+  clients: Record<'legacy' | 'enhanced' | 'rage' | 'steam' | 'epic' | 'rockstar' | 'updater', ComponentCheck>
+  network: { portal: boolean | null; ageSeconds: number | null; servers: number | null; lastPingMs: string | null }
+  update: string | null
+  performance: { shellReadyMs: number | null; checkMs: number }
+}
+
+export function parseDiagnostic(text: string): Diagnostic {
+  const d: unknown = JSON.parse(text)
+  const nullable = (v: unknown) => v === null || count(v)
+  if (!record(d) || d.schema !== 1 || typeof d.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(d.version)
+    || typeof d.safeMode !== 'boolean' || !health(d.settings) || !record(d.clients)
+    || !record(d.network) || !record(d.performance) || !nullable(d.performance.shellReadyMs)
+    || !count(d.performance.checkMs) || !nullable(d.network.servers) || !nullable(d.network.ageSeconds)
+    || !(d.network.portal === null || typeof d.network.portal === 'boolean')
+    || !(d.network.lastPingMs === null || typeof d.network.lastPingMs === 'string')
+    || !(d.update === null || typeof d.update === 'string')) throw Error('Invalid diagnostics')
+  for (const key of ['legacy', 'enhanced', 'rage', 'updater', 'steam', 'epic', 'rockstar'])
+    if (!componentStatus(d.clients[key])) throw Error('Invalid client status')
+  return d as Diagnostic
+}
+
 function validate(name: keyof Commands, value: unknown): boolean {
   switch (name) {
+    case 'diagnostic_report':
+      return record(value) && ticket(value.id) && typeof value.text === 'string' && value.text.length <= 32768
+    case 'diagnostic_save': return typeof value === 'boolean'
+    case 'settings_recovery':
+      return health(value) && 'token' in value && (value.token === null || ticket(value.token))
     case 'agreement': case 'legacy': return typeof value === 'boolean'
     case 'settings_read':
       return value === null || (record(value) && value.schema === 1 &&

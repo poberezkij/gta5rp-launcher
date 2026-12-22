@@ -36,10 +36,6 @@ pub(crate) fn busy(state: &Session, allowed_game: u32) -> Result<bool> {
     Ok(processes()?.blocks_update(allowed_game))
 }
 impl session::Inventory {
-    pub(crate) fn editions(&self) -> Vec<&'static str> {
-        self.games.iter().map(|g| g.edition).collect()
-    }
-
     pub(crate) fn has_rage(&self) -> bool {
         self.client.path().is_some()
     }

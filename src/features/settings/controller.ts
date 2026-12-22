@@ -102,7 +102,7 @@ export function showSettings() {
         cacheBytes: settingsState.cacheBytes,
         updateFailed: !!updates.releaseFailed,
       }, null, 2)),
-      save: () => post('saveDiagnostic:' + Number(!!serverState.offline) + Number(!!updates.releaseFailed)),
+      save: () => showDialog('Центр диагностики', { kind: 'diagnostic' }),
     },
   })
 }

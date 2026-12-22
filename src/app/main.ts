@@ -23,7 +23,7 @@ import { launchUi } from '../features/launch'
 const ipc = desktop(window.__TAURI__)
 const shell = mountShell()
 bindDom()
-prepareStorage(window)
+prepareStorage(window.isolatedMode ? {} : window)
 const byPage = { home: homeUi, news: newsUi, servers: serversUi, settings: settingsUi, updates: updatesUi }
 function clearPage(page: Exclude<Page, 'profile'>) {
   byPage[page].clear()

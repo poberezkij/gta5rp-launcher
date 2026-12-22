@@ -60,6 +60,8 @@ jobs:
         run: ./Check.ps1
       - name: Check profile and migration in Edge
         run: npm run test:browser
+      - name: Check isolated startup in WebView2
+        run: ./scripts/Invoke-LauncherPreview.ps1 -File out/check/GTA5RP-Launcher.exe -SafeMode
       - name: Verify bundled CSP and record build inputs
         shell: pwsh
         run: |

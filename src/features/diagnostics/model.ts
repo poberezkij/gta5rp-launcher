@@ -41,6 +41,7 @@ export type ServiceCheck = {
 }
 
 export type DialogModel =
+  | { kind: 'diagnostic'; temporary?: boolean }
   | { kind: 'notice'; text: string; note?: string; id?: string; actions: NoticeAction[] }
   | { kind: 'game'; report: GameReport; select: (target: PathTarget) => void; retry: Action; close: Action }
   | { kind: 'paths'; text: string; button?: NoticeAction; checks?: PathCheck[] }

@@ -63,36 +63,6 @@ fn ping(state: &State, id: &str) -> Option<u64> {
         std::sync::LazyLock::new(|| regex::Regex::new(r"[=<](\d+)\D+TTL=").unwrap());
     RESPONSE.captures(line)?[1].parse().ok()
 }
-fn save_diagnostic(w: &Window, flags: &str) -> Result<()> {
-    ensure!(!preview() && matches!(flags, "00" | "01" | "10" | "11"));
-    let Some(path) = rfd::FileDialog::new()
-        .set_title("Сохранить сводку диагностики")
-        .set_file_name("5RP-Launcher-diagnostics.json")
-        .add_filter("JSON", &["json"])
-        .save_file()
-    else {
-        return Ok(());
-    };
-    ensure!(
-        path.extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("json")),
-        "Выберите файл .json"
-    );
-    let scan = w.state::<State>().game.scan();
-    let inventory = scan.read();
-    let summary = json!({
-        "version":crate::VERSION, "editions":inventory.editions(),
-        "rage":inventory.has_rage(),
-        "offline":flags.starts_with('1'), "updateFailed":flags.ends_with('1'),
-        "cacheBytes":crate::cache::manage(false).ok()
-    });
-    let text = serde_json::to_string_pretty(&summary)?;
-    std::fs::write(path, text)
-        .map_err(|_| anyhow::anyhow!("Не удалось сохранить сводку диагностики"))?;
-    send(w, json!({"diagnosticSaved":true}));
-    Ok(())
-}
-
 fn path_request(cmd: &str) -> Result<Option<&str>> {
     let Some(token) = cmd.strip_prefix("checkPaths:") else {
         return Ok(None);
@@ -102,6 +72,10 @@ fn path_request(cmd: &str) -> Result<Option<&str>> {
 }
 
 fn launch(w: &Window, request: game::LaunchRequest) -> Result<()> {
+    crate::diagnostics::launch(false);
+    launch_checked(w, request).inspect_err(|_| crate::diagnostics::launch(true))
+}
+fn launch_checked(w: &Window, request: game::LaunchRequest) -> Result<()> {
     let state = w.state::<State>();
     ensure!(
         crate::legal::permitted(&state, "server"),
@@ -213,7 +187,6 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         }
         "system" => send(w, game::system()),
         "cacheSize" => send(w, json!({"cacheSize":crate::cache::manage(false).ok()})),
-        s if s.starts_with("saveDiagnostic:") => save_diagnostic(w, &s["saveDiagnostic:".len()..])?,
         "clearCache" => send(w, json!({"cacheBytes":crate::cache::manage(true)?})),
         s if s.starts_with("slotsFree:") => {
             if !preview()
@@ -247,7 +220,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
         "devRefresh" | "projects" | "refresh" => refresh(w, cmd),
         "tray" => hide(w)?,
         "close" => {
-            if !state.installing.load(Ordering::Acquire) {
+            if !crate::settings::restoring() && !state.installing.load(Ordering::Acquire) {
                 if crate::settings::needs_confirmation() {
                     // The WebView already confirmed exit with an outstanding write.
                     w.app_handle().exit(0);

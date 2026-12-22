@@ -277,6 +277,9 @@ fn hide(w: &Window) -> Result<()> {
     Ok(())
 }
 fn confirm_pending_exit(app: &tauri::AppHandle) -> bool {
+    if settings::restoring() {
+        return true;
+    }
     if !settings::needs_confirmation() {
         return false;
     }
@@ -322,6 +325,7 @@ fn instance() -> Result<Option<usize>> {
     }
 }
 fn run() {
+    diagnostics::init();
     let instance = instance().expect("Не удалось проверить запущенные экземпляры");
     if instance == Some(0) {
         return;

@@ -84,7 +84,7 @@ async function post(message: string) {
 async function connect(handler: Receiver) {
   receive = handler
 
-  if (location.hash.startsWith('#settings=')) {
+  if (!window.isolatedMode && location.hash.startsWith('#settings=')) {
     try {
       const values = JSON.parse(decodeURIComponent(location.hash.slice(10)))
       for (const [key, value] of migratedEntries(values)) {

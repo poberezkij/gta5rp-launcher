@@ -204,13 +204,17 @@ fn replace(path: &Path, snapshot: &Snapshot, overwrite: bool) -> Result<()> {
     if data.len() > MAX_SIZE {
         return Err(INVALID);
     }
+    write_atomic(path, &data, overwrite)
+}
+
+pub(crate) fn write_atomic(path: &Path, data: &[u8], overwrite: bool) -> Result<()> {
     let temp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
     let mut file = OpenOptions::new()
         .create_new(true)
         .write(true)
         .open(&temp)
         .map_err(|_| IO_ERROR)?;
-    let result = file.write_all(&data).and_then(|_| file.sync_all());
+    let result = file.write_all(data).and_then(|_| file.sync_all());
     drop(file);
     if result.is_err() || move_file(&temp, path, overwrite).is_err() {
         let _ = fs::remove_file(temp);
@@ -436,13 +440,26 @@ pub(crate) async fn settings_recovery(window: Window) -> Result<Recovery> {
     .map_err(|_| IO_ERROR)?
 }
 
+static RESTORING: AtomicBool = AtomicBool::new(false);
+pub(crate) fn restoring() -> bool {
+    RESTORING.load(Ordering::Acquire)
+}
+struct RestoreGuard;
+impl Drop for RestoreGuard {
+    fn drop(&mut self) {
+        RESTORING.store(false, Ordering::Release);
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn settings_restore(window: Window, token: String) -> Result<()> {
     authorize(&window)?;
-    if preview() || token.len() != 36 {
+    if preview() || token.len() != 36 || RESTORING.swap(true, Ordering::AcqRel) {
         return Err(RECHECK);
     }
+    let guard = RestoreGuard;
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
         STORE
             .lock()
             .map_err(|_| IO_ERROR)?
@@ -493,6 +510,15 @@ pub(crate) async fn settings_save(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn restore_guard_blocks_normal_exit_only_until_completion() {
+        assert!(!RESTORING.swap(true, Ordering::AcqRel));
+        let guard = RestoreGuard;
+        assert!(restoring());
+        drop(guard);
+        assert!(!restoring());
+    }
+
     #[test]
     fn native_exit_waits_for_a_successful_save_or_confirmation() {
         let status = super::SaveStatus::default();

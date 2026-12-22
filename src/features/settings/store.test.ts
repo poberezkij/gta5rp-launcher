@@ -77,10 +77,15 @@ describe('0.8.89 to Rust preferences', () => {
     expect((await open(legacy(), true)).store).toBeUndefined()
     expect(save).not.toHaveBeenCalled()
   })
-  it('repairs from the last good revision without importing stale values', async () => {
-    const { open, warn, save } = setup({ ...snapshot, recovered: true })
-    await open(legacy({ skin: 'oled' }))
-    expect(save).toHaveBeenCalledWith(8, snapshot.values)
+  it('uses the backup temporarily without replacing the damaged profile or compatibility cache', async () => {
+    const { open, warn, save } = setup({ ...structuredClone(snapshot), recovered: true })
+    const old = legacy({ skin: 'oled' })
+    const { cache, store } = await open(old)
+    expect(cache!.skin).toBe('white')
+    cache!.skin = 'original'
+    expect(await store!.flush()).toBe(true)
+    expect(old.skin).toBe('oled')
+    expect(save).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledOnce()
   })
   it('still saves to Rust when the compatibility cache is full', async () => {

@@ -47,6 +47,7 @@ export class LocalSettings {
     private revision: number,
     private values: Values,
     private warn: (message: string) => void,
+    readonly recovered = false,
   ) {}
 
   static async open(backend: Backend, legacy: Storage, temporary: boolean, warn: (message: string) => void,
@@ -55,9 +56,9 @@ export class LocalSettings {
       const existing = await backend.read()
       if (!existing && temporary) return
       const values = existing?.values ?? migrate(legacy, repairs)
-      const store = new LocalSettings(backend, existing?.revision ?? 0, values, warn)
-      if (!existing || existing.recovered) {
-        if (existing) warn('Настройки восстановлены из резервной копии.')
+      const store = new LocalSettings(backend, existing?.revision ?? 0, values, warn, !!existing?.recovered)
+      if (existing?.recovered) warn('Открыта резервная копия. Изменения действуют до закрытия лаунчера.')
+      if (!existing) {
         store.dirty = true
         await store.flush()
       }
@@ -73,6 +74,7 @@ export class LocalSettings {
     if ((this.values[key] ?? null) === value) return
     if (value === null) delete this.values[key]
     else this.values[key] = value
+    if (this.recovered) return
     this.dirty = true
     void this.flush()
   }
@@ -108,6 +110,7 @@ export class LocalSettings {
     const getItem = (key: string) => managed(key) ? this.values[key] ?? null : legacy.getItem(key)
     const write = (key: string, value: string | null) => {
       if (managed(key)) this.change(key, value)
+      if (this.recovered && managed(key)) return
       try {
         if (value === null) legacy.removeItem(key)
         else legacy.setItem(key, value)
@@ -117,7 +120,7 @@ export class LocalSettings {
     }
     const setItem = (key: string, value: string) => write(key, String(value))
     const removeItem = (key: string) => write(key, null)
-    for (const key of new Set([...Object.keys(legacy).filter(managed), ...Object.keys(this.values)])) {
+    if (!this.recovered) for (const key of new Set([...Object.keys(legacy).filter(managed), ...Object.keys(this.values)])) {
       const value = getItem(key)
       if (legacy.getItem(key) !== value) write(key, value)
     }

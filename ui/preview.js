@@ -9,6 +9,19 @@ import { checkUpdates } from '../src/features/updates/releases.ts'
 import { report } from './preview/common.js'
 export { checkWelcome } from './preview/welcome.js'
 
+export async function checkIsolation() {
+  for (let n = 0; n < 100 && !document.querySelector('.center textarea'); n++)
+    await new Promise(resolve => setTimeout(resolve, 50))
+  const snapshot = JSON.parse(document.querySelector('.center textarea')?.value || '{}')
+  if (!snapshot.safeMode || snapshot.schema !== 1 || snapshot.network.portal !== null ||
+      document.querySelector('#play')?.getClientRects().length) throw Error('Safe preview failed')
+  for (const message of ['refresh', 'watchReleases', 'manualHistory']) {
+    const blocked = await runtime.ipc.invoke('dispatch', { message }).then(() => false, () => true)
+    if (!blocked) throw Error('Isolated IPC allowed ' + message)
+  }
+  return report({ safeMode: true, previewVerified: true })
+}
+
 export async function smoke(receive) {
   const scenario = await import('./preview/smoke.js')
   return scenario.smoke(receive)
