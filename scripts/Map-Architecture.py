@@ -3,6 +3,7 @@ import argparse
 from collections import defaultdict
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,6 +12,11 @@ import tarfile
 import tempfile
 
 import networkx as nx
+from importlib.metadata import version
+
+if version("graphifyy") != "0.9.132":
+    raise RuntimeError("Use the pinned Graphify environment from docs/development/graphify.md")
+
 from graphify.exporters.html_large import to_large_html
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +46,11 @@ def build(folder, revision):
     metrics = json.loads(subprocess.check_output(
         ["node", ROOT / "scripts/Architecture-Metrics.mjs", folder], cwd=ROOT
     ))
-    subprocess.run([sys.executable, "-X", "utf8", "-m", "graphify", "update", "."], cwd=folder, check=True)
+    env = {key: os.environ[key] for key in ("SystemRoot", "PATH", "TEMP", "TMP", "COMSPEC", "PATHEXT") if key in os.environ}
+    env.update(GRAPHIFY_BACKEND="none", GRAPHIFY_NO_AUTO_REFRESH="1", PYTHONHASHSEED="0",
+               HOME=str(folder), USERPROFILE=str(folder))
+    subprocess.run([sys.executable, "-s", "-P", "-X", "utf8", "-m", "graphify", "update", "."],
+                   cwd=folder, env=env, check=True)
     out = folder / "graphify-out"
     graph = nx.node_link_graph(json.loads((out / "graph.json").read_bytes()), edges="links")
     groups, labels = defaultdict(list), {}
