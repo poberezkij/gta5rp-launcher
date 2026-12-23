@@ -1,0 +1,2 @@
+# Historical Playwright-only UUID in the mock Tauri bridge. It never granted access to any service.
+a81753fdadb78048637ea8b19a1c5a89132ee240:tests/browser/diagnostics.spec.ts:generic-api-key:14

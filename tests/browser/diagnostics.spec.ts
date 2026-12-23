@@ -11,7 +11,8 @@ async function open(page: Page, isolated: boolean, skin = 'original', fragment =
     Object.assign(window, { safeMode: isolated, isolatedMode: isolated })
     Object.assign(localStorage, { intro: 'false', motion: 'false', check: 'false', skin })
     let send: (event: { payload: unknown }) => void
-    const key = 'ad37a5c0-ba2a-4721-977a-7d35262fdf15'
+    const restoreId = crypto.randomUUID()
+    let reportId = ''
     const calls: string[] = []
     let restored = false
     let checks = 0
@@ -28,9 +29,9 @@ async function open(page: Page, isolated: boolean, skin = 'original', fragment =
         if (name === 'settings_save') return 1
         if (input?.message === 'ready') send({ payload: { shellReady: true } })
         const health = { schema: 1, primary: restored || !isolated ? 'valid' : 'invalid', backup: 'valid' }
-        if (name === 'settings_recovery') return { ...health, token: key }
+        if (name === 'settings_recovery') return { ...health, token: restoreId }
         if (name === 'settings_restore') {
-          if (input?.token !== key) throw Error('unexpected token')
+          if (input?.token !== restoreId) throw Error('unexpected token')
           restored = true
         }
         if (name === 'diagnostic_report') {
@@ -42,10 +43,11 @@ async function open(page: Page, isolated: boolean, skin = 'original', fragment =
             update: null, performance: { shellReadyMs: 880, checkMs: ++checks },
           }, null, 2)
           sessionStorage.preview = text
-          return { id: key, text }
+          reportId = crypto.randomUUID()
+          return { id: reportId, text }
         }
         if (name === 'diagnostic_save') {
-          if (input?.id !== key || Object.keys(args ?? {}).length !== 1) throw Error('unexpected data')
+          if (input?.id !== reportId || Object.keys(args ?? {}).length !== 1) throw Error('unexpected data')
           if (sessionStorage.deny) throw Error('Bearer SECRET')
           return !!sessionStorage.allow
         }
