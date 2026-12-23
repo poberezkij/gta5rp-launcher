@@ -1,5 +1,6 @@
 //! Game state and transactional RAGE MP launch.
 mod recovery;
+use super::diagnostics::verify_game;
 use super::library::{rage, scan, Game, Rage, RAGE};
 use super::processes::{processes, Processes};
 use super::{setup, Session};
@@ -151,6 +152,12 @@ enum GameEdition {
 }
 
 impl GameEdition {
+    fn installed(&self, games: Vec<Game>) -> Result<Game> {
+        let game = self.select(games)?;
+        verify_game(&game)?;
+        Ok(game)
+    }
+
     fn select(&self, games: Vec<Game>) -> Result<Game> {
         let choice = match self {
             Self::Legacy => "Legacy",
@@ -220,7 +227,7 @@ pub(crate) fn connect(
         );
         // Discovery itself reads rage_path and game_v_path.
         recovery::recover_previous_launch()?;
-        let game = request.edition.select(scan())?;
+        let game = request.edition.installed(scan())?;
         let mut updater = match rage() {
             Rage::Ready(client) => setup::Setup::existing(&client)?,
             Rage::Resume(client) if install => setup::Setup::existing(&client)?,
@@ -234,6 +241,7 @@ pub(crate) fn connect(
         };
         // A refresh may have invalidated the destination while downloading RAGE MP.
         let server = launch_server(state, id)?;
+        verify_game(&game)?;
         let values = settings(&server, &game, &updater.dir.join("updater.exe"))?;
         processes()?.ready(false)?;
         let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(RAGE)?;
@@ -434,6 +442,7 @@ mod tests {
                 .iter()
                 .find(|g| g.edition == edition)
                 .with_context(|| format!("{edition} not installed"))?;
+            verify_game(game)?;
             let values = settings(&server, game, &updater.dir.join("updater.exe"))?;
             assert!(values.contains(&("launch2.ip", server.host.clone())));
             assert!(values.contains(&("launch2.port", server.port.to_string())));
@@ -469,6 +478,39 @@ mod tests {
         assert!(message.contains("Выбранный сервер отсутствует"));
         state.servers.lock().unwrap().clear();
         assert!(launch_server(&state, "server26").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn installed_edition_requires_readable_game_headers_before_setup() -> Result<()> {
+        use std::fs;
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().simple().to_string());
+        fs::create_dir(&root)?;
+        for (edition, name, file) in [
+            (GameEdition::Legacy, "Legacy", "GTA5.exe"),
+            (GameEdition::Enhanced, "Enhanced", "GTA5_Enhanced.exe"),
+        ] {
+            let path = root.join(file);
+            let candidates = || {
+                vec![Game {
+                    dir: root.clone(),
+                    edition: name,
+                    platform: "steam".into(),
+                    active: false,
+                }]
+            };
+            fs::write(&path, b"MZ")?;
+            assert!(edition.installed(candidates()).is_err());
+            fs::write(&path, super::super::diagnostics::game_fixture())?;
+            let game = edition.installed(candidates())?;
+            assert_eq!(game.edition, name);
+            fs::write(root.join("ragemp_v.exe"), b"multiplayer")?;
+            assert!(edition.installed(candidates()).is_err());
+            fs::remove_file(root.join("ragemp_v.exe"))?;
+            fs::remove_file(path)?;
+            assert!(edition.installed(candidates()).is_err());
+        }
+        fs::remove_dir(root)?;
         Ok(())
     }
 

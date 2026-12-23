@@ -1,4 +1,4 @@
-//! Manual, read-only component checks. Never open a launcher or report private paths.
+//! Read-only component checks. Never open a launcher or report private paths.
 use super::library::{self, local, protocol_path, Game, Rage};
 use crate::platform::reg;
 use serde::Serialize;
@@ -278,6 +278,25 @@ pub fn checked_paths() -> Value {
     data
 }
 
+// A scan lists candidates by name. Recheck the selected file on the launch path.
+pub(super) fn verify_game(game: &Game) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        library::edition(&game.dir) == Some(game.edition)
+            && executable(&Edition::new(game.edition).exe(&game.dir)) == Check::Ready,
+        "Не удалось проверить файлы выбранной версии GTA V. Проверьте папку и целостность игры."
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+pub(super) fn game_fixture() -> [u8; 128] {
+    let mut bytes = [0; 128];
+    bytes[..2].copy_from_slice(b"MZ");
+    bytes[60] = 72;
+    bytes[72..76].copy_from_slice(b"PE\0\0");
+    bytes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -325,14 +344,6 @@ mod tests {
         );
     }
 
-    fn fixture() -> [u8; 128] {
-        let mut bytes = [0; 128];
-        bytes[..2].copy_from_slice(b"MZ");
-        bytes[60] = 72;
-        bytes[72..76].copy_from_slice(b"PE\0\0");
-        bytes
-    }
-
     fn folder() -> io::Result<PathBuf> {
         let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().simple().to_string());
         fs::create_dir(&dir)?;
@@ -350,11 +361,11 @@ mod tests {
         );
         fs::write(&exe, b"MZ")?;
         assert_eq!(executable(&exe), Check::Incomplete);
-        let mut bad = fixture();
+        let mut bad = game_fixture();
         bad[60] = 210;
         fs::write(&exe, bad)?;
         assert_eq!(executable(&exe), Check::Incomplete);
-        fs::write(&exe, fixture())?;
+        fs::write(&exe, game_fixture())?;
         assert_eq!(store("Launcher.exe", [Some(exe.clone())]), Check::Missing);
         assert_eq!(
             store(
@@ -374,7 +385,7 @@ mod tests {
         edition.unresolved(&dir, "egs");
         assert_eq!(edition.status, Check::Incomplete);
         assert_eq!(edition.store, "Epic");
-        fs::write(edition.exe(&dir), fixture())?;
+        fs::write(edition.exe(&dir), game_fixture())?;
         let games = [Game {
             dir: dir.clone(),
             edition: "Legacy",
@@ -403,8 +414,8 @@ mod tests {
         let other = folder()?;
         let client = dir.join("ragemp_v.exe");
         let updater = other.join("updater.exe");
-        fs::write(&client, fixture())?;
-        fs::write(&updater, fixture())?;
+        fs::write(&client, game_fixture())?;
+        fs::write(&updater, game_fixture())?;
         let paths = [client.clone(), other.join("ragemp_v.exe")];
         let check = || multiplayer(&paths).1;
         assert_eq!(check(), (Check::Ready, Check::Missing));
@@ -415,7 +426,7 @@ mod tests {
         let writer = fs::OpenOptions::new().write(true).open(&updater)?;
         assert_eq!(check(), (Check::Missing, Check::Unknown));
         drop(writer);
-        assert_eq!(fs::read(&updater)?, fixture());
+        assert_eq!(fs::read(&updater)?, game_fixture());
         fs::remove_file(updater)?;
         fs::remove_dir(other)?;
         fs::remove_dir(dir)

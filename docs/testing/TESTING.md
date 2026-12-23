@@ -2,7 +2,7 @@
 
 | Риск | Проверка | Граница |
 |---|---|---|
-| Выбор клиента, неправильное издание, пустое обнаружение | game/launch.rs, selected_edition_alone_supplies_rage_settings, cargo test | Синтетические пути. Не менять HKCU пользователя |
+| Выбор клиента, неправильное издание, пустое обнаружение | game/launch.rs, selected_edition_alone_supplies_rage_settings и installed_edition_requires_readable_game_headers_before_setup, cargo test | Синтетические пути. Не менять HKCU пользователя |
 | Права, восстановление после ошибки, повреждение данных | tests/browser/resilience.spec.ts, scripts/Test-Install.ps1 -Fixture | Мост имитирован. Установщик проверять в одноразовой Windows |
 | Двойное нажатие, зависший запрос, тайм-аут обновления, трей и фокус | tests/browser/profile.spec.ts, branding.spec.ts | Проверять отдельно на WebView2 через Measure-Launcher |
 | Локальная диагностика, изоляция, восстановление | tests/browser/diagnostics.spec.ts, diagnostics::tests, settings::tests, startup::tests | Проверка axe-core в центре и основных элементах навигации и запуска. Файловый диалог Windows требует отдельного прохода |
