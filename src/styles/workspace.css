@@ -23,6 +23,8 @@ body .headline .read {
 }
 body .headline .read:hover {background:var(--accent);color:var(--ink)}
 body .headline .read:focus-visible {outline-color:#15171a;outline-offset:-4px}
+.headline .dots {gap:2px}
+.headline .dots button {min-width:24px;min-height:24px}
 .headline .bannerEdge i {background:#0b0c10bb;border-radius:50%;padding:3px;opacity:1}
 .headline .bannerEdge:hover i {background:var(--accent);color:var(--ink)}
 #content .headline+.line {margin:14px 0 8px;min-height:30px}
@@ -31,7 +33,7 @@ body .headline .read:focus-visible {outline-color:#15171a;outline-offset:-4px}
 #content .fresh button {border-color:transparent;gap:10px;align-items:center}
 #content .fresh button:hover {border-color:var(--edge);background:var(--tile)}
 #content .fresh .newsThumb {border-radius:min(var(--control-radius),6px)}
-body .summary {border-color:var(--line);max-height:none;padding:10px}
+body .summary {position:relative;isolation:isolate;border-color:var(--line);max-height:none;padding:10px}
 .summary .line h2 {padding-left:0;line-height:30px}
 .summary h2 .openServers {
   font:inherit;letter-spacing:inherit;
@@ -49,11 +51,12 @@ body #short .quick.selected .quickName {color:var(--accentText);font-weight:750}
 #short .quick.selected .track i {background:var(--accent)}
 body #latest {padding:12px 16px;gap:6px}
 #latest .lastPatch {line-height:1.4;font-weight:650}
+body #latest small:last-child {color:var(--accentText)}
 body #latest:hover {background:var(--tile)}
 body .social button {font-size:12px;font-weight:600}
 @media(min-width:1180px) and (min-height:760px) {
   #content .fresh button {min-height:84px;padding:10px}
-  #content .fresh .newsThumb {width:34%;height:60px}
+  #content .fresh .newsThumb {width:34%}
   #content .fresh button>div {font-size:13px}
 }
 @media(max-width:1100px) {
@@ -134,7 +137,8 @@ body .social button {font-size:12px;font-weight:600}
 .newsColumn h1#storyTitle {font-size:clamp(23px,2.1vw,36px);line-height:1.18;margin:12px 0 18px;font-weight:750}
 .newsColumn .articleCover {float:none;max-width:100%;width:100%;margin:0 0 18px}
 .newsColumn .articleCover img {max-height:34vh;object-fit:contain;background:var(--bg)}
-.newsStory .newsText {line-height:1.65}
+.newsStory .newsText p {margin:0 0 1em;color:var(--text);line-height:1.65}
+.newsReader .newsList button:has(.readMark) {padding-right:26px}
 .newsReader .readMark {background:var(--surface);color:var(--good)}
 /* Releases and game archive */
 #content .line.top {margin-bottom:14px}

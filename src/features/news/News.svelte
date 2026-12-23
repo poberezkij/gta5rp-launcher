@@ -126,7 +126,7 @@
         <div class="newsColumn" data-id={article.id}>
           <div class="line">
             <h2>{stamp(article.date)}</h2>
-            <button class="zoomCover" aria-label="Открыть обложку во весь экран" onclick={zoom}>Увеличить</button>
+            <button class="zoomCover" aria-label="Увеличить обложку на весь экран" onclick={zoom}>Увеличить</button>
             <button onclick={() => article && model.open(article.id)}>На сайте<Icon name="arrow-up-right" /></button>
           </div>
           <h1 id="storyTitle">{clean(article.title)}</h1>

@@ -271,12 +271,20 @@ test('light theme keeps the reading button and full-size viewer legible', async 
   await openForAccess(page, 'white')
   await page.evaluate(() => {
     window.dispatchEvent(new CustomEvent('test-reply', { detail: {
-      project: [{ id: 'article1', title: 'Публикация', date: '2026-12-19' }],
+      project: Array.from({ length: 4 }, (_, i) => ({
+        id: 'article' + i, title: 'Публикация ' + i, date: '2026-12-19',
+      })),
     } }))
   })
-  const read = page.locator('.headline .read').first()
+  const read = page.locator('.headline .bannerPage:not([inert]) .read')
   await expect(read).toBeVisible()
-  await expect.soft(read).toHaveCSS('color', 'rgb(19, 21, 26)', { timeout: 1000 })
+  await expect(read).toHaveCSS('color', 'rgb(19, 21, 26)', { timeout: 1000 })
+  await page.setViewportSize({ width: 1320, height: 820 })
+  await checkAccess(page.locator('header'))
+  await checkAccess(page.locator('#content'))
+  const targets = await page.locator('.dots button').evaluateAll(nodes =>
+    nodes.filter(e => e.clientWidth >= 24 && e.clientHeight >= 24).length)
+  expect(targets).toBe(4)
   const dialog = page.locator('dialog.uiModal')
   // Exercise the same viewer chrome without loading an external cover.
   await dialog.evaluate(element => {

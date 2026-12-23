@@ -102,9 +102,9 @@
   <span id="status" title={frame?.title} class={{on:frame?.hasData}}
     {@attach node => paintCount(node, refreshing ? undefined : frame?.total, ' онлайн', refreshing ? 'Обновляем…' : frame?.status ?? 'Получаем данные…')}></span>
   {#if actions}
-    <button id="quickSearch" title="Быстрый переход (Ctrl+K)" aria-label="Раздел или сервер"
+    <button id="quickSearch" title="Раздел или сервер (Ctrl+K)"
       aria-haspopup="dialog" aria-keyshortcuts="Control+k" onclick={openSearch}>
-      <Icon name="search" /><span>Раздел или сервер</span><kbd aria-hidden="true">Ctrl K</kbd>
+      <Icon name="search" /><span>Раздел или сервер</span> <kbd>Ctrl K</kbd>
     </button>
   {/if}
   <ReleaseControls />
