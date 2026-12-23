@@ -76,7 +76,7 @@
     </button>
   {/if}
   <div class="serverActions">
-    <button class="serverHistory" title="График онлайна" aria-haspopup="dialog" aria-label={'График онлайна · ' + server.name}
+    <button class="serverHistory" aria-haspopup="dialog" aria-label={'График онлайна · ' + server.name}
       onclick={() => actions.showHistory(server)}><Icon name="chart-column" /></button>
     <button class={['star', { marked: row.favorite }]} aria-pressed={row.favorite}
       title={favoriteLabel} aria-label={favoriteLabel + ' · ' + server.name}

@@ -750,6 +750,10 @@ test('manual refresh coalesces repeated clicks, handles late replies and retries
 test('manual refresh follows the visible screen and returns focus after a server choice', async ({ page }) => {
   const errors = await openLauncher(page, 850)
   await page.locator('#servers').click()
+  const chart = page.getByRole('button', { name: 'График онлайна · Eclipse' })
+  await chart.hover()
+  await expect(chart).not.toHaveAttribute('title')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   const reload = page.getByRole('button', { name: 'Обновить список серверов' })
   await reload.press('Enter')
   await expect(reload).toBeDisabled()
