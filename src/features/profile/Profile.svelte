@@ -12,7 +12,7 @@
 
 <div class="playerProfile">
   <div class="line">
-    <h2>Профиль</h2>
+    <h1 class="sectionTitle">Профиль</h1>
     <Button class="legalLink" onclick={$model.documents}><Icon name="shield-check" />Документы</Button>
     <Button onclick={$model.cabinet}>Кабинет GTA5RP<Icon name="arrow-up-right" /></Button>
   </div>

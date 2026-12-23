@@ -78,7 +78,7 @@
         {/if}
         <small>{count ? count + ' изм.' : ''}</small><Icon name="chevron-down" />
       </div>
-      <h3>{summary.title}</h3>
+      <h2>{summary.title}</h2>
       {#if summary.preview !== undefined}<small class="previewPatch">{summary.preview}</small>{/if}
       {#if preview?.first}<small>{preview.first}</small>{/if}
       {#if patch?.intro}<small>{patch.intro}</small>{/if}

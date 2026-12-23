@@ -11,7 +11,7 @@
 .uiCard {min-width:0;padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .uiCardHead {display:flex;align-items:center;gap:var(--space-2);min-height:var(--space-8);margin-bottom:var(--space-3)}
 .uiCardHead>i {color:var(--accentText)}
-.uiCardHead h3 {margin:0;font-size:var(--type-title);letter-spacing:-.25px}
+.uiCardHead h2 {margin:0;font-size:var(--type-title);letter-spacing:-.25px}
 .uiCardHead button {margin-left:auto}
 .uiInput,.uiSelect {min-width:0;max-width:100%;font-family:var(--font-body)}
 .uiSelect {cursor:pointer}

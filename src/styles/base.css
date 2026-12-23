@@ -44,7 +44,7 @@ h1,h2{margin:0;font-size:17px;letter-spacing:-.3px;font-weight:650}
 .social button{flex:1;color:#c5c5c8;height:100%;font-size:13px}
 .hero{padding:clamp(18px,2.4vw,48px);display:flex;justify-content:center;flex-direction:column;flex:1;min-height:226px}
 .hero .line{color:#b4b4ba;font-weight:600;font-size:13px}
-h1{font-size:clamp(36px,4.5vw,78px);letter-spacing:-.055em;font-weight:700;line-height:1.15;margin:6px 0 22px}
+h1:where(:not(.sectionTitle)){font-size:clamp(36px,4.5vw,78px);letter-spacing:-.055em;font-weight:700;line-height:1.15;margin:6px 0 22px}
 .hero .track{height:15px;mask:repeating-linear-gradient(90deg,black 0 calc(2% - 3px),transparent calc(2% - 3px) 2%)}
 .hero .track i{background:var(--accent)}
 .stats{justify-content:space-between;margin-top:18px}

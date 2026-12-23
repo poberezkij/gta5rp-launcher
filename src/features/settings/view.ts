@@ -17,7 +17,7 @@ export function showDialog(title: string, view: DialogModel) {
 export function bindSettingsShortcut() {
   const clicked = settingsClicks()
   document.addEventListener('click', event => {
-    const target = event.target instanceof Element ? event.target.closest('#settings, .subnav h2') : null
+    const target = event.target instanceof Element ? event.target.closest('#settings, .subnav h1') : null
     const source = target ? target.id || 'title' : null
     if (!clicked(source, performance.now()) || windowState.page !== 'settings') return
     const error = applyPreferences(localStorage, { developerSettings: 'true' })

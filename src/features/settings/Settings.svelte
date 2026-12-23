@@ -59,7 +59,7 @@
 
 <div class="prefs">
   <nav class="subnav" aria-label="Настройки">
-    <h2>Настройки</h2>
+    <h1 class="sectionTitle">Настройки</h1>
     <div class="settingsSearch">
       <Icon name="search" />
       <Input type="search" label="Поиск настроек" placeholder="Поиск настроек" {value}
@@ -86,7 +86,7 @@
     {#each filtered as group (group.id)}
       <div class="settingsPane" id={'settings-' + group.id} hidden={query ? !group.visible : active !== group.id}>
         <div class="paneTitle">
-          <h3>{group.title}</h3>
+          <h2>{group.title}</h2>
           {#if group.id === 'about' && (active === group.id || query)}<Logo />{/if}
           {#if group.id === 'developer'}
             <Button variant="quiet" onclick={model.action.hide}>Скрыть раздел</Button>

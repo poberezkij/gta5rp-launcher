@@ -14,7 +14,7 @@
 <section class={['uiCard', classes]} aria-labelledby={id}>
   <div class="uiCardHead">
     {#if icon}<Icon name={icon} />{/if}
-    <h3 {id}>{title}</h3>
+    <h2 {id}>{title}</h2>
     {@render actions?.()}
   </div>
   {@render children()}

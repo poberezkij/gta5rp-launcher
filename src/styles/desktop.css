@@ -4,7 +4,7 @@ body{--surface:#19191c;background:#101012;font-family:var(--font-body)}
 header{background:inherit}
 h1,h2,h3,.headline b,.caption>span{font-family:var(--font-display)}
 h1,h2,h3{min-width:0;overflow-wrap:anywhere}
-.headline h1{font-weight:900}
+.bannerPage h1{font-weight:900}
 .caption>span{font-weight:700}
 .caption small{font:500 11px/1.35 var(--font-display)}
 [hidden]{display:none!important}

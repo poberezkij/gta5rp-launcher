@@ -98,7 +98,7 @@
 </script>
 
 <div class="line">
-  <h2>{model.title}</h2>
+  {#if article}<h2>{model.title}</h2>{:else}<h1 class="sectionTitle">{model.title}</h1>{/if}
   <button onclick={() => model.open('news')}>Все новости<Icon name="arrow-up-right" /></button>
 </div>
 {#if article}

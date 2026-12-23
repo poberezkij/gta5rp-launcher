@@ -1,6 +1,6 @@
 .playerProfile{width:100%;max-width:1120px;margin:0 auto;padding:var(--space-1) var(--space-1) var(--space-4) 0;container-type:inline-size}
 .playerProfile>.line{gap:var(--space-2);flex-wrap:wrap;margin-bottom:var(--space-4)}
-.playerProfile>.line h2{flex:1;font-size:var(--type-page);letter-spacing:-.7px}
+.playerProfile>.line h1{flex:1;font-size:var(--type-page);letter-spacing:-.7px}
 .playerProfile small{font-size:var(--type-control);color:var(--hint)}
 .profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:var(--space-4)}
 .profileServer,.favoriteEntry{width:100%;text-align:left;justify-content:start;padding:var(--space-3);gap:var(--space-3)}

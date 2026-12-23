@@ -87,7 +87,7 @@
 
 {#if !items.length}
   <div class={['headline', model.error ? 'offlineHero' : 'waiting']} data-feed={model.feed}>
-    <h2 aria-live="polite">{model.error || 'Загружаем новости…'}</h2>
+    <h1 class="sectionTitle" aria-live="polite">{model.error || 'Загружаем новости…'}</h1>
     {#if model.error}<button onclick={model.retry}><Icon name="refresh-cw" />Повторить</button>{/if}
     <Snow />
   </div>

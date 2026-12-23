@@ -33,7 +33,7 @@
 </script>
 
 <div class="line top">
-  <div><h2>Обновления</h2><small>{model.label}</small></div>
+  <div><h1 class="sectionTitle">Обновления</h1><small>{model.label}</small></div>
   {#if game}
     <div class="blogTools">
       <button onclick={() => model.open('devblog')}>Dev Blog<Icon name="arrow-up-right" /></button>

@@ -3,7 +3,7 @@
   gap:clamp(16px,2vw,34px);
 }
 .prefs .subnav {max-height:100%;min-width:0;max-width:none;overflow-y:auto}
-.prefs .subnav h2 {margin:0 0 18px;line-height:36px}
+.prefs .subnav h1 {margin:0 0 18px;line-height:36px}
 .settingsSearch {position:relative;display:flex;align-items:center;margin-bottom:14px}
 .settingsSearch i {position:absolute;left:11px;pointer-events:none;color:var(--hint)}
 .settingsSearch svg {width:15px;height:15px}
@@ -19,7 +19,7 @@
 .settingsPane {container-type:inline-size}
 .settingsPane:not([hidden]) ~ .settingsPane:not([hidden]) {margin-top:24px}
 .paneTitle {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;margin-bottom:18px}
-.paneTitle h3 {margin:0;font-size:21px;letter-spacing:-.5px}
+.paneTitle h2 {margin:0;font-size:21px;letter-spacing:-.5px}
 .paneTitle button {padding:8px 12px;color:var(--hint);border-radius:var(--control-radius);font-size:12px}
 .paneTitle button:hover {background:var(--tile);color:var(--text)}
 .settingsPane .block {margin:0 0 14px;padding:0 20px}
@@ -44,12 +44,12 @@
 .settingsEmpty {color:var(--hint);padding:24px;text-align:center;margin:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
 @media(max-height:680px) {
   .prefs .subnav button {height:33px}
-  .prefs .subnav h2,.settingsSearch {margin-bottom:8px}
+  .prefs .subnav h1,.settingsSearch {margin-bottom:8px}
 }
 @media(max-width:1050px) {
   .prefs {grid-template-columns:155px minmax(0,1fr);gap:14px}
   .prefs .subnav button {font-size:12px;padding-inline:9px}
-  .prefs .subnav h2 {font-size:23px}
+  .prefs .subnav h1 {font-size:23px}
 }
 @container(max-width:720px) {
   .settingsPane .block {padding:0 14px}
@@ -61,5 +61,5 @@
 @container(max-width:540px) {
   .settingsPane .pref:has(>.segments:not(.compact))>.prefText {flex-basis:100%}
   .settingsPane .pref>.segments button {font-size:11px}
-  .paneTitle h3 {font-size:18px}
+  .paneTitle h2 {font-size:18px}
 }

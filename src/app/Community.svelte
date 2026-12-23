@@ -67,10 +67,12 @@
   }}>
   <Icon name="users" />Сообщество<Icon name="chevron-up" />
 </button>
-<div {@attach popover} bind:this={menu} role="menu" id="communityMenu" aria-labelledby="community" tabindex="-1" hidden={!visible} onkeydown={move}>
-  {#each community as [key, label]}
-    <button role="menuitem" tabindex="-1" class="communityLink" onclick={() => { close(true); actions?.post(key) }}>
-      <Icon name={key === 'wiki' ? 'globe' : key} /><span>{label}</span><Icon name="arrow-up-right" />
-    </button>
-  {/each}
-</div>
+<section {@attach popover} aria-label="Ссылки сообщества" hidden={!visible} style="position:absolute">
+  <div bind:this={menu} role="menu" id="communityMenu" aria-labelledby="community" tabindex="-1" hidden={!visible} onkeydown={move}>
+    {#each community as [key, label]}
+      <button role="menuitem" tabindex="-1" class="communityLink" onclick={() => { close(true); actions?.post(key) }}>
+        <Icon name={key === 'wiki' ? 'globe' : key} /><span>{label}</span><Icon name="arrow-up-right" />
+      </button>
+    {/each}
+  </div>
+</section>

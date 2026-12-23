@@ -13,8 +13,9 @@ export async function checkAccess(scope: Locator) {
   }
   const violations = await scope.evaluate(async element => {
     await document.fonts.ready
-    const { violations } = await window.axe.run(element)
-    return violations.filter(v => ['serious', 'critical'].includes(v.impact ?? '')).map(v =>
+    const root = element === document.documentElement
+    const { violations } = await window.axe.run(root ? document : element)
+    return violations.filter(v => root || ['serious', 'critical'].includes(v.impact ?? '')).map(v =>
       [v.id, v.nodes.map(node => [node.target, node.failureSummary])])
   })
   expect(violations).toEqual([])

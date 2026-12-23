@@ -25,7 +25,7 @@ body #body{gap:8px}
 body #dismiss{width:32px;height:32px;justify-content:center;border-radius:var(--control-radius)}
 body #dismiss:hover{background:var(--tile)}
 body :is(.uiCardHead,.pref,.playerProfile>.line){flex-wrap:wrap;row-gap:9px}
-body .playerProfile>.line h2{overflow-wrap:anywhere;min-width:0}
+body .playerProfile>.line h1{overflow-wrap:anywhere;min-width:0}
 body .pref>.prefText{min-width:0;flex:1 1 155px}
 body .pref>.prefText small{overflow-wrap:anywhere}
 body .pref .segments{max-width:100%;flex-wrap:wrap}
@@ -43,7 +43,7 @@ body ::-webkit-scrollbar-button{display:none;width:0;height:0}
   body .pref{gap:9px}
   body .profileGrid{grid-template-columns:minmax(0,1fr)}
   body .pref .segments button{padding:0 7px}
-  body .playerProfile>.line h2{font-size:21px}
+  body .playerProfile>.line h1{font-size:21px}
 }
 @media(max-width:950px){
   body .playerProfile>.line{gap:6px}

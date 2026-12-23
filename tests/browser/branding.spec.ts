@@ -59,7 +59,7 @@ for (const [skin, width, height] of [['original', 1320, 820], ['white', 850, 620
     await page.locator('button[data-pane="about"]').click()
     await expect(page.locator('#settings-about')).toContainText('5RP Launcher')
     await expect(page.locator('#settings-about')).toContainText('Неофициальный')
-    const overflow = await page.locator('h2:visible,h3:visible,#play').evaluateAll(nodes =>
+    const overflow = await page.locator('h1:visible,h2:visible,h3:visible,#play').evaluateAll(nodes =>
       nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent))
     expect(overflow).toEqual([])
   })
@@ -170,6 +170,31 @@ for (const skin of ['original', 'white', 'oled']) {
     await checkAccess(footer)
   })
 }
+
+test('headings and community landmarks survive navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 850, height: 620 })
+  await openForAccess(page, 'white')
+  const document = page.locator('html')
+  await page.locator('#community').press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+  await checkAccess(document)
+  await page.keyboard.press('Escape')
+  for (const id of ['servers', 'news', 'profile', 'updates', 'settings', 'home']) {
+    await page.locator('#' + id).press('Enter')
+    await expect(page.locator('#' + id)).toHaveAttribute('aria-current', 'page')
+    await checkAccess(document)
+  }
+})
+
+test('settings search highlights the matching group heading', async ({ page }) => {
+  await openForAccess(page, 'original')
+  await page.locator('#settings').press('Enter')
+  await page.getByRole('searchbox', { name: 'Поиск настроек' }).fill('оформление')
+  const heading = page.locator('#settings-appearance .paneTitle h2')
+  await expect(heading).toBeVisible()
+  expect(await heading.evaluate(el => Array.from(CSS.highlights.get('match') ?? [])
+    .some(range => el.contains(range.startContainer) && range.toString() === 'Оформление'))).toBe(true)
+})
 
 test('a long server name and stale timestamp fit the compact window', async ({ page }) => {
   await page.setViewportSize({ width: 850, height: 620 })

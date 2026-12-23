@@ -80,7 +80,7 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   main{padding-block:5px 8px;row-gap:6px}
   aside strong{margin-block:8px 14px}
   .headline{min-height:180px;padding:18px}
-  .headline h1{font-size:23px;margin-block:6px 12px}
+  .bannerPage h1{font-size:23px;margin-block:6px 12px}
   .fresh button{min-height:55px}
   .headline+.line{margin:4px 0}
 }
