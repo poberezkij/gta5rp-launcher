@@ -44,6 +44,20 @@ test('Rust SBOM excludes local paths and rejects stale versions or dangling depe
   assert.throws(() => rustBom(metadata, '1.0.0'), /Unknown/)
 })
 
+test('the static site keeps assets and installer links valid at the root and a Pages subpath', () => {
+  const html = read('site/index.html')
+  const mirror = 'https://5rphub.ru/launcher/v1/GTA5RP-Launcher.exe'
+  assert.ok(read('README.md').includes(mirror))
+  assert.match(html, /property="og:image:alt" content="[^"]+"/)
+  for (const base of ['https://5rphub.ru/', 'https://poberezkij.github.io/gta5rp-launcher/']) {
+    const urls = Array.from(html.matchAll(/(?:href|src)="([^"#][^"]*)"/g), m => new URL(m[1], base).href)
+    for (const asset of ['site.css', 'mark.svg']) {
+      assert.ok(urls.includes(base + asset) && read('site/' + asset), asset + ' on ' + base)
+    }
+    assert.ok(urls.includes(mirror), 'installer on ' + base)
+  }
+})
+
 test('main window receives only the two event permissions', () => {
   const config = JSON.parse(read('src-tauri/tauri.conf.json'))
   assert.deepEqual(config.app.security.capabilities, [{
