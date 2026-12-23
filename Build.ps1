@@ -23,23 +23,25 @@ if(!$PackageOnly){
     $artifacts = Read-PortableInputs $release $version $receipt
 }
 $env:CORE_DLL="$release\orbit_core.dll"
+Assert-StableLinkTime $env:CORE_DLL
 $env:LOADER_DLL="$release\WebView2Loader.dll"
 $env:RUNTIME_ID=$artifacts.coreHash.Substring(0,24)+$artifacts.loaderHash.Substring(0,12)
 if(!$OutputDirectory){ $OutputDirectory="out/v$version" }
 $dir=New-Item -ItemType Directory -Force $OutputDirectory
 $exe=Join-Path $dir.FullName 'GTA5RP-Launcher.exe'
 # Tauri supplies the common-controls v6 manifest. Avoid a second MinGW manifest.
-$linkOptions=@()
+$linkOptions=@('-C','link-arg=-Wl,--no-insert-timestamp')
 $specs=gcc -dumpspecs
 $end=$specs[[array]::IndexOf($specs,'*endfile:')+1]
 $manifest='%{!shared:%:if-exists(default-manifest.o%s)}'
 if($end.Contains($manifest)){
     $file="$env:CARGO_TARGET_DIR\portable.specs"
     [IO.File]::WriteAllText($file,"*endfile:`n"+$end.Replace($manifest,'')+"`n`n")
-    $linkOptions=@('-C',"link-arg=-specs=$file")
+    $linkOptions+=@('-C',"link-arg=-specs=$file")
 }
 rustc --edition 2021 -C opt-level=s -C strip=symbols @linkOptions -C "link-arg=$($artifacts.resource)" src-tauri/portable.rs -o $exe
 if($LASTEXITCODE){throw 'Portable build failed'}
+Assert-StableLinkTime $exe
 $info=Get-Item $exe
 if($info.VersionInfo.ProductVersion -ne $version){throw "Invalid version resource $($info.VersionInfo.ProductVersion)"}
 $info | Select-Object FullName,Length

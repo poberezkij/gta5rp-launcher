@@ -208,7 +208,7 @@ fn setup() -> io::Result<bool> {
     }
     Ok(true)
 }
-fn launch() -> io::Result<()> {
+fn launch(measure: Option<std::time::Instant>) -> io::Result<()> {
     if env::args().any(|a| a == "--preview")
         && env::args().any(|a| a == "--test-instance")
         && wake_existing(true)
@@ -230,11 +230,18 @@ fn launch() -> io::Result<()> {
         include_bytes!(env!("LOADER_DLL")),
     )?;
     let _core = materialize(&core, include_bytes!(env!("CORE_DLL")))?;
+    let prepared = measure.map(|start| start.elapsed());
     unsafe {
         // LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32
         let module = LoadLibraryExW(wide(&core).as_ptr(), std::ptr::null_mut(), 0x900);
         if module.is_null() {
             return Err(io::Error::last_os_error());
+        }
+        if let (Some(start), Some(prepare)) = (measure, prepared) {
+            let load = start.elapsed() - prepare;
+            // Report via the existing preview result, without disk I/O before the UI.
+            env::set_var("GTA5RP_PREVIEW_PREPARE_MS", prepare.as_millis().to_string());
+            env::set_var("GTA5RP_PREVIEW_LOAD_MS", load.as_millis().to_string());
         }
         let ptr = GetProcAddress(module, c"orbit_start".as_ptr().cast());
         if ptr.is_null() {
@@ -246,17 +253,19 @@ fn launch() -> io::Result<()> {
     Ok(())
 }
 fn main() {
+    let mut measure = None;
     if env::args().any(|a| a == "--preview") {
-        env::set_var(
-            "GTA5RP_PREVIEW_START",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis()
-                .to_string(),
-        );
+        let start = std::time::Instant::now();
+        let entry = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        env::set_var("GTA5RP_PREVIEW_START", entry.to_string());
+        if env::args().any(|a| a == "--startup-timing") {
+            measure = Some(start);
+        }
     }
-    if let Err(error) = launch() {
+    if let Err(error) = launch(measure) {
         if env::args().any(|a| a == "--preview") {
             let _ = fs::write("rust-preview.json", format!("Startup failed: {error}"));
             std::process::exit(1);

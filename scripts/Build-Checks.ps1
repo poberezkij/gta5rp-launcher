@@ -24,6 +24,19 @@ function Get-LauncherResource($Events, [string]$PackageId) {
     (Get-Item -LiteralPath (Join-Path $outputs[0].out_dir 'libresource.a') -ErrorAction Stop).FullName
 }
 
+function Assert-StableLinkTime([string]$File) {
+    # A new timestamp changes the embedded DLL hash and forces a new runtime directory.
+    $stream = [IO.File]::OpenRead($File)
+    try {
+        $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+        try {
+            if ($pe.PEHeaders.CoffHeader.TimeDateStamp -ne 0) {
+                throw "Unexpected linker timestamp in $File. Check MinGW flags and run a full build."
+            }
+        } finally { $pe.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 function Get-PortableInputs([string]$ReleaseDir, [string]$Version, [string]$Resource) {
     [ordered]@{
         version = $Version

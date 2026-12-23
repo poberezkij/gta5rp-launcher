@@ -114,6 +114,7 @@ export async function smoke(receive) {
     const start = performance.now()
     await pause(0)
     await report({screens, readyMs:window.agreementReadyMs, eventMs:Math.round(performance.now()-start),
+      documentMs:Math.round(window.agreementReadyMs+Number(window.previewStarted)-performance.timeOrigin),
       settingsRoundtrip:true, offlineRecovery:true, staleServers:true, launchStatus:true})
   } catch (error) {
     await report({error:String(error)})

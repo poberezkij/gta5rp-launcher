@@ -69,9 +69,19 @@ try {
         $current.sample=$sample
         $lines+=@('| Сценарий | Пик физической памяти (private working set) | Пик выделенной памяти (private bytes) |','| --- | ---: | ---: |')
         foreach($run in $sample.measurements){
+            if(!$run.tree.Count){continue}
             $resident=($run.tree.residentMiB | Measure-Object -Maximum).Maximum
             $private=($run.tree.privateMiB | Measure-Object -Maximum).Maximum
             $lines+="| $($run.scenario) | $($resident ?? '—') | $($private ?? '—') |"
+        }
+        $starts=@($sample.measurements | Where-Object { $_.scenario -match '^(cold|profile|repeat)-\d+$' })
+        if($starts.Count){
+            $lines+=@('','### Запуск в одноразовых профилях, мс','',
+                '| Сценарий | До main | Подготовка DLL | Загрузка DLL | До навигации | Документ | От запроса до готовности соглашения |',
+                '| --- | ---: | ---: | ---: | ---: | ---: | ---: |')
+            foreach($s in $starts){
+                $lines+="| $($s.scenario) | $($s.entryMs ?? '—') | $($s.prepareMs ?? '—') | $($s.loadLibraryMs ?? '—') | $($s.nativeToDocumentMs ?? '—') | $($s.documentMs ?? '—') | $($s.toWindowMs ?? '—') |"
+            }
         }
         if($prior){
             $baseline=(Get-Content -LiteralPath "$cache/$previousSha.json" -Raw | ConvertFrom-Json).sample

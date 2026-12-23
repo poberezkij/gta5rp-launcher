@@ -2,8 +2,12 @@ fn main() {
     println!("cargo:rerun-if-changed=../launcher.ico");
     println!("cargo:rerun-if-changed=../dist");
     tauri_build::build();
-    // Tauri already embeds a manifest. Apply the portable build's rule to test binaries too.
-    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu")
+        && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+    {
+        // Keep an unchanged runtime addressable by the same content hash on rebuild.
+        println!("cargo:rustc-cdylib-link-arg=-Wl,--no-insert-timestamp");
+        // Tauri already embeds a manifest. Apply the portable build's rule to test binaries too.
         let Ok(output) = std::process::Command::new("gcc").arg("-dumpspecs").output() else {
             return;
         };

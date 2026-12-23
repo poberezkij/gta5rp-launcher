@@ -11,14 +11,10 @@ function Read-MeasurementSet([string]$File){
     $values=@{}
     $loads=@{}
     $cold=@()
-    $startTimes=@()
-    $profileTimes=@()
     foreach($sample in $report.measurements){
         if($sample.scenario -match '^cold-\d+$'){
             if($sample.readyMs -le 0){throw 'Missing readyMs'}
-            $cold += [double]$sample.readyMs
-            if ($null -ne $sample.startCallMs) { $startTimes += [double]$sample.startCallMs }
-            if ($null -ne $sample.coreToProfileMs) { $profileTimes += [double]$sample.coreToProfileMs }
+            $cold += $sample
         } elseif($sample.tree.Count) {
             if($sample.scenario -in 'navigation','home','loaded-tray'){
                 $bytes=@(foreach($feed in 'servers','project','patches'){ [long]$sample.feedBytes.$feed })
@@ -34,9 +30,10 @@ function Read-MeasurementSet([string]$File){
         }
     }
     if(!$cold.Count){throw 'No cold starts'}
-    $values['cold.medianReadyMs']=Get-StartupMedian $cold
-    if ($startTimes.Count -eq $cold.Count) { $values['cold.medianStartCallMs']=Get-StartupMedian $startTimes }
-    if ($profileTimes.Count -eq $cold.Count) { $values['cold.medianCoreToProfileMs']=Get-StartupMedian $profileTimes }
+    foreach($key in 'ReadyMs','StartCallMs','CoreToProfileMs','EntryMs','PrepareMs','LoadLibraryMs','NativeToDocumentMs','DocumentMs','ToWindowMs'){
+        $times=@(foreach($row in $cold){if($null -ne $row.$key){[double]$row.$key}})
+        if($times.Count -eq $cold.Count){$values["cold.median$key"]=Get-StartupMedian $times}
+    }
     [pscustomobject]@{Digest=$report.sha256;Values=$values;Loads=$loads;Runs=$cold.Count;NavigationSeconds=($report.navigationSeconds ?? 50)}
 }
 $a=Read-MeasurementSet $Before

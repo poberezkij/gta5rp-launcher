@@ -1,24 +1,29 @@
 #Requires -Version 7.2
 # Timings and private memory of disposable WebView2 profiles. Never start the game.
 param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray, [switch]$TrayStartup, [switch]$HomePage, [switch]$LoadedTray,
-    [ValidateSet(50,300,3600)][int]$NavigationSeconds=50)
+    [ValidateSet(50,300,3600)][int]$NavigationSeconds=50, [switch]$RepeatStartup)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $batch=New-Item -ItemType Directory -Path "$root/out/check/measure-$([guid]::NewGuid().ToString('N'))"
 $source=Get-Item -LiteralPath $File
 $digest=(Get-FileHash -LiteralPath $source.FullName).Hash
-function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
+function Measure-Preview([string]$name,[string]$flags,[int]$seconds,[string]$reuseExe,[string]$reuseProfile){
     $dir=(New-Item -ItemType Directory -Path "$batch/$name").FullName
-    $exe=Join-Path $dir 'GTA5RP-Launcher.exe'
-    Copy-Item -LiteralPath $source.FullName -Destination $exe
+    $exe=$reuseExe
+    if(!$exe){
+        $exe=Join-Path $dir 'GTA5RP-Launcher.exe'
+        Copy-Item -LiteralPath $source.FullName -Destination $exe
+    }
     if((Get-FileHash -LiteralPath $exe).Hash -cne $digest){throw 'EXE changed during measurement'}
     $start=[Diagnostics.ProcessStartInfo]::new($exe)
     $start.UseShellExecute=$false
     $start.WindowStyle='Hidden'
     $start.Arguments="--preview $flags"
     $start.WorkingDirectory=$dir
-    $start.Environment['APPDATA']=$dir
-    $start.Environment['LOCALAPPDATA']=$dir
+    $profileDir=if($reuseProfile){$reuseProfile}else{$dir}
+    $start.Environment['APPDATA']=$profileDir
+    $start.Environment['LOCALAPPDATA']=$profileDir
+    $request=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     $clock=[Diagnostics.Stopwatch]::StartNew()
     $proc=[Diagnostics.Process]::Start($start)
     $startCallMs=$clock.ElapsedMilliseconds
@@ -105,13 +110,37 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
                 $coreToProfileMs=[math]::Round(($web.CreationTimeUtc-$core[0].LastWriteTimeUtc).TotalMilliseconds)
             }
         }
-        [pscustomobject]@{scenario=$name;startCallMs=$startCallMs;readyMs=$data.readyMs;coreToProfileMs=$coreToProfileMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds;wakeMs=$data.wakeMs;budgetRestored=$data.budgetRestored}
+        $sample=[ordered]@{scenario=$name;startCallMs=$startCallMs;readyMs=$data.readyMs;coreToProfileMs=$coreToProfileMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds;wakeMs=$data.wakeMs;budgetRestored=$data.budgetRestored}
+        # Older binaries do not emit bootstrap stages. Process.Start can overlap main().
+        $boot=$data.bootstrap
+        if($boot.entryUtcMs -gt 0 -and $null -ne $boot.prepareMs -and $null -ne $boot.loadLibraryMs){
+            $sample.prepareMs=$boot.prepareMs
+            $sample.loadLibraryMs=$boot.loadLibraryMs
+            $entry=$boot.entryUtcMs-$request
+            if($entry -ge 0 -and $entry+$data.readyMs -le $elapsed+20){
+                $sample.entryMs=$entry
+                $sample.toWindowMs=$entry+$data.readyMs
+            }
+            if($null -ne $data.documentMs){
+                $sample.documentMs=$data.documentMs
+                $sample.nativeToDocumentMs=$data.readyMs-$boot.prepareMs-$boot.loadLibraryMs-$data.documentMs
+            }
+        }
+        [pscustomobject]$sample
     } finally {
         if(!$proc.HasExited){$proc.Kill($true)}
         $proc.Dispose()
     }
 }
-$measurements=@(foreach($i in 1..$Runs){ Measure-Preview "cold-$i" '--ui-smoke' 35 })
+$measurements=@(foreach($i in 1..$Runs){
+    Measure-Preview "cold-$i" '--ui-smoke --startup-timing' 35
+    if($RepeatStartup){
+        # One file at a fixed path. Each pair gets one fresh and one reused profile.
+        $fixed="$batch/cold-1/GTA5RP-Launcher.exe"
+        Measure-Preview "profile-$i" '--ui-smoke --startup-timing' 35 $fixed
+        Measure-Preview "repeat-$i" '--ui-smoke --startup-timing' 35 $fixed "$batch/profile-$i"
+    }
+})
 if(!$SmokeOnly){
     $flags=switch ($NavigationSeconds) {
         50 { '--soak --quick-soak' }
@@ -128,5 +157,5 @@ $result=[ordered]@{version=$source.VersionInfo.ProductVersion;sha256=$digest;mea
 if(!$SmokeOnly){$result.navigationSeconds=$NavigationSeconds}
 $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM
 Write-Output "$batch/results.json"
-$measurements|Select-Object scenario,startCallMs,readyMs,coreToProfileMs,elapsedMs
+$measurements|Format-Table scenario,startCallMs,entryMs,prepareMs,loadLibraryMs,nativeToDocumentMs,documentMs,readyMs,toWindowMs,elapsedMs
 $measurements[-1].tree|Format-Table sec,processes,privateMiB,residentMiB,cpuSeconds

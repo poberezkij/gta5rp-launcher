@@ -137,6 +137,17 @@ fn window_icons_ready(window: &Window) -> bool {
 pub(crate) fn report(window: Window, mut data: Value) {
     if preview() {
         if let Some(row) = data.as_object_mut() {
+            if std::env::args().any(|arg| arg == "--startup-timing") {
+                let millis = |key| std::env::var(key).ok()?.parse::<u64>().ok();
+                row.insert(
+                    "bootstrap".into(),
+                    serde_json::json!({
+                        "entryUtcMs": millis("GTA5RP_PREVIEW_START"),
+                        "prepareMs": millis("GTA5RP_PREVIEW_PREPARE_MS"),
+                        "loadLibraryMs": millis("GTA5RP_PREVIEW_LOAD_MS")
+                    }),
+                );
+            }
             row.insert(
                 "windowIcons".into(),
                 Value::Bool(window_icons_ready(&window)),
