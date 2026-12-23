@@ -1,6 +1,7 @@
 #Requires -Version 7.2
 # Timings and private memory of disposable WebView2 profiles. Never start the game.
-param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray, [switch]$TrayStartup, [switch]$HomePage, [switch]$LoadedTray)
+param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray, [switch]$TrayStartup, [switch]$HomePage, [switch]$LoadedTray,
+    [ValidateSet(50,300,3600)][int]$NavigationSeconds=50)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $batch=New-Item -ItemType Directory -Path "$root/out/check/measure-$([guid]::NewGuid().ToString('N'))"
@@ -101,12 +102,20 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
     }
 }
 $measurements=@(foreach($i in 1..$Runs){ Measure-Preview "cold-$i" '--ui-smoke' 35 })
-if(!$SmokeOnly){$measurements+=Measure-Preview 'navigation' '--soak --quick-soak' 85}
+if(!$SmokeOnly){
+    $flags=switch ($NavigationSeconds) {
+        50 { '--soak --quick-soak' }
+        300 { '--soak --short-soak' }
+        3600 { '--soak' }
+    }
+    $measurements+=Measure-Preview 'navigation' $flags ($NavigationSeconds+35)
+}
 if($HomePage){$measurements+=Measure-Preview 'home' '--soak --quick-soak --home-soak' 48}
 if($Tray){$measurements+=Measure-Preview 'tray' '--ui-smoke --tray-smoke' 66}
 if($LoadedTray){$measurements+=Measure-Preview 'loaded-tray' '--soak --quick-soak --home-soak --tray-smoke' 98}
 if($TrayStartup){$measurements+=Measure-Preview 'tray-start' '--ui-smoke --tray-start-smoke' 46}
 $result=[ordered]@{version=$source.VersionInfo.ProductVersion;sha256=$digest;measurements=$measurements}
+if(!$SmokeOnly){$result.navigationSeconds=$NavigationSeconds}
 $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM
 Write-Output "$batch/results.json"
 $measurements|Select-Object scenario,readyMs,elapsedMs

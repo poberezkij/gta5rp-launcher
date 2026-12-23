@@ -155,3 +155,26 @@ test('Current release notes render all bullets in the restart dialog', () => {
   assert.ok(bullets.length)
   assert.deepEqual(Object.values(changes(notes).groups).flat(), bullets)
 })
+
+test('every direct npm package is referenced by source, tests, tooling or configured types', () => {
+  const root = resolve(source, '..')
+  const manifest = JSON.parse(read(resolve(root, 'package.json')))
+  const config = JSON.parse(read(resolve(root, 'tsconfig.json')))
+  const used = new Set(config.compilerOptions.types.map(name => '@types/' + name))
+  const files = readdirSync(root).filter(name => name.endsWith('.config.ts'))
+  for (const dir of ['src', 'tests', 'ui', 'scripts']) {
+    for (const name of readdirSync(resolve(root, dir), { recursive: true })) {
+      if (/\.(?:[cm]?[jt]s|svelte)$/.test(name)) files.push(resolve(root, dir, name))
+    }
+  }
+  for (const file of files) {
+    const code = read(resolve(root, file))
+    for (const { fileName } of ts.preProcessFile(code, true, true).importedFiles) {
+      if (!fileName.startsWith('.') && !fileName.startsWith('node:'))
+        used.add(fileName.split('/').slice(0, fileName.startsWith('@') ? 2 : 1).join('/'))
+    }
+  }
+  for (const command of Object.values(manifest.scripts)) used.add(command.split(/\s/)[0])
+  const declared = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
+  assert.deepEqual(declared.filter(name => !used.has(name)), [], 'Check unused packages and implicit CLI/plugin references')
+})

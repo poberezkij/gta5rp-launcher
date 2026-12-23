@@ -19,11 +19,13 @@ function Read-MeasurementSet([string]$File){
     if(!$cold.Count){throw 'No cold starts'}
     $cold=@($cold | Sort-Object)
     $values['cold.medianReadyMs']=($cold[[Math]::Floor(($cold.Count-1)/2)]+$cold[[Math]::Floor($cold.Count/2)])/2
-    [pscustomobject]@{Digest=$report.sha256;Values=$values;Runs=$cold.Count}
+    [pscustomobject]@{Digest=$report.sha256;Values=$values;Runs=$cold.Count;NavigationSeconds=($report.navigationSeconds ?? 50)}
 }
 $a=Read-MeasurementSet $Before
 $b=Read-MeasurementSet $After
 if($a.Digest -eq $b.Digest){Write-Warning 'Same EXE. This comparison measures repeatability.'}
+if($a.Values.ContainsKey('navigation.peakPrivateMiB') -and $b.Values.ContainsKey('navigation.peakPrivateMiB') -and
+   $a.NavigationSeconds -ne $b.NavigationSeconds){throw 'Use the same navigation duration'}
 if($a.Runs -ne $b.Runs){throw 'Use the same number of cold runs'}
 foreach($name in (@($a.Values.Keys)+@($b.Values.Keys) | Sort-Object -Unique)){
     if(!$a.Values.ContainsKey($name) -or !$b.Values.ContainsKey($name)){
