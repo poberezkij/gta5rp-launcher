@@ -95,67 +95,62 @@ function surface(canvas: HTMLCanvasElement, width: number, height: number, scale
   }
   const sx = w / width, sy = h / (repeats * height)
   ctx.setTransform(sx, 0, 0, sy, 0, 0)
-  ctx.fillStyle = ctx.strokeStyle = color
-  canvas.style.animationDuration = speed ? height / speed + 's' : ''
-  return { ctx, width, height, sx, sy, repeats }
+  canvas.style.setProperty('--fall-time', speed ? height / speed + 's' : '')
+  return { ctx, color, width, height, sx, sy, repeats }
 }
 
 type Surface = NonNullable<ReturnType<typeof surface>>
 
-function paint({ ctx, width, height, sx, sy, repeats }: Surface, count: number, near: boolean) {
-  const canvas = ctx.canvas
+function paint({ ctx, color, sx, sy, repeats }: Surface, count: number, near: boolean) {
+  // Reuse two soft brushes for the entire texture. A slightly off-centre
+  // highlight follows each flake's tilt. The largest flakes are out of focus.
+  const flake = ctx.createRadialGradient(-0.15, -0.08, 0, 0, 0, 1)
+  flake.addColorStop(0, color)
+  flake.addColorStop(0.25, color + 'd9')
+  flake.addColorStop(0.55, color + '54')
+  flake.addColorStop(1, color + '00')
+  const haze = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+  haze.addColorStop(0, color)
+  haze.addColorStop(0.42, color + '99')
+  haze.addColorStop(0.74, color + '28')
+  haze.addColorStop(1, color + '00')
+  const width = ctx.canvas.width, height = ctx.canvas.height / repeats
+  const texel = 1 / Math.min(sx, sy)
+  ctx.save()
   for (let i = 0; i < count; i++) {
-    // On wide screens fine dots may fall entirely between texels. Give a few
-    // distant flakes a bright centre while keeping the rest soft and diffuse.
-    const bright = !near && i % 8 === 0
-    // Keep at least one highlight inside the opaque part of a static mask,
-    // even on the smallest sidebar with light snowfall.
-    const span = bright && i === 0 && repeats === 1 ? 0.25 : 1
-    const x = bright ? (Math.floor(Math.random() * canvas.width * span) + 0.5) / sx : Math.random() * width
-    const y = bright ? (Math.floor(Math.random() * canvas.height * span / repeats) + 0.5) / sy : Math.random() * height
-    const size = near ? random(1.6, 2.8) : bright ? Math.max(1.45, 0.75 / Math.min(sx, sy)) : random(0.75, 1.6)
-    const crystal = near && Math.random() < 0.26
-    const angle = crystal ? Math.random() * Math.PI : 0
-    ctx.globalAlpha = near ? random(0.66, 0.92) : bright ? 0.72 : random(0.4, 0.72)
+    // Align scattered glints to texel centres, even on a downscaled surface.
+    // Keep one above the fade on the smallest stationary sidebar.
+    const glint = !near && i % 8 === 0
+    const span = glint && i === 0 && repeats === 1 ? 0.08 : 1
+    const x = glint ? Math.floor(Math.random() * width) + 0.5 : Math.random() * width
+    const y = glint ? Math.floor(Math.random() * height * span) + 0.5 : Math.random() * height
+    const diffuse = near && Math.random() < 0.24
+    const size = diffuse ? random(7, 12) : near ? random(3.2, 5.8) : random(1.8, 3.4)
+    const radius = Math.max(size, texel * (glint ? 1.4 : 0.9))
+    const aspect = diffuse ? random(0.85, 1) : random(0.62, 1)
+    const angle = Math.random() * Math.PI
+    const cos = Math.cos(angle) * radius, sin = Math.sin(angle) * radius
+    ctx.fillStyle = diffuse ? haze : flake
+    ctx.globalAlpha = diffuse ? random(0.26, 0.5) : near || glint ? random(0.78, 1) : random(0.46, 0.83)
+    // Shift by whole rows so both halves and the edges match on wrap.
     for (let copy = repeats === 1 ? 0 : -1; copy <= (repeats === 1 ? 0 : 2); copy++) {
       const top = y + copy * height
-      if (top < -8 || top > repeats * height + 8) continue
-      ctx.beginPath()
-      if (crystal) {
-        ctx.save()
-        ctx.translate(x, top)
-        ctx.rotate(angle)
-        ctx.scale(size / 2.2, size / 2.2)
-        for (let arm = 0; arm < 6; arm++) {
-          ctx.moveTo(0, 0)
-          ctx.lineTo(0, 5)
-          ctx.moveTo(-1.5, 3.8)
-          ctx.lineTo(0, 2.4)
-          ctx.lineTo(1.5, 3.8)
-          ctx.rotate(Math.PI / 3)
-        }
-        ctx.stroke()
-        ctx.restore()
-      } else {
-        ctx.arc(x, top, size, 0, Math.PI * 2)
-        ctx.fill()
-      }
+      if (top < -radius * sy || top > ctx.canvas.height + radius * sy) continue
+      ctx.setTransform(cos * sx, sin * sy, -sin * sx * aspect, cos * sy * aspect, x, top)
+      ctx.fillRect(-1, -1, 2, 2)
     }
   }
+  ctx.restore()
 }
 
 // Match the fixed CSS masks in desktop.css. A static surface needs the fade
 // only once, with no separate mask layer composited over the banner.
 function mask({ ctx, width, height }: Surface, sidebar: boolean) {
-  const angle = (sidebar ? 180 : 165) * Math.PI / 180
-  const x = Math.sin(angle), y = -Math.cos(angle)
-  const half = (width * x + height * y) / 2
-  const gradient = ctx.createLinearGradient(
-    width / 2 - x * half, height / 2 - y * half, width / 2 + x * half, height / 2 + y * half,
-  )
-  gradient.addColorStop(sidebar ? 0.25 : 0.34, '#000')
-  gradient.addColorStop(sidebar ? 0.7 : 0.63, sidebar ? '#0007' : '#000a')
-  gradient.addColorStop(sidebar ? 1 : 0.89, 'transparent')
+  const gradient = ctx.createLinearGradient(0, 0, 0, height)
+  gradient.addColorStop(sidebar ? 0.06 : 0.26, '#000')
+  gradient.addColorStop(sidebar ? 0.3 : 0.44, sidebar ? '#0004' : '#0009')
+  gradient.addColorStop(sidebar ? 0.64 : 0.58, '#0001')
+  gradient.addColorStop(sidebar ? 0.76 : 0.68, 'transparent')
   ctx.save()
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'destination-in'
@@ -168,7 +163,7 @@ function resize(layer: HTMLDivElement, available: number, height: number, { dens
   const width = still ? available : available + 32
   const sidebar = layer.parentElement?.tagName === 'ASIDE'
   const color = light && sidebar ? '#4b83ad' : '#f1faff'
-  // Per half of the scrolling texture. Reserve more pixels for the crystal strokes.
+  // Per half of the scrolling texture. Reserve more detail for the foreground.
   const farScale = Math.min(devicePixelRatio, playing ? 0.5 : 0.7, Math.sqrt((playing ? 64_000 : 96_000) / (width * height)))
   const nearScale = Math.min(devicePixelRatio, playing ? 0.85 : 1.25, Math.sqrt((playing ? 144_000 : 256_000) / (width * height)))
   const count = Math.min(playing ? 220 : 420, Math.ceil((18 + width * height / 3600) * density * (playing ? 0.72 : 1)))
