@@ -39,9 +39,6 @@ mod startup;
 mod updates;
 use startup::safe_mode;
 
-#[cfg(test)]
-#[path = "../runtime_file.rs"]
-mod runtime_file;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Default)]
 struct State {
@@ -326,7 +323,7 @@ fn instance() -> Result<Option<usize>> {
         Ok(Some(h as usize))
     }
 }
-fn run() {
+pub fn run() {
     diagnostics::init();
     let instance = instance().expect("Не удалось проверить запущенные экземпляры");
     if instance == Some(0) {
@@ -474,10 +471,6 @@ fn run() {
                 startup::finish()
             }
         });
-}
-#[no_mangle]
-pub extern "system" fn orbit_start() {
-    run()
 }
 
 #[cfg(test)]

@@ -12,7 +12,6 @@ $oldPrevious = $env:GTA5RP_TEST_PREVIOUS
 $scratch = $indexLock = $exeLock = $null
 try {
     . ./scripts/Initialize-Rust.ps1
-    $env:PATH = "$env:CARGO_TARGET_DIR\release;$env:PATH"
     $tag = "v$PreviousVersion"
     $dir = Join-Path $PWD "out/$tag"
     if ($Fetch) {

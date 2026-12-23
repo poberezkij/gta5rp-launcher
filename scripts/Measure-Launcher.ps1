@@ -113,9 +113,12 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds,[string]$reu
         $sample=[ordered]@{scenario=$name;startCallMs=$startCallMs;readyMs=$data.readyMs;coreToProfileMs=$coreToProfileMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds;wakeMs=$data.wakeMs;budgetRestored=$data.budgetRestored}
         # Older binaries do not emit bootstrap stages. Process.Start can overlap main().
         $boot=$data.bootstrap
-        if($boot.entryUtcMs -gt 0 -and $null -ne $boot.prepareMs -and $null -ne $boot.loadLibraryMs){
-            $sample.prepareMs=$boot.prepareMs
-            $sample.loadLibraryMs=$boot.loadLibraryMs
+        $linked=$boot.kind -ceq 'linked'
+        if($boot.entryUtcMs -gt 0 -and ($linked -or ($null -ne $boot.prepareMs -and $null -ne $boot.loadLibraryMs))){
+            if(!$linked){
+                $sample.prepareMs=$boot.prepareMs
+                $sample.loadLibraryMs=$boot.loadLibraryMs
+            }
             $entry=$boot.entryUtcMs-$request
             if($entry -ge 0 -and $entry+$data.readyMs -le $elapsed+20){
                 $sample.entryMs=$entry
@@ -123,7 +126,8 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds,[string]$reu
             }
             if($null -ne $data.documentMs){
                 $sample.documentMs=$data.documentMs
-                $sample.nativeToDocumentMs=$data.readyMs-$boot.prepareMs-$boot.loadLibraryMs-$data.documentMs
+                $sample.nativeToDocumentMs=$data.readyMs-$data.documentMs
+                if(!$linked){ $sample.nativeToDocumentMs-=$boot.prepareMs+$boot.loadLibraryMs }
             }
         }
         [pscustomobject]$sample

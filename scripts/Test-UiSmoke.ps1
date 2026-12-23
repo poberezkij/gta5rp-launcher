@@ -23,10 +23,13 @@ $report=Join-Path $dir 'rust-preview.json'
 if($proc.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)){throw "No UI report in $dir"}
 $data=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
 if($data.error){throw "UI smoke failed: $($data.error)"}
+if(Test-Path -LiteralPath "$profileDir/GTA5RP Launcher/Runtime"){
+    throw 'Cold start unpacked executable components in the profile'
+}
 if(Test-Path -LiteralPath "$profileDir/GTA5RP Launcher/Migration/transfer.html"){throw 'Unexpected legacy transfer on a fresh profile'}
 $boot=$data.bootstrap
-if($boot.entryUtcMs -le 0 -or $null -eq $boot.prepareMs -or $null -eq $boot.loadLibraryMs -or
-    $data.documentMs -le 0 -or $boot.prepareMs+$boot.loadLibraryMs+$data.documentMs -gt $data.readyMs+20){
+if($boot.entryUtcMs -le 0 -or $boot.kind -cne 'linked' -or
+    $data.documentMs -le 0 -or $data.documentMs -gt $data.readyMs+20){
     throw 'Missing or inconsistent startup stages'
 }
 if(!$data.settingsRoundtrip -or !$data.offlineRecovery -or !$data.staleServers -or !$data.launchStatus -or $data.readyMs -le 0 -or $null -eq $data.eventMs){throw 'Incomplete UI report'}

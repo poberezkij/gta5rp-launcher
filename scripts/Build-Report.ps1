@@ -21,9 +21,6 @@ try {
         $prior=Read-SizeBaseline "$cache/$previousSha.json" $PreviousTag $previousSha
     }
     $sizes=[ordered]@{'GTA5RP-Launcher.exe'=$exe.Length}
-    foreach($name in 'orbit_core.dll','WebView2Loader.dll'){
-        $sizes[$name]=(Get-Item -LiteralPath "obj/target/release/$name").Length
-    }
     $sizes['dist/total']=0L
     foreach($f in Get-ChildItem dist -Recurse -File) {
         $sizes['dist/total']+=$f.Length

@@ -17,8 +17,6 @@ try {
     $manifest = 'src-tauri/Cargo.toml'
     cargo fmt --manifest-path $manifest --check
     if ($LASTEXITCODE) { throw 'Rust formatting failed' }
-    rustfmt --edition 2021 --check src-tauri/portable.rs
-    if ($LASTEXITCODE) { throw 'Portable formatting failed' }
     $dir = Join-Path $PWD 'out/check'
     ./Build.ps1 -OutputDirectory $dir
     $exe = Join-Path $dir 'GTA5RP-Launcher.exe'
@@ -37,11 +35,8 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot generate Windows Rust SBOM' }
     Copy-Item src-tauri/Cargo.lock "$dir/Cargo.lock"
     "$digest  GTA5RP-Launcher.exe" | Set-Content "$dir/SHA256SUMS" -Encoding ascii
-    clippy-driver --edition 2021 --emit=metadata -D warnings --out-dir $env:CARGO_TARGET_DIR src-tauri/portable.rs
-    if ($LASTEXITCODE) { throw 'Portable Clippy failed' }
     cargo clippy --manifest-path $manifest --locked --release --all-targets -- -D warnings
     if ($LASTEXITCODE) { throw 'Clippy failed' }
-    $env:PATH = "$env:CARGO_TARGET_DIR\release;$env:PATH"
     $options = @()
     if ($Live) {
         $options += '--include-ignored'
@@ -51,7 +46,7 @@ try {
             $options += '--skip','verify_local_catalog_when_staged'
         }
         if (!$env:GTA5RP_TEST_RELEASES) {
-            Write-Warning 'Skipped backup rotation. Set GTA5RP_TEST_RELEASES to a folder containing the signed 0.9.10 and 0.9.11 releases.'
+            Write-Warning 'Skipped backup rotation. Set GTA5RP_TEST_RELEASES to a folder containing the two adjacent signed releases.'
             $options += '--skip','rotate_signed_backups_offline'
         }
         if (!$env:GTA5RP_TEST_PREVIOUS) {

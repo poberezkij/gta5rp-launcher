@@ -337,12 +337,12 @@ if ((Test-Path -LiteralPath $archive) -and !((Get-Item -LiteralPath $archive).At
 }
 
 
-# Keep the current runtime and the last previous runtime. Only prune verified pairs.
+# Keep one previous runtime for rollback to an older portable launcher.
 foreach ($base in 'GTA5RP Launcher','OrbitGTA5RP') {
     $runtime = Join-Path $env:LOCALAPPDATA "$base\Runtime"
     if (!(Test-Path -LiteralPath $runtime) -or ((Get-Item -LiteralPath $runtime).Attributes -band 1024)) { continue }
     $dirs = Get-ChildItem -LiteralPath $runtime -Directory | Where-Object {
-        $_.Name -match '^[a-fA-F0-9]{36}$' -and $_.Name -ne $env:GTA5RP_RUNTIME -and !($_.Attributes -band 1024)
+        $_.Name -match '^[a-fA-F0-9]{36}$' -and !($_.Attributes -band 1024)
     } | Sort-Object LastWriteTime -Descending | Select-Object -Skip 1
     foreach ($dir in $dirs) {
         try {

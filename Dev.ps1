@@ -26,7 +26,7 @@ try {
     $exe='out/check/GTA5RP-Launcher.exe'
     switch($Task){
         doctor {
-            foreach($tool in 'git','node','npm.cmd','cargo','rustc','rustfmt','clippy-driver','gcc','windres','python','graphify','gitleaks','cargo-audit','cargo-nextest'){
+            foreach($tool in 'git','node','npm.cmd','cargo','rustc','rustfmt','clippy-driver','python','graphify','gitleaks','cargo-audit','cargo-nextest'){
                 $found=Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
                 $location=$found.Source ?? 'missing'
                 if ($tool -eq 'python' -and $location -match '\\WindowsApps\\python.exe$'){ $location='WindowsApps alias, verify Python' }
@@ -44,7 +44,7 @@ try {
                 if($revision -ne (git rev-parse HEAD)){ Write-Warning 'Stale graph. Run ./Dev.ps1 graph after committing changes.' }
             }
         }
-        setup { npm.cmd ci --ignore-scripts; cargo fetch --locked --manifest-path $manifest --target x86_64-pc-windows-gnu }
+        setup { npm.cmd ci --ignore-scripts; cargo fetch --locked --manifest-path $manifest --target x86_64-pc-windows-msvc }
         dev { npm.cmd run build; node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --strictPort }
         build { ./Build.ps1 -OutputDirectory out/check; node scripts/CheckBundle.mjs }
         check { ./Check.ps1 }
@@ -56,8 +56,8 @@ try {
             if ($Nextest) { cargo nextest run --locked --release --manifest-path $manifest --test-threads 2 }
             else { cargo test --locked --release --manifest-path $manifest }
         }
-        lint { npm.cmd run check; cargo fmt --manifest-path $manifest --check; rustfmt --edition 2021 --check src-tauri/portable.rs; cargo clippy --manifest-path $manifest --locked --release --all-targets -- -D warnings }
-        format { cargo fmt --manifest-path $manifest; rustfmt --edition 2021 src-tauri/portable.rs }
+        lint { npm.cmd run check; cargo fmt --manifest-path $manifest --check; cargo clippy --manifest-path $manifest --locked --release --all-targets -- -D warnings }
+        format { cargo fmt --manifest-path $manifest }
         bench {
             $run=./scripts/Measure-Launcher.ps1 -File $exe -Runs 3 -Tray
             $run

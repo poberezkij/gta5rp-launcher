@@ -27,23 +27,14 @@ try {
     $metric.identicalBodies=,('test.ts:first@2','test.ts:second@3')
     $signals=@(Get-ReviewSignals $metric ($origin.exeBytes+1) ($origin.distBytes+1))
     if($signals.Count -ne 4 -or 'Duplicate bodies test.ts:first, test.ts:second' -notin $signals){throw 'Missing review signal'}
-    $id = "launcher@$version"
-    $null = New-Item -ItemType Directory -Path "$temp/actual","$temp/other"
-    Set-Content -LiteralPath "$temp/actual/libresource.a" -Value 'right resource'
-    Set-Content -LiteralPath "$temp/other/libresource.a" -Value 'wrong resource'
-    $events = @(
-        @{reason='build-script-executed';package_id=$id;out_dir="$temp/actual"}
-        @{reason='build-script-executed';package_id="other@$version";out_dir="$temp/other"}
-    )
-    $resource = Get-LauncherResource $events $id
-    if ((Get-Content -LiteralPath $resource) -cne 'right resource') { throw 'Wrong Cargo resource' }
-    Assert-Rejection { Get-LauncherResource ($events + $events) $id } 'Expected one launcher'
-    foreach ($dll in 'orbit_core.dll','WebView2Loader.dll') { Set-Content -LiteralPath "$temp/$dll" -Value $dll }
+    $artifact = Join-Path $temp 'gta5rp-launcher.exe'
+    Set-Content -LiteralPath $artifact -Value 'single binary'
     $receipt = "$temp/inputs.json"
-    Get-PortableInputs $temp $version $resource | ConvertTo-Json | Set-Content -LiteralPath $receipt
-    $null = Read-PortableInputs $temp $version $receipt
-    Set-Content -LiteralPath $resource -Value 'changed'
-    Assert-Rejection { Read-PortableInputs $temp $version $receipt } 'Stale package input'
+    Get-PortableInputs $artifact $version | ConvertTo-Json | Set-Content -LiteralPath $receipt
+    $null = Read-PortableInputs $artifact $version $receipt
+    Assert-Rejection { Read-PortableInputs $artifact '1.2.3.4' $receipt } 'Stale package input'
+    Set-Content -LiteralPath $artifact -Value 'changed'
+    Assert-Rejection { Read-PortableInputs $artifact $version $receipt } 'Stale package input'
 
     $file = "$temp/test.exe"
     Set-Content -LiteralPath $file -Value 'original'

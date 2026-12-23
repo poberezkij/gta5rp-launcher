@@ -1,13 +1,17 @@
 [package]
 name = "gta5rp-launcher"
-version = "0.9.23"
+version = "0.9.24"
 edition = "2021"
 build = "build.rs"
 
 [lib]
 name = "orbit_core"
 path = "src/lib.rs"
-crate-type = ["cdylib"]
+
+[[bin]]
+name = "gta5rp-launcher"
+path = "portable.rs"
+test = false
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

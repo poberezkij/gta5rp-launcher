@@ -33,7 +33,7 @@ export function rustBom({ packages, resolve }, version) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { version } = JSON.parse(readFileSync('src-tauri/tauri.conf.json'))
   const metadata = execFileSync('cargo', ['metadata', '--locked', '--offline', '--format-version', '1',
-    '--filter-platform', 'x86_64-pc-windows-gnu', '--manifest-path', 'src-tauri/Cargo.toml'], { maxBuffer: 32 * 1024 * 1024 })
+    '--filter-platform', 'x86_64-pc-windows-msvc', '--manifest-path', 'src-tauri/Cargo.toml'], { maxBuffer: 32 * 1024 * 1024 })
   const bom = rustBom(JSON.parse(metadata), version)
   writeFileSync('out/check/rust.cdx.json', JSON.stringify(bom, null, 2) + '\n')
   console.log('Windows Rust SBOM components:', bom.components.length)

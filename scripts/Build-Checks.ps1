@@ -18,39 +18,17 @@ function Get-ReviewSignals($Metrics, [long]$ExeBytes, [long]$DistBytes) {
     }
 }
 
-function Get-LauncherResource($Events, [string]$PackageId) {
-    $outputs = @($Events | Where-Object { $_.reason -ceq 'build-script-executed' -and $_.package_id -ceq $PackageId })
-    if ($outputs.Count -ne 1 -or !$outputs[0].out_dir) { throw 'Expected one launcher build-script output from Cargo' }
-    (Get-Item -LiteralPath (Join-Path $outputs[0].out_dir 'libresource.a') -ErrorAction Stop).FullName
-}
-
-function Assert-StableLinkTime([string]$File) {
-    # A new timestamp changes the embedded DLL hash and forces a new runtime directory.
-    $stream = [IO.File]::OpenRead($File)
-    try {
-        $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
-        try {
-            if ($pe.PEHeaders.CoffHeader.TimeDateStamp -ne 0) {
-                throw "Unexpected linker timestamp in $File. Check MinGW flags and run a full build."
-            }
-        } finally { $pe.Dispose() }
-    } finally { $stream.Dispose() }
-}
-
-function Get-PortableInputs([string]$ReleaseDir, [string]$Version, [string]$Resource) {
+function Get-PortableInputs([string]$File, [string]$Version) {
     [ordered]@{
         version = $Version
-        resource = $Resource
-        resourceHash = (Get-FileHash -LiteralPath $Resource -ErrorAction Stop).Hash
-        coreHash = (Get-FileHash -LiteralPath "$ReleaseDir/orbit_core.dll" -ErrorAction Stop).Hash
-        loaderHash = (Get-FileHash -LiteralPath "$ReleaseDir/WebView2Loader.dll" -ErrorAction Stop).Hash
+        sha256 = (Get-FileHash -LiteralPath $File -ErrorAction Stop).Hash
     }
 }
 
-function Read-PortableInputs([string]$ReleaseDir, [string]$Version, [string]$Receipt) {
+function Read-PortableInputs([string]$File, [string]$Version, [string]$Receipt) {
     if (!(Test-Path -LiteralPath $Receipt)) { throw 'Run a full build before -PackageOnly' }
     $saved = Get-Content -LiteralPath $Receipt -Raw | ConvertFrom-Json
-    $verified = Get-PortableInputs $ReleaseDir $Version $saved.resource
+    $verified = Get-PortableInputs $File $Version
     foreach ($key in $verified.Keys) {
         if ($verified[$key] -cne $saved.$key) { throw "Stale package input ($key). Run a full build." }
     }

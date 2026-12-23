@@ -143,8 +143,7 @@ pub(crate) fn report(window: Window, mut data: Value) {
                     "bootstrap".into(),
                     serde_json::json!({
                         "entryUtcMs": millis("GTA5RP_PREVIEW_START"),
-                        "prepareMs": millis("GTA5RP_PREVIEW_PREPARE_MS"),
-                        "loadLibraryMs": millis("GTA5RP_PREVIEW_LOAD_MS")
+                        "kind": "linked"
                     }),
                 );
             }
