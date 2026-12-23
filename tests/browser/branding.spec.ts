@@ -310,3 +310,26 @@ test('sidebar actions stay inside the rail at intermediate scales', async ({ pag
     expect(overflow, 'sidebar at ' + width).toEqual([])
   }
 })
+
+test('transparency switch affects the tray and dialogs without changing settings panels', async ({ page }) => {
+  await openForAccess(page, 'original')
+  await page.locator('#settings').click()
+  await page.locator('[data-pane="appearance"]').click()
+  const toggle = page.getByRole('switch', { name: 'Прозрачность' })
+  const colors = () => page.evaluate(() => ['#noticeTray', 'dialog.uiModal', '.prefs .block'].map(selector => {
+    const style = getComputedStyle(document.querySelector(selector)!)
+    return { color: style.backgroundColor, filter: style.backdropFilter }
+  }))
+  await toggle.check()
+  const translucent = await colors()
+  await toggle.uncheck()
+  const opaque = await colors()
+  for (const index of [0, 1]) {
+    expect(opaque[index]?.filter).toBe('none')
+    expect(translucent[index]?.filter).not.toBe('none')
+    expect(opaque[index]?.color).not.toEqual(translucent[index]?.color)
+  }
+  expect(opaque[2]).toEqual(translucent[2])
+  await toggle.check()
+  expect(await colors()).toEqual(translucent)
+})
