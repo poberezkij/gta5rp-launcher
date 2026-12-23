@@ -100,15 +100,24 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       const idle = pixels()
       const idleLoop = seamless()
       const [far, front] = canvases()
+      const crystals = () => [...document.querySelectorAll<HTMLElement>('.headline .snow .crystal')]
+      const flights = crystals().map(node => getComputedStyle(node).animationDuration.split(',')[0])
+      const independent = new Set(flights).size > 2 && crystals().every(node => {
+        const style = getComputedStyle(node)
+        return style.pointerEvents === 'none' && node.getAnimations().length > 0
+      })
       const speeds = canvases().map(canvas => getComputedStyle(canvas).animationDuration)
       const idleBright = bright()
       body.classList.add('unfocused')
       await Promise.resolve()
       const paused = getComputedStyle(canvases()[0]!).animationPlayState
+      const frozen = crystals().length === flights.length &&
+        crystals().every(node => getComputedStyle(node).animationPlayState === 'paused')
       body.classList.remove('unfocused')
       body.classList.add('still')
       await Promise.resolve()
       const still = pixels()
+      const stillCrystals = crystals().length
       const staticBright = bright(1)
       const merged = canvases()[0] === front && !far!.isConnected && !far!.width && !far!.height
       const staticAnimation = getComputedStyle(front!).animationName
@@ -120,6 +129,7 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       await Promise.resolve()
       const unmerged = canvases()[1] === front && canvases()[0] !== far
       const playing = pixels()
+      const playingCrystals = crystals().length
       const playingLoop = seamless()
       const playingBright = bright()
       const previous = [...document.querySelectorAll<HTMLCanvasElement>('.snow canvas')]
@@ -133,11 +143,16 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       const resumed = getComputedStyle(canvases()[0]!).animationPlayState
       body.classList.add('asleep')
       await Promise.resolve()
-      return { idle, idleBright, idleLoop, playingLoop, paused, speeds, still, staticBright, merged, staticAnimation, staticMask,
+      return { independent, frozen, stillCrystals, playingCrystals,
+        idle, idleBright, idleLoop, playingLoop, paused, speeds, still, staticBright, merged, staticAnimation, staticMask,
         stillPlaying, unmerged, playing, playingBright, behindGame, released, restored, resumed, tray: pixels() }
     } finally { body.className = saved }
   })
   expect(snow.idle).toHaveLength(2)
+  expect(snow.independent).toBe(true)
+  expect(snow.frozen).toBe(true)
+  expect(snow.stillCrystals).toBe(0)
+  expect(snow.playingCrystals).toBe(0)
   expect(snow.playing).toHaveLength(2)
   expect(snow.idleLoop).toBe(true)
   expect(snow.playingLoop).toBe(true)

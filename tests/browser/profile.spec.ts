@@ -379,6 +379,53 @@ test('community, notices and toast across shell navigation and resize', async ({
   expect(errors).toEqual([])
 })
 
+test('winter snow follows the rounded news card without covering the carousel gaps', async ({ page }) => {
+  const errors = await openLauncher(page, 1320)
+  await page.evaluate(() => {
+    const project = [1, 2, 3].map(n => ({ id: 'article' + n, title: 'Новость ' + n, date: '2026-12-19' }))
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: { project, cached: 'copy' } }))
+    document.body.classList.remove('still')
+    document.body.classList.add('winter')
+  })
+  const card = page.locator('.bannerPage:not([inert])')
+  const snow = page.locator('.headline .snow')
+  await expect(snow).toHaveCount(1)
+  const contained = () => snow.evaluateAll(layers => layers.length > 0 && layers.every(layer => {
+    const parent = layer.closest('.bannerPage')
+    if (!parent || getComputedStyle(parent).clipPath === 'none') return false
+    const a = parent.getBoundingClientRect(), b = layer.getBoundingClientRect()
+    return Math.abs(a.x - b.x) < 1 && Math.abs(a.width - b.width) < 1 &&
+      Math.abs(a.y - b.y) < 1 && Math.abs(a.height - b.height) < 1
+  }))
+  expect(await contained()).toBe(true)
+  await expect(page.locator('aside > .snow')).toHaveCount(1)
+  const scene = page.locator('.railCity')
+  const landscape = () => scene.evaluate(node => getComputedStyle(node, '::before').backgroundImage)
+  await expect(scene.locator('.skyline')).toBeHidden()
+  expect(await landscape()).toContain('winter-city')
+  const rect = (await card.boundingBox())!
+  const x = rect.x + rect.width * 0.75
+  await page.mouse.move(x, rect.y + 55)
+  await page.mouse.down()
+  await page.mouse.move(x - rect.width * 0.44, rect.y + 55, { steps: 4 })
+  await expect(page.locator('.headline.sliding')).toHaveCount(1)
+  expect(await contained()).toBe(true)
+  await page.mouse.up()
+  await expect(card.locator('h1')).toHaveText('Новость 2')
+  await expect(snow).toHaveCount(1)
+  expect(await contained()).toBe(true)
+  await page.evaluate(() => document.body.classList.add('still'))
+  await expect(card.locator('.snow canvas')).toHaveCount(1)
+  await card.locator('.read').press('ArrowLeft')
+  await expect(card.locator('h1')).toHaveText('Новость 1')
+  expect(await contained()).toBe(true)
+  await page.evaluate(() => document.body.classList.remove('winter'))
+  await expect(page.locator('.snow')).toHaveCount(0)
+  expect(await landscape()).toBe('none')
+  await expect(page.locator('.railCity .skyline')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 test('home keeps only the selected cover and one upcoming slide, and reuses the feed', async ({ page }) => {
   await page.clock.install()
   const errors = await openLauncher(page, 1320)

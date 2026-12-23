@@ -89,14 +89,12 @@
   <div class={['headline', model.error ? 'offlineHero' : 'waiting']} data-feed={model.feed}>
     <h1 class="sectionTitle" aria-live="polite">{model.error || 'Загружаем новости…'}</h1>
     {#if model.error}<button onclick={model.retry}><Icon name="refresh-cw" />Повторить</button>{/if}
-    <Snow />
   </div>
 {:else}
   <!-- Scrollable region handles left/right keys via bindBanner. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div bind:this={hero} class="headline" data-feed={model.feed} role="region"
     aria-label="Новости проекта. Листайте стрелками влево и вправо" tabindex={items.length > 1 ? 0 : undefined}>
-    <Snow />
     <div class="bannerTrack">
       {#each pages as pick, position}
         <div class="bannerPage">
@@ -110,6 +108,9 @@
               <Artwork article={pick} video={ready.get(pick.id)} />
             {/if}
           </div>
+          {#if position === active || position === incoming}
+            <Snow />
+          {/if}
           <b>{model.saved ? 'Сохранено · ' : 'Новости, '}{stamp(pick.date)}</b>
           <h1 title={clean(pick.title)}>{clean(pick.title)}</h1>
           <button class="read" onclick={() => model.open(pick)}>Читать новость<Icon name="arrow-up-right" /></button>

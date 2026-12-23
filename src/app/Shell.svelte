@@ -72,7 +72,7 @@
   <Community {actions} />
   <button id="settings" class={{active: current === 'settings'}} aria-current={current === 'settings' ? 'page' : undefined}
     onclick={event => go('settings', event.detail === 0)}><Icon name="settings" />Настройки</button>
-  <Snow />
+  <Snow compact />
 </aside>
 <header>
   <span id="status" title={frame?.title} class={{on:frame?.hasData}}

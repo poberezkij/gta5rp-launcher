@@ -395,6 +395,20 @@ test('sidebar actions stay inside the rail at intermediate scales', async ({ pag
   }
 })
 
+test('Windows high contrast releases snow surfaces and restores the winter preference', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.season = 'on' })
+  await open(page, 'original')
+  await page.keyboard.press('Escape')
+  const crystals = page.locator('aside .snow .crystal')
+  await expect(crystals.first()).toBeVisible()
+  const texture = await page.locator('aside .snow canvas').first().elementHandle()
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(page.locator('.snow')).toHaveCount(0)
+  expect(await texture.evaluate(node => (node as HTMLCanvasElement).width)).toBe(0)
+  await page.emulateMedia({ forcedColors: 'none' })
+  await expect(crystals.first()).toBeVisible()
+})
+
 test('Windows high contrast keeps switch position and state distinct without motion', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
   await openForAccess(page, 'white')

@@ -8,14 +8,18 @@ import { openSettingsPane, activeSettingsPane } from './settings.js'
 
 function snowPixels(selector) {
   const layers = document.querySelectorAll(selector)
-  const canvas = layers[0]?.querySelector('canvas')
+  const canvases = layers[0]?.querySelectorAll('canvas')
+  const canvas = canvases?.[0]
   const still = document.body.classList.contains('still')
-  if (layers.length !== 1 || layers[0].children.length !== (still ? 1 : 2) || !canvas?.clientWidth || !canvas.clientHeight ||
+  if (layers.length !== 1 || canvases.length !== (still ? 1 : 2) || !canvas?.clientWidth || !canvas.clientHeight ||
       getComputedStyle(canvas).pointerEvents !== 'none') throw Error('Snow layer: ' + selector)
   const playing = document.body.classList.contains('playing')
+  const crystals = layers[0].querySelectorAll('.crystal')
+  if ((still || playing) ? crystals.length > 0 : !crystals.length || crystals.length > 18)
+    throw Error('Snow crystal budget: ' + selector)
   const repeat = still ? 1 : 2
   const limits = still ? [playing ? 144_000 : 256_000] : playing ? [64_000,144_000] : [96_000,256_000]
-  for (const [i, layer] of [...layers[0].children].entries()) {
+  for (const [i, layer] of canvases.entries()) {
     const area = layer.width * layer.height
     if (!area || area > limits[i] * repeat) throw Error('Snow texture budget: ' + selector)
   }
@@ -30,6 +34,19 @@ export async function checkWinter() {
   // Test both idle and playing states, even if a real game is already open on this PC.
   document.body.classList.remove('playing')
   const savedLook = ['motion','season','snowDensity','glass'].map(k => [k,localStorage.getItem(k)])
+  try {
+    await checkSnowfall()
+  } finally {
+    for (const [k,v] of savedLook) {
+      if (v === null) localStorage.removeItem(k)
+      else localStorage[k] = v
+    }
+    document.body.classList.toggle('playing', !!launch.runningEdition)
+    appearance()
+  }
+}
+
+async function checkSnowfall() {
   navigate('settings')
   openSettingsPane('interface')
   if (/Обложки новостей|Смена новостей/.test(activeSettingsPane().textContent))
@@ -47,6 +64,12 @@ export async function checkWinter() {
   if (document.body.classList.contains('winter') !== [11,0,1].includes(new Date().getMonth()))
     throw Error('Winter calendar')
   season('Вкл')
+  if (matchMedia('(forced-colors: active)').matches) {
+    navigate('home')
+    await pause(150)
+    if (document.querySelector('.snow')) throw Error('Snow still allocated in high contrast')
+    return
+  }
   choose('Снегопад', 'Густой')
   openSettingsPane('interface')
   await pause(60)
@@ -59,7 +82,6 @@ export async function checkWinter() {
   snowPixels('aside>.snow')
   choose('Снегопад', 'Густой')
   if (document.querySelector('aside>.snow canvas') !== sidebar) throw Error('Replaced the static snow buffer')
-  const wasPlaying = document.body.classList.contains('playing')
   document.body.classList.add('playing')
   await Promise.resolve()
   snowPixels('.winterSample .snow')
@@ -79,7 +101,11 @@ export async function checkWinter() {
   const heroY = () => content.querySelector('.bannerPage:not([inert]) h1').offsetTop
   const beforeSnow = heroY()
   const firstSnow = snowPixels('.headline .snow')
-  if (getComputedStyle(content.querySelector('.headline .snow')).maskImage === 'none')
+  const card = content.querySelector('.bannerPage:not([inert])')
+  const snow = card.querySelector(':scope > .snow')
+  if (!snow || getComputedStyle(card).clipPath === 'none' || snow.offsetWidth !== card.clientWidth)
+    throw Error('Snow must stay inside the news card')
+  if (getComputedStyle(snow).maskImage === 'none')
     throw Error('Missing moving snow mask')
   await capture('winter')
   snowPixels('aside>.snow')
@@ -99,15 +125,15 @@ export async function checkWinter() {
     snowPixels('aside>.snow')
     if (getComputedStyle(canvas()).animationPlayState !== 'running') throw Error('Snow not restored: ' + flag)
   }
-  document.body.classList.toggle('playing', wasPlaying)
+  document.body.classList.remove('playing')
+  await Promise.resolve()
+  snowPixels('.headline .snow')
+  const crystal = content.querySelector('.headline .crystal')
+  const initial = crystal.getBoundingClientRect().top
+  await pause(150)
+  if (crystal.getBoundingClientRect().top === initial) throw Error('Frozen snow crystal')
   if (heroY() !== beforeSnow) throw Error('Snow moved the headline')
   const heroStyle = getComputedStyle(content.querySelector('.headline'))
   if (heroStyle.clipPath === 'none' || heroStyle.boxShadow !== 'none')
     throw Error('Banner edge clipping')
-  for (const [k,v] of savedLook) {
-    if (v === null) localStorage.removeItem(k)
-    else localStorage[k] = v
-  }
-  document.body.classList.toggle('playing', !!launch.runningEdition)
-  appearance()
 }

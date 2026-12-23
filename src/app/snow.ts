@@ -9,11 +9,13 @@ interface Weather {
   still: boolean
 }
 export const weather = writable<Weather>({ active: false, density: 1, light: false, playing: false, still: false })
+const highContrast = matchMedia('(forced-colors: active)')
 
 function visibility() { refresh() }
 
 function refresh(nextDensity?: number) {
-  const active = !document.hidden && document.body.matches('.winter:not(.asleep,.backgrounded,.playing.unfocused)')
+  const active = !document.hidden && !highContrast.matches &&
+    document.body.matches('.winter:not(.asleep,.backgrounded,.playing.unfocused)')
   const light = document.body.classList.contains('light')
   const last = get(weather)
   const playing = document.body.classList.contains('playing')
@@ -27,9 +29,11 @@ export function observeWeather() {
   const observer = new MutationObserver(visibility)
   observer.observe(document.body, { attributes: true, attributeFilter: ['class'] })
   document.addEventListener('visibilitychange', visibility)
+  highContrast.addEventListener('change', visibility)
   return () => {
     observer.disconnect()
     document.removeEventListener('visibilitychange', visibility)
+    highContrast.removeEventListener('change', visibility)
   }
 }
 
@@ -102,17 +106,19 @@ function surface(canvas: HTMLCanvasElement, width: number, height: number, scale
 type Surface = NonNullable<ReturnType<typeof surface>>
 
 function paint({ ctx, color, sx, sy, repeats }: Surface, count: number, near: boolean) {
-  // Reuse two soft brushes for the entire texture. A slightly off-centre
-  // highlight follows each flake's tilt. The largest flakes are out of focus.
+  // Offset the lit edge on small flakes. The closest ones are out of focus,
+  // with a broad, faint rim like a lens catching light.
   const flake = ctx.createRadialGradient(-0.15, -0.08, 0, 0, 0, 1)
   flake.addColorStop(0, color)
-  flake.addColorStop(0.25, color + 'd9')
-  flake.addColorStop(0.55, color + '54')
+  flake.addColorStop(0.32, color + 'f2')
+  flake.addColorStop(0.56, color + '86')
   flake.addColorStop(1, color + '00')
   const haze = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
   haze.addColorStop(0, color)
-  haze.addColorStop(0.42, color + '99')
-  haze.addColorStop(0.74, color + '28')
+  haze.addColorStop(0.32, color + 'b0')
+  haze.addColorStop(0.52, color + '8a')
+  haze.addColorStop(0.60, color + '99')
+  haze.addColorStop(0.76, color + '30')
   haze.addColorStop(1, color + '00')
   const width = ctx.canvas.width, height = ctx.canvas.height / repeats
   const texel = 1 / Math.min(sx, sy)
@@ -124,20 +130,31 @@ function paint({ ctx, color, sx, sy, repeats }: Surface, count: number, near: bo
     const span = glint && i === 0 && repeats === 1 ? 0.08 : 1
     const x = glint ? Math.floor(Math.random() * width) + 0.5 : Math.random() * width
     const y = glint ? Math.floor(Math.random() * height * span) + 0.5 : Math.random() * height
-    const diffuse = near && Math.random() < 0.24
-    const size = diffuse ? random(7, 12) : near ? random(3.2, 5.8) : random(1.8, 3.4)
+    const diffuse = near && i % 5 === 1
+    const sparkle = near && i % 7 === 0 && !diffuse
+    const size = diffuse ? random(9, 21) : near ? random(3.4, 6.4) : random(1.6, 3.3)
     const radius = Math.max(size, texel * (glint ? 1.4 : 0.9))
     const aspect = diffuse ? random(0.85, 1) : random(0.62, 1)
-    const angle = Math.random() * Math.PI
+    const angle = sparkle ? random(-0.45, 0.45) : Math.random() * Math.PI
     const cos = Math.cos(angle) * radius, sin = Math.sin(angle) * radius
     ctx.fillStyle = diffuse ? haze : flake
-    ctx.globalAlpha = diffuse ? random(0.26, 0.5) : near || glint ? random(0.78, 1) : random(0.46, 0.83)
-    // Shift by whole rows so both halves and the edges match on wrap.
+    ctx.globalAlpha = diffuse ? random(0.17, 0.38) : near || glint ? random(0.8, 1) : random(0.53, 0.94)
+    // Include the longest ray when drawing across the wrap seam.
+    const extent = radius * sy * (sparkle ? 3 : 1)
     for (let copy = repeats === 1 ? 0 : -1; copy <= (repeats === 1 ? 0 : 2); copy++) {
       const top = y + copy * height
-      if (top < -radius * sy || top > ctx.canvas.height + radius * sy) continue
+      if (top < -extent || top > ctx.canvas.height + extent) continue
       ctx.setTransform(cos * sx, sin * sy, -sin * sx * aspect, cos * sy * aspect, x, top)
       ctx.fillRect(-1, -1, 2, 2)
+      if (sparkle) {
+        ctx.save()
+        ctx.globalAlpha *= 0.7
+        ctx.scale(0.22, 3)
+        ctx.fillRect(-1, -1, 2, 2)
+        ctx.restore()
+        ctx.scale(2.4, 0.22)
+        ctx.fillRect(-1, -1, 2, 2)
+      }
     }
   }
   ctx.restore()
@@ -147,10 +164,10 @@ function paint({ ctx, color, sx, sy, repeats }: Surface, count: number, near: bo
 // only once, with no separate mask layer composited over the banner.
 function mask({ ctx, width, height }: Surface, sidebar: boolean) {
   const gradient = ctx.createLinearGradient(0, 0, 0, height)
-  gradient.addColorStop(sidebar ? 0.06 : 0.26, '#000')
-  gradient.addColorStop(sidebar ? 0.3 : 0.44, sidebar ? '#0004' : '#0009')
-  gradient.addColorStop(sidebar ? 0.64 : 0.58, '#0001')
-  gradient.addColorStop(sidebar ? 0.76 : 0.68, 'transparent')
+  gradient.addColorStop(sidebar ? 0.06 : 0.30, '#000')
+  gradient.addColorStop(sidebar ? 0.3 : 0.43, sidebar ? '#0004' : '#000b')
+  gradient.addColorStop(sidebar ? 0.64 : 0.57, '#0001')
+  gradient.addColorStop(sidebar ? 0.76 : 0.64, 'transparent')
   ctx.save()
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'destination-in'
@@ -166,13 +183,16 @@ function resize(layer: HTMLDivElement, available: number, height: number, { dens
   // Per half of the scrolling texture. Reserve more detail for the foreground.
   const farScale = Math.min(devicePixelRatio, playing ? 0.5 : 0.7, Math.sqrt((playing ? 64_000 : 96_000) / (width * height)))
   const nearScale = Math.min(devicePixelRatio, playing ? 0.85 : 1.25, Math.sqrt((playing ? 144_000 : 256_000) / (width * height)))
-  const count = Math.min(playing ? 220 : 420, Math.ceil((18 + width * height / 3600) * density * (playing ? 0.72 : 1)))
+  const count = Math.min(playing ? 220 : 420, Math.ceil((22 + width * height / 1880) * density * (playing ? 0.48 : 1)))
   const near = Math.ceil(count * 0.31)
-  const front = surface(layer.lastElementChild as HTMLCanvasElement, width, height, nearScale, still ? 0 : 39, color)
+  const [first, second] = layer.querySelectorAll('canvas')
+  if (!first || (!still && !second)) return
+  const front = surface(second ?? first, width, height, nearScale, still ? 0 : 42, color)
   if (!front) return
+  layer.style.setProperty('--flight', (height + 24) / 58 + 's')
   // Only moving layers need independent scroll speeds and two seamless halves.
-  const back = still ? front : surface(layer.firstElementChild as HTMLCanvasElement, width, height, farScale, 19, color)
+  const back = still ? front : surface(first, width, height, farScale, 17, color)
   if (back) paint(back, count - near, false)
   paint(front, near, true)
-  if (still && (sidebar || layer.parentElement?.classList.contains('headline'))) mask(front, sidebar)
+  if (still && (sidebar || layer.parentElement?.classList.contains('bannerPage'))) mask(front, sidebar)
 }
