@@ -78,10 +78,10 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
     const seamless = () => canvases().every(canvas => {
       const { width, height } = canvas
       const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
-      // Allow for rounding in the rasterizer, but no visible change on wrap.
+      // The scrolling tile must repeat with exactly the same opacity.
       const half = data.length / 2
       for (let i = 3; i < half; i += 4) {
-        if (Math.abs(data[i]! - data[i + half]!) > 8) return false
+        if (data[i] !== data[i + half]) return false
       }
       return true
     })

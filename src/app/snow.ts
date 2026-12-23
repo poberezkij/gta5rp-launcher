@@ -123,6 +123,12 @@ function paint({ ctx, color, sx, sy, repeats }: Surface, count: number, near: bo
   const width = ctx.canvas.width, height = ctx.canvas.height / repeats
   const texel = 1 / Math.min(sx, sy)
   ctx.save()
+  if (repeats === 2) {
+    ctx.resetTransform()
+    ctx.beginPath()
+    ctx.rect(0, 0, width, height)
+    ctx.clip()
+  }
   for (let i = 0; i < count; i++) {
     // Align scattered glints to texel centres, even on a downscaled surface.
     // Keep one above the fade on the smallest stationary sidebar.
@@ -141,9 +147,9 @@ function paint({ ctx, color, sx, sy, repeats }: Surface, count: number, near: bo
     ctx.globalAlpha = diffuse ? random(0.17, 0.38) : near || glint ? random(0.8, 1) : random(0.53, 0.94)
     // Include the longest ray when drawing across the wrap seam.
     const extent = radius * sy * (sparkle ? 3 : 1)
-    for (let copy = repeats === 1 ? 0 : -1; copy <= (repeats === 1 ? 0 : 2); copy++) {
+    for (let copy = 1 - repeats; copy < repeats; copy++) {
       const top = y + copy * height
-      if (top < -extent || top > ctx.canvas.height + extent) continue
+      if (top < -extent || top > height + extent) continue
       ctx.setTransform(cos * sx, sin * sy, -sin * sx * aspect, cos * sy * aspect, x, top)
       ctx.fillRect(-1, -1, 2, 2)
       if (sparkle) {
@@ -158,6 +164,13 @@ function paint({ ctx, color, sx, sy, repeats }: Surface, count: number, near: bo
     }
   }
   ctx.restore()
+  if (repeats === 2) {
+    // Rasterizing subpixel flakes twice can change their opacity on wrap.
+    ctx.save()
+    ctx.resetTransform()
+    ctx.drawImage(ctx.canvas, 0, 0, width, height, 0, height, width, height)
+    ctx.restore()
+  }
 }
 
 // Match the fixed CSS masks in desktop.css. A static surface needs the fade
