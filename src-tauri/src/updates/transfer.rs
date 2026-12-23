@@ -425,6 +425,78 @@ mod tests {
     }
 
     #[test]
+    fn interrupted_http_body_resumes_at_verified_range() -> Result<()> {
+        use std::{
+            io::{BufRead, BufReader},
+            net::TcpListener,
+        };
+
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let package = Package {
+            v: [0; 3],
+            url: format!("http://{}/test", listener.local_addr()?),
+            size: 6,
+            hash: "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721".into(),
+        };
+        let server = std::thread::spawn(move || -> Result<()> {
+            for (expected, reply) in [
+                (None, "200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabc"),
+                (Some("bytes=3-"), "206 Partial Content\r\nContent-Length: 3\r\nContent-Range: bytes 3-5/6\r\nConnection: close\r\n\r\ndef"),
+            ] {
+                let (mut socket, _) = listener.accept()?;
+                socket.set_read_timeout(Some(Duration::from_secs(5)))?;
+                let mut range = None;
+                for line in BufReader::new(&socket).lines() {
+                    let line = line?;
+                    if line.is_empty() { break; }
+                    if let Some(value) = line.to_ascii_lowercase().strip_prefix("range:") {
+                        range = Some(value.trim().to_owned());
+                    }
+                }
+                assert_eq!(range.as_deref(), expected);
+                write!(socket, "HTTP/1.1 {reply}")?;
+            }
+            Ok(())
+        });
+        let gate = Download::default();
+        gate.begin();
+        let path = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let mut out = fs::File::create_new(&path)?;
+        // Use the real request headers. Only this loopback transport permits HTTP.
+        let local = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(5))
+            .build()?;
+        tauri::async_runtime::block_on(async {
+            for final_chunk in [false, true] {
+                let pos = out.stream_position()?;
+                let req = request(&package, pos)?.build()?;
+                let mut src = gate.wait(local.execute(req)).await??;
+                let start = response_offset(
+                    src.status(),
+                    src.headers()
+                        .get(CONTENT_RANGE)
+                        .map(|h| h.to_str().unwrap()),
+                    src.content_length(),
+                    pos,
+                    package.size,
+                )
+                .context("invalid range")?;
+                assert_eq!(
+                    copy_package(&mut src, &gate, &mut out, package.size, start, |_, _| {}).await?,
+                    final_chunk
+                );
+            }
+            Ok::<_, anyhow::Error>(())
+        })?;
+        server.join().unwrap()?;
+        assert_eq!(digest(&mut out)?, package.hash);
+        drop(out);
+        fs::remove_file(path)?;
+        Ok(())
+    }
+
+    #[test]
     fn resume_restarts_only_after_invalid_ranges() {
         let mut resume = Resume::default();
         resume.reject(StatusCode::SERVICE_UNAVAILABLE);

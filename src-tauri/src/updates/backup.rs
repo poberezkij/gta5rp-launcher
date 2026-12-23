@@ -262,18 +262,37 @@ mod tests {
     fn rotate_signed_backups_offline() -> Result<()> {
         let releases =
             PathBuf::from(std::env::var_os("GTA5RP_TEST_RELEASES").context("test releases")?);
-        let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
-        let destination = [0, 9, 12];
-        let old = [0, 9, 10];
-        let latest_version = [0, 9, 11];
-        let rows = super::super::feed::decode(&fs::read(releases.join("v0.9.11/index.json"))?)
+        let mut candidates = Vec::new();
+        for entry in fs::read_dir(&releases)? {
+            let entry = entry?;
+            let tag = entry.file_name().to_string_lossy().into_owned();
+            if let Some(v) = version(&tag) {
+                if entry.path().join("index.json").is_file()
+                    && entry.path().join(super::super::FILE).is_file()
+                {
+                    candidates.push((v, tag));
+                }
+            }
+        }
+        candidates.sort_unstable();
+        let (latest_version, tag) = candidates.pop().context("missing newer release")?;
+        let rows = super::super::feed::decode(&fs::read(releases.join(&tag).join("index.json"))?)
             .context("signed test index")?;
+        let prior = rows
+            .get(1)
+            .and_then(|row| row["tag_name"].as_str())
+            .context("previous tag")?;
+        let old = version(prior).context("invalid previous tag")?;
+        assert_eq!(rows[0]["tag_name"], tag);
+        assert!(old < latest_version);
+        let destination = [u32::MAX; 3];
+        let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
         let src = |tag: &str| releases.join(tag).join(super::super::FILE);
         fs::create_dir(&dir)?;
         let older = dir.join("older.exe");
         let newer = dir.join("newer.exe");
-        fs::copy(src("v0.9.10"), &older)?;
-        fs::copy(src("v0.9.11"), &newer)?;
+        fs::copy(src(prior), &older)?;
+        fs::copy(src(&tag), &newer)?;
         rotate(
             &dir,
             &older,
@@ -281,8 +300,8 @@ mod tests {
             destination,
             &receipt(&rows, old).unwrap(),
         )?;
-        let proof = exact_receipt(latest_version, |tag| {
-            assert_eq!(tag, "v0.9.11");
+        let proof = exact_receipt(latest_version, |requested| {
+            assert_eq!(requested, tag);
             Ok(rows
                 .iter()
                 .filter(|r| r["tag_name"] == tag)
