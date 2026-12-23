@@ -86,12 +86,12 @@
     {const data = $derived(snapshot.data)}
     {const health = $derived(data.settings)}
     <div class="facts">
-      <div><small>Лаунчер</small><b>{data.version}</b></div>
-      <div><small>Серверы</small><b>{data.safeMode ? 'Отключены' : data.network.portal === null ? 'Нет данных' : data.network.portal ? data.network.servers ?? 'Нет данных' : 'Нет связи'}</b></div>
-      <div><small>Обновление</small><b>{data.safeMode ? 'Отключено' : stages[data.update ?? ''] ?? 'Нет данных'}</b></div>
+      <div><Icon name="monitor" /><small>Лаунчер</small><b>{data.version}</b></div>
+      <div><Icon name="server" /><small>Серверы</small><b>{data.safeMode ? 'Отключены' : data.network.portal === null ? 'Нет данных' : data.network.portal ? data.network.servers ?? 'Нет данных' : 'Нет связи'}</b></div>
+      <div><Icon name="download" /><small>Обновление</small><b>{data.safeMode ? 'Отключено' : stages[data.update ?? ''] ?? 'Нет данных'}</b></div>
     </div>
-    <div class="pair"><b>Настройки</b><span>{config[health.primary]}</span></div>
-    <div class="pair"><b>Резервная копия</b><span>{config[health.backup]}</span></div>
+    <div class="pair"><b>Настройки</b><span data-state={health.primary}>{config[health.primary]}</span></div>
+    <div class="pair"><b>Резервная копия</b><span data-state={health.backup}>{config[health.backup]}</span></div>
     {#if !restored && health.backup === 'valid' && (health.primary === 'invalid' || health.primary === 'missing')}
       {#if confirm}
         <p>Заменить основные настройки проверенной копией? Повреждённый файл останется на компьютере. Изменения вступят в силу после перезапуска.</p>
@@ -130,7 +130,7 @@
 <style>
   .center { display:grid; gap:var(--space-3); min-width:0; color:var(--text); font-size:var(--type-body) }
   :global(#body) .center :global(.uiButton[data-variant=primary]) { background:var(--accent); color:var(--ink) }
-  .isolated { max-width:700px; margin:auto; padding:var(--space-6) }
+  .isolated { max-width:780px; margin:auto; padding:var(--space-6) }
   @media (max-height:650px) {
     .isolated { padding:var(--space-3); gap:var(--space-2) }
   }
@@ -139,8 +139,26 @@
   h1 { font:700 var(--type-page) var(--font-display); margin:0 }
   .facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2) }
   .facts div { display:grid; gap:var(--space-1); padding:var(--space-3); background:var(--tile); border-radius:var(--control-radius); overflow-wrap:anywhere }
+  .facts div:first-child { background:var(--tint) }
+  .facts :global(i) { justify-self:start; color:var(--accentText); margin-bottom:var(--space-1) }
+  .facts b { font-size:var(--type-title); font-variant-numeric:tabular-nums }
+  .pair [data-state] { display:flex; align-items:center; gap:7px; font-size:13px }
+  .pair [data-state]::before { content:""; width:7px; height:7px; background:var(--hint); border-radius:50% }
+  .pair [data-state=valid]::before { background:var(--good) }
+  .pair :is([data-state=invalid],[data-state=unreadable])::before { background:var(--bad) }
+  .center>details { min-width:0; background:var(--tile); border-radius:var(--control-radius); border:1px solid var(--line); padding:7px 12px }
+  .center>details summary { display:flex; gap:8px; align-items:center; justify-content:space-between }
+  .center>details summary::after { content:""; width:7px; height:7px; transform:rotate(45deg); border:solid currentColor; border-width:0 2px 2px 0; margin-bottom:3px }
+  .center>details[open] summary::after { transform:rotate(225deg); margin-block:3px 0 }
+  .center>details summary:hover { color:var(--accentText) }
+  .center [role=alert] { padding:10px 12px; color:var(--text); background:var(--tint); border-left:3px solid var(--accent) }
+  @media(max-height:700px) {
+    .facts div { padding:9px 12px }
+    .facts :global(i) { display:none }
+    .facts b { font-size:14px }
+    .center>details { padding-block:4px }
+  }
   small,p { color:var(--hint); line-height:1.5; margin:0 }
-  details { border-top:1px solid var(--line); padding-top:var(--space-2); min-width:0 }
   summary { cursor:pointer; font-weight:600; padding:var(--space-1) }
   details .pair { padding:var(--space-2) var(--space-1) }
   textarea { width:100%; height:145px; resize:vertical; color:var(--text); background:var(--tile); border:1px solid var(--line); padding:var(--space-2) }

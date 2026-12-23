@@ -17,8 +17,6 @@ aside button:hover i{color:inherit}
 .links button{height:36px;color:#a6a7af}
 #community{border-top:none}
 header{background:#101114;border:none;padding-right:10px}
-.caption{display:flex;align-items:center;gap:10px;font-weight:650;font-size:13px;color:#eee}
-.caption small{font-weight:500;font-size:11px;padding:4px 8px;border-radius:6px;color:var(--hint);background:#ffffff09}
 #notices{border:none}
 header button{height:32px;border-radius:8px;width:36px}
 #updateNow{border-radius:9px}
@@ -87,8 +85,8 @@ details[open] .flags b{color:var(--ink,#181009)}
 .star.marked svg{fill:currentColor}
 .star svg{width:17px;height:17px}
 #favorites svg{width:15px;height:15px}
-@media(max-width:1120px){footer{gap:8px;padding:0 14px}#editions .segments button{min-width:68px;padding:0 8px}#mode{padding:0 7px}.caption small{display:none}.changes{grid-template-columns:1fr}}
-@media(max-width:960px){#mode{display:none}#editions{margin-left:auto}#select{margin-right:auto}.caption{font-size:11px}aside{padding:0 9px 10px}.pref{padding:14px 0}}
+@media(max-width:1120px){footer{gap:8px;padding:0 14px}#editions .segments button{min-width:68px;padding:0 8px}#mode{padding:0 7px}.changes{grid-template-columns:1fr}}
+@media(max-width:960px){#mode{display:none}#editions{margin-left:auto}#select{margin-right:auto}aside{padding:0 9px 10px}.pref{padding:14px 0}}
 @media(max-height:780px){body{grid-template-rows:48px minmax(0,1fr) 78px}#latest{display:none}.summary{grid-row:1/3}.social{grid-row:3}aside strong{height:37px;margin:14px 10px 20px}aside button{height:37px}.links{margin-top:14px;padding-top:12px}}
 
 #updateNow{gap:7px;white-space:nowrap;color:var(--ink,#141414)}
@@ -127,4 +125,4 @@ details[open] .flags b{color:var(--ink,#181009)}
 .topic mark{background:transparent;color:#ffca76;font-weight:650}
 .source{padding:5px;color:#bbb;font-size:12px}
 .source svg{width:14px;height:14px}
-@media(max-width:1110px){.topicGrid{display:block}.caption{font-size:0}.caption small{display:none}}
+@media(max-width:1110px){.topicGrid{display:block}}

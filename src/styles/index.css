@@ -16,3 +16,6 @@
 @import "./settings.css";
 @import "./launch.css";
 @import "./components.css";
+@import "./shell.css";
+@import "./workspace.css";
+@import "./panels.css";

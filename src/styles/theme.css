@@ -4,8 +4,8 @@ body :is(aside,footer),body.light :is(aside,footer){background:var(--side)}
 body :is(.block,.summary,#latest,.social button,.fresh button,details){background:var(--surface);border-color:var(--line)}
 body :is(.block,.summary,#latest,details,dialog,#noticeTray,output){border-radius:var(--radius)}
 body :is(aside button,.subnav button,.pref button,.segments,.segments button,.themes button,.notice,.meter,.pcStatus span,.pcAdvice,.social button,.fresh button,.article,#updateNow,.topic,.changes>div,.quick,.subnav input,.read){border-radius:min(var(--radius),9px)}
-body :is(.caption,aside button,header button:not(#updateNow),.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode,.topic>b){color:var(--text)}
-body :is(.caption small,#status,aside .links button,.subnav button:not(.chosen),.pref small,.quick span,.notice small,#noticeTray .line button,.segments button:not(.chosen)){color:var(--hint)}
+body :is(aside button,header button:not(#updateNow),.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode,.topic>b){color:var(--text)}
+body :is(#status,aside .links button,.subnav button:not(.chosen),.pref small,.quick span,.notice small,#noticeTray .line button,.segments button:not(.chosen)){color:var(--hint)}
 body :is(.segments,.changes>div,.topic,.pref>button){background:color-mix(in srgb,var(--text) 5%,var(--surface))}
 body :is(.segments button.chosen,.subnav button.chosen){background:color-mix(in srgb,var(--text) 12%,var(--surface));color:var(--text)!important}
 body :is(aside button.active,.quick.selected){background:var(--soft)}

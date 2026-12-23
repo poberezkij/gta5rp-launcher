@@ -8,9 +8,7 @@
 #introLogo .word{clip-path:inset(0 0 0 47%)}
 #intro[data-active]+aside strong{visibility:hidden}
 aside strong{position:relative}
-.compactStatus{display:none;position:absolute;top:calc(50% + 15px);left:0;color:var(--hint);font:500 11px/1.2 var(--font-body)}
-@media(max-width:1110px){.compactStatus{display:block}}
-@media(min-width:1111px) and (max-width:1180px){body:has(#updateNow.downloading) .compactStatus{display:block}}
+.compactStatus{display:block;position:absolute;top:calc(50% + 19px);left:0;color:var(--hint);font:500 11px/1.2 var(--font-body)}
 #notices{position:relative;border-right:1px solid var(--border);width:56px;margin-left:6px;border-radius:0}
 #badge:empty{display:none}
 #badge:not(:empty){

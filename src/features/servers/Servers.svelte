@@ -67,6 +67,9 @@
 <section class="serverPage">
   <div class="serverHead">
     <h1>Выбор сервера</h1>
+    {#if list.length}
+      <span class="resultCount" aria-label="Показано серверов" role="status">{filtered.length} из {list.length}</span>
+    {/if}
     <span>{model.checked}</span>
     <button aria-label="Обновить список серверов" onclick={actions.refresh}><Icon name="refresh-cw" /></button>
     <button onclick={actions.back}>Назад<kbd>Esc</kbd></button>

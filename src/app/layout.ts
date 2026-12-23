@@ -52,7 +52,7 @@ function updateChrome(navigating: boolean) {
   const saved = serverState.servers.length > 0
   const oldCount = $('status')!.textContent
   runtime.frame({
-    page: windowState.page, server: s,
+    page: windowState.page, server: s, servers: serverState.servers,
     serverName: s?.name || (preference('server') && saved ? 'Недоступен' : '—'),
     hasData: fresh, total, status, title: previous && issue ? issue + ' · ' + checked : checked,
     checkedAt: !saved && serverState.offline ? 'Нет данных' : compact,

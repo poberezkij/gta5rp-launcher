@@ -10,11 +10,13 @@
   import { paintCount } from '../features/home/counter'
   import Snow from './Snow.svelte'
   import { observeWeather } from './snow'
+  import QuickSearch from './QuickSearch.svelte'
   import Community from './Community.svelte'
   import { pages, links, buttons, type Frame, type ShellActions } from './frame'
   import { observeDialogs } from './dialog'
   import Logo from '../branding/Logo.svelte'
-  import { launcherName, launcherTitle, projectStatus } from '../domain/identity.ts'
+  import Skyline from '../branding/Skyline.svelte'
+  import { launcherTitle } from '../domain/identity.ts'
 
   let boot = $state.raw({ step: 0, label: 'Подготовка лаунчера' })
   export function bootProgress(step: number, label: string) { boot = { step, label } }
@@ -22,6 +24,7 @@
   let actions = $state.raw<ShellActions>()
   let frame = $state.raw<Frame>()
   let messages = $state.raw<Notices>()
+  let searching = $state(false)
   let refreshing = $state(false)
   const current = $derived(frame?.page ?? 'home')
   export function notify(message: string) { toast.show(message) }
@@ -50,8 +53,16 @@
     actions?.navigate(id)
     if (keyboard) document.getElementById('content')?.focus({ preventScroll: true })
   }
+  function openSearch() {
+    if (!actions || searching || !document.getElementById('intro')?.hidden || document.querySelector('dialog[open]')) return
+    searching = true
+  }
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented) return
+    if (event.ctrlKey && !event.altKey && !event.shiftKey && event.code === 'KeyK') {
+      event.preventDefault()
+      if (!event.repeat) openSearch()
+    }
     if (event.key === 'Escape' && !document.querySelector('dialog[open]')) actions?.escape()
     if (event.altKey && event.key === 'F4') actions?.altF4(event)
   }
@@ -60,7 +71,7 @@
 <svelte:head><title>{launcherTitle}</title></svelte:head>
 <svelte:window onkeydown={keydown} />
 <div id="intro">
-  <div class="curtain"></div><div id="introLogo"></div>
+  <div class="curtain"><Skyline /></div><div id="introLogo"></div>
   <div class="boot">
     <Progress id="bootProgress" label="Загрузка" max={4} value={boot.step} />
     <span id="bootLabel">{boot.label}</span>
@@ -68,6 +79,7 @@
 </div>
 <aside>
   <Logo sidebar />
+  <span class="railTitle" aria-hidden="true">Навигация</span>
   <nav aria-label="Разделы лаунчера">
     {#each pages as [id, glyph, name]}
       <button {id} class={{ active: id === current }} aria-current={id === current ? 'page' : undefined}
@@ -75,19 +87,26 @@
     {/each}
   </nav>
   <div class="links">
+    <span class="railTitle" aria-hidden="true">Сервисы</span>
     {#each links as [key, glyph, text]}
       <button data-go={key} onclick={() => actions?.post(key)}><Icon name={glyph} />{text}<Icon name="external-link" /></button>
     {/each}
   </div>
+  <div class="railCity"><Skyline /></div>
   <Community {actions} />
   <button id="settings" class={{active: current === 'settings'}} aria-current={current === 'settings' ? 'page' : undefined}
     onclick={event => go('settings', event.detail === 0)}><Icon name="settings" />Настройки</button>
   <Snow />
 </aside>
 <header>
-  <span class="caption"><span>{launcherName}</span><small>{projectStatus}</small></span>
   <span id="status" title={frame?.title} class={{on:frame?.hasData}}
     {@attach node => paintCount(node, refreshing ? undefined : frame?.total, ' онлайн', refreshing ? 'Обновляем…' : frame?.status ?? 'Получаем данные…')}></span>
+  {#if actions}
+    <button id="quickSearch" title="Быстрый переход (Ctrl+K)" aria-label="Раздел или сервер"
+      aria-haspopup="dialog" aria-keyshortcuts="Control+k" onclick={openSearch}>
+      <Icon name="search" /><span>Раздел или сервер</span><kbd aria-hidden="true">Ctrl K</kbd>
+    </button>
+  {/if}
   <ReleaseControls />
   <NoticesPanel {messages} refresh={() => actions?.noticeCount()} />
   {#each buttons as [key, glyph, label]}
@@ -97,7 +116,7 @@
 <main class={{wide: current !== 'home'}}>
   <section id="content" tabindex="-1" aria-labelledby={current}></section>
   <section class="summary">
-    <div class="line"><h2>Серверы</h2>
+    <div class="line"><h2><button class="openServers" aria-label="Все серверы" onclick={event => go('servers', event.detail === 0)}>Серверы<Icon name="chevron-right" /></button></h2>
       <small id="serverTime" title={frame?.lastSuccess} class={{lost:frame?.offline}}>{frame?.checkedAt ?? ''}</small>
       <button id="refresh" aria-label="Обновить список" aria-busy={refreshing} aria-disabled={refreshing} onclick={refresh}>
         <Icon name="refresh-cw" />
@@ -121,4 +140,7 @@
 <Modal title="" titleId="title" closeId="dismiss">
   <div id="body"></div>
 </Modal>
+{#if searching && actions && frame}
+  <QuickSearch {go} {frame} chooseServer={actions.chooseServer} dismiss={() => { searching = false }} />
+{/if}
 <Toast bind:this={toast} />

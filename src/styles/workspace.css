@@ -1,0 +1,171 @@
+/* Home. Preserve the three carousel slots and the 16:9 art surface. */
+.headline[tabindex] {
+  --gap:10px;
+  --peek:max(clamp(25px,4.2%,52px),50% - 100cqh * 8 / 9 - var(--gap));
+}
+.headline .bannerTrack {padding:clamp(20px,2.1vw,36px)}
+.headline .bannerPage:after {
+  background:linear-gradient(to top,#090a0e 0%,#090a0eec 22%,#090a0e70 48%,transparent 78%);
+}
+.headline .bannerPage>b {
+  display:flex;align-items:center;gap:8px;
+  font:650 12px/1.35 var(--font-body);
+  color:#fafafa;
+}
+.headline .bannerPage>b::before {content:"";width:20px;height:3px;background:var(--accent);border-radius:1px}
+.headline .bannerPage h1 {
+  margin:10px 0 20px;max-width:min(100%,630px);letter-spacing:-.035em;
+  font-size:clamp(24px,2.45vw,40px);font-weight:750;line-height:1.13;
+}
+body .headline .read {
+  color:#13151a;background:#fafafa;border:0;
+  padding:0 16px;min-height:40px;font-size:13px;font-weight:700;gap:14px;
+}
+body .headline .read:hover {background:var(--accent);color:var(--ink)}
+body .headline .read:focus-visible {outline-color:#15171a;outline-offset:-4px}
+.headline .bannerEdge i {background:#0b0c10bb;border-radius:50%;padding:3px;opacity:1}
+.headline .bannerEdge:hover i {background:var(--accent);color:var(--ink)}
+#content .headline+.line {margin:14px 0 8px;min-height:30px}
+#content .headline+.line button {font-weight:600;color:var(--hint);border-radius:var(--control-radius);min-height:30px}
+#content .headline+.line button:hover {color:var(--text);background:var(--tile)}
+#content .fresh button {border-color:transparent;gap:10px;align-items:center}
+#content .fresh button:hover {border-color:var(--edge);background:var(--tile)}
+#content .fresh .newsThumb {border-radius:min(var(--control-radius),6px)}
+body .summary {border-color:var(--line);max-height:none;padding:10px}
+.summary .line h2 {padding-left:0;line-height:30px}
+.summary h2 .openServers {
+  font:inherit;letter-spacing:inherit;
+  min-height:28px;padding:0 6px;gap:4px;color:var(--text);
+}
+.summary h2 .openServers i {color:var(--hint)}
+.summary h2 .openServers:hover {color:var(--accentText)}
+.summary .line {margin-bottom:5px}
+body #short .quick {position:relative;padding-inline:9px;gap:6px;align-items:center;min-height:40px}
+body #short .quick:not(.selected):hover {background:var(--tile)}
+body #short .quick .quickName {color:var(--text);font-size:13px;font-weight:600}
+body #short .quick.selected {background:var(--tint)}
+body #short .quick.selected .quickName {color:var(--accentText);font-weight:750}
+#short .quick .track {height:3px;background:var(--edge);margin-left:23px}
+#short .quick.selected .track i {background:var(--accent)}
+body #latest {padding:12px 16px;gap:6px}
+#latest .lastPatch {line-height:1.4;font-weight:650}
+body #latest:hover {background:var(--tile)}
+body .social button {font-size:12px;font-weight:600}
+@media(min-width:1180px) and (min-height:760px) {
+  #content .fresh button {min-height:84px;padding:10px}
+  #content .fresh .newsThumb {width:34%;height:60px}
+  #content .fresh button>div {font-size:13px}
+}
+@media(max-width:1100px) {
+  body .summary {padding:7px}
+  body #short .quick {padding-inline:6px}
+  .summary h2 .openServers i {display:none}
+}
+@media(max-width:980px) {
+  .summary .line {margin-bottom:2px}
+  .summary h2 .openServers {padding:0 3px}
+  body #short .quick .quickName {font-size:12px}
+  #content .fresh button {padding:6px;gap:6px}
+  #content .fresh .newsThumb {width:30%}
+}
+@media(max-height:700px) {
+  .headline .bannerTrack {padding:17px}
+  .headline .bannerPage h1 {font-size:22px;margin:6px 0 11px}
+  .headline .dots {bottom:22px}
+  body .headline .read {min-height:34px;padding-inline:12px}
+  #content .headline+.line {margin:5px 0 4px}
+  body #short .quick {min-height:35px;padding-block:4px}
+}
+@media(max-height:590px) {
+  .headline .bannerPage h1 {font-size:20px}
+  body .headline .bannerPage>b {font-size:11px}
+}
+
+/* A common title rhythm, with filters and navigation in the same row. */
+#content :is(.serverHead,.playerProfile>.line,.line.top),#content:has(>.newsReader)>.line {min-height:40px}
+#content :is(.serverHead h1,.playerProfile h1,.line.top h1,.prefs h1),#content:has(>.newsReader)>.line h2 {
+  font:750 var(--type-page)/1.2 var(--font-display);
+  letter-spacing:-.035em;color:var(--text);
+}
+#content .serverHead h1 {margin-right:4px}
+.serverHead .resultCount {
+  font-size:12px;font-weight:650;border-radius:var(--control-radius);line-height:24px;
+  padding:0 9px;background:var(--surface);color:var(--hint);white-space:nowrap;
+}
+.serverHead span:not(.resultCount) {margin-left:auto}
+.serverPage .tools {margin-block:14px}
+.serverPage .serverTable {border:none;background:none;overflow:visible}
+.serverTable .serverColumns {background:var(--bg);min-height:34px;font-size:12px}
+.serverTable .row {
+  margin-top:5px;
+  border:1px solid transparent;
+  background:var(--surface);border-radius:var(--radius);
+  min-height:clamp(49px,6.45vh,68px);
+}
+.serverTable .row:hover {background:var(--tile);border-color:var(--edge)}
+.serverTable .row.selected {background:var(--tint);border-color:color-mix(in srgb,var(--accent) 45%,var(--surface))}
+.serverTable .row.selected::before {display:none}
+.serverTable .row .serverName {gap:10px}
+.serverTable .row .serverBadge {
+  width:32px;height:32px;padding:4px;border-radius:var(--control-radius);
+  background:color-mix(in srgb,var(--text) 6%,transparent);
+}
+.serverTable .row .serverCount {row-gap:6px}
+.serverTable .capacityBar {height:5px;overflow:hidden;border-radius:3px}
+.serverTable .row .watchServer.hasRoom {border-radius:var(--control-radius);background:var(--tile)}
+.serverTable .row .watchServer.hasRoom:hover {background:var(--raised)}
+.serverTable .serverEmpty {background:var(--surface);border-radius:var(--radius)}
+@container(max-width:780px) {
+  #content .serverHead h1 {font-size:21px}
+  .serverHead .resultCount {display:none}
+  .serverTable .row .serverBadge {width:23px;height:23px;padding:2px}
+  .serverTable .row .serverName {gap:6px}
+}
+/* Two independent scroll regions keep the story index visible while reading. */
+#content:has(>.newsReader)>.line {margin-bottom:12px}
+.newsReader {grid-template-columns:clamp(268px,31%,385px) minmax(0,1fr);gap:18px}
+.newsReader .newsList {padding-right:3px}
+.newsReader .newsList button {padding:12px 10px;gap:12px;margin:0 0 4px}
+.newsReader .newsList button[aria-pressed=true] {border-color:transparent;background:var(--tint);box-shadow:inset 3px 0 var(--accent)}
+.newsReader .newsList b {line-height:1.4;font-size:13px}
+.newsReader .newsList small {margin-top:5px}
+.newsReader .newsStory {border:0;padding:clamp(18px,2.15vw,36px)}
+.newsStory .newsColumn .line {min-height:32px}
+.newsColumn h1#storyTitle {font-size:clamp(23px,2.1vw,36px);line-height:1.18;margin:12px 0 18px;font-weight:750}
+.newsColumn .articleCover {float:none;max-width:100%;width:100%;margin:0 0 18px}
+.newsColumn .articleCover img {max-height:34vh;object-fit:contain;background:var(--bg)}
+.newsStory .newsText {line-height:1.65}
+.newsReader .readMark {background:var(--surface);color:var(--good)}
+/* Releases and game archive */
+#content .line.top {margin-bottom:14px}
+.line.top h1+small {display:block;margin-top:5px}
+body .archiveBar {gap:5px;padding:5px;background:var(--surface);border-radius:var(--radius);margin-bottom:16px}
+body .archiveBar button {border-color:transparent;background:transparent;font-weight:600}
+body .archiveBar button[aria-pressed=true] {color:var(--accentText);background:var(--tint)}
+body .archiveBar small {padding-inline-end:10px}
+.updatesPanel .entry:before {background:var(--edge)}
+.updatesPanel .entry time:before {border-color:var(--edge);background:var(--bg)}
+.updatesPanel .entry:has(details[open]) time:before {border-color:var(--accent);background:var(--accent)}
+.updatesPanel .entry .source {color:var(--hint);border-radius:var(--control-radius);min-height:32px}
+.updatesPanel .entry .source:hover {color:var(--text);background:var(--tile)}
+.updatesPanel .entry time {font-weight:600;color:var(--hint);font-size:12px}
+.updatesPanel .entry details {border:1px solid var(--line);background:var(--surface)}
+.updatesPanel .entry details[open] {border-color:var(--edge)}
+.entry details summary {padding:2px 0}
+.entry details summary h2 {font-size:16px;line-height:1.3}
+.entry details[open] summary h2 {font-size:19px}
+.entry details .flags b {color:var(--text);background:var(--tile);border-radius:var(--control-radius);font-variant-numeric:tabular-nums}
+.entry details[open] .flags b {background:var(--tint);color:var(--accentText)}
+.entry .kind {color:var(--hint)}
+.entry .topic {border-radius:var(--control-radius);background:var(--tile)}
+.entry details .changes>div {border-top:2px solid var(--edge);border-radius:var(--control-radius)}
+@media(max-width:1080px) {
+  .newsReader {grid-template-columns:228px minmax(0,1fr);gap:10px}
+  .newsReader .newsList button {padding:9px;gap:8px}
+  .newsReader .newsList b {font-size:12px}
+  .entry details[open] summary h2 {font-size:17px}
+}
+@media(max-width:960px) {
+  #content :is(.playerProfile h1,.line.top h1,.prefs h1),#content:has(>.newsReader)>.line h2 {font-size:21px}
+  .newsReader {grid-template-columns:204px minmax(0,1fr)}
+}

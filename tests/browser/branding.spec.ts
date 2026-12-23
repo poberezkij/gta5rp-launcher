@@ -215,3 +215,80 @@ test('a long server name and stale timestamp fit the compact window', async ({ p
       .map(el => el.id || el.tagName))
   expect(overflow).toEqual([])
 })
+
+test('quick navigation filters pages and servers without starting a game', async ({ page }) => {
+  await page.setViewportSize({ width: 850, height: 620 })
+  await open(page, 'white', false)
+  await expect(page.locator('#intro')).toBeHidden()
+  const trigger = page.getByRole('button', { name: 'Раздел или сервер' })
+  await trigger.click()
+  const finder = page.getByRole('dialog', { name: 'Быстрый переход' })
+  const field = finder.getByRole('combobox')
+  await expect(field).toBeFocused()
+  await checkAccess(finder)
+  await field.fill('отсутствует')
+  await expect(finder.getByRole('status')).toContainText('Ничего не найдено')
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press('Control+k')
+  await page.keyboard.press('Control+k')
+  await expect(finder).toHaveCount(1)
+  await field.press('ArrowDown')
+  await expect(finder.getByRole('option', { selected: true })).toContainText('Серверы')
+  await field.press('Enter')
+  await expect(page.locator('.serverTable')).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await field.fill('miRr')
+  await finder.getByRole('option', { name: /Mirror/ }).click()
+  await expect(page.locator('#home')).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('#name')).toHaveText('Mirror')
+  await expect(page.locator('#play')).toHaveText('Играть')
+})
+
+test('quick navigation tracks server replies outside the home page', async ({ page }) => {
+  await openForAccess(page, 'original')
+  await page.locator('#settings').click()
+  const update = (name: string) => page.evaluate(name => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: {
+      list: [{ id: 'server9', name, players: 90, max: 2000, online: true }],
+    } }))
+  }, name)
+  await update('Eclipse')
+  await page.keyboard.press('Control+k')
+  const field = page.getByRole('combobox', { name: 'Раздел или сервер' })
+  await field.fill('Ecl')
+  await expect(page.getByRole('option', { name: /Eclipse/ })).toBeVisible()
+  await update('Sunrise')
+  await expect(page.getByRole('option', { name: /Eclipse/ })).toHaveCount(0)
+  await field.fill('Sun')
+  await field.press('Enter')
+  await expect(page.locator('#select')).toBeFocused()
+  await expect(page.locator('#name')).toHaveText('Sunrise')
+  await expect(page.locator('#play')).toHaveText('Играть')
+})
+
+test('light theme keeps the reading button and full-size viewer legible', async ({ page }) => {
+  await openForAccess(page, 'white')
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: {
+      project: [{ id: 'article1', title: 'Публикация', date: '2026-12-19' }],
+    } }))
+  })
+  const read = page.locator('.headline .read').first()
+  await expect(read).toBeVisible()
+  await expect.soft(read).toHaveCSS('color', 'rgb(19, 21, 26)', { timeout: 1000 })
+  const dialog = page.locator('dialog.uiModal')
+  // Exercise the same viewer chrome without loading an external cover.
+  await dialog.evaluate(element => {
+    const cover = document.createElement('img')
+    cover.className = 'fullCover'
+    element.querySelector('#body')!.append(cover)
+    element.querySelector('#title')!.textContent = 'Обложка'
+    ;(element as HTMLDialogElement).showModal()
+  })
+  for (const solid of [true, false]) {
+    await page.evaluate(solid => document.body.classList.toggle('solid', solid), solid)
+    await expect(dialog).toHaveCSS('background-color', 'rgb(9, 10, 13)', { timeout: 1000 })
+    await expect(page.locator('#dismiss')).toHaveCSS('color', 'rgb(255, 255, 255)')
+  }
+})

@@ -1,0 +1,97 @@
+/* Player and settings share spacing and surface levels with the reading pane. */
+.playerProfile .profileGrid {gap:20px;grid-template-columns:1fr 1.03fr}
+.profilePanel.uiCard {border-color:transparent;padding:20px;overflow:visible}
+.profilePanel .uiCardHead {margin-bottom:16px}
+.profilePanel .uiCardHead h2 {font-size:17px}
+.profilePanel button.profileServer {
+  position:relative;overflow:hidden;isolation:isolate;min-height:132px;
+  padding:20px;background:var(--tint);border-radius:var(--radius);
+}
+.profilePanel button.profileServer:is(:hover,:focus-visible) {background:color-mix(in srgb,var(--accent) 15%,var(--surface))}
+.profileServer .skyline {
+  --silhouette:var(--surface);position:absolute;bottom:0;right:-4%;width:61%;z-index:-1;
+  opacity:.88;mask-image:linear-gradient(to right,transparent,#000 54%);
+}
+.profilePanel .profileServer .serverBadge {width:44px;height:44px}
+.profileServer .serverIdentity b {font:750 24px/1.26 var(--font-display)}
+.profileServer i:last-child {color:var(--text);background:var(--surface);padding:5px;border-radius:50%}
+.profilePanel .gameFact {min-height:48px;gap:12px}
+.gameFact small {margin-right:auto;font-size:13px}
+.gameFact i {color:var(--hint)}
+.gameFact b {text-align:right}
+.favoritePanel .favoriteLine {padding-block:3px}
+.favoritePanel .favoriteEntry[aria-pressed=true] {background:var(--tile)}
+.favoritePanel .favoriteEntry[aria-pressed=true]:hover {background:var(--raised)}
+.favoritePanel .favoriteEntry[aria-pressed=true] b {color:var(--accentText)}
+.favoriteLine .moveFavorite {width:32px;height:34px}
+@container(max-width:800px) {
+  .playerProfile .profileGrid {grid-template-columns:minmax(0,1fr);gap:12px}
+  .profilePanel.uiCard {padding:14px}
+  .profilePanel button.profileServer {min-height:98px;padding:12px}
+  .profileServer .skyline {width:265px}
+  .profilePanel .gameFact {min-height:37px}
+}
+.prefs .subnav h1 {font-weight:750;letter-spacing:-.03em}
+.prefs .subnav button[data-pane] {gap:12px;padding-inline:12px;margin:4px 0;font-weight:550}
+.prefs .subnav button.chosen {background:var(--tint);font-weight:700;color:var(--text)}
+.prefs .subnav button.chosen i {color:var(--accentText)}
+#content .settingsSearch input {background:var(--surface);border:1px solid var(--edge)}
+#content .settingsSearch:focus-within i {color:var(--accentText)}
+.prefs .paneTitle h2 {display:flex;align-items:center;gap:10px;font-weight:700}
+.paneTitle h2:before {content:"";width:6px;height:18px;border-radius:2px;background:var(--accent)}
+.prefs .settingsPane .block {border:1px solid var(--line);background:var(--surface)}
+.prefs .settingsPane .block>.pref {min-height:76px}
+.prefs .settingsPane .prefText {font-size:14px;line-height:1.35}
+.prefs .settingsPane .prefText small {margin-top:5px;font-weight:500;line-height:1.45}
+.prefs .settingsPane .pref>i,.settingsPane .block>summary i:first-child {
+  justify-content:center;width:34px;height:34px;flex:none;
+  color:var(--hint);border-radius:var(--control-radius);background:var(--tile);
+}
+.settingsPane .block[open]>summary i:first-child,
+.settingsPane .pref:focus-within>i {color:var(--accentText);background:var(--tint)}
+.settingsPane .themes button[aria-pressed=true] {box-shadow:0 0 0 1px var(--accent);background:var(--tint)}
+.settingsPane .themeCaption {font-weight:650}
+.settingsPane .diagnostics .pcHead {
+  border-radius:var(--radius);background:color-mix(in srgb,var(--level) 9%,var(--surface));
+  padding:14px;
+}
+.settingsPane .diagnostics .meter {border:0;border-radius:var(--control-radius)}
+.settingsPane .specLabel {font-weight:600}
+@container(max-width:720px) {
+  .prefs .settingsPane .block>.pref {min-height:64px}
+  .prefs .settingsPane .prefText {font-size:13px}
+  .settingsPane .diagnostics .pcHead {padding:10px}
+}
+@media(max-height:680px) {
+  .prefs .subnav button[data-pane] {margin-block:2px}
+  .prefs .paneTitle {margin-bottom:8px}
+}
+/* Popovers, confirmations and readers */
+body :is(.uiModal:not(:has(.fullCover)),#noticeTray,#communityMenu,output) {border-color:var(--edge);background:var(--surface);box-shadow:0 16px 54px #0004}
+body .uiModal::backdrop {background:#08090dbd}
+body .uiModal:not(:has(.fullCover))>.line #title {font:700 20px/1.25 var(--font-display);letter-spacing:-.45px}
+body .uiModal:not(:has(.fullCover)) #dismiss {background:var(--tile);width:34px;height:34px}
+#noticeTray>.line {border-bottom:1px solid var(--line)}
+#noticeTray .noticeDay {font:var(--eyebrow);text-transform:uppercase;letter-spacing:.1em}
+#noticeTray .noticeFilter button[aria-pressed=true] {background:var(--tint)}
+#noticeTray .notice {padding:11px 9px;gap:12px}
+#communityMenu .communityLink:is(:hover,:focus-visible) {background:var(--tint)}
+#communityMenu .communityLink:is(:hover,:focus-visible) i:first-child {color:var(--accentText)}
+body dialog.legalWelcome {width:min(598px,95vw)}
+.legalHeading {position:relative;isolation:isolate}
+.legalHeading .skyline {
+  --silhouette:var(--paper);position:absolute;inset:auto 0 0 auto;z-index:-1;
+  width:128px;color:var(--action);mask-image:linear-gradient(to right,transparent,#000 45%);
+}
+.legalPanel .legalPoint {background:none;padding-inline:0}
+.legalPanel .legalPoint+.legalPoint {border-top:1px solid var(--rule);border-radius:0}
+.legalPanel .legalLinks {background:var(--tile);padding:5px 9px;border-radius:var(--control-radius)}
+.legalPanel .legalChoice {border:none;padding-top:5px}
+.legalPanel .legalText {padding-inline:14px;border:0;border-radius:var(--control-radius);background:var(--tile)}
+.legalPanel .legalText h3 {font-weight:700}
+.legalPanel .legalText p {line-height:1.65}
+.legalDirect .legalHeading {border-bottom:1px solid var(--rule);padding-bottom:18px}
+@media(max-height:680px) {
+  .legalPanel .legalPoint {padding-block:9px}
+  .legalHeading .skyline {width:110px}
+}

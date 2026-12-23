@@ -112,7 +112,7 @@
           </div>
           <b>{model.saved ? 'Сохранено · ' : 'Новости, '}{stamp(pick.date)}</b>
           <h1 title={clean(pick.title)}>{clean(pick.title)}</h1>
-          <button class="read" onclick={() => model.open(pick)}>Читать новость</button>
+          <button class="read" onclick={() => model.open(pick)}>Читать новость<Icon name="arrow-up-right" /></button>
         </div>
       {/each}
     </div>

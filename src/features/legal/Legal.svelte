@@ -4,6 +4,7 @@
   import { Icon } from '../../components/ui'
   import type { DocumentId, Prompt } from './documents'
   import Reader from './Reader.svelte'
+  import Skyline from '../../branding/Skyline.svelte'
 
   let { prompt, openDocument }: { prompt: Prompt; openDocument: (key: DocumentId) => void } = $props()
   const terms = $derived(prompt.kind === 'terms')
@@ -50,6 +51,7 @@
 <dialog bind:this={panel} aria-label={title} oncancel={e => { e.preventDefault(); close() }}
   class={['legalPanel', terms ? 'legalWelcome legalFirst' : reader ? 'legalReader' : 'legalDirect']}>
   <div class="legalHeading" tabindex="-1">
+    {#if terms}<Skyline />{/if}
     <Icon name={terms ? 'shield-check' : reader ? 'scroll-text' : 'gamepad-2'} />
     <div><small>{label}</small><h2>{title}</h2></div>
     {#if !terms}<button class="legalClose" aria-label="Закрыть" onclick={close}><Icon name="x" /></button>{/if}

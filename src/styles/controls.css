@@ -82,10 +82,6 @@ body header #updateNow.downloading i {color:var(--accentText)}
   font-weight:550;
   color:var(--hint);
 }
-@media (max-width:1180px) {
-  header:has(#updateNow.downloading) .caption {visibility:hidden;font-size:0;margin-inline-start:0}
-  header:has(#updateNow.downloading) .caption small {display:none}
-}
 @media (max-width:1000px) {
   header:has(#updateNow.downloading) #status {display:none}
   header #updateNow.downloading {margin-left:auto}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Readable } from 'svelte/store'
   import type { ProfileModel } from './model'
+  import Skyline from '../../branding/Skyline.svelte'
   import { Button, Card, EmptyState, ErrorState, Icon, IconButton, ServerBadge, Skeleton } from '../../components/ui'
 
   let { model }: { model: Readable<ProfileModel> } = $props()
@@ -22,6 +23,7 @@
         <Button onclick={$model.openSettings}><Icon name="settings" />Настройки</Button>
       {/snippet}
       <Button variant="row" class="profileServer" onclick={$model.openServers}>
+        <Skyline />
         {#if $model.current}
           <ServerBadge name={$model.current.name} icon={$model.current.icon} />
         {:else}
@@ -34,9 +36,9 @@
         </span>
         <Icon name="chevron-right" />
       </Button>
-      <div class="gameFact"><small>GTA V</small><b>{$model.status}</b></div>
-      <div class="gameFact"><small>Издание для запуска</small><b>{$model.edition}</b></div>
-      <div class="gameFact"><small>RAGE MP</small><b>{$model.rage}</b></div>
+      <div class="gameFact"><Icon name="gamepad-2" /><small>GTA V</small><b>{$model.status}</b></div>
+      <div class="gameFact"><Icon name="monitor" /><small>Издание для запуска</small><b>{$model.edition}</b></div>
+      <div class="gameFact"><Icon name="rocket" /><small>RAGE MP</small><b>{$model.rage}</b></div>
     </Card>
     <Card title="Избранное" icon="star" class="profilePanel favoritePanel">
       {#snippet actions()}

@@ -22,6 +22,13 @@
   --enter:220ms;
 }
 body {
+  --raised:color-mix(in srgb,var(--surface) 93%,var(--text));
+  --tint:color-mix(in srgb,var(--accent) 10%,var(--surface));
+  --edge:color-mix(in srgb,var(--text) 13%,var(--surface));
+  --silhouette:var(--side);
+  --rail:clamp(188px,16vw,226px);
+  --page-inset:clamp(18px,1.8vw,32px);
+  --eyebrow:700 10px/1.35 var(--font-body);
   --tile:color-mix(in srgb,var(--text) 5%,var(--surface));
   --control-radius:min(8px,var(--radius));
   --hover-fill:color-mix(in srgb,var(--text) 9%,var(--surface));
