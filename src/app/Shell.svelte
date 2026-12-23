@@ -114,7 +114,7 @@
 <footer>
   <button id="select" title={current === 'servers' ? 'Вернуться на главную' : 'Выбрать сервер'} onclick={() => actions?.select()}>
     {#if frame?.server}<ServerBadge name={frame.server.name} icon={frame.server.icon} />{/if}
-    <small>Сервер</small><b id="name">{frame?.serverName ?? '—'}</b><Icon name="chevron-up" />
+    <small>Сервер</small><b id="name" title={frame?.serverName}>{frame?.serverName ?? '—'}</b><Icon name="chevron-up" />
   </button>
   <LaunchBar />
 </footer>

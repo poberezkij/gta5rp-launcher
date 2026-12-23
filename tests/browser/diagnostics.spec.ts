@@ -1,7 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import axe from 'axe-core'
-
-declare global { interface Window { axe: typeof axe } }
+import { checkAccess } from './accessibility'
 
 async function open(page: Page, isolated: boolean, skin = 'original', fragment = '') {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
@@ -58,17 +56,6 @@ async function open(page: Page, isolated: boolean, skin = 'original', fragment =
   await page.goto('/' + fragment)
 }
 
-async function checkAccess(page: Page) {
-  await page.route('**/test-axe.js', route => route.fulfill({ contentType: 'application/javascript', body: axe.source }))
-  await page.addScriptTag({ url: '/test-axe.js' })
-  const violations = await page.evaluate(async () => {
-    const { violations } = await window.axe.run(document.querySelector<HTMLElement>('.center')!)
-    return violations.filter(v => ['serious', 'critical'].includes(v.impact ?? '')).map(v =>
-      [v.id, v.nodes.map(node => node.target)])
-  })
-  expect(violations).toEqual([])
-}
-
 for (const damaged of [true, false]) {
   test('legacy transfer waits for native profile health, damaged=' + damaged, async ({ page }) => {
     if (damaged) await page.addInitScript(() => { sessionStorage.damaged = '1' })
@@ -108,8 +95,7 @@ for (const skin of ['original', 'white', 'oled']) {
     const save = center.getByRole('button', { name: /Сохранить отчёт/ })
     await expect(save).toBeEnabled()
     await expect(center).toBeInViewport()
-    await checkAccess(page)
-    await page.evaluate(async () => { await document.fonts.ready })
+    await checkAccess(center)
     await expect(center).toHaveScreenshot('center-' + skin + '.png', { animations: 'disabled', scale: 'css' })
     await info.attach('diagnostics', { body: await center.screenshot(), contentType: 'image/png' })
     await center.getByText('Содержимое файла JSON').press('Enter')
@@ -158,7 +144,7 @@ test('isolated mode prevents migration, polls, launch and restore before confirm
   const offer = page.getByRole('button', { name: 'Восстановить из копии…' })
   const save = page.getByRole('button', { name: /Сохранить отчёт/ })
   await expect(save).toBeInViewport({ ratio: 1 })
-  await checkAccess(page)
+  await checkAccess(page.locator('.center'))
   await page.getByText('Игры и клиенты', { exact: true }).click()
   await expect(page.locator('.center')).toContainText('GTA V Enhanced')
   await save.focus()

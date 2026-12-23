@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { checkAccess } from './accessibility'
 
 async function open(page: Page, skin: string, motion = true) {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
@@ -8,7 +9,12 @@ async function open(page: Page, skin: string, motion = true) {
     Object.assign(localStorage, { intro: 'true', motion: String(motion), check: 'false', skin, server: 'server26' })
     let send: (event: { payload: unknown }) => void
     window.__TAURI__ = {
-      event: { async listen(_, receive) { send = receive; return () => {} } },
+      event: { async listen(_, receive) {
+        send = receive
+        const reply = (event: Event) => receive({ payload: (event as CustomEvent<unknown>).detail })
+        window.addEventListener('test-reply', reply)
+        return () => window.removeEventListener('test-reply', reply)
+      } },
       core: { async invoke(name, args) {
         if (name === 'agreement') return true
         if (name === 'settings_read') return null
@@ -70,22 +76,41 @@ test('Escape dismisses all three logo layers and releases the keyboard', async (
   await expect(page.locator('.prefs')).toBeVisible()
 })
 
+async function openForAccess(page: Page, skin: string) {
+  // Seasonal snow overlaps the navigation and its gradient prevents axe contrast checks.
+  await page.addInitScript(() => { localStorage.season = 'off' })
+  await open(page, skin, false)
+  await expect(page.locator('#intro')).toBeHidden()
+  await expect(page.locator('#play')).toHaveText('Играть')
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  })
+}
+
 for (const skin of ['original', 'white', 'oled']) {
   test('keyboard focus and stable navigation on ' + skin, async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await open(page, skin, false)
-    await expect(page.locator('#play')).toHaveText('Играть')
+    await openForAccess(page, skin)
     const nav = page.getByRole('navigation', { name: 'Разделы лаунчера' })
     const first = nav.getByRole('button').first()
     const second = nav.getByRole('button').nth(1)
-    await page.evaluate(async () => { await document.fonts.ready })
     await first.focus()
     await page.keyboard.press('Tab')
     await expect(second).toBeFocused()
     await expect(second).toHaveAccessibleName(/\S/)
     await expect(second).toHaveCSS('outline-style', 'solid')
     await expect(second).toHaveCSS('outline-width', '2px')
-    const capture = () => nav.screenshot({ animations: 'disabled' })
+    const capture = async () => {
+      const frame = () => nav.screenshot({ animations: 'disabled' })
+      let current = await frame()
+      await expect.poll(async () => {
+        const previous = current
+        current = await frame()
+        return current.equals(previous)
+      }).toBe(true)
+      return current
+    }
     const focused = await capture()
     await testInfo.attach('navigation-' + skin, { body: focused, contentType: 'image/png' })
     await page.keyboard.press('Shift+Tab')
@@ -100,5 +125,68 @@ for (const skin of ['original', 'white', 'oled']) {
     const panel = page.locator('#content')
     await expect(panel).toBeFocused()
     await expect(panel).toHaveCSS('outline-offset', '2px')
+    await first.press('Enter')
+    await expect(panel).toBeFocused()
+    await expect(panel).toHaveCSS('outline-offset', '2px')
+  })
+
+  test('sidebar and launch actions on ' + skin, async ({ page }) => {
+    await page.setViewportSize({ width: 850, height: 620 })
+    await openForAccess(page, skin)
+    const sidebar = page.getByRole('complementary')
+    const footer = page.getByRole('contentinfo')
+    const select = footer.getByRole('button', { name: 'Сервер Mirror' })
+    const mode = footer.getByRole('button', { name: /Готово к запуску/ })
+    const play = footer.getByRole('button', { name: 'Играть' })
+    await expect(play).toBeEnabled()
+    const hint = await select.locator('small').evaluate(label => getComputedStyle(label).color)
+    await expect(select.locator('[data-glyph="chevron-up"]')).toHaveCSS('color', hint)
+    await sidebar.getByRole('button', { name: 'Форум' }).hover()
+    await checkAccess(sidebar)
+    for (const control of [select, mode, play]) {
+      await expect(control).toBeInViewport({ ratio: 1 })
+      await control.hover()
+      await checkAccess(footer)
+    }
+    await select.press('Enter')
+    await expect(sidebar.getByRole('button', { name: 'Серверы' })).toHaveAttribute('aria-current', 'page')
+    await page.keyboard.press('Escape')
+    await expect(sidebar.getByRole('button', { name: 'Главная' })).toHaveAttribute('aria-current', 'page')
+    await select.press('Tab')
+    await expect(mode).toBeFocused()
+    await expect(mode).toHaveAccessibleDescription('Открыть настройки игры')
+    await page.keyboard.press('Tab')
+    await expect(play).toBeFocused()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Прямой запуск' })
+    await expect(dialog).toBeVisible()
+    await checkAccess(dialog)
+    await page.keyboard.press('Escape')
+    await expect(play).toBeFocused()
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-reply', {
+      detail: { game: 'Legacy', initialGame: true },
+    })))
+    await expect(footer.getByRole('button', { name: 'Игра запущена' })).toBeDisabled()
+    await checkAccess(footer)
   })
 }
+
+test('a long server name and stale timestamp fit the compact window', async ({ page }) => {
+  await page.setViewportSize({ width: 850, height: 620 })
+  await openForAccess(page, 'white')
+  const name = 'ОченьДлинноеНазваниеСервера'
+  await page.evaluate(name => {
+    const send = (detail: object) => window.dispatchEvent(new CustomEvent('test-reply', { detail }))
+    send({ list: [{ id: 'server26', name, players: 123, max: 4000, online: true }] })
+    send({ offline: true, portalIssue: 'request' })
+  }, name)
+  await expect(page.locator('#play')).toHaveText('Обновить')
+  await expect(page.locator('#select')).toHaveAccessibleName('Сервер ' + name)
+  await expect(page.locator('#name')).toHaveAttribute('title', name)
+  await expect(page.locator('#serverTime')).toContainText('Было')
+  await page.evaluate(async () => { await document.fonts.ready })
+  const overflow = await page.locator('#select,.summary h2,#serverTime').evaluateAll(elements =>
+    elements.filter(el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+      .map(el => el.id || el.tagName))
+  expect(overflow).toEqual([])
+})

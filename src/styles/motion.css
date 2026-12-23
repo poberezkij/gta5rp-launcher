@@ -59,7 +59,7 @@ body #content .headline[tabindex]:focus-visible{outline:none}
   .bannerPage{padding:18px}
 }
 #serverTime{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--hint);white-space:nowrap}
-#serverTime.lost{color:var(--warn)}
+#serverTime.lost{flex:1;color:var(--warn);white-space:normal;text-align:right}
 .summary .line{gap:7px}
 .serverEmpty,.storyStatus{display:flex;align-items:center;gap:10px;padding:12px 16px;color:var(--hint);background:var(--tile);border-radius:var(--radius);font-size:13px;flex-wrap:wrap}
 .serverEmpty button,.storyStatus button{gap:7px;color:var(--accentText);margin-left:auto;padding:6px}

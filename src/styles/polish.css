@@ -64,7 +64,6 @@ body .pref button:enabled:hover{background-color:var(--soft);color:var(--text)}
   body .summary .line{gap:4px}
   #mode{display:flex;min-width:0}
   footer{padding-inline:9px;gap:5px}
-  #select{width:116px}
   #mode b,#mode small{font-size:11px}
   #editions .segments button{min-width:0;padding:0 6px;font-size:11px}
   .prefs{grid-template-columns:125px minmax(0,1fr)}
