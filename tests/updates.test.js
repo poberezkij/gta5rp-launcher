@@ -130,3 +130,28 @@ test('a reconnect during a check is consumed once and rechecks every guard on co
   resume(failed, true, 'settled')
   assert.equal(calls, 1)
 })
+
+test('a periodic release check shares the request guard but never counts as a reconnect', () => {
+  let now = 100
+  let calls = 0
+  const resume = resumeChecks(() => calls++, () => now)
+  const idle = { checkingRelease: false, releaseFailed: false, updateProgress: null }
+  const running = { ...idle, checkingRelease: true }
+  const failed = { ...idle, releaseFailed: true }
+  resume(idle, false, 'periodic')
+  for (const blocked of [running, { ...idle, releaseRetryAt: 200 }, { ...idle, updateProgress: 0 }])
+    resume(blocked, true, 'periodic')
+  resume(failed, true, 'settled')
+  assert.equal(calls, 0)
+  resume(idle, true, 'periodic')
+  assert.equal(calls, 1)
+  resume(running, true)
+  resume(running, true, 'periodic')
+  resume(failed, true, 'settled')
+  assert.equal(calls, 2)
+  resume(failed, true, 'periodic')
+  assert.equal(calls, 2)
+  now += 30_000
+  resume(failed, true, 'periodic')
+  assert.equal(calls, 3)
+})

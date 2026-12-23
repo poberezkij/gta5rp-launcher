@@ -37,7 +37,8 @@ function redrawOldCounts() {
   render(windowState.page !== 'servers' && windowState.page !== 'profile')
   refreshHistory()
 }
-const recoveryPaused = () => windowState.inTray || document.hidden || window.navigator?.onLine === false
+const hidden = () => windowState.inTray || document.hidden
+const recoveryPaused = () => hidden() || window.navigator?.onLine === false
 const retryPortal = portalRetries(command => {
   if (command !== 'refresh') observeContent({ command })
   return post(command)
@@ -65,6 +66,10 @@ export function bindPortalRecovery() {
 function receive(d: OrbitEvent) {
   if (d.exitRequested) return post('close')
   if (skipPathResult(d)) return
+  if (d.releaseCheckDue) {
+    resumeUpdates(updates, !hidden() && localStorage.check !== 'false', 'periodic')
+    return
+  }
   if (d.list || d.offline || (d.error && d.command === 'refresh')) serverRefresh.finish()
   if (d.patches || (d.error && d.command === 'devRefresh')) blogRefresh.finish()
   observeService(d)

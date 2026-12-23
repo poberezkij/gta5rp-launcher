@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-test('a late release error after reconnect repeats the catalog request once without installing', async ({ page }) => {
+async function open(page: Page) {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
@@ -29,17 +29,46 @@ test('a late release error after reconnect repeats the catalog request once with
   await page.goto('/')
   const commands = () => page.evaluate(() => sessionStorage.commands?.trim())
   await expect.poll(commands).toBe('history')
-  const result = await page.evaluate(() => {
-    const reply = (detail: object) => window.dispatchEvent(new CustomEvent('reply', { detail }))
-    window.dispatchEvent(new Event('online'))
-    window.dispatchEvent(new Event('online'))
-    const before = sessionStorage.commands.trim()
-    reply({ releaseError: true })
-    const after = sessionStorage.commands.trim()
-    reply({ history: [{ tag: 'v0.9.24', date: '2026-12-23', body: 'Выпуск' }], available: '0.9.24' })
-    return { before, after }
+  return { errors, commands }
+}
+
+for (const periodic of [false, true]) {
+  test(`reconnect during a ${periodic ? 'periodic' : 'startup'} check retries once without installing`, async ({ page }) => {
+    const { errors, commands } = await open(page)
+    const result = await page.evaluate(periodic => {
+      const reply = (detail: object) => window.dispatchEvent(new CustomEvent('reply', { detail }))
+      if (periodic) {
+        reply({ history: [] })
+        reply({ releaseCheckDue: true })
+      }
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('online'))
+      const before = sessionStorage.commands.trim()
+      reply({ releaseError: true })
+      const after = sessionStorage.commands.trim()
+      reply({ history: [{ tag: 'v0.9.24', date: '2026-12-23', body: 'Выпуск' }], available: '0.9.24' })
+      return { before, after }
+    }, periodic)
+    const before = periodic ? 'history history' : 'history'
+    expect(result).toEqual({ before, after: before + ' history' })
+    expect(await commands()).toBe(before + ' history')
+    expect(errors).toEqual([])
   })
-  expect(result).toEqual({ before: 'history', after: 'history history' })
-  expect(await commands()).toBe('history history')
+}
+
+test('a periodic tick does not queue a second check during a manual request or in the tray', async ({ page }) => {
+  const { errors, commands } = await open(page)
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('reply', { detail: { history: [] } })))
+  await page.locator('#updates').click()
+  await page.locator('#updates-tab-launcher').click()
+  await page.locator('#checkRelease').click()
+  await page.evaluate(() => {
+    const reply = (detail: object) => window.dispatchEvent(new CustomEvent('reply', { detail }))
+    reply({ releaseCheckDue: true })
+    reply({ releaseError: true })
+    reply({ inTray: true })
+    reply({ releaseCheckDue: true })
+  })
+  expect(await commands()).toBe('history manualHistory')
   expect(errors).toEqual([])
 })

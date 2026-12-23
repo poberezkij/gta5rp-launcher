@@ -97,20 +97,20 @@ export function transferLabel(s: Transfer) {
   return { text, detail: [size, speed, eta].filter(Boolean).join(' · ') }
 }
 
-// Only repeat checks that failed while automatic updates are enabled. A network
-// change never downloads a package or bypasses a server-provided retry time.
+// Periodic checks and retries share one guard. Reconnection only retries a failure.
 export function resumeChecks(check: () => void, now = Date.now) {
-  let last: number | undefined
+  let lastRetry: number | undefined
   let pending = false
   return (state: { releaseFailed: boolean; releaseRetryAt?: number; checkingRelease: boolean;
-    updateProgress: number | null }, enabled: boolean, trigger: 'resume' | 'settled' = 'resume') => {
+    updateProgress: number | null }, enabled: boolean, trigger: 'resume' | 'settled' | 'periodic' = 'resume') => {
     // The failed request may finish after the browser has already signalled online.
     if (trigger === 'settled' && !pending) return
-    pending = enabled && state.checkingRelease && state.updateProgress === null
+    const periodic = trigger === 'periodic'
+    if (!periodic) pending = enabled && state.checkingRelease && state.updateProgress === null
     const time = now()
-    if (!enabled || !state.releaseFailed || state.checkingRelease || state.updateProgress !== null ||
-        (state.releaseRetryAt ?? 0) > time || (last !== undefined && time >= last && time - last < 30_000)) return
-    last = time
+    if (!enabled || (!periodic && !state.releaseFailed) || state.checkingRelease || state.updateProgress !== null ||
+        (state.releaseRetryAt ?? 0) > time || (lastRetry !== undefined && time >= lastRetry && time - lastRetry < 30_000)) return
+    if (!periodic) lastRetry = time
     check()
   }
 }

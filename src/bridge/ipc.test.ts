@@ -12,6 +12,7 @@ it('rejects unexpected native replies and invalid event envelopes', async () => 
     cb({ payload: { games: [{ edition: 42 }] } })
     cb({ payload: { progress: -1 } })
     cb({ payload: { progress: 101 } })
+    cb({ payload: { releaseCheckDue: 'true' } })
     cb({ payload: { articleId: 'item', lines: [null] } })
     cb({ payload: { project: [{ title: 'Title' }] } })
     cb({ payload: { patches: [{ id: '1', title: 'Title', date: 'today', lines: 7 }] } })
@@ -47,7 +48,7 @@ it('validates native server, game and download events without dropping nullable 
     { offline: true, snapshot: { time: 1000, rows: [row] } },
     { game: '', pending: null, waitId: null, paths: { ragePath: null } },
     { ping: row.id, ms: null }, { integrity: null },
-    { history: [], available: null, updateSize: null }, { cacheSize: null },
+    { history: [], available: null, updateSize: null }, { releaseCheckDue: true }, { cacheSize: null },
   ]
   const invalid = [
     { list: [{ ...row, online: 1 }] }, { list: [{ ...row, online: true, max: -1 }] },

@@ -180,9 +180,9 @@ pub fn monitor(w: Window) {
             && !s.hidden.load(Ordering::Acquire)
             && (!s.game.playing() || s.focused.load(Ordering::Acquire))
             && !s.installing.load(Ordering::Acquire)
-            && history(&w).is_err()
         {
-            report_failure(&w);
+            // Share the in-flight guard, timeout and reconnect handling with manual checks.
+            send(&w, json!({"releaseCheckDue":true}));
         }
     }
 }

@@ -95,6 +95,7 @@ export type OrbitEvent = Partial<GameStatusEvent> & {
   releaseNotes?: string
   history?: ReleaseEntry[]
   releaseSource?: string
+  releaseCheckDue?: boolean
   releaseError?: boolean
   available?: string | null
   updateSize?: number | null
@@ -142,7 +143,7 @@ function isEvent(value: unknown): value is OrbitEvent {
     if (key in value && typeof value[key] !== 'string') return false
   }
   for (const key of ['rage', 'inTray', 'gameStarting', 'alreadyRunning', 'shellReady', 'rageRepair',
-    'checkedPaths', 'diagnosticSaved', 'offline', 'savedStory', 'truncated', 'releaseError', 'unsigned', 'localBackup',
+    'checkedPaths', 'diagnosticSaved', 'offline', 'savedStory', 'truncated', 'releaseCheckDue', 'releaseError', 'unsigned', 'localBackup',
     'packageReady', 'downloadCancelled', 'rageInstalling', 'rageRunning', 'exitRequested', 'initialGame', 'gameStatusUnavailable']) {
     if (key in value && typeof value[key] !== 'boolean') return false
   }
