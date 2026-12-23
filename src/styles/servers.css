@@ -30,7 +30,6 @@
 .serverSearch i {position:absolute;left:13px;color:var(--hint);pointer-events:none}
 .serverPage .tools svg {width:16px;height:16px}
 #content .serverSearch input {width:100%;height:38px;padding-left:38px}
-#content .serverSearch input::placeholder {opacity:1}
 .serverPage .tools>button {height:38px;white-space:nowrap;gap:7px}
 .serverPage .tools .segments {margin-left:auto}
 .serverPage .tools button[aria-pressed=true]:is(.availableSlots,#favorites) {
@@ -107,7 +106,7 @@
 .serverTable .serverEmpty span {flex:1 1 175px;line-height:1.5}
 .serverTable .serverEmpty button {margin-left:0;min-height:var(--control-height);padding-inline:var(--space-3);background:var(--tile);border:1px solid var(--line);border-radius:var(--control-radius)}
 .serverTable .serverEmpty button:hover:not([aria-disabled=true]) {background:var(--hover-fill)}
-.serverTable .serverEmpty button:disabled {color:var(--hint)}
+.serverTable .serverEmpty button[aria-disabled=true] {color:var(--hint);cursor:progress}
 body dialog:has(.populationPanel) {width:min(810px,91vw);padding:24px}
 .populationPanel {--compare-second:#53d8da;--compare-third:#c198ff}
 body.light .populationPanel {--compare-second:#006d78;--compare-third:#8044c8}
@@ -176,6 +175,7 @@ body.light .populationPanel {--compare-second:#006d78;--compare-third:#8044c8}
 .serverTable .watchServer.hasRoom:not([aria-pressed=true]):not(:hover){background:none;color:var(--text)}
 .serverTable .watchServer.hasRoom:not([aria-pressed=true]):not(:hover) i{color:var(--hint)}
 #body .slotEditor label,.slotActions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#body .slotEditor p{margin:0}
 #body .slotEditor label{margin:18px 0 8px;font-weight:600}
 #body .slotEditor input{width:105px;border:1px solid var(--line);border-radius:var(--control-radius);background:var(--tile);color:var(--text);font:inherit;padding:9px}
 #body .slotEditor small{display:block;color:var(--warn);line-height:1.5}

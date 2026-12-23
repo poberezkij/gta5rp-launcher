@@ -5,6 +5,7 @@ import { runtime } from '../../core/runtime.ts'
 import { serverState } from '../servers/state.ts'
 import { clean, stamp } from '../../core/format.ts'
 import { choose } from '../servers/controller.ts'
+import { blogHeading } from '../updates/archive.ts'
 import { gameArticles, openGameUpdate } from '../updates/controller.ts'
 
 export function updateSidebar(selected?: Server) {
@@ -23,7 +24,7 @@ export function updateSidebar(selected?: Server) {
       if (row) choose(row)
     },
     latest: item && {
-      title: clean(item.title),
+      title: blogHeading(clean(item.title)),
       date: (item.lines ? 'Dev Blog · ' : 'Новости · ') + stamp(item.date),
       caption: item.count ? item.count + ' изм.' : 'История обновлений',
       open: () => openGameUpdate(item.id),

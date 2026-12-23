@@ -25,7 +25,8 @@ body .headline .read:hover {background:var(--accent);color:var(--ink)}
 body .headline .read:focus-visible {outline-color:#15171a;outline-offset:-4px}
 .headline .dots {gap:2px}
 .headline .dots button {min-width:24px;min-height:24px}
-.headline .bannerEdge i {background:#0b0c10bb;border-radius:50%;padding:3px;opacity:1}
+.headline .bannerEdge i {width:24px;height:24px;background:#0b0c10bb;border-radius:50%;opacity:1}
+.headline .bannerEdge i svg {width:18px;height:18px}
 .headline .bannerEdge:hover i {background:var(--accent);color:var(--ink)}
 #content .headline+.line {margin:14px 0 8px;min-height:30px}
 #content .headline+.line button {font-weight:600;color:var(--hint);border-radius:var(--control-radius);min-height:30px}

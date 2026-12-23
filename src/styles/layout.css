@@ -36,7 +36,6 @@ main.wide>:not(#content){display:none}
 .bannerEdge[data-side=left]{left:0}
 .bannerEdge[data-side=right]{right:0}
 .bannerEdge i{filter:drop-shadow(0 1px 5px #000b);opacity:.82}
-.bannerEdge i svg{width:22px;height:22px}
 .bannerEdge:hover i{opacity:1}
 .headline .bannerEdge:hover{background:#ffffff0b}
 .bannerPage:has(.bannerArt){background:#090a0e}

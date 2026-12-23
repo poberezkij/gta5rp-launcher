@@ -113,7 +113,7 @@ test('Escape dismisses all three logo layers and releases the keyboard', async (
 })
 
 async function openForAccess(page: Page, skin: string) {
-  // Seasonal snow overlaps the navigation and its gradient prevents axe contrast checks.
+  // Keep the decorative canvas out of axe contrast sampling.
   await page.addInitScript(() => { localStorage.season = 'off' })
   await open(page, skin, false)
   await expect(page.locator('#intro')).toBeHidden()
@@ -313,41 +313,43 @@ test('unread badge clears without resizing or obscuring the bell', async ({ page
   expect(await bell.boundingBox()).toEqual(before)
 })
 
-test('dialog actions keep legible labels when hovered on solid OLED', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.assign(localStorage, { glass: 'false', 'gameFor.server26': 'Enhanced' })
-  })
-  await open(page, 'oled', false)
-  await expect(page.locator('#intro')).toBeHidden()
-  await expect(page.locator('#play')).toHaveText('Выбрать версию')
-  await expect(page.locator('body')).toHaveClass(/solid/)
-  const checkAction = async (selector: string) => {
-    const button = page.locator(selector)
-    await expect(button).toBeVisible()
-    const accent = await button.evaluate(node => {
-      const probe = document.createElement('span')
-      probe.style.color = 'var(--accent)'
-      node.append(probe)
-      const value = getComputedStyle(probe).color
-      probe.remove()
-      return value
+for (const skin of ['original', 'white', 'oled']) {
+  test('dialog text and primary actions are legible on solid ' + skin, async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.assign(localStorage, { glass: 'false', 'gameFor.server26': 'Enhanced' })
     })
-    await expect(button).toHaveCSS('background-color', accent)
-    await checkAccess(button)
-    await button.hover()
-    await checkAccess(button)
-    await page.keyboard.press('Escape')
-  }
-  await page.locator('#play').click()
-  await checkAction('.editionFallback .installRelease')
-  await page.locator('#servers').click()
-  await page.locator('.watchServer').first().click()
-  await checkAction('.slotSave')
-  await page.locator('#settings').click()
-  await page.locator('[data-pane=launcher]').click()
-  await page.getByRole('button', { name: /^Проверить и восстановить ·/ }).click()
-  await checkAction('#body .installRelease')
-})
+    await open(page, skin, false)
+    await expect(page.locator('#intro')).toBeHidden()
+    await expect(page.locator('#play')).toHaveText('Выбрать версию')
+    await expect(page.locator('body')).toHaveClass(/solid/)
+    const checkAction = async (selector: string) => {
+      const button = page.locator(selector)
+      await expect(button).toBeVisible()
+      const accent = await button.evaluate(node => {
+        const probe = document.createElement('span')
+        probe.style.color = 'var(--accent)'
+        node.append(probe)
+        const value = getComputedStyle(probe).color
+        probe.remove()
+        return value
+      })
+      await expect(button).toHaveCSS('background-color', accent)
+      await checkAccess(page.locator('dialog[open]'))
+      await button.hover()
+      await checkAccess(page.locator('dialog[open]'))
+      await page.keyboard.press('Escape')
+    }
+    await page.locator('#play').click()
+    await checkAction('.editionFallback .installRelease')
+    await page.locator('#servers').click()
+    await page.locator('.watchServer').first().click()
+    await checkAction('.slotSave')
+    await page.locator('#settings').click()
+    await page.locator('[data-pane=launcher]').click()
+    await page.getByRole('button', { name: /^Проверить и восстановить ·/ }).click()
+    await checkAction('#body .installRelease')
+  })
+}
 
 test('light theme keeps the reading button and full-size viewer legible', async ({ page }) => {
   await openForAccess(page, 'white')

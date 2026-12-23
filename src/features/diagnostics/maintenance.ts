@@ -127,7 +127,7 @@ function confirm(label: string, command: string) {
 export function confirmRepair() {
   showDialog('Проверить и восстановить лаунчер?', {
     kind: 'notice',
-    text: 'Сверим файл с подписанным выпуском ' + updates.version + '. Если он повреждён, скачаем его заново и перезапустим лаунчер.',
+    text: 'Сверим файл с подписанным выпуском' + (updates.version ? ' ' + updates.version : '') + '. Если он повреждён, скачаем его заново и перезапустим лаунчер.',
     note: 'Избранное и настройки сохранятся. Файлы игры останутся без изменений.',
     actions: [confirm('Проверить и восстановить', 'repair'), cancel],
   })

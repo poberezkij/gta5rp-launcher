@@ -44,6 +44,9 @@ export interface ArchiveModel {
   open: (id: string) => void
 }
 
+// The feed can wrap a Markdown heading in a list item. Keep issue numbers intact.
+export const blogHeading = (text: string) => text.replace(/^#{1,6}\s+/u, '')
+
 export function gameTitle(entry: GameEntry) {
   let category: string | undefined
   for (const line of entry.lines ?? []) {
@@ -51,7 +54,7 @@ export function gameTitle(entry: GameEntry) {
     if (category !== undefined) return 'Обновление GTA5RP'
     category = line
   }
-  return category || clean(entry.title)
+  return blogHeading(category || clean(entry.title))
 }
 
 export function releaseChanges(body: string) {
@@ -65,7 +68,7 @@ function summarize(item: Entry) {
   return {
     date: stamp(item.date),
     title: 'tag' in item ? launcherName + ' ' + item.tag.slice(1) : gameTitle(item),
-    preview: 'id' in item && item.lines ? clean(item.title) : undefined,
+    preview: 'id' in item && item.lines ? blogHeading(clean(item.title)) : undefined,
     notes: 'tag' in item ? changePreview(item.body) : undefined,
   }
 }
@@ -118,11 +121,13 @@ export function groupPatch(key: string, raw: string[]) {
     if ((blog && !line.startsWith('- ')) ||
         (!bullet.test(line) && line.length < 100 && bullet.test(lines[i + 1] || ''))) {
       const icon = topicIcons.find(([pattern]) => pattern.test(line))?.[1] ?? 'sparkles'
-      active = { title: line, icon, items: [] }
+      active = { title: blog ? blogHeading(line) : line, icon, items: [] }
       topics.push(active)
     } else if (!active) intro.push(line)
-    else if (bullet.test(line)) active.items.push(line.replace(bullet, ''))
-    else if (active.items.length) active.items[active.items.length - 1] += ' ' + line
+    else if (bullet.test(line)) {
+      const item = line.replace(bullet, '')
+      active.items.push(blog ? blogHeading(item) : item)
+    } else if (active.items.length) active.items[active.items.length - 1] += ' ' + line
   }
   const columns: [Topic[], Topic[]] = [[], []]
   const weights: [number, number] = [0, 0]

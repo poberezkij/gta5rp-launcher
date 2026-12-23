@@ -1,4 +1,7 @@
 body :is(button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+body :is(#play,#updateNow,.offlineHero button,.uiButton[data-variant=primary],.slotSave,.installRelease):enabled:focus-visible {
+  outline:2px solid var(--ink);outline-offset:-4px
+}
 #content:focus-visible{outline-offset:2px}
 body.light :is(aside .links button:hover,#select:hover small,#mode:hover small){color:var(--text)}
 /* Press feedback without moving the label, glyph or hit area. */
@@ -15,7 +18,7 @@ body :is(.pref>button,.tools>button,.serverSearch input,.subnav input,.uiButton[
   border-radius:var(--control-radius);border:1px solid var(--line);background:var(--tile);color:var(--text)
 }
 body :is(.serverSearch input,.subnav input){font-weight:500;cursor:text}
-body input::placeholder{color:var(--hint);opacity:.83}
+body input::placeholder{color:var(--hint);opacity:1}
 body :is(.pref>button,.tools>button,.uiButton[data-variant=secondary],.uiSelect,#waitActions button):enabled:hover{background:var(--hover-fill);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 body .segments{gap:2px;padding:3px;background:var(--tile);border:1px solid var(--line);border-radius:var(--radius)}
 body .segments button{border-radius:max(0px,calc(var(--control-radius) - 2px));padding:0 10px;justify-content:center;height:29px;font-variant-numeric:tabular-nums;white-space:nowrap}

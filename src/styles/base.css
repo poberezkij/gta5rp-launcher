@@ -61,7 +61,7 @@ dialog .line{margin-bottom:14px}
 #body{display:grid;gap:5px}
 :where(#body) button:not(.uiButton){background:#ffffff06;justify-content:space-between;padding:11px 14px;text-align:left}
 :where(#body) button:where(:enabled:hover),.social button:hover,.quick:hover{background:var(--hover-fill)}
-p{color:#b4b6c4;line-height:1.5;margin:12px}
+p{color:var(--text);line-height:1.5;margin:12px}
 output{position:fixed;bottom:94px;left:50%;transform:translateX(-50%);background:#30333c;padding:1em 2em;border-radius:5px}
 @media(max-width:930px){main{padding:12px;gap:9px}aside{padding:0 6px}aside button{font-size:13px;gap:7px;padding:0 7px}.stats span,small{font-size:12px}.social button{padding:0 4px}footer button{padding-left:12px}.article{flex-wrap:wrap;gap:4px}.links{margin-top:5px}}
 @media(max-height:650px){aside strong{margin:10px}aside button{height:36px}.links{padding:4px}.article{min-height:40px}}

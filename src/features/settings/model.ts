@@ -140,7 +140,7 @@ export function panes(m: SettingsModel): Pane[] {
         { kind: 'switch', checked: m.startup, change: on => post(on ? 'autoOn' : 'autoOff') }, 'rocket'),
       row('При закрытии окна', 'Что делать при нажатии на крестик',
         options('onClose', { exit: 'Выйти', tray: 'В трей' }, 'exit'), 'panel-top'),
-      row('После запуска игры', 'Что делать с окном лаунчера, когда откроется GTA V',
+      row('После запуска игры', 'Что делать с лаунчером при запуске GTA V',
         tabs({ open: 'Оставить открытым', min: 'Свернуть', tray: 'В трей' }, m.afterLaunch,
           value => m.change('afterLaunch', value)), 'gamepad-2'),
     ] },

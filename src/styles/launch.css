@@ -26,9 +26,6 @@ body #play[data-phase=pending]{background:var(--soft);color:var(--text);font-siz
 body #play[data-phase=pending] i svg{fill:none}
 body:not(.still,.asleep) #play[data-phase=pending] i{animation:launchSpin 1.4s linear infinite}
 @keyframes launchSpin{to{transform:rotate(360deg)}}
-body #play:enabled:focus-visible,#body .slotSave:focus-visible{
-  outline:2px solid var(--ink,#181009);outline-offset:-4px
-}
 @media (max-width:1120px) {
   #play{width:150px}
   #play:is([data-phase=setup],[data-phase=edition],[data-phase=refresh],[data-phase=ready]){font-size:14px;gap:6px;padding-inline:6px}

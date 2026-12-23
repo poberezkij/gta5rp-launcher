@@ -54,6 +54,13 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
   await expect(page.locator('#short [data-glyph=star]')).toHaveCount(8)
   for (const width of [850, 900, 1320]) {
     await page.setViewportSize({ width, height: 520 })
+    const arrows = await page.locator('.bannerEdge i').evaluateAll(icons => icons.map(icon => {
+      const box = icon.getBoundingClientRect()
+      const svg = icon.querySelector('svg')!.getBoundingClientRect()
+      return [box.width, box.height, svg.width, svg.height]
+    }))
+    expect(arrows).toHaveLength(2)
+    expect(arrows[0]).toEqual(arrows[1])
     const collisions = await page.locator('#short .quick').evaluateAll(rows => rows.filter(row => {
       const name = row.querySelector('.quickName')!
       const count = row.querySelector(':scope > span')!

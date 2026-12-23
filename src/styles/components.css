@@ -1,6 +1,6 @@
 .uiButton {border-radius:var(--control-radius);font-size:var(--type-control);gap:var(--space-2)}
 .uiButton[data-variant=primary] {min-height:var(--control-height);padding:var(--space-2) var(--space-4);background:var(--accent);color:var(--ink);font-weight:700}
-.uiButton[data-variant=primary]:enabled:hover {filter:brightness(1.07)}
+.uiButton[data-variant=primary]:enabled:hover {background:color-mix(in srgb,var(--accent) 90%,white)}
 .uiButton[data-variant=row] {gap:var(--space-3);font-size:var(--type-body)}
 .uiButton:is([data-variant=quiet],[data-variant=row]):enabled:hover {color:var(--text);background:var(--hover-fill)}
 .uiButton:disabled {cursor:default;opacity:.55}
@@ -60,11 +60,12 @@ body .uiSwitch:focus-visible {outline-offset:3px}
 #noticeTray .noticeFilter button {min-height:32px}
 #noticeTray .noticeEmpty {margin:var(--space-2) 0}
 body #refreshBlog {width:var(--control-height);padding:0;justify-content:center}
-body .blogTools button[aria-disabled=false]:hover {background:var(--hover-fill);color:var(--text)}
+body .blogTools button:enabled:not([aria-disabled=true]):hover {background:var(--hover-fill);color:var(--text)}
 @media(max-width:1020px) {
   #checkRelease span {display:none}
   body #checkRelease {width:var(--control-height);padding:0;justify-content:center}
 }
+#checkRelease[aria-disabled=true][aria-busy=false] {cursor:default;color:var(--hint);opacity:.6}
 :is(#refresh,#checkRelease,.refreshAction)[aria-busy=true] {color:var(--accentText);cursor:progress}
 body:not(.still,.asleep,.backgrounded) :is(#refresh,#checkRelease,.refreshAction)[aria-busy=true] svg {animation:refreshIndicator 1.2s linear infinite}
 @keyframes refreshIndicator {to {transform:rotate(360deg)}}

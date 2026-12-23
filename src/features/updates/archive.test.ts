@@ -20,6 +20,15 @@ it('handles single-title Dev Blog updates, empty excerpts, and new versions', ()
   expect(releaseChanges('Версия. Примечания\n## Исправлено\n- Ошибка').count).toBe(1)
 })
 
+it('hides Dev Blog heading markup while keeping issue numbers and row counts', () => {
+  const title = '## Зимнее событие'
+  const lines = ['Изменения', '- ' + title, '- Задание #42']
+  const item = { id: 'p-8', title, lines, date: '2026-12-22' }
+  expect(entrySummary(item).preview).toBe('Зимнее событие')
+  expect(groupPatch(item.id, lines).topics[0]?.items).toEqual(['Зимнее событие', 'Задание #42'])
+  expect(lines[1]).toBe('- ## Зимнее событие')
+})
+
 it('reuses summary data on return but recomputes when a new snapshot keeps the tag or ID', () => {
   const entry = { tag: 'v0.8.98', date: '2026-01-08', body: 'Версия. Примечания\n## Исправлено\n- Ошибка' }
   const first = entrySummary(entry)

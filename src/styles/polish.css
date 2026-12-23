@@ -110,4 +110,3 @@ dialog:has(.releasePrompt) #dismiss{color:var(--hint)}
 #body .releaseActions .installRelease{background:var(--accent);color:var(--ink);border-color:transparent;flex:2}
 #body .installRelease span{font-size:12px;font-weight:500;border-left:1px solid currentColor;padding-left:10px}
 #body .releaseActions .installRelease:hover{background:color-mix(in srgb,var(--accent) 90%,white)}
-#body .installRelease:focus-visible{outline-color:var(--ink);outline-offset:-4px}
