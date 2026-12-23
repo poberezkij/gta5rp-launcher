@@ -13,6 +13,17 @@ import { switchSlide } from '../../src/features/news/controller.ts'
 import { pause, capture, capturePreview } from './common.js'
 import { checkThumbnails } from './news.js'
 
+// Video posters are decoded before assigning src. Re-read the active slots
+// on each check because a slide change can replace the pending image.
+export async function waitForBannerSources(hero, wait = pause) {
+  for (let attempt = 0; ; attempt++) {
+    const images = hero.querySelectorAll('.bannerArt img:not([data-preview])')
+    if (![...images].some(image => !image.src)) return
+    if (attempt === 50) throw Error('Missing banner source after poster fallback')
+    await wait(50)
+  }
+}
+
 async function checkRotation(hero, count) {
   const current = hero.querySelector('.dots .current')
   const timer = current.getAnimations({subtree:true}).find(a => a.animationName === 'bannerTime')
@@ -69,6 +80,7 @@ export async function checkHome() {
   const stories = newsFeed.projectNews?.length ? newsFeed.projectNews : newsFeed.news
   const dots = hero.querySelectorAll('.dots button')
   if (dots.length !== Math.min(stories.length, 4)) throw Error('Missing news slides')
+  await waitForBannerSources(hero)
   for (const [index, page] of [...hero.querySelectorAll('.bannerPage')].entries()) {
     const image = page.querySelector('img:not([data-preview])')
     if (!image) continue

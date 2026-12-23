@@ -58,3 +58,17 @@ test('the first preview result stops both timers and survives late failures', as
     assert.equal(listeners.size, 0)
   }
 })
+
+test('preview waits for the current banner source and reports a stalled poster', async () => {
+  const { waitForBannerSources } = await import('../ui/preview/home.js')
+  let images = [{ src: '' }]
+  const hero = { querySelectorAll() { return images } }
+  let checks = 0
+  await waitForBannerSources(hero, async () => {
+    if (++checks === 2) images = [{ src: 'https://i.ytimg.com/vi/example/cover.jpg' }]
+  })
+  assert.equal(checks, 2)
+  await waitForBannerSources(hero, () => assert.fail('ready banners must not wait'))
+  images.push({ src: '' })
+  await assert.rejects(waitForBannerSources(hero, async () => {}), /banner source/i)
+})
