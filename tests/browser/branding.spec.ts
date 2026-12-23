@@ -271,6 +271,17 @@ test('high contrast keeps server, slide and article selection distinct from keyb
     const bar = getComputedStyle(node, '::before')
     return bar.content !== 'none' && bar.display !== 'none' && parseFloat(bar.borderInlineStartWidth) >= 3
   })
+  const carousel = page.locator('.headline[tabindex]')
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme, reducedMotion: 'reduce' })
+    await page.locator('#content').focus()
+    await page.keyboard.press('Tab')
+    await expect(carousel).toBeFocused()
+    expect(await carousel.evaluate(node => {
+      const style = getComputedStyle(node, '::after')
+      return [style.outlineStyle, style.outlineWidth, style.pointerEvents]
+    }), colorScheme).toEqual(['solid', '2px', 'none'])
+  }
   await page.locator('.quick:not(.selected)').focus()
   await expect(page.locator('#brand')).toHaveCSS('content', /logo-light.*\.svg/)
   expect(await marker('.quick.selected')).toBe(true)
@@ -292,6 +303,46 @@ test('high contrast keeps server, slide and article selection distinct from keyb
     const row = node.closest('button')!.getBoundingClientRect()
     return Math.abs(box.top + box.height / 2 - row.top - row.height / 2)
   })).toBeLessThan(1)
+})
+
+test('high contrast keeps the selected filters visible after moving focus', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+  await openForAccess(page, 'original')
+  const check = async (choice: string, next: string) => {
+    const active = page.locator(choice)
+    const inactive = page.locator(next)
+    await active.press('Enter')
+    await inactive.focus()
+    await expect(inactive).toBeFocused()
+    await expect(active).toHaveAttribute('aria-pressed', 'true')
+    await expect(inactive).toHaveAttribute('aria-pressed', 'false')
+    await expect(active).toHaveCSS('text-decoration-line', 'underline')
+    await expect(inactive).toHaveCSS('text-decoration-line', 'none')
+  }
+  await page.locator('#notices').press('Enter')
+  await check('[data-notice=unread]', '[data-notice=all]')
+  await check('[data-notice=all]', '[data-notice=unread]')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    const send = (detail: object) => window.dispatchEvent(new CustomEvent('test-reply', { detail }))
+    send({ list: ['Downtown', 'Eclipse', 'Rockford'].map((name, i) => ({
+      id: 'server' + (i + 1), name, players: 123, max: 4000, online: true,
+    })) })
+    send({ patches: [{ id: 'p-0', title: 'Публикация', date: '2026-12-19', lines: ['Тема'] }] })
+  })
+  await page.locator('#servers').press('Enter')
+  await page.locator('.serverHistory').first().press('Enter')
+  await check('.compareServers button:nth-child(2)', '.compareServers button:last-child')
+  await page.keyboard.press('Escape')
+  await check('.availableSlots', '#favorites')
+  await page.locator('.availableSlots').press('Enter')
+  await check('#favorites', '.availableSlots')
+  await page.locator('#updates').press('Enter')
+  await check('.archiveBar button:last-of-type', '.archiveBar button:first-of-type')
+  await check('.archiveBar button:first-of-type', '.archiveBar button:last-of-type')
+  await page.locator('#profile').press('Enter')
+  await page.locator('.legalLink').press('Enter')
+  await check('.legalTabs [data-key=terms]', '.legalTabs [data-key=privacy]')
 })
 
 test('headings and community landmarks survive navigation', async ({ page }) => {
@@ -449,6 +500,11 @@ test('light theme keeps the reading button and full-size viewer legible', async 
   })
   const read = page.locator('.headline .bannerPage:not([inert]) .read')
   await expect(read).toBeVisible()
+  await page.locator('#content').focus()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.headline')).toBeFocused()
+  expect(await page.locator('.bannerPage:not([inert])').evaluate(node =>
+    getComputedStyle(node, '::before').boxShadow)).not.toBe('none')
   await expect(read).toHaveCSS('color', 'rgb(19, 21, 26)', { timeout: 1000 })
   await page.setViewportSize({ width: 1320, height: 820 })
   await checkAccess(page.locator('header'))

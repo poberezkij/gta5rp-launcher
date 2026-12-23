@@ -150,6 +150,9 @@ body .social button {font-size:12px;font-weight:600}
   .headline .dots button::before {height:0;border-top:1px solid ButtonText}
   .headline .dots .current::before {border-top:4px solid Highlight}
   .headline .dots.timed .current::after {display:none}
+  :is(.serverPage .tools,.archiveBar,.noticeFilter,.compareServers,.legalTabs)>button[aria-pressed=true] {
+    text-decoration:underline 2px;text-underline-offset:3px;
+  }
 }
 /* Releases and game archive */
 #content .line.top {margin-bottom:14px}
