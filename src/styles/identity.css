@@ -9,15 +9,8 @@
 #intro[data-active]+aside strong{visibility:hidden}
 aside strong{position:relative}
 .compactStatus{display:block;position:absolute;top:calc(50% + 19px);left:0;color:var(--hint);font:500 11px/1.2 var(--font-body)}
-#notices{position:relative;border-right:1px solid var(--border);width:56px;margin-left:6px;border-radius:0}
-#badge:empty{display:none}
-#badge:not(:empty){
-  position:absolute;top:0;left:calc(50% + 1px);pointer-events:none;
-  display:grid;place-items:center;box-sizing:border-box;min-width:14px;height:14px;
-  padding:0 2px;border-radius:3px;background:var(--accent);color:var(--ink,#111);
-  font:750 10px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;
-}
-#refresh{border:0;margin:0;padding:5px}
+#refresh{width:var(--space-8);height:var(--space-8);flex:none;padding:0;border-radius:var(--control-radius)}
+#refresh[aria-disabled=false]:hover{color:var(--text);background:var(--hover-fill)}
 #refresh svg,.pref button svg,.links svg{width:14px;height:14px}
 .links button:after,.subnav button:before{display:none}
 header button svg{width:16px;height:16px}

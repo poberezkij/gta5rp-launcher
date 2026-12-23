@@ -4,7 +4,7 @@
 .uiButton[data-variant=row] {gap:var(--space-3);font-size:var(--type-body)}
 .uiButton:is([data-variant=quiet],[data-variant=row]):enabled:hover {color:var(--text);background:var(--hover-fill)}
 .uiButton:disabled {cursor:default;opacity:.55}
-.uiIconButton {position:relative;justify-content:center;width:var(--space-8);height:var(--space-8);padding:0;color:var(--hint)}
+.uiIconButton {position:relative;justify-content:center;flex:none;width:var(--control-height);height:var(--control-height);padding:0;color:var(--hint)}
 .uiTooltip {position:absolute;bottom:calc(100% + var(--space-1));right:0;pointer-events:none;z-index:2;
   background:var(--tile);color:var(--text);padding:var(--space-1) var(--space-2);border:1px solid var(--line);
   border-radius:var(--control-radius);white-space:nowrap;font-size:var(--type-control)}
@@ -15,12 +15,21 @@
 .uiCardHead button {margin-left:auto}
 .uiInput,.uiSelect {min-width:0;max-width:100%;font-family:var(--font-body)}
 .uiSelect {cursor:pointer}
-.uiSwitch {appearance:none;flex:none;margin:0;padding:3px;border:0;border-radius:var(--space-4);width:38px;height:22px;cursor:pointer;
-  background:color-mix(in srgb,var(--hint) 54%,var(--tile));transition:background var(--quick)}
-.uiSwitch::before {content:'';display:block;width:16px;height:16px;border-radius:50%;background:var(--text);transition:transform var(--quick) var(--ease)}
+.uiSwitch {appearance:none;flex:none;margin:0;padding:3px;border:0;border-radius:var(--space-4);width:42px;height:24px;cursor:pointer;
+  background:color-mix(in srgb,var(--hint) 78%,var(--surface));transition:background-color var(--quick)}
+.uiSwitch::before {content:'';display:block;width:18px;height:18px;border-radius:50%;background:var(--surface);
+  box-shadow:0 1px 3px #0003;transition:transform var(--quick) var(--ease)}
 .uiSwitch:checked {background:var(--accent)}
-.uiSwitch:checked::before {transform:translateX(16px);background:var(--ink)}
+.uiSwitch:checked::before {transform:translateX(18px);background:var(--ink)}
+.uiSwitch:enabled:hover {box-shadow:0 0 0 3px var(--hover-fill)}
 body .uiSwitch:focus-visible {outline-offset:3px}
+@media (forced-colors:active) {
+  .uiSwitch,.uiSwitch:enabled:hover {forced-color-adjust:none;background:Canvas;box-shadow:inset 0 0 0 1px ButtonText}
+  .uiSwitch::before {background:ButtonText;box-shadow:none}
+  .uiSwitch:checked,.uiSwitch:checked:enabled:hover {background:Highlight}
+  .uiSwitch:checked::before {background:HighlightText}
+  body .uiSwitch:focus-visible {outline-color:Highlight}
+}
 .uiSwitch:disabled {cursor:default;opacity:.55}
 .uiTabs.compact + .uiSelect {display:none}
 @container (max-width:540px) {
@@ -50,9 +59,12 @@ body .uiSwitch:focus-visible {outline-offset:3px}
 #noticeTray .notice:focus-visible {background:var(--soft)}
 #noticeTray .noticeFilter button {min-height:32px}
 #noticeTray .noticeEmpty {margin:var(--space-2) 0}
+body #refreshBlog {width:var(--control-height);padding:0;justify-content:center}
+body .blogTools button[aria-disabled=false]:hover {background:var(--hover-fill);color:var(--text)}
 @media(max-width:1020px) {
   #checkRelease span {display:none}
+  body #checkRelease {width:var(--control-height);padding:0;justify-content:center}
 }
-:is(#refresh,#checkRelease)[aria-busy=true] {color:var(--accentText);cursor:progress}
-body:not(.still,.asleep,.backgrounded) :is(#refresh,#checkRelease)[aria-busy=true] svg {animation:refreshIndicator 1.2s linear infinite}
+:is(#refresh,#checkRelease,.refreshAction)[aria-busy=true] {color:var(--accentText);cursor:progress}
+body:not(.still,.asleep,.backgrounded) :is(#refresh,#checkRelease,.refreshAction)[aria-busy=true] svg {animation:refreshIndicator 1.2s linear infinite}
 @keyframes refreshIndicator {to {transform:rotate(360deg)}}

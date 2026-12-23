@@ -129,7 +129,6 @@
 
 <style>
   .center { display:grid; gap:var(--space-3); min-width:0; color:var(--text); font-size:var(--type-body) }
-  :global(#body) .center :global(.uiButton[data-variant=primary]) { background:var(--accent); color:var(--ink) }
   .isolated { max-width:780px; margin:auto; padding:var(--space-6) }
   @media (max-height:650px) {
     .isolated { padding:var(--space-3); gap:var(--space-2) }

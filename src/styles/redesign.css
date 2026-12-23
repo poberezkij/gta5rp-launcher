@@ -1,8 +1,7 @@
 /* 0.6 desktop shell */
 :root{--surface:#191a1e;--line:#ffffff12;--hint:#a2a4ad;--soft:color-mix(in srgb,var(--accent) 12%,transparent)}
 body{background:#101114;grid-template-rows:56px minmax(0,1fr) 92px;color:#f6f6f8}
-button{transition:background .18s,color .18s,box-shadow .18s,transform .18s}
-button:active:not(:disabled){transform:scale(.976)}
+button{transition:background-color var(--quick),color var(--quick),border-color var(--quick),box-shadow var(--quick)}
 button:disabled{cursor:default}
 aside{background:#141519;border-color:var(--line);padding:0 14px 14px}
 aside strong{margin:19px 12px 29px}
@@ -17,8 +16,6 @@ aside button:hover i{color:inherit}
 .links button{height:36px;color:#a6a7af}
 #community{border-top:none}
 header{background:#101114;border:none;padding-right:10px}
-#notices{border:none}
-header button{height:32px;border-radius:8px;width:36px}
 #updateNow{border-radius:9px}
 main{padding-top:8px;gap:14px 18px}
 /* Clip the composited image, snow and scrim once to prevent bright antialiasing seams. */
@@ -91,9 +88,7 @@ details[open] .flags b{color:var(--ink,#181009)}
 
 #updateNow{gap:7px;white-space:nowrap;color:var(--ink,#141414)}
 #updateNow:not(.available){background:#222329;color:#d4d5da}
-#updateNow:hover{filter:brightness(1.16)}
 #updateNow svg{height:15px;width:15px}
-#notices[aria-expanded=true]{background:#ffffff12}
 .notices{position:fixed;z-index:20;width:min(410px,95vw);max-height:70vh;background:#1e1f23f7;border:1px solid #ffffff1f;border-radius:14px;box-shadow:0 20px 60px #0009;backdrop-filter:blur(24px);padding:0 8px 8px;animation:openNotice .16s ease-out}
 @keyframes openNotice{from{transform:translateY(-5px);opacity:0}}
 .notices .line{padding:10px 10px 9px;border-bottom:1px solid var(--line);margin-bottom:5px}

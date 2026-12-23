@@ -10,6 +10,7 @@ body aside {
   border-color:var(--line);
 }
 aside strong {
+  z-index:1;
   margin:16px 10px 38px;
   height:50px;
 }
@@ -56,10 +57,33 @@ header #status {
   line-height:22px;
 }
 body #status.on:before {box-shadow:0 0 0 4px color-mix(in srgb,var(--good) 12%,transparent);margin:0 11px 0 4px}
-body header #notices {width:38px;height:34px;background:var(--surface);border:1px solid var(--line);border-radius:var(--control-radius);margin-right:12px}
-body header #notices:hover {background:var(--raised)}
-body header button[data-go] {width:34px;height:34px}
+header button:where(:not(#updateNow)) {
+  color:var(--text);
+  flex:none;width:var(--control-height);height:var(--control-height);padding:0;
+  border-radius:var(--control-radius);
+}
+body header button[data-go]:hover {background:var(--hover-fill)}
 body header button[data-go=close]:hover {color:white;background:#b63237}
+body header #notices {
+  position:relative;margin:0 var(--space-3) 0 var(--space-2);
+  background:var(--surface);border:1px solid var(--edge);
+}
+body header #notices:hover {background:var(--raised);border-color:color-mix(in srgb,var(--hint) 45%,transparent)}
+body header #notices[aria-expanded=true] {
+  background:var(--tint);color:var(--accentText);
+  border-color:color-mix(in srgb,var(--accentText) 55%,var(--surface));
+}
+#badge:empty {display:none}
+#badge:not(:empty) {
+  position:absolute;top:-5px;left:calc(100% - 11px);pointer-events:none;
+  display:grid;place-items:center;min-width:16px;height:16px;padding:0 4px;
+  border-radius:10px;box-shadow:0 0 0 2px var(--bg);
+  background:var(--accent);color:var(--ink);
+  font:750 10px/1 var(--font-body);font-variant-numeric:tabular-nums;
+}
+@media(max-height:610px) {
+  #badge:not(:empty) {top:-2px}
+}
 main {
   padding:0 var(--page-inset) 20px;
   grid-template-columns:minmax(0,1fr) clamp(244px,22vw,330px);
@@ -150,29 +174,5 @@ body #editions .segments {background:var(--bg)}
 @media(forced-colors:active) {
   .skyline {display:none}
   aside [aria-current=page],.segments button.chosen {outline:1px solid Highlight;outline-offset:-2px}
-}
-body header #quickSearch {
-  background:var(--surface);border:1px solid var(--edge);
-  width:clamp(222px,21vw,322px);height:34px;
-  margin:0 auto 0 16px;padding:0 8px 0 11px;
-  justify-content:start;gap:9px;color:var(--hint);font-size:12px;
-}
-body header #quickSearch:is(:hover,:focus-visible) {background:var(--raised);color:var(--text)}
-#quickSearch kbd {font:600 10px var(--font-body);letter-spacing:.04em;margin-left:auto;border-radius:4px;padding:3px 6px;background:var(--tile);border:1px solid var(--line)}
-header:has(#updateNow:not([hidden])) #quickSearch {margin-right:12px}
-@media(max-width:1180px) {
-  body header:has(#updateNow:not([hidden])) #quickSearch {width:34px;padding:0;justify-content:center}
-  header:has(#updateNow:not([hidden])) #quickSearch :is(kbd,span) {display:none}
-}
-@media(max-width:1000px) {
-  body header:has(#updateNow.downloading) #quickSearch {margin-left:0}
-}
-@media(max-width:900px) {
-  body header #quickSearch {width:auto;margin-left:4px}
-  #quickSearch kbd {display:none}
-}
-@media(max-width:780px) {
-  body header #quickSearch {width:34px;padding:0;justify-content:center}
-  #quickSearch span {display:none}
 }
 .curtain .skyline {position:absolute;width:min(64vw,740px);inset:auto 0 0 auto;opacity:.34;mask-image:linear-gradient(to right,transparent,#000)}

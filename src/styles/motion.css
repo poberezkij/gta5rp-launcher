@@ -69,7 +69,7 @@ body #content .headline[tabindex]:focus-visible{outline:none}
 #noticeTray .noticeFilter button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--tile));color:var(--accentText)}
 .noticeEmpty{text-align:center;padding:26px 8px;color:var(--hint)}
 
-body #content .row button.dragFavorite{cursor:grab;touch-action:none;width:24px;padding:3px;color:var(--hint);justify-content:center}
+body #content .row button.dragFavorite{cursor:grab;touch-action:none;width:28px;padding:3px;color:var(--hint);justify-content:center}
 .row.dragging{opacity:.55}
 .row.dropAbove{box-shadow:0 -2px var(--accent)}
 .row.dropBelow{box-shadow:0 2px var(--accent)}

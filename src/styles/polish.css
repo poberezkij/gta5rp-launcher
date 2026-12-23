@@ -11,7 +11,7 @@ body aside button:not(.active) i:first-child{color:var(--hint)}
 body aside button:not(.active):hover i:first-child{color:var(--accentText)}
 body aside button i:first-child,body aside button i:first-child svg{width:20px;height:20px}
 body aside button i:first-child{justify-content:center}
-body header #notices svg{width:19px;height:19px}
+body header #notices svg{width:18px;height:18px}
 body #refresh svg,body .pref button svg,body #updateNow svg{width:16px;height:16px}
 body .star svg{width:18px;height:18px}
 body .quick b i[data-glyph] svg[stroke]>*{stroke-width:1px}

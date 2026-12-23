@@ -1,5 +1,6 @@
 import type { OrbitEvent } from '../bridge/ipc.ts'
 import { appStorage as localStorage } from '../core/storage.ts'
+import { serverRefresh, blogRefresh } from './manualRefresh.ts'
 import { receiveUpdate } from '../features/updates/events.ts'
 import { receiveGame } from '../features/launch/events.ts'
 import { receiveNews } from '../features/news/events.ts'
@@ -63,7 +64,8 @@ export function bindPortalRecovery() {
 function receive(d: OrbitEvent) {
   if (d.exitRequested) return post('close')
   if (skipPathResult(d)) return
-  if (d.list || d.offline || (d.error && d.command === 'refresh')) runtime.finishRefresh?.()
+  if (d.list || d.offline || (d.error && d.command === 'refresh')) serverRefresh.finish()
+  if (d.patches || (d.error && d.command === 'devRefresh')) blogRefresh.finish()
   observeService(d)
   if (receiveUpdate(d)) return
   if (d.alreadyRunning) {

@@ -10,6 +10,7 @@
   let unreadOnly = $state(false)
   let summary = $state.raw(new Set<string>())
   const count = $derived(messages?.count ?? 0)
+  const unreadLabel = $derived(count ? 'Непрочитанных уведомлений: ' + count : '')
   const rows = $derived(visible && messages ? grouped(messages, summary, unreadOnly) : [])
 
   function position() {
@@ -76,7 +77,9 @@
 
 <svelte:document onpointerdown={outside} onfocusin={outside} />
 <svelte:window onresize={position} onblur={() => hide()} onkeydown={tab} />
-<button id="notices" bind:this={bell} aria-label="Уведомления" title={count ? 'Непрочитанных уведомлений: ' + count : 'Уведомления'} aria-controls="noticeTray" aria-expanded={visible} onclick={toggle}>
+<button id="notices" bind:this={bell} aria-label="Уведомления"
+  aria-describedby={count ? 'unreadLabel' : undefined} title={unreadLabel || 'Уведомления'} aria-controls="noticeTray" aria-expanded={visible} onclick={toggle}>
+  <span id="unreadLabel" hidden>{unreadLabel}</span>
   <Icon name="bell" /><b id="badge" aria-hidden="true">{messages?.badge || ''}</b>
 </button>
 <section id="noticeTray" class="notices" aria-label="Уведомления" bind:this={tray} hidden={!visible} {@attach popover}>

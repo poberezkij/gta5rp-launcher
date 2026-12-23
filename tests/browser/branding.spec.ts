@@ -34,7 +34,7 @@ async function open(page: Page, skin: string, motion = true) {
 test('window dragging uses IPC without native WebView2 drag regions', async ({ page }) => {
   await open(page, 'original', false)
   await expect(page.locator('#intro')).toBeHidden()
-  await expect(page.locator('#quickSearch')).toBeVisible()
+  await expect(page.locator('#notices')).toBeVisible()
   const result = await page.evaluate(() => {
     const sent: string[] = []
     const core = window.__TAURI__.core
@@ -54,7 +54,7 @@ test('window dragging uses IPC without native WebView2 drag regions', async ({ p
     press('aside')
     press('aside', 2)
     press('header', 1, 2)
-    press('#quickSearch span')
+    press('#notices svg')
     press('aside button')
     press('main')
     press('#noticeTray')
@@ -252,55 +252,101 @@ test('a long server name and stale timestamp fit the compact window', async ({ p
   expect(overflow).toEqual([])
 })
 
-test('quick navigation filters pages and servers without starting a game', async ({ page }) => {
-  await page.setViewportSize({ width: 850, height: 620 })
-  await open(page, 'white', false)
-  await expect(page.locator('#intro')).toBeHidden()
-  const trigger = page.getByRole('button', { name: 'Раздел или сервер' })
-  await trigger.click()
-  const finder = page.getByRole('dialog', { name: 'Быстрый переход' })
-  const field = finder.getByRole('combobox')
-  await expect(field).toBeFocused()
-  await checkAccess(finder)
-  await field.fill('отсутствует')
-  await expect(finder.getByRole('status')).toContainText('Ничего не найдено')
-  await page.keyboard.press('Escape')
-  await expect(trigger).toBeFocused()
+test('the header has no global search or Ctrl+K shortcut', async ({ page }) => {
+  await openForAccess(page, 'original')
+  const bell = page.locator('#notices')
+  await bell.focus()
   await page.keyboard.press('Control+k')
-  await page.keyboard.press('Control+k')
-  await expect(finder).toHaveCount(1)
-  await field.press('ArrowDown')
-  await expect(finder.getByRole('option', { selected: true })).toContainText('Серверы')
-  await field.press('Enter')
-  await expect(page.locator('.serverTable')).toBeVisible()
-  await page.keyboard.press('Control+k')
-  await field.fill('miRr')
-  await finder.getByRole('option', { name: /Mirror/ }).click()
-  await expect(page.locator('#home')).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('#name')).toHaveText('Mirror')
-  await expect(page.locator('#play')).toHaveText('Играть')
+  expect(await page.locator('#quickSearch, [aria-keyshortcuts="Control+k"], dialog[open]').count()).toBe(0)
+  await expect(bell).toBeFocused()
 })
 
-test('quick navigation tracks server replies outside the home page', async ({ page }) => {
-  await openForAccess(page, 'original')
+for (const skin of ['original', 'white', 'oled']) {
+  test('square toolbar buttons stay centred on ' + skin, async ({ page }) => {
+    await openForAccess(page, skin)
+    const bell = page.locator('#notices')
+    for (const [width, height] of [[850, 620], [960, 720], [1320, 820]] as const) {
+      await page.setViewportSize({ width, height })
+      const geometry = await page.locator('header button:visible, #refresh').evaluateAll(buttons =>
+        buttons.flatMap(button => {
+          const box = button.getBoundingClientRect()
+          const icon = button.querySelector('svg')!.getBoundingClientRect()
+          const centred = Math.abs(icon.x + icon.width / 2 - box.x - box.width / 2) <= .5 &&
+            Math.abs(icon.y + icon.height / 2 - box.y - box.height / 2) <= .5
+          return centred && box.width === box.height && box.width >= 28 ? [] :
+            [{ id: button.id || button.getAttribute('data-go'), w: box.width, h: box.height, centred }]
+        }))
+      expect(geometry).toEqual([])
+    }
+    await bell.press('Enter')
+    await expect(bell).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('#noticeTray')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(bell).toBeFocused()
+    await page.locator('header [data-go=close]').hover()
+    await expect(page.locator('header [data-go=close]')).toHaveCSS('color', 'rgb(255, 255, 255)')
+  })
+}
+
+test('unread badge clears without resizing or obscuring the bell', async ({ page }) => {
+  await page.setViewportSize({ width: 850, height: 620 })
+  await page.addInitScript(() => {
+    for (const kind of ['slotAlerts', 'failures']) {
+      localStorage[kind] = JSON.stringify(Array.from({ length: 5 }, (_, i) =>
+        ({ id: kind + i, title: 'Сообщение', desc: 'Событие', date: new Date().toISOString() })))
+    }
+  })
+  await openForAccess(page, 'white')
+  const bell = page.locator('#notices')
+  await expect(bell).toHaveAccessibleDescription('Непрочитанных уведомлений: 10')
+  await expect(page.locator('#badge')).toHaveText('10')
+  const before = await bell.boundingBox()
+  expect(await page.evaluate(() => {
+    const badge = document.querySelector('#badge')!.getBoundingClientRect()
+    const next = document.querySelector('header [data-go=min]')!.getBoundingClientRect()
+    return badge.top >= 2 && badge.right + 2 < next.left
+  })).toBe(true)
+  await bell.click()
+  await page.locator('[data-notice=mark]').click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#badge')).toBeHidden()
+  expect(await bell.boundingBox()).toEqual(before)
+})
+
+test('dialog actions keep legible labels when hovered on solid OLED', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(localStorage, { glass: 'false', 'gameFor.server26': 'Enhanced' })
+  })
+  await open(page, 'oled', false)
+  await expect(page.locator('#intro')).toBeHidden()
+  await expect(page.locator('#play')).toHaveText('Выбрать версию')
+  await expect(page.locator('body')).toHaveClass(/solid/)
+  const checkAction = async (selector: string) => {
+    const button = page.locator(selector)
+    await expect(button).toBeVisible()
+    const accent = await button.evaluate(node => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--accent)'
+      node.append(probe)
+      const value = getComputedStyle(probe).color
+      probe.remove()
+      return value
+    })
+    await expect(button).toHaveCSS('background-color', accent)
+    await checkAccess(button)
+    await button.hover()
+    await checkAccess(button)
+    await page.keyboard.press('Escape')
+  }
+  await page.locator('#play').click()
+  await checkAction('.editionFallback .installRelease')
+  await page.locator('#servers').click()
+  await page.locator('.watchServer').first().click()
+  await checkAction('.slotSave')
   await page.locator('#settings').click()
-  const update = (name: string) => page.evaluate(name => {
-    window.dispatchEvent(new CustomEvent('test-reply', { detail: {
-      list: [{ id: 'server9', name, players: 90, max: 2000, online: true }],
-    } }))
-  }, name)
-  await update('Eclipse')
-  await page.keyboard.press('Control+k')
-  const field = page.getByRole('combobox', { name: 'Раздел или сервер' })
-  await field.fill('Ecl')
-  await expect(page.getByRole('option', { name: /Eclipse/ })).toBeVisible()
-  await update('Sunrise')
-  await expect(page.getByRole('option', { name: /Eclipse/ })).toHaveCount(0)
-  await field.fill('Sun')
-  await field.press('Enter')
-  await expect(page.locator('#select')).toBeFocused()
-  await expect(page.locator('#name')).toHaveText('Sunrise')
-  await expect(page.locator('#play')).toHaveText('Играть')
+  await page.locator('[data-pane=launcher]').click()
+  await page.getByRole('button', { name: /^Проверить и восстановить ·/ }).click()
+  await checkAction('#body .installRelease')
 })
 
 test('light theme keeps the reading button and full-size viewer legible', async ({ page }) => {

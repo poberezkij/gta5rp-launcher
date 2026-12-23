@@ -5,8 +5,7 @@ body[data-accent=gold]{--accent:#ffca19}
 body.still *{transition:none!important;animation:none!important}
 header{gap:4px;padding-right:3px}
 #status{font-size:12px}
-#updateNow{width:auto;height:31px;background:var(--accent);color:#110f0d;font-size:12px;font-weight:700;margin-left:12px}
-header button{border-radius:0}
+#updateNow{width:auto;height:var(--control-height);background:var(--accent);color:#110f0d;font-size:12px;font-weight:700;margin-left:12px}
 button{border-radius:6px}
 aside button.active{background:linear-gradient(90deg,transparent,#0b0b0d 92%),repeating-linear-gradient(135deg,#ffffff06 0 6px,color-mix(in srgb,var(--accent) 35%,transparent) 6px 7px),color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:none;font-weight:700}
 aside i svg{width:16px;height:16px}

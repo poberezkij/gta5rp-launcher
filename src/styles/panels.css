@@ -9,7 +9,7 @@
 }
 .profilePanel button.profileServer:is(:hover,:focus-visible) {background:color-mix(in srgb,var(--accent) 15%,var(--surface))}
 .profileServer .skyline {
-  --silhouette:var(--surface);position:absolute;bottom:0;right:-4%;width:61%;z-index:-1;
+  --silhouette:var(--surface);position:absolute;bottom:0;right:0;width:61%;z-index:-1;
   opacity:.88;mask-image:linear-gradient(to right,transparent,#000 54%);
 }
 .profilePanel .profileServer .serverBadge {width:44px;height:44px}
@@ -23,7 +23,6 @@
 .favoritePanel .favoriteEntry[aria-pressed=true] {background:var(--tile)}
 .favoritePanel .favoriteEntry[aria-pressed=true]:hover {background:var(--raised)}
 .favoritePanel .favoriteEntry[aria-pressed=true] b {color:var(--accentText)}
-.favoriteLine .moveFavorite {width:32px;height:34px}
 @container(max-width:800px) {
   .playerProfile .profileGrid {grid-template-columns:minmax(0,1fr);gap:12px}
   .profilePanel.uiCard {padding:14px}

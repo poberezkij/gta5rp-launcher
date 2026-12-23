@@ -7,7 +7,6 @@ import { connect, post, startupStep } from '../bridge/commands.ts'
 import { $, brand, dialog, popup, toast, whenWindowReady } from '../core/dom.ts'
 import { toggle } from '../core/navigation.ts'
 import { connectSettings, onStorageFailure, prepareStorage, savePreference, storedArray } from '../core/storage.ts'
-import { choose } from '../features/servers/controller.ts'
 import { restoreFavorites } from '../features/servers/state.ts'
 import { updates } from '../features/updates/state.ts'
 import { windowState } from '../core/windowState.ts'
@@ -89,9 +88,7 @@ export async function start() {
   runtime.bindShell({
     post: command => post(command === 'close' && localStorage.onClose === 'tray' ? 'tray' : command),
     navigate: id => { if (windowState.page !== id) navigate(id) },
-    chooseServer: id => choose({ id }),
     select: () => toggle(windowState.page !== 'servers'),
-    refresh: () => post('refresh'),
     noticeCount,
     escape: () => toggle(false),
     altF4: event => {

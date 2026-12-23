@@ -15,7 +15,7 @@
   color:var(--text);font-size:26px;letter-spacing:-.03em;
 }
 .serverHead button,.serverActions button {
-  height:34px;width:34px;padding:0;
+  height:var(--control-height);width:var(--control-height);padding:0;flex:none;
   color:var(--hint);border-radius:var(--control-radius);
 }
 .serverHead button:last-child {width:auto;padding:0 10px;gap:8px;color:var(--text)}
@@ -24,7 +24,7 @@
   color:var(--hint);border:1px solid var(--line);border-radius:4px;padding:2px 5px;
 }
 .serverHead svg {width:16px;height:16px}
-.serverPage :is(.serverHead,.serverActions) button:hover {background:var(--hover-fill);color:var(--text)}
+.serverPage :is(.serverHead,.serverActions) button:not([aria-disabled=true]):hover {background:var(--hover-fill);color:var(--text)}
 .serverPage .tools {gap:10px;margin:18px 0 16px;font-size:12px}
 .serverSearch {position:relative;min-width:0;flex:1}
 .serverSearch i {position:absolute;left:13px;color:var(--hint);pointer-events:none}
@@ -102,11 +102,11 @@
 .serverTable .watchServer[aria-pressed=true],.serverTable .watchServer:hover {
   background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accentText);
 }
-.serverTable .dragFavorite {position:absolute;left:5px;height:36px;top:50%;margin-top:-18px}
+.serverTable .dragFavorite {position:absolute;left:2px;height:28px;top:50%;margin-top:-14px}
 .serverTable .serverEmpty {background:none;padding:var(--space-5);gap:var(--space-2)}
 .serverTable .serverEmpty span {flex:1 1 175px;line-height:1.5}
 .serverTable .serverEmpty button {margin-left:0;min-height:var(--control-height);padding-inline:var(--space-3);background:var(--tile);border:1px solid var(--line);border-radius:var(--control-radius)}
-.serverTable .serverEmpty button:hover:enabled {background:var(--hover-fill)}
+.serverTable .serverEmpty button:hover:not([aria-disabled=true]) {background:var(--hover-fill)}
 .serverTable .serverEmpty button:disabled {color:var(--hint)}
 body dialog:has(.populationPanel) {width:min(810px,91vw);padding:24px}
 .populationPanel {--compare-second:#53d8da;--compare-third:#c198ff}
@@ -166,6 +166,7 @@ body.light .populationPanel {--compare-second:#006d78;--compare-third:#8044c8}
   .serverPage .tools>button,.serverPage .tools .segments button {font-size:11px;padding-inline:5px}
   .serverTable {--inset:7px;--actions:58px}
   .serverActions button,.serverColumns span:last-child {width:28px}
+  .serverActions button {height:28px}
   .serverCount>span:nth-child(2) {display:none}
   .serverName {gap:5px}
   .serverTable .watchServer {font-size:11px;gap:3px;padding:6px 3px}
@@ -183,7 +184,6 @@ body.light .populationPanel {--compare-second:#006d78;--compare-third:#8044c8}
 #body .populationFoot .retryPlot:enabled:hover{background:var(--hover-fill)}
 #body .slotActions{justify-content:flex-end;margin-top:18px}
 #body .slotActions button{width:auto;padding:10px 16px}
-#body .slotSave{background:var(--accent);color:var(--on-accent,#111)}
 .compareServers{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 14px}
 #body .compareServers button{display:inline-flex;align-items:center;width:auto;border:1px solid var(--line);border-radius:var(--control-radius);min-height:28px;padding:4px 8px;gap:5px;background:none;color:var(--hint);font-size:11px}
 #body .compareServers button[aria-pressed=true],#body .compareServers button:hover:not(:disabled){background:var(--tile);color:var(--text);opacity:1}

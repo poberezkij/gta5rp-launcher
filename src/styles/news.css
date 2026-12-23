@@ -37,9 +37,9 @@
 
 .newsIndex{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
 .newsSearch{display:flex;align-items:center;gap:9px;padding:0 12px;color:var(--hint);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line);min-height:38px}
-.newsSearch:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.newsSearch:focus-within{border-color:var(--focus-ring);outline:1px solid var(--focus-ring)}
 #content .newsSearch input:focus-visible{outline:none}
-.newsSearch input{background:none;border:0;padding:0;width:100%;min-width:0;color:var(--text);outline:none;font-size:13px}
+body .newsSearch input{min-height:var(--control-height);background:none;border:0;padding:0;width:100%;min-width:0;color:var(--text);outline:none;font-size:13px}
 .newsList button{position:relative;padding-right:24px}
 .readMark{position:absolute;right:7px;top:calc(50% - 8px);color:var(--accent)}
 .emptyNews{align-self:center;color:var(--hint);margin-top:24px}
@@ -58,11 +58,12 @@ dialog:has(.fullCover) #body{display:block;max-height:none;overflow:hidden;paddi
 /* Fade the final artwork over its thumbnail, without promoting every preview. */
 body:is(.playing,.unfocused){--cover-fade:0s}
 body:not(.still) :is(.bannerArt,.articleCover,.movieCover) img.loaded:not([data-preview]){animation:newsFade var(--cover-fade,.23s) ease-out}
-:is(.bannerArt,.newsThumb):not(:has(img.loaded)){background:linear-gradient(125deg,var(--soft),var(--surface))}
+.newsThumb:not(:has(img.loaded)){background:linear-gradient(125deg,var(--soft),var(--surface))}
+.bannerArt:not(:has(img.loaded)){background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 12%,#16191f),#16191f)}
 /* Keep the thumbnail under the incoming image through the entire fade. */
 .bannerArt:has(img.loaded:not([data-preview])) [data-preview]{visibility:hidden}
 body:not(.still) .bannerArt:has(img.loaded:not([data-preview])) [data-preview]{transition:visibility 0s var(--cover-fade,.23s)}
-.bannerArt:has(img.failed:not([data-preview])):not(:has(img.loaded)):before{content:'Обложка недоступна';position:absolute;top:16%;left:0;right:0;text-align:center;color:var(--hint);font-size:13px}
+.bannerArt:has(img.failed:not([data-preview])):not(:has(img.loaded)):before{content:'Обложка недоступна';position:absolute;top:16%;left:0;right:0;text-align:center;color:#e2e4e9;font-size:13px}
 .newsThumb:has(.failed):before{content:'—';display:grid;place-items:center;height:100%;color:var(--hint)}
 
 /* Float modest previews beside the opening paragraphs when there's room to read. */

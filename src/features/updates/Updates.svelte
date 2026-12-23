@@ -3,6 +3,7 @@
   import { SvelteMap } from 'svelte/reactivity'
   import { ErrorState, Icon, Skeleton, Tabs } from '../../components/ui'
   import type { ArchiveModel } from './archive'
+  import { blogRefresh } from '../../app/manualRefresh'
   import ArchiveEntry from './ArchiveEntry.svelte'
   import { releaseBar } from './release'
 
@@ -37,7 +38,8 @@
   {#if game}
     <div class="blogTools">
       <button onclick={() => model.open('devblog')}>Dev Blog<Icon name="arrow-up-right" /></button>
-      <button aria-label="Обновить журнал" onclick={() => model.open('devRefresh')}><Icon name="refresh-cw" /></button>
+      <button id="refreshBlog" class="refreshAction" aria-label="Обновить журнал" title="Обновить журнал"
+        aria-busy={$blogRefresh} aria-disabled={$blogRefresh} onclick={blogRefresh.start}><Icon name="refresh-cw" /></button>
     </div>
   {:else}
     <div class="blogTools">
@@ -61,11 +63,11 @@
       {#if !items.length}
         {#if updating}
           <p role="status">Историю можно проверить после завершения обновления.</p>
-        {:else if game ? !model.items && !model.failed : model.checking}
+        {:else if game ? $blogRefresh || (!model.items && !model.failed) : model.checking}
           <Skeleton label="Загружаем историю…" />
         {:else}
           <ErrorState text={model.failed || (!game && !model.items ? 'История ещё не загружена' : 'Не удалось загрузить список')}
-            retry={game ? () => model.open('devRefresh') : model.check} />
+            retry={game ? blogRefresh.start : model.check} />
         {/if}
       {:else}
         {#if model.archive}

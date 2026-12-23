@@ -12,7 +12,8 @@ footer:has(#play[data-phase=setup],#play[data-phase=refresh]) #mode b::before {b
   background:currentColor;pointer-events:none;opacity:.1;
   clip-path:polygon(48% 0,64% 0,16% 100%,28% 100%,76% 0,92% 0,44% 100%,0 100%);
 }
-#play:enabled:hover{filter:brightness(1.09)}
+#play:enabled:hover{filter:brightness(1.06)}
+body #play:enabled:active{filter:brightness(.92)}
 #play i svg{fill:currentColor;stroke-width:1.5;width:18px;height:18px}
 #play:disabled{background:var(--play-disabled);color:var(--play-muted);cursor:default}
 body #play.running:disabled{

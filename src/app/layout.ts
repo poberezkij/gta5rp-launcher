@@ -52,7 +52,7 @@ function updateChrome(navigating: boolean) {
   const saved = serverState.servers.length > 0
   const oldCount = $('status')!.textContent
   runtime.frame({
-    page: windowState.page, server: s, servers: serverState.servers,
+    page: windowState.page, server: s,
     serverName: s?.name || (preference('server') && saved ? 'Недоступен' : '—'),
     hasData: fresh, total, status, title: previous && issue ? issue + ' · ' + checked : checked,
     checkedAt: !saved && serverState.offline ? 'Нет данных' : compact,
@@ -84,9 +84,8 @@ export function render(chromeOnly = false, navigating = false) {
     if (next === 'servers' || next === 'profile') return pages[next]()
   }
 
-  const restore = same && next === 'updates' && document.activeElement?.id === 'checkRelease'
-      ? () => document.getElementById('checkRelease')?.focus({ preventScroll: true })
-      : undefined
+  const focused = document.activeElement?.id
+  const restore = same && next === 'updates' && (focused === 'checkRelease' || focused === 'refreshBlog')
   const scroll = same && next !== 'home' ? content.scrollTop : 0
   if (mounted === 'home') {
     rememberStrip()
@@ -97,5 +96,5 @@ export function render(chromeOnly = false, navigating = false) {
   mounted = next
   pages[next]()
   if (same && next !== 'home') content.scrollTop = scroll
-  restore?.()
+  if (restore) document.getElementById(focused)?.focus({ preventScroll: true })
 }

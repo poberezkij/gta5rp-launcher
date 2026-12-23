@@ -44,7 +44,7 @@
   <p id={view.id}>{view.text}</p>
   {#if view.note}<small>{view.note}</small>{/if}
   {#each view.actions as action (action.label)}
-    <Button class={{ installRelease: action.primary }} onclick={action.click}>{action.label}</Button>
+    <Button variant={action.primary ? 'primary' : 'secondary'} class={{ installRelease: action.primary }} onclick={action.click}>{action.label}</Button>
   {/each}
 {:else if view.kind === 'transfer'}
   <Button onclick={view.copy}>Скопировать настройки</Button>

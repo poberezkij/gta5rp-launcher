@@ -41,6 +41,6 @@
   }
 </script>
 
-<button class="dragFavorite" aria-keyshortcuts="ArrowUp ArrowDown" aria-label={'Переместить ' + server.name + ' · перетащите или используйте стрелки'}
+<button class="dragFavorite" title="Перетащите или используйте стрелки" aria-keyshortcuts="ArrowUp ArrowDown" aria-label={'Переместить ' + server.name + ' · перетащите или используйте стрелки'}
   bind:this={handle} onkeydown={keyboard} onpointerdown={drag} onpointermove={over}
   onpointerup={drop} onpointercancel={clear} onlostpointercapture={clear}><Icon name="grip" /></button>

@@ -12,6 +12,7 @@
   const remaining = $derived(row.load?.remaining)
   const label = $derived(remaining == null ? '—' : remaining ? num(remaining) : 'Мест нет')
   const title = $derived(row.threshold ? 'Порог уведомления · ' + num(row.threshold) : 'Настроить уведомление о местах')
+  const favoriteLabel = $derived(row.favorite ? 'Убрать из избранного' : 'В избранное')
   const latency = $derived(row.latency?.value)
   function moveFocus(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -75,10 +76,10 @@
     </button>
   {/if}
   <div class="serverActions">
-    <button class="serverHistory" aria-haspopup="dialog" aria-label={'График онлайна · ' + server.name}
+    <button class="serverHistory" title="График онлайна" aria-haspopup="dialog" aria-label={'График онлайна · ' + server.name}
       onclick={() => actions.showHistory(server)}><Icon name="chart-column" /></button>
     <button class={['star', { marked: row.favorite }]} aria-pressed={row.favorite}
-      aria-label={(row.favorite ? 'Убрать из избранного' : 'В избранное') + ' · ' + server.name}
+      title={favoriteLabel} aria-label={favoriteLabel + ' · ' + server.name}
       onclick={favorite}><Icon name="star" /></button>
   </div>
 </div>

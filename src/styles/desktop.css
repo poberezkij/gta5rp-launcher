@@ -32,15 +32,11 @@ body:not(.still) .headline>.snow{mask-image:linear-gradient(165deg,#000 34%,#000
 .still::after{animation:none!important}
 body.light{--surface:#fff;--line:#17192218;--border:#dadddf;--hint:#5c616b;--muted:var(--hint);--panel:white;background:#f2f3f6;color:#20232b}
 .light :is(aside,footer){background:#fafbfc}
-.light :is(aside button,header button,.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode){color:#292d36}
+.light :is(aside button,.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode){color:#292d36}
 .light :is(small,#status,.quick span,.notice p,.changes p,.topic p){color:var(--hint)}
 .light :is(.headline,.headline button:not(.read),.headline small,#intro){color:white}
 .light .launcherLogo{content:url(../../ui/logo-light.svg)}
 .light .themes label{background:#eff0f4;color:#292d36}
-body header button:not(#updateNow):is(:hover,:active,[aria-expanded=true]),body #notices[aria-expanded=true]{background:transparent;box-shadow:none;color:var(--accent)}
-body header button[data-go=close]:hover{color:#ef5959}
-.light #body button{background:#20232b08;color:#22252a}
-.light #body button:hover{background:#20232b12}
 #community{gap:10px}
 @media(max-width:980px){#community{gap:6px;padding-inline:6px}}
 @media(max-width:850px){#community{gap:4px;padding-inline:3px;font-size:12px}}
@@ -62,9 +58,7 @@ body:not(.still) #communityMenu:not([hidden]){animation:communityUp .19s cubic-b
 .light :is(.segments,.pref>button,.changes>div,.topic,.track,.themes button,input:not([type=checkbox])){background:#eff0f4}
 .light :is(.segments button.chosen,.subnav button.chosen){background:white;color:#19191c;box-shadow:0 1px 5px #1112}
 .light :is(aside button.active,.quick.selected,.subnav button.chosen){background:var(--soft);color:#17181b}
-.light button:hover:not(#play,#updateNow,.read){background-color:#1b213010}
 .light .pref>small{color:#087349}
-.light input[type=checkbox]:not(:checked){background:#a4a8b2}
 @media(max-height:680px){aside{overflow:auto}.links button{height:29px}aside button{height:32px}.links{padding:5px 0;margin-top:8px}}
 @media(max-width:980px){body{grid-template-columns:164px minmax(0,1fr)}aside{padding:0 8px}main{padding-inline:10px;column-gap:10px}.pref{flex-wrap:wrap;padding:10px 0}.pref>.prefText{min-width:120px}.subnav{max-width:155px}}
 .movingMark{position:absolute;left:0;top:21%;height:58%;border-left:3px solid var(--accent);border-radius:3px;pointer-events:none}
@@ -78,15 +72,12 @@ body:not(.still) #communityMenu:not([hidden]){animation:communityUp .19s cubic-b
 #content div.article{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:12px 4px;min-height:44px;height:auto}
 #content div.article small{margin:0;color:var(--hint);font-size:13px}
 .blogTools{display:flex;margin-left:auto;gap:4px;margin-right:12px}
-.blogTools button{height:34px;color:var(--hint);border-radius:8px;background:var(--surface)}
+.blogTools button{height:var(--control-height);color:var(--hint);border-radius:var(--control-radius);background:var(--surface)}
 details[open] .previewPatch{display:none}
 .lastPatch,.previewPatch{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .topicGrid.single{display:block}
 .light .topic>b,.light #content .topic p{color:#222834}
 .light .topic mark{color:#995000}
-#dismiss{width:32px;height:32px;padding:0;border-radius:50%}
-#dismiss:hover,.light #dismiss:hover{color:#ef5959;background:transparent}
-#dismiss:focus-visible{outline-offset:0;outline-width:1px}
 .archiveBar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 18px}
 .archiveBar button,.archiveMore{border:1px solid var(--line);border-radius:min(8px,var(--radius));font-size:13px;padding:8px 13px;color:var(--hint);background:var(--surface)}
 .archiveBar small{margin-left:auto;color:var(--hint)}
@@ -117,7 +108,7 @@ body.light .quick.selected b,body.light aside button.active{color:color-mix(in s
 #noticeTray .noticeDay{line-height:1.45}
 #noticeTray .noticeType{font-weight:550}
 #noticeTray .notice small:not(.noticeType){color:var(--hint)}
-#body .logText:focus-visible{outline:2px solid var(--accent)}
+#body .logText:focus-visible{outline:2px solid var(--focus-ring)}
 @media(max-height:700px){.notice{padding:7px}.noticeDay{margin-top:7px}}
 #noticeTray{overflow:hidden;padding:0}
 #noticeTray:not([hidden]){display:flex;flex-direction:column}

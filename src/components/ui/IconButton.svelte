@@ -23,7 +23,7 @@
   }
 </script>
 
-<Button {...button} variant="quiet" class={['uiIconButton', classes]} aria-label={label}
+<Button {...button} variant="quiet" class={['uiIconButton', classes]} aria-label={label} title={button.title ?? (hint ? undefined : label)}
   onpointerenter={() => { hover = true; dismissed = false }}
   onpointerleave={() => { hover = false }}
   onfocus={() => { focus = true; dismissed = false }}

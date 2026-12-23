@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte'
+  import { onMount } from 'svelte'
+  import { serverRefresh } from './manualRefresh'
   import { Icon, Modal, Progress, ServerBadge, Toast } from '../components/ui'
   import LaunchBar from '../features/launch/LaunchBar.svelte'
   import ReleaseControls from '../features/updates/ReleaseControls.svelte'
@@ -10,7 +11,6 @@
   import { paintCount } from '../features/home/counter'
   import Snow from './Snow.svelte'
   import { observeWeather } from './snow'
-  import QuickSearch from './QuickSearch.svelte'
   import Community from './Community.svelte'
   import { pages, links, buttons, type Frame, type ShellActions } from './frame'
   import { observeDialogs } from './dialog'
@@ -24,27 +24,11 @@
   let actions = $state.raw<ShellActions>()
   let frame = $state.raw<Frame>()
   let messages = $state.raw<Notices>()
-  let searching = $state(false)
-  let refreshing = $state(false)
+  const refreshing = $derived($serverRefresh)
   const current = $derived(frame?.page ?? 'home')
   export function notify(message: string) { toast.show(message) }
   export function bind(value: ShellActions) { actions = value }
   export function update(value: Frame) { frame = value }
-  let refreshTimer: ReturnType<typeof setTimeout> | undefined
-  export function finishRefresh() {
-    clearTimeout(refreshTimer)
-    refreshing = false
-  }
-  function refresh() {
-    if (refreshing || !actions) return
-    refreshing = true
-    refreshTimer = setTimeout(() => {
-      finishRefresh()
-      notify('Не удалось обновить список серверов. Повторите попытку.')
-    }, 30_000)
-    actions.refresh()
-  }
-  onDestroy(() => clearTimeout(refreshTimer))
   export function notices(value: Notices) { messages = value }
 
   onMount(observeDialogs)
@@ -53,16 +37,8 @@
     actions?.navigate(id)
     if (keyboard) document.getElementById('content')?.focus({ preventScroll: true })
   }
-  function openSearch() {
-    if (!actions || searching || !document.getElementById('intro')?.hidden || document.querySelector('dialog[open]')) return
-    searching = true
-  }
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented) return
-    if (event.ctrlKey && !event.altKey && !event.shiftKey && event.code === 'KeyK') {
-      event.preventDefault()
-      if (!event.repeat) openSearch()
-    }
     if (event.key === 'Escape' && !document.querySelector('dialog[open]')) actions?.escape()
     if (event.altKey && event.key === 'F4') actions?.altF4(event)
   }
@@ -101,12 +77,6 @@
 <header>
   <span id="status" title={frame?.title} class={{on:frame?.hasData}}
     {@attach node => paintCount(node, refreshing ? undefined : frame?.total, ' онлайн', refreshing ? 'Обновляем…' : frame?.status ?? 'Получаем данные…')}></span>
-  {#if actions}
-    <button id="quickSearch" title="Раздел или сервер (Ctrl+K)"
-      aria-haspopup="dialog" aria-keyshortcuts="Control+k" onclick={openSearch}>
-      <Icon name="search" /><span>Раздел или сервер</span> <kbd>Ctrl K</kbd>
-    </button>
-  {/if}
   <ReleaseControls />
   <NoticesPanel {messages} refresh={() => actions?.noticeCount()} />
   {#each buttons as [key, glyph, label]}
@@ -118,7 +88,7 @@
   <section class="summary">
     <div class="line"><h2><button class="openServers" aria-label="Все серверы" onclick={event => go('servers', event.detail === 0)}>Серверы<Icon name="chevron-right" /></button></h2>
       <small id="serverTime" title={frame?.lastSuccess} class={{lost:frame?.offline}}>{frame?.checkedAt ?? ''}</small>
-      <button id="refresh" aria-label="Обновить список" aria-busy={refreshing} aria-disabled={refreshing} onclick={refresh}>
+      <button id="refresh" aria-label="Обновить список" title="Обновить список серверов" aria-busy={refreshing} aria-disabled={refreshing} onclick={serverRefresh.start}>
         <Icon name="refresh-cw" />
       </button>
     </div>
@@ -140,7 +110,4 @@
 <Modal title="" titleId="title" closeId="dismiss">
   <div id="body"></div>
 </Modal>
-{#if searching && actions && frame}
-  <QuickSearch {go} {frame} chooseServer={actions.chooseServer} dismiss={() => { searching = false }} />
-{/if}
 <Toast bind:this={toast} />

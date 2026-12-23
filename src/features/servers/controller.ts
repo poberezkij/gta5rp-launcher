@@ -5,7 +5,6 @@ import { canRefresh, measure } from './probes.ts'
 import { checkSlots, configureSlots, threshold } from './slotWatch.ts'
 import { measuredPing, pingSummary } from '../../domain/serverInsights.ts'
 import { localPopulation, showHistory } from './historyController.ts'
-import { post } from '../../bridge/commands.ts'
 import { hasFreshServers, serverReading } from '../../domain/serverFreshness.ts'
 import { sample } from '../../domain/population.ts'
 import { launch, clearLaunchRetry } from '../launch/session.ts'
@@ -22,7 +21,10 @@ function choose(item: Pick<Server, 'id'>) {
   savePreference('server', item.id)
   refreshPing()
   if (windowState.page === 'home') render(true)
-  else navigate('home')
+  else {
+    navigate('home')
+    $('select')?.focus({ preventScroll: true })
+  }
 }
 function favorite(id: string) {
   toggleFavorite(id)
@@ -79,8 +81,6 @@ function showServers() {
 
 const actions: Actions = {
   choose, favorite, move, showHistory, configureSlots,
-  refresh: () => $('refresh').click(),
-  retry: () => post('refresh'),
   back: () => toggle(false),
   sort: key => {
     if (key === order) return

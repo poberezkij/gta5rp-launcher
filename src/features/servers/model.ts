@@ -35,8 +35,6 @@ export interface Actions {
   move(id: string, target: string): void
   showHistory(item: Server): void
   configureSlots(item: Server, remaining?: number): void
-  refresh(): void
-  retry(): Promise<void>
   back(): void
   sort(key: Sort): void
   filter(query: string, slots: boolean, favorites: boolean): void

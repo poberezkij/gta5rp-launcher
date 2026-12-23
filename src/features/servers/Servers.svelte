@@ -2,6 +2,7 @@
   import { flushSync, untrack } from 'svelte'
   import { Icon, Input, Tabs } from '../../components/ui'
   import { emptyMessage, filterRows, rows, sortOptions, updateLatency, type Actions, type Latency, type Model } from './model'
+  import { serverRefresh } from '../../app/manualRefresh'
   import ServerRow from './ServerRow.svelte'
 
   let props: { initial: Model; handlers: Actions } = $props()
@@ -14,7 +15,6 @@
   let favoritesOnly = $state(initial.favoritesOnly)
   let search: HTMLLabelElement
   let table: HTMLDivElement
-  let retrying = $state(false)
   const filtered = $derived(filterRows(list, { query, slotsOnly, favoritesOnly }))
   const withTrend = $derived(list.some(row => row.delta != null))
   const unavailable = $derived(!list.length || (model.previous && slotsOnly))
@@ -42,11 +42,6 @@
       actions.filter(query, slots, favorites)
     })
   }
-  async function retry() {
-    if (retrying) return
-    retrying = true
-    try { await actions.retry() } finally { retrying = false }
-  }
   function searchKey(event: KeyboardEvent) {
     if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     if (event.key === 'Escape' && query) {
@@ -71,7 +66,8 @@
       <span class="resultCount" aria-label="Показано серверов" role="status">{filtered.length} из {list.length}</span>
     {/if}
     <span>{model.checked}</span>
-    <button aria-label="Обновить список серверов" onclick={actions.refresh}><Icon name="refresh-cw" /></button>
+    <button class="refreshAction" aria-label="Обновить список серверов" title="Обновить список серверов"
+      aria-busy={$serverRefresh} aria-disabled={$serverRefresh} onclick={serverRefresh.start}><Icon name="refresh-cw" /></button>
     <button onclick={actions.back}>Назад<kbd>Esc</kbd></button>
   </div>
   <div class="tools">
@@ -105,12 +101,12 @@
         <ServerRow {row} {actions} {withTrend} />
       {:else}
         <div class="serverEmpty">
-          <span role="status">{retrying ? 'Обновляем список…' : emptyMessage(model, { query, slotsOnly, favoritesOnly })}</span>
+          <span role="status">{$serverRefresh ? 'Обновляем список…' : emptyMessage(model, { query, slotsOnly, favoritesOnly })}</span>
           {#if list.length}
             <button onclick={reset}>Сбросить фильтры</button>
           {/if}
           {#if unavailable && !model.loading}
-            <button onclick={retry} disabled={retrying}>Повторить</button>
+            <button onclick={serverRefresh.start} aria-disabled={$serverRefresh}>Повторить</button>
           {/if}
         </div>
       {/each}

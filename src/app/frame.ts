@@ -29,9 +29,7 @@ type Command = typeof links[number][0] | typeof community[number][0] | typeof bu
 export interface ShellActions {
   navigate: (id: Page) => void
   post: (command: Command) => void
-  chooseServer: (id: string) => void
   select: () => void
-  refresh: () => void
   noticeCount: () => void
   escape: () => void
   altF4: (e: KeyboardEvent) => void
@@ -39,7 +37,6 @@ export interface ShellActions {
 export interface Frame {
   page: Page
   server?: { id: string; name: string; icon?: string | null }
-  servers: readonly { id: string; name: string; icon?: string | null }[]
   serverName: string
   hasData: boolean
   total?: number
