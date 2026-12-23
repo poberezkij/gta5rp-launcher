@@ -1,7 +1,7 @@
 [
   {
     "id": "ui",
-    "role": "frontend",
+    "role": "auto",
     "objective": "Проверить клавиатуру",
     "context": "docs/ARCHITECTURE.md",
     "scope": "src/features",
@@ -17,7 +17,7 @@
   },
   {
     "id": "backend",
-    "role": "rust",
+    "role": "auto",
     "objective": "Проверить отказ IPC",
     "context": "docs/ARCHITECTURE.md",
     "scope": "src-tauri",
@@ -34,6 +34,7 @@
   {
     "id": "review",
     "role": "reviewer",
+    "skills": "auto",
     "objective": "Проверить выводы обоих исполнителей",
     "context": "docs/ARCHITECTURE.md",
     "scope": "Оба отчёта",
