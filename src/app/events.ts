@@ -37,12 +37,13 @@ function redrawOldCounts() {
   render(windowState.page !== 'servers' && windowState.page !== 'profile')
   refreshHistory()
 }
+const recoveryPaused = () => windowState.inTray || document.hidden || window.navigator?.onLine === false
 const retryPortal = portalRetries(command => {
   if (command !== 'refresh') observeContent({ command })
   return post(command)
-}, () => windowState.inTray || document.hidden || window.navigator?.onLine === false)
+}, recoveryPaused)
 function resumeNetwork() {
-  if (windowState.inTray || document.hidden || window.navigator?.onLine === false) return
+  if (recoveryPaused()) return
   retryPortal.resume()
   refreshContent()
   resumeUpdates(updates, localStorage.check !== 'false')
@@ -67,7 +68,12 @@ function receive(d: OrbitEvent) {
   if (d.list || d.offline || (d.error && d.command === 'refresh')) serverRefresh.finish()
   if (d.patches || (d.error && d.command === 'devRefresh')) blogRefresh.finish()
   observeService(d)
-  if (receiveUpdate(d)) return
+  const checking = updates.checkingRelease
+  if (receiveUpdate(d)) {
+    if (checking && !updates.checkingRelease)
+      resumeUpdates(updates, !recoveryPaused() && localStorage.check !== 'false', 'settled')
+    return
+  }
   if (d.alreadyRunning) {
     toast('Лаунчер уже запущен')
     recordDuplicateNotice(!!document.querySelector('output')?.textContent?.includes('Лаунчер уже запущен'))

@@ -103,3 +103,30 @@ test('release checks resume once after reconnection and respect settings, backof
   resume(failed, true)
   assert.equal(calls, 2)
 })
+
+test('a reconnect during a check is consumed once and rechecks every guard on completion', () => {
+  let now = 100
+  let calls = 0
+  const resume = resumeChecks(() => calls++, () => now)
+  const running = { checkingRelease: true, releaseFailed: false, updateProgress: null }
+  const failed = { ...running, checkingRelease: false, releaseFailed: true }
+  for (const result of [{ releaseFailed: false }, { releaseRetryAt: 200 }, { updateProgress: 0 }]) {
+    resume(running, true)
+    resume({ ...failed, ...result }, true, 'settled')
+    resume(failed, true, 'settled')
+  }
+  resume(running, true)
+  resume(failed, false, 'settled')
+  resume(running, false)
+  resume(failed, true, 'settled')
+  assert.equal(calls, 0)
+  resume(running, true)
+  resume(running, true)
+  resume(failed, true, 'settled')
+  assert.equal(calls, 1)
+  resume(running, true)
+  resume(failed, true, 'settled')
+  now += 30_000
+  resume(failed, true, 'settled')
+  assert.equal(calls, 1)
+})

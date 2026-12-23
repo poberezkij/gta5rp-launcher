@@ -101,8 +101,12 @@ export function transferLabel(s: Transfer) {
 // change never downloads a package or bypasses a server-provided retry time.
 export function resumeChecks(check: () => void, now = Date.now) {
   let last: number | undefined
+  let pending = false
   return (state: { releaseFailed: boolean; releaseRetryAt?: number; checkingRelease: boolean;
-    updateProgress: number | null }, enabled: boolean) => {
+    updateProgress: number | null }, enabled: boolean, trigger: 'resume' | 'settled' = 'resume') => {
+    // The failed request may finish after the browser has already signalled online.
+    if (trigger === 'settled' && !pending) return
+    pending = enabled && state.checkingRelease && state.updateProgress === null
     const time = now()
     if (!enabled || !state.releaseFailed || state.checkingRelease || state.updateProgress !== null ||
         (state.releaseRetryAt ?? 0) > time || (last !== undefined && time >= last && time - last < 30_000)) return
