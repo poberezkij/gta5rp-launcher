@@ -14,7 +14,7 @@ body.light dialog.legalPanel{--mark:color-mix(in srgb,var(--accent) 52%,#121212)
 body dialog.legalFirst::backdrop{background:radial-gradient(ellipse at 50% 20%,#201c1a,#0e0f12 70%)}
 body dialog.legalPanel:not(.legalFirst)::backdrop{background:#05060ac2}
 .legalHeading,.legalPoint,.legalChoice,.legalActions,.legalLinks,.legalTabs{display:flex;align-items:center}
-.legalHeading{gap:15px;-webkit-app-region:no-drag}
+.legalHeading{gap:15px}
 .legalHeading>i{background:color-mix(in srgb,var(--action) 12%,transparent);color:var(--mark);border-radius:13px;width:50px;height:50px;justify-content:center;flex:none}
 .legalHeading>i svg{width:26px;height:26px}
 .legalHeading small{display:block;color:var(--mark);font-weight:700;font-size:11px;letter-spacing:1px;text-transform:uppercase}

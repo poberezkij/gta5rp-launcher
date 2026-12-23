@@ -31,6 +31,42 @@ async function open(page: Page, skin: string, motion = true) {
   await page.goto('/')
 }
 
+test('window dragging uses IPC without native WebView2 drag regions', async ({ page }) => {
+  await open(page, 'original', false)
+  await expect(page.locator('#intro')).toBeHidden()
+  await expect(page.locator('#quickSearch')).toBeVisible()
+  const result = await page.evaluate(() => {
+    const sent: string[] = []
+    const core = window.__TAURI__.core
+    const invoke = core.invoke
+    core.invoke = async (name, args) => {
+      const message = (args as { message?: string })?.message
+      if (name === 'dispatch' && (message === 'drag' || message === 'max')) {
+        sent.push(message)
+        return
+      }
+      return invoke(name, args)
+    }
+    const press = (selector: string, detail = 1, button = 0) =>
+      document.querySelector(selector)!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail, button }))
+    press('header')
+    press('header', 2)
+    press('aside')
+    press('aside', 2)
+    press('header', 1, 2)
+    press('#quickSearch span')
+    press('aside button')
+    press('main')
+    press('#noticeTray')
+    press('#communityMenu')
+    const region = [...document.querySelectorAll('header, aside, header *, aside *')]
+      .find(el => ['drag', 'no-drag'].includes(getComputedStyle(el).getPropertyValue('-webkit-app-region')))
+    return { region: region?.tagName, sent }
+  })
+  expect(result.sent).toEqual(['drag', 'max', 'drag', 'max'])
+  expect(result.region).toBeUndefined()
+})
+
 for (const [skin, width, height] of [['original', 1320, 820], ['white', 850, 620], ['oled', 960, 720]] as const) {
   test('5RP branding and local fonts on ' + skin, async ({ page }) => {
     await page.setViewportSize({ width, height })
