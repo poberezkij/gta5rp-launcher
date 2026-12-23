@@ -421,6 +421,16 @@ mod tests {
     #[test]
     #[ignore = "requires installed Legacy, Enhanced, RAGE MP and the live server list"]
     fn mirror_installations_read_only() -> Result<()> {
+        check_mirror(&["Legacy", "Enhanced"])
+    }
+
+    #[test]
+    #[ignore = "requires installed Legacy, RAGE MP and the live server list"]
+    fn mirror_installations_read_only_legacy() -> Result<()> {
+        check_mirror(&["Legacy"])
+    }
+
+    fn check_mirror(editions: &[&str]) -> Result<()> {
         let state = State::default();
         portal::fetch(&state, false)?;
         let server = state
@@ -437,7 +447,7 @@ mod tests {
         let updater = setup::Setup::existing(&client)?;
         let _verified = updater.lock()?;
         let games = scan();
-        for edition in ["Legacy", "Enhanced"] {
+        for &edition in editions {
             let game = games
                 .iter()
                 .find(|g| g.edition == edition)

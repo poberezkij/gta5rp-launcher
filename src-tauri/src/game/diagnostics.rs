@@ -305,6 +305,16 @@ mod tests {
     #[test]
     #[ignore = "Requires this Windows PC with Steam GTA V Legacy, Enhanced and RAGE MP"]
     fn installed_steam_and_rage_read_only() {
+        check_installations(&["Legacy", "Enhanced"]);
+    }
+
+    #[test]
+    #[ignore = "Requires Steam GTA V Legacy and RAGE MP"]
+    fn installed_steam_and_rage_read_only_legacy() {
+        check_installations(&["Legacy"]);
+    }
+
+    fn check_installations(required: &[&str]) {
         let data = checked_paths();
         let report = &data["gameDiagnostics"];
         let valid = |value: &Value| {
@@ -334,9 +344,11 @@ mod tests {
             assert!(store["name"] == name && valid(&store["status"]));
         }
         println!("{report}");
-        assert!(games
-            .iter()
-            .all(|game| game["store"] == "Steam" && game["status"] == "ready"));
+        for &edition in required {
+            assert!(games.iter().any(|game| game["edition"] == edition
+                && game["store"] == "Steam"
+                && game["status"] == "ready"));
+        }
         assert!(stores[0]["status"] == "ready");
         assert!(report["rage"] == "ready" && report["updater"] == "ready");
         assert!(
