@@ -25,4 +25,4 @@
 
 После изменения структуры сверяйте свежий отчёт `node scripts/Architecture-Metrics.mjs` с исходным. В mostDecisions указаны ветвления функций без учёта вложенных функций. Для Svelte номер строки отсчитывается от начала блока скрипта. identicalBodies показывает точные повторы тел из нескольких инструкций. Оба списка помогают при ревью и не блокируют сборку.
 
-[Матрица проверок](docs/testing/TESTING.md) · [Решения](docs/decisions/0001-toolchain.md) · [Реестр](docs/development/tools.md) · [План](ROADMAP.md) · [Отчёт о модернизации](docs/audits/infrastructure-2.md)
+[Локальная сверка сборки](docs/releases/verification.md) · [Матрица проверок](docs/testing/TESTING.md) · [Решения](docs/decisions/0001-toolchain.md) · [Реестр](docs/development/tools.md) · [План](ROADMAP.md) · [Отчёт о модернизации](docs/audits/infrastructure-2.md)

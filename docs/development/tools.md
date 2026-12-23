@@ -7,7 +7,7 @@
 Инструмент | Версия | Upstream | Статус | Назначение | Способ интеграции | Результат проверки
 ---|---|---|---|---|---|---
 Graphify|0.9.132|[GitHub](https://github.com/Graphify-Labs/graphify/tree/2229fd5871a460d383406b889fe3ba1f7108a418)|Локально|Граф кода|[Dev.ps1 graph](graphify.md)|204 файла, проверен запрос checked_paths
-RTK OSS|1.4.0|[GitHub](https://github.com/rtk-ai/rtk/tree/53db0fe8254ac6589b4c7f8ff8e4d00b880a3a56)|Локально|Сжатие вывода|AIOutput.mjs|Файлы src 6254 → 2609 байт на 69c20d0, исходники журналов доступны
+RTK OSS|1.4.0|[GitHub](https://github.com/rtk-ai/rtk/tree/53db0fe8254ac6589b4c7f8ff8e4d00b880a3a56)|Локально|Сжатие вывода|AIOutput.mjs|Файлы src 6293 → 2608 байт на b08ff19, исходники журналов доступны
 ast-grep|0.51.4|[GitHub](https://github.com/ast-grep/ast-grep/tree/b4e26d34ab208745f5af446b287c6939d6c59b9c)|Локально|Структурный поиск|AIOutput.mjs ast|Поиск Rust и TS, diff замены без записи
 Ponytail|c018488|[GitHub](https://github.com/DietrichGebert/ponytail)|Принципы|Ограничение объёма изменений|AGENTS.md|Переиспользованы IPC, локальные компоненты и штатная запись
 Superpowers|522986d|[GitHub](https://github.com/obra/superpowers)|Приёмы|Разработка через тесты и ревью|tasks и Skills|Отдельный плагин не установлен

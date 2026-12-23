@@ -9,7 +9,8 @@ test('engineering entry points have working local Markdown links', () => {
   for (const name of ['AGENTS.md', 'CONTRIBUTING.md', 'DESIGN.md', 'ROADMAP.md', 'SECURITY.md',
     'docs/testing/TESTING.md', 'docs/ai/README.md', 'tasks/README.md', 'docs/development/tools.md',
     'docs/modules/diagnostics.md', 'docs/security/safe-mode.md', 'docs/development/graphify.md',
-    'docs/audits/infrastructure-2.md', 'docs/design-system/README.md', 'docs/security/launch.md']) {
+    'docs/audits/infrastructure-2.md', 'docs/design-system/README.md', 'docs/security/launch.md',
+    'docs/architecture/startup.md', 'docs/troubleshooting/recovery.md', 'docs/releases/verification.md']) {
     const base = new URL('../' + name, import.meta.url)
     for (const [, target] of read(name).matchAll(/\]\(([^)\s]+)\)/g)) {
       if (/^(?:https?:|mailto:|#)/.test(target)) continue
