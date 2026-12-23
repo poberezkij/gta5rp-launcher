@@ -99,6 +99,10 @@ body #editions .segments {background:var(--bg)}
   body #mode {padding-inline:6px}
   #mode b {font-size:12px}
 }
+@media(min-width:980.01px) and (max-width:1120px) {
+  body aside .links button,body #community {gap:7px;padding-inline:7px}
+  body aside .links button {font-size:12px}
+}
 @media(max-width:980px) {
   body {--rail:154px;--page-inset:10px}
   body aside {--rail-pad:8px}

@@ -300,3 +300,13 @@ test('light theme keeps the reading button and full-size viewer legible', async 
     await expect(page.locator('#dismiss')).toHaveCSS('color', 'rgb(255, 255, 255)')
   }
 })
+
+test('sidebar actions stay inside the rail at intermediate scales', async ({ page }) => {
+  await openForAccess(page, 'original')
+  for (const width of [1466, 1320, 1200, 1121, 1120, 1100, 1056, 981, 980, 901, 900, 880, 850]) {
+    await page.setViewportSize({ width, height: Math.max(620, Math.round(width * 820 / 1320)) })
+    const overflow = await page.locator('aside button').evaluateAll(nodes =>
+      nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent))
+    expect(overflow, 'sidebar at ' + width).toEqual([])
+  }
+})
