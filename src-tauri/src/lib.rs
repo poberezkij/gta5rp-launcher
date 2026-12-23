@@ -207,33 +207,27 @@ fn suspend(w: &Window, pause: bool) {
     let queued = w.with_webview(move |web| unsafe {
         let state = window.state::<State>();
         // A restore can overtake both this dispatch and the async TrySuspend.
-        if state.suspended.load(Ordering::Acquire) != pause
-            || (pause && !state.hidden.load(Ordering::Acquire))
-        {
+        if state.suspended.load(Ordering::Acquire) != pause {
             return;
         }
         // Hiding the native parent does not toggle the WebView2 controller.
         let controller = web.controller();
-        if !pause {
-            let _ = controller.SetIsVisible(true);
-        }
         let Ok(view) = controller
             .CoreWebView2()
             .and_then(|v| v.cast::<ICoreWebView2_3>())
         else {
             state.suspended.store(false, Ordering::Release);
+            background::apply_visibility(&state, &controller, None);
             return;
         };
-        if !pause {
-            // Resume resets the browser target to normal. Re-evaluate only
-            // after resume (a slot alert can wake us while still hidden).
-            if view.Resume().is_ok() {
-                background::apply_budget(&state, &controller);
-            }
+        if !pause || background::wants_visible(&state) {
+            state.suspended.store(false, Ordering::Release);
+            background::apply_visibility(&state, &controller, Some(&view));
             return;
         }
         if controller.SetIsVisible(false).is_err() {
             state.suspended.store(false, Ordering::Release);
+            background::apply_visibility(&state, &controller, None);
             return;
         }
         let callback_window = window.clone();
@@ -241,23 +235,19 @@ fn suspend(w: &Window, pause: bool) {
         let callback_controller = controller.clone();
         let handler = TrySuspendCompletedHandler::create(Box::new(move |hr, paused| {
             let state = callback_window.state::<State>();
-            if hr.is_err() || !paused {
-                let _ = callback_controller.SetIsVisible(true);
-                state.suspended.store(false, Ordering::Release);
-                background::apply_budget(&state, &callback_controller);
-            } else if !state.hidden.load(Ordering::Acquire)
-                || !state.suspended.load(Ordering::Acquire)
-            {
-                let _ = callback_controller.SetIsVisible(true);
-                if callback_view.Resume().is_ok() {
-                    background::apply_budget(&state, &callback_controller);
-                }
+            let asleep = hr.is_ok() && paused;
+            if !background::keep_suspended(&state, asleep) {
+                background::apply_visibility(
+                    &state,
+                    &callback_controller,
+                    asleep.then_some(&callback_view),
+                );
             }
             Ok(())
         }));
         if view.TrySuspend(&handler).is_err() {
-            let _ = controller.SetIsVisible(true);
             state.suspended.store(false, Ordering::Release);
+            background::apply_visibility(&state, &controller, None);
         }
     });
     if queued.is_err() {

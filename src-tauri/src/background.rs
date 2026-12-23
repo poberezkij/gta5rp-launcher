@@ -3,6 +3,7 @@ use crate::{emit, game, preview, send, startup, suspend, State, Window};
 use serde_json::Value;
 use std::{sync::atomic::Ordering, thread, time::Duration};
 use tauri::Manager;
+use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2Controller, ICoreWebView2_3};
 
 // A suspended WebView manages its own memory target. A visible idle
 // window keeps its timers, IPC and animations running.
@@ -35,10 +36,7 @@ pub(crate) fn memory_preference(window: &Window) {
 // TrySuspend and Resume change the target themselves. Never cache the previous
 // target across those calls. Apply the current policy on the UI thread after
 // resume, including when a background event wakes an otherwise hidden window.
-pub(crate) fn apply_budget(
-    state: &State,
-    controller: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller,
-) {
+fn apply_budget(state: &State, controller: &ICoreWebView2Controller) {
     let Some(low) = low_memory(
         state.hidden.load(Ordering::Acquire),
         state.focused.load(Ordering::Acquire),
@@ -53,10 +51,7 @@ pub(crate) fn apply_budget(
     }
 }
 
-pub(crate) fn set_budget(
-    controller: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller,
-    low: bool,
-) {
+pub(crate) fn set_budget(controller: &ICoreWebView2Controller, low: bool) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
@@ -79,6 +74,38 @@ pub(crate) fn set_budget(
 // Keep the same document when toggling the tray. Hiding the parent HWND
 // alone does not tell WebView2 to release the compositor surfaces.
 pub(crate) const TRAY_GRACE: Duration = Duration::from_secs(32);
+
+// Only slot alerts need active JS polling while the window is in the tray.
+// A game transition wakes the document to deliver an event, not to draw it.
+pub(crate) fn wants_visible(state: &State) -> bool {
+    !state.hidden.load(Ordering::Acquire) || state.slots.load(Ordering::Acquire)
+}
+
+// A failed request must be retryable. A late success must not supersede
+// a game event, a restore or a new watcher that cancelled the request.
+pub(crate) fn keep_suspended(state: &State, paused: bool) -> bool {
+    if !paused || wants_visible(state) {
+        state.suspended.store(false, Ordering::Release);
+        return false;
+    }
+    state.suspended.load(Ordering::Acquire)
+}
+
+// On the UI thread, use the latest tray and slot state even for a late
+// TrySuspend callback. Resume can reset the memory target to normal.
+pub(crate) fn apply_visibility(
+    state: &State,
+    controller: &ICoreWebView2Controller,
+    resume: Option<&ICoreWebView2_3>,
+) {
+    unsafe {
+        let _ = controller.SetIsVisible(wants_visible(state));
+        if resume.is_some_and(|view| view.Resume().is_err()) {
+            return;
+        }
+    }
+    apply_budget(state, controller);
+}
 
 #[derive(Default)]
 pub(crate) struct TrayTimer(std::sync::Mutex<Option<std::time::Instant>>);
@@ -105,27 +132,35 @@ pub(crate) fn set_tray(window: &Window, hidden: bool) {
     let state = window.state::<State>();
     state.tray_timer.set(hidden);
     state.hidden.store(hidden, Ordering::Release);
-    if !hidden && state.suspended.swap(false, Ordering::AcqRel) {
+    sync_visibility(window);
+    send(window, serde_json::json!({"inTray":hidden}));
+    state.game.wake();
+}
+
+pub(crate) fn set_slots(window: &Window, watching: bool) {
+    let state = window.state::<State>();
+    if state.slots.swap(watching, Ordering::AcqRel) != watching
+        && state.hidden.load(Ordering::Acquire)
+    {
+        sync_visibility(window);
+        state.game.wake();
+    }
+}
+
+fn sync_visibility(window: &Window) {
+    let state = window.state::<State>();
+    if wants_visible(&state) && state.suspended.swap(false, Ordering::AcqRel) {
         suspend(window, false);
     } else {
         let current = window.clone();
         let _ = window.with_webview(move |web| {
             let state = current.state::<State>();
-            if state.hidden.load(Ordering::Acquire) != hidden
-                || state.suspended.load(Ordering::Acquire)
-            {
+            if state.suspended.load(Ordering::Acquire) {
                 return;
             }
-            let controller = web.controller();
-            let visible = !hidden || state.slots.load(Ordering::Acquire);
-            unsafe {
-                let _ = controller.SetIsVisible(visible);
-            }
-            apply_budget(&state, &controller);
+            apply_visibility(&state, &web.controller(), None);
         });
     }
-    send(window, serde_json::json!({"inTray":hidden}));
-    state.game.wake();
 }
 
 fn playing_game(status: &Value) -> bool {
@@ -234,8 +269,7 @@ pub(crate) fn monitor(window: Window) {
             // Deliver transitions (especially game exit and deferred updates)
             // before suspending a stable, hidden view on the next poll.
             let idle = !delivery.changed(&status)
-                && s.hidden.load(Ordering::Acquire)
-                && !s.slots.load(Ordering::Acquire)
+                && !wants_visible(&s)
                 && !s.installing.load(Ordering::Acquire)
                 && suspendable(&status);
             if !idle && s.suspended.swap(false, Ordering::AcqRel) {
@@ -306,6 +340,35 @@ mod tests {
         assert_eq!(poll_delay(false, false, false, true).as_secs(), 8);
         assert_eq!(poll_delay(false, true, false, false).as_secs(), 10);
         assert_eq!(poll_delay(false, true, true, true).as_secs(), 20);
+    }
+
+    #[test]
+    fn a_background_wake_keeps_the_controller_hidden_except_for_slot_watchers() {
+        let state = State::default();
+        assert!(wants_visible(&state));
+        state.hidden.store(true, Ordering::Release);
+        assert!(!wants_visible(&state));
+        state.slots.store(true, Ordering::Release);
+        assert!(wants_visible(&state));
+        state.slots.store(false, Ordering::Release);
+        assert!(!wants_visible(&state));
+        state.hidden.store(false, Ordering::Release);
+        assert!(wants_visible(&state));
+    }
+
+    #[test]
+    fn suspension_failure_and_late_success_leave_the_view_awake() {
+        let state = State::default();
+        state.hidden.store(true, Ordering::Release);
+        state.suspended.store(true, Ordering::Release);
+        assert!(!keep_suspended(&state, false));
+        assert!(!state.suspended.load(Ordering::Acquire));
+        assert!(!keep_suspended(&state, true));
+        state.suspended.store(true, Ordering::Release);
+        assert!(keep_suspended(&state, true));
+        state.slots.store(true, Ordering::Release);
+        assert!(!keep_suspended(&state, true));
+        assert!(!state.suspended.load(Ordering::Acquire));
     }
 
     #[test]

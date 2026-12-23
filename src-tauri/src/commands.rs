@@ -208,7 +208,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
                 }
             }
         }
-        "watchSlots" | "stopSlots" => state.slots.store(cmd == "watchSlots", Ordering::Release),
+        "watchSlots" | "stopSlots" => crate::background::set_slots(w, cmd == "watchSlots"),
         "watchReleases" | "stopReleases" => {
             state.watch.store(cmd == "watchReleases", Ordering::Release)
         }

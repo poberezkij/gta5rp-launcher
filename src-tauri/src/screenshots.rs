@@ -225,14 +225,26 @@ fn tray_sample(window: Window, mut data: Value) {
     sleep(Duration::from_secs(2));
     data["traySuspended"] = Value::Bool(controller_state(&window) == Some((false, true)));
     sleep(Duration::from_secs(12));
+    // A game transition wakes the document without restoring its window.
+    if state.suspended.swap(false, Ordering::AcqRel) {
+        crate::suspend(&window, false);
+    }
+    let background = controller_state(&window) == Some((false, false));
+    crate::background::set_slots(&window, true);
+    let watching = controller_state(&window) == Some((true, false));
+    crate::background::set_slots(&window, false);
+    let stopped = controller_state(&window) == Some((false, false));
+    let background_ok = background && watching && stopped;
+    data["trayBackground"] = Value::Bool(background_ok);
     crate::background::set_tray(&window, false);
     let awake = controller_state(&window) == Some((true, false));
     // A quick restore must work even when TrySuspend was never called.
     crate::background::set_tray(&window, true);
     let hidden = controller_state(&window) == Some((false, false));
     crate::background::set_tray(&window, false);
-    data["trayResumed"] =
-        Value::Bool(awake && hidden && controller_state(&window) == Some((true, false)));
+    data["trayResumed"] = Value::Bool(
+        background_ok && awake && hidden && controller_state(&window) == Some((true, false)),
+    );
     let _ = fs::write("rust-preview.json", data.to_string());
     window.app_handle().exit(0);
 }
