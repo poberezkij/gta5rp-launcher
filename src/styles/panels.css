@@ -70,7 +70,7 @@ body :is(.uiModal:not(:has(.fullCover)),#noticeTray,#communityMenu,output) {bord
 body:not(.solid) :is(.uiModal:not(:has(.fullCover)),#noticeTray,output) {background:color-mix(in srgb,var(--surface) 94%,transparent)}
 body .uiModal::backdrop {background:#08090dbd}
 body .uiModal:not(:has(.fullCover))>.line #title {font:700 20px/1.25 var(--font-display);letter-spacing:-.45px}
-body .uiModal:not(:has(.fullCover)) #dismiss {background:var(--tile);width:34px;height:34px}
+body :where(.uiModal:not(:has(.fullCover))) #dismiss {background:var(--tile);width:34px;height:34px}
 #noticeTray>.line {border-bottom:1px solid var(--line)}
 #noticeTray .noticeDay {font:var(--eyebrow);text-transform:uppercase;letter-spacing:.1em}
 #noticeTray .noticeFilter button[aria-pressed=true] {background:var(--tint)}

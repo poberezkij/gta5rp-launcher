@@ -88,7 +88,7 @@ export async function start() {
   runtime.bindShell({
     post: command => post(command === 'close' && localStorage.onClose === 'tray' ? 'tray' : command),
     navigate: id => { if (windowState.page !== id) navigate(id) },
-    select: () => toggle(windowState.page !== 'servers'),
+    select: () => windowState.page === 'servers' ? navigate('home') : toggle(true),
     noticeCount,
     escape: () => toggle(false),
     altF4: event => {

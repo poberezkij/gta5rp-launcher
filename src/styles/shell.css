@@ -187,4 +187,10 @@ body #editions .segments {background:var(--bg)}
   .skyline {display:none}
   aside [aria-current=page],.segments button.chosen {outline:1px solid Highlight;outline-offset:-2px}
 }
+@media(forced-colors:active) and (prefers-color-scheme:light) {
+  body .launcherLogo {content:url(../../ui/logo-light.svg)}
+}
+@media(forced-colors:active) and (prefers-color-scheme:dark) {
+  body.light .launcherLogo {content:normal}
+}
 .curtain .skyline {position:absolute;width:min(64vw,740px);inset:auto 0 0 auto;opacity:.34;mask-image:linear-gradient(to right,transparent,#000)}

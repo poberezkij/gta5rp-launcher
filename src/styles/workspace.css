@@ -140,7 +140,17 @@ body .social button {font-size:12px;font-weight:600}
 .newsColumn .articleCover img {max-height:34vh;object-fit:contain;background:var(--bg)}
 .newsStory .newsText p {margin:0 0 1em;color:var(--text);line-height:1.65}
 .newsReader .newsList button:has(.readMark) {padding-right:26px}
-.newsReader .readMark {background:var(--surface);color:var(--good)}
+.newsReader .readMark {color:var(--good)}
+@media(forced-colors:active) {
+  /* Keep the selection visible when Windows replaces backgrounds and shadows. */
+  .serverTable .row.selected::before,.quick.selected::before,.newsList [aria-pressed=true]::before {
+    content:"";display:block;position:absolute;inset:22% auto 22% 2px;
+    width:0;border-inline-start:3px solid Highlight;pointer-events:none;
+  }
+  .headline .dots button::before {height:0;border-top:1px solid ButtonText}
+  .headline .dots .current::before {border-top:4px solid Highlight}
+  .headline .dots.timed .current::after {display:none}
+}
 /* Releases and game archive */
 #content .line.top {margin-bottom:14px}
 .line.top h1+small {display:block;margin-top:5px}

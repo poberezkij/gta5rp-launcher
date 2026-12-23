@@ -186,9 +186,22 @@ for (const skin of ['original', 'white', 'oled']) {
     }
     await select.press('Enter')
     await expect(sidebar.getByRole('button', { name: 'Серверы' })).toHaveAttribute('aria-current', 'page')
+    const search = page.getByRole('searchbox', { name: 'Поиск сервера' })
+    await expect(search).toBeFocused()
+    await page.keyboard.type('Mir')
+    await page.keyboard.press('Escape')
+    await expect(search).toHaveValue('')
+    await expect(search).toBeFocused()
+    await page.keyboard.type('Mir')
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('.pickServer')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(search).toHaveValue('')
+    await expect(search).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(sidebar.getByRole('button', { name: 'Главная' })).toHaveAttribute('aria-current', 'page')
-    await select.press('Tab')
+    await expect(select).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(mode).toBeFocused()
     await expect(mode).toHaveAccessibleDescription('Открыть настройки игры')
     await page.keyboard.press('Tab')
@@ -205,7 +218,81 @@ for (const skin of ['original', 'white', 'oled']) {
     await expect(footer.getByRole('button', { name: 'Игра запущена' })).toBeDisabled()
     await checkAccess(footer)
   })
+
+  test('social and dialog controls respond to hover on ' + skin, async ({ page }) => {
+    await openForAccess(page, skin)
+    const hover = async (selector: string) => {
+      const button = page.locator(selector)
+      await expect(button).toBeVisible()
+      const before = await button.boundingBox()
+      const background = await button.evaluate(node => getComputedStyle(node).backgroundColor)
+      await button.hover()
+      await expect(button).not.toHaveCSS('background-color', background)
+      expect(await button.boundingBox()).toEqual(before)
+    }
+    await hover('.social [data-go=discord]')
+    await hover('.social [data-go=telegram]')
+    await page.locator('#servers').click()
+    await page.locator('.watchServer').first().click()
+    await hover('#dismiss')
+  })
 }
+
+test('server search returns focus to the keyboard opener on cancellation', async ({ page }) => {
+  await openForAccess(page, 'original')
+  const search = page.getByRole('searchbox', { name: 'Поиск сервера' })
+  for (const opener of ['.openServers', '#servers', '.profileServer', '.favoritePanel .uiCardHead button']) {
+    if (opener === '.profileServer') await page.locator('#profile').press('Enter')
+    const control = page.locator(opener)
+    await control.press('Enter')
+    await expect(search).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('.pickServer')).toBeFocused()
+    if (opener === '.profileServer') await page.keyboard.press('Escape')
+    else await page.locator('.serverHead button').last().press('Enter')
+    await expect(control).toBeFocused()
+  }
+})
+
+test('high contrast keeps server, slide and article selection distinct from keyboard focus', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light', reducedMotion: 'reduce' })
+  await page.addInitScript(() => { localStorage.readArticles = JSON.stringify(['article0', 'article1']) })
+  await openForAccess(page, 'original')
+  await page.evaluate(() => {
+    const send = (detail: object) => window.dispatchEvent(new CustomEvent('test-reply', { detail }))
+    send({ project: Array.from({ length: 4 }, (_, i) => ({
+      id: 'article' + i, title: 'Публикация ' + i, date: '2026-12-19',
+    })) })
+    send({ list: ['Mirror', 'Eclipse'].map((name, i) => ({
+      id: i ? 'server2' : 'server26', name, players: 123, max: 4000, online: true,
+    })) })
+  })
+  const marker = (selector: string) => page.locator(selector).evaluate(node => {
+    const bar = getComputedStyle(node, '::before')
+    return bar.content !== 'none' && bar.display !== 'none' && parseFloat(bar.borderInlineStartWidth) >= 3
+  })
+  await page.locator('.quick:not(.selected)').focus()
+  await expect(page.locator('#brand')).toHaveCSS('content', /logo-light.*\.svg/)
+  expect(await marker('.quick.selected')).toBe(true)
+  const dots = await page.locator('.dots button').evaluateAll(nodes =>
+    nodes.map(button => getComputedStyle(button, '::before').borderTopWidth))
+  expect(new Set(dots).size).toBe(2)
+  await page.locator('#servers').press('Enter')
+  await page.locator('.row:not(.selected) .pickServer').focus()
+  expect(await marker('.row.selected')).toBe(true)
+  await page.locator('#news').press('Enter')
+  const active = page.locator('.newsList [aria-pressed=true]')
+  await expect(active).toBeVisible()
+  expect(await marker('.newsList [aria-pressed=true]')).toBe(true)
+  await page.emulateMedia({ forcedColors: 'none' })
+  const mark = active.locator('.readMark')
+  await expect(mark).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  expect(await mark.evaluate(node => {
+    const box = node.getBoundingClientRect()
+    const row = node.closest('button')!.getBoundingClientRect()
+    return Math.abs(box.top + box.height / 2 - row.top - row.height / 2)
+  })).toBeLessThan(1)
+})
 
 test('headings and community landmarks survive navigation', async ({ page }) => {
   await page.setViewportSize({ width: 850, height: 620 })
@@ -410,8 +497,9 @@ test('Windows high contrast releases snow surfaces and restores the winter prefe
 })
 
 test('Windows high contrast keeps switch position and state distinct without motion', async ({ page }) => {
-  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark', reducedMotion: 'reduce' })
   await openForAccess(page, 'white')
+  await expect(page.locator('#brand')).toHaveCSS('content', 'normal')
   await page.locator('#settings').click()
   const toggle = page.getByRole('switch', { name: 'Пинг сервера' })
   const paint = () => toggle.evaluate(node => {

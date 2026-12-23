@@ -1,7 +1,7 @@
 body,body.light{--panel:var(--surface);--muted:var(--hint);--border:var(--line);background:var(--bg);color:var(--text);accent-color:var(--accent)}
 body header{background:var(--bg)}
 body :is(aside,footer),body.light :is(aside,footer){background:var(--side)}
-body :is(.block,.summary,#latest,.social button,.fresh button,details){background:var(--surface);border-color:var(--line)}
+body :is(.block,.summary,#latest,.fresh button,details),.social button{background:var(--surface);border-color:var(--line)}
 body :is(.block,.summary,#latest,details,dialog,#noticeTray,output){border-radius:var(--radius)}
 body :is(aside button,.subnav button,.pref button,.segments,.segments button,.themes button,.notice,.meter,.pcStatus span,.pcAdvice,.social button,.fresh button,.article,#updateNow,.topic,.changes>div,.quick,.subnav input,.read){border-radius:min(var(--radius),9px)}
 body :is(aside button,.subnav button,.pref button,.segments button,.quick,.fresh button,.social button,.article,.notice,.themes button,dialog,output,#latest,#select,#mode,.topic>b){color:var(--text)}

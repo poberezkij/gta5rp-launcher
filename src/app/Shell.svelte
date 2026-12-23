@@ -34,6 +34,7 @@
   onMount(observeDialogs)
   onMount(observeWeather)
   function go(id: Frame['page'], keyboard: boolean) {
+    if (keyboard && id === 'servers' && current !== id) return actions?.select()
     actions?.navigate(id)
     if (keyboard) document.getElementById('content')?.focus({ preventScroll: true })
   }

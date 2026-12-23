@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flushSync, untrack } from 'svelte'
+  import { on } from 'svelte/events'
   import { Icon, Input, Tabs } from '../../components/ui'
   import { emptyMessage, filterRows, rows, sortOptions, updateLatency, type Actions, type Latency, type Model } from './model'
   import { serverRefresh } from '../../app/manualRefresh'
@@ -43,12 +44,13 @@
     })
   }
   function searchKey(event: KeyboardEvent) {
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     if (event.key === 'Escape' && query) {
       event.preventDefault()
       apply('', slotsOnly, favoritesOnly)
+      search.querySelector('input')?.focus()
     }
-    if (event.key === 'ArrowDown' && filtered.length) {
+    if (event.key === 'ArrowDown' && event.target instanceof HTMLInputElement && filtered.length) {
       event.preventDefault()
       table.querySelector<HTMLButtonElement>('.pickServer')?.focus()
     }
@@ -59,7 +61,7 @@
   }
 </script>
 
-<section class="serverPage">
+<section class="serverPage" {@attach node => on(node, 'keydown', searchKey)}>
   <div class="serverHead">
     <h1>Выбор сервера</h1>
     {#if list.length}
@@ -73,7 +75,7 @@
   <div class="tools">
     <label class="serverSearch" bind:this={search}>
       <Icon name="search" />
-      <Input type="search" label="Поиск сервера" placeholder="Поиск сервера" value={query} onkeydown={searchKey}
+      <Input type="search" label="Поиск сервера" placeholder="Поиск сервера" value={query}
         oninputcapture={event => apply(event.currentTarget.value, slotsOnly, favoritesOnly)} />
     </label>
     <Tabs label="Сортировка серверов" options={sortOptions} value={model.order}

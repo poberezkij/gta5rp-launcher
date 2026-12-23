@@ -41,7 +41,7 @@
 #content .newsSearch input:focus-visible{outline:none}
 #content .newsSearch input{min-height:var(--control-height);background:none;border:0;padding:0;width:100%;min-width:0;color:var(--text);outline:none;font-size:13px}
 .newsList button{position:relative;padding-right:24px}
-.readMark{position:absolute;right:7px;top:calc(50% - 8px);color:var(--accent)}
+.readMark{position:absolute;right:7px;top:50%;translate:0 -50%;color:var(--accent)}
 .emptyNews{align-self:center;color:var(--hint);margin-top:24px}
 .newsColumn .zoomCover{margin-left:auto}
 .newsColumn:not(:has(img.loaded)) .zoomCover{display:none}
