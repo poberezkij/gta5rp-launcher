@@ -3,7 +3,7 @@ import axe from 'axe-core'
 
 declare global { interface Window { axe: typeof axe } }
 
-async function open(page: Page, isolated: boolean, skin = 'original') {
+async function open(page: Page, isolated: boolean, skin = 'original', fragment = '') {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
     ? route.continue() : route.abort())
   await page.addInitScript(({ isolated, skin }) => {
@@ -53,7 +53,7 @@ async function open(page: Page, isolated: boolean, skin = 'original') {
       } },
     }
   }, { isolated, skin })
-  await page.goto('/')
+  await page.goto('/' + fragment)
 }
 
 async function checkAccess(page: Page) {
@@ -65,6 +65,18 @@ async function checkAccess(page: Page) {
       [v.id, v.nodes.map(node => node.target)])
   })
   expect(violations).toEqual([])
+}
+
+for (const damaged of [true, false]) {
+  test('legacy transfer waits for native profile health, damaged=' + damaged, async ({ page }) => {
+    if (damaged) await page.addInitScript(() => { sessionStorage.damaged = '1' })
+    const data = encodeURIComponent(JSON.stringify({ scale: '110', motion: 'true' }))
+    await open(page, false, 'original', '#settings=' + data)
+    await expect.poll(() => page.evaluate(() => sessionStorage.calls)).toContain('ready')
+    expect(await page.evaluate(() => location.hash)).toBe('')
+    expect(await page.evaluate(() => [localStorage.getItem('scale'), localStorage.getItem('orbitImported'), localStorage.motion]))
+      .toEqual(damaged ? [null, null, 'false'] : ['110', '1', 'false'])
+  })
 }
 
 test('failed native settings read opens diagnostics without modifying the compatibility profile', async ({ page }) => {

@@ -84,14 +84,11 @@ async function post(message: string) {
 async function connect(handler: Receiver) {
   receive = handler
 
+  // Clear the fragment promptly, but leave the compatibility profile untouched until settings_read succeeds.
+  let pending: ReturnType<typeof migratedEntries> | undefined
   if (!window.isolatedMode && location.hash.startsWith('#settings=')) {
-    try {
-      const values = JSON.parse(decodeURIComponent(location.hash.slice(10)))
-      for (const [key, value] of migratedEntries(values)) {
-        if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
-      }
-      localStorage.setItem('orbitImported', '1')
-    } catch {}
+    try { pending = migratedEntries(JSON.parse(decodeURIComponent(location.hash.slice(10)))) }
+    catch { /* Ignore malformed transfers. */ }
     history.replaceState(null, '', location.pathname)
   } else if (!temporaryStorage() && !localStorage.orbitImported && !location.hash) {
     if (await startupStep(invoke('legacy').catch(() => false))) return
@@ -107,7 +104,15 @@ async function connect(handler: Receiver) {
       post(e.detail === 2 ? 'max' : 'drag')
     }
   })
-  return true
+  return function importLegacy() {
+    if (!pending) return
+    try {
+      for (const [key, value] of pending) {
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
+      }
+      localStorage.setItem('orbitImported', '1')
+    } catch { /* Storage may be full. Leave the marker unset so migration can retry. */ }
+  }
 }
 
 export { connect, post }

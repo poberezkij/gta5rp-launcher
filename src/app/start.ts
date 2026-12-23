@@ -51,10 +51,11 @@ function recoveryNotice(repaired: string[]) {
 export async function start() {
   let shown!: () => void
   const visible = new Promise<void>(resolve => { shown = resolve })
-  if (!(await connect(event => {
+  const importLegacy = await connect(event => {
     if (event.shellReady) shown()
     if (!window.isolatedMode || event.exitRequested || event.shellReady) receive(event)
-  }))) return
+  })
+  if (!importLegacy) return
   const preview = window.orbitPreview ? await import('../../ui/preview.js') : null
   await welcome(preview)
   if (window.isolatedMode) {
@@ -70,6 +71,7 @@ export async function start() {
   // Read before touching the compatibility cache. Damaged profiles stay temporary.
   const snapshot = await startupStep(runtime.ipc.read()).catch(() => undefined)
   if (snapshot === undefined || snapshot?.recovered) prepareStorage({})
+  else importLegacy()
   if (!window.safeMode) migrateTheme(localStorage,matchMedia('(prefers-color-scheme:light)').matches)
   if (localStorage.launchMode === 'official') localStorage.removeItem('directNoticeV1')
   localStorage.removeItem('launchMode')
