@@ -4,7 +4,7 @@
 .newsList button{width:100%;padding:10px;text-align:left;justify-content:start;border-radius:var(--radius);border:1px solid transparent;line-height:1.4;margin-bottom:4px;font-size:13px}
 .newsList button:hover{background:var(--surface);color:var(--text)}
 .newsList button[aria-pressed=true]{background:var(--soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
-.newsList small{display:block;color:var(--hint);margin-top:5px}
+.newsList small{display:block;color:var(--hint);margin-top:5px;text-wrap:balance}
 .newsThumb{position:relative;flex:none;aspect-ratio:16/9;max-width:38%;pointer-events:none}
 .newsThumb:empty{display:none}
 .newsThumb img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:min(7px,var(--radius));-webkit-user-drag:none}

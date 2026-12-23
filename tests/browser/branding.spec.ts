@@ -395,6 +395,24 @@ test('sidebar actions stay inside the rail at intermediate scales', async ({ pag
   }
 })
 
+test('Windows high contrast keeps switch position and state distinct without motion', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+  await openForAccess(page, 'white')
+  await page.locator('#settings').click()
+  const toggle = page.getByRole('switch', { name: 'Пинг сервера' })
+  const paint = () => toggle.evaluate(node => {
+    const knob = getComputedStyle(node, '::before')
+    return { track: getComputedStyle(node).backgroundColor, knob: knob.backgroundColor, position: knob.transform }
+  })
+  const before = await paint()
+  await toggle.press('Space')
+  const after = await paint()
+  expect(before.position).not.toBe(after.position)
+  expect(before.knob).not.toBe(before.track)
+  expect(after.knob).not.toBe(after.track)
+  await expect(toggle).toHaveCSS('outline-style', 'solid')
+})
+
 test('transparency switch affects the tray and dialogs without changing settings panels', async ({ page }) => {
   await openForAccess(page, 'original')
   await page.locator('#settings').click()
