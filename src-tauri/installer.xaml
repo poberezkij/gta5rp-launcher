@@ -6,32 +6,49 @@
         TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <SolidColorBrush x:Key="Accent" Color="#FF8A36"/>
-    <SolidColorBrush x:Key="Muted" Color="#B1B2BD"/>
+    <SolidColorBrush x:Key="Muted" Color="#B7BBC5"/>
+    <SolidColorBrush x:Key="Line" Color="#30333B"/>
+    <SolidColorBrush x:Key="Surface" Color="#191B20"/>
     <Style TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Background" Value="#252529"/>
-      <Setter Property="BorderBrush" Value="#12FFFFFF"/>
+      <Setter Property="Background" Value="#25282F"/>
+      <Setter Property="BorderBrush" Value="#41444C"/>
       <Setter Property="Foreground" Value="#F6F6F8"/>
-      <Setter Property="Padding" Value="17,0"/>
-      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="MinHeight" Value="42"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value>
+          <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center"/></DataTemplate>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border Name="Surface" CornerRadius="9" Padding="{TemplateBinding Padding}"
-                    BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+            <Grid>
+              <Border Name="Ring" CornerRadius="11" Margin="-3" BorderThickness="2"/>
+              <Border Name="Surface" CornerRadius="8" Background="{TemplateBinding Background}"
+                      BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}"/>
+              <Border Name="State" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                <ContentPresenter Name="Label" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Surface" Property="Opacity" Value=".85"/>
-                <Setter TargetName="Surface" Property="BorderBrush" Value="#55FFFFFF"/>
+                <Setter TargetName="State" Property="Background" Value="#16FFFFFF"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Surface" Property="BorderBrush" Value="White"/>
+                <Setter TargetName="Ring" Property="BorderBrush" Value="White"/>
               </Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".7"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".4"/></Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="State" Property="Background" Value="#24000000"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Surface" Property="Background" Value="#292C33"/>
+                <Setter TargetName="Surface" Property="BorderBrush" Value="Transparent"/>
+                <Setter TargetName="Label" Property="TextElement.Foreground" Value="#A3A7B3"/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -40,10 +57,23 @@
     <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="MinHeight" Value="32"/>
-      <Setter Property="Padding" Value="4,0"/>
+      <Setter Property="Padding" Value="8,0"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value>
+          <DataTemplate>
+            <StackPanel Orientation="Horizontal">
+              <Path Data="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
+                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                    Width="16" Height="16" Margin="0,1,6,0"/>
+              <TextBlock Text="{Binding}"/>
+            </StackPanel>
+          </DataTemplate>
+        </Setter.Value>
+      </Setter>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="Foreground" Value="#D5D8E0"/>
       <Style.Triggers>
         <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="White"/></Trigger>
       </Style.Triggers>
@@ -51,17 +81,18 @@
     <Style TargetType="CheckBox">
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Foreground" Value="#F6F6F8"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="CheckBox">
-            <DockPanel Background="Transparent" MinHeight="30">
+            <DockPanel Background="Transparent" MinHeight="32">
               <Grid Width="19" Height="19" Margin="0,0,12,0">
-                <Border Name="Box" CornerRadius="5" Background="#111317" BorderBrush="{StaticResource Muted}" BorderThickness="1"/>
+                <Border Name="Ring" CornerRadius="8" Margin="-3" BorderThickness="2"/>
+                <Border Name="Box" CornerRadius="5" Background="#101114" BorderBrush="#9399A5" BorderThickness="1"/>
                 <Path Name="Tick" Visibility="Hidden" Stroke="#1A120C" StrokeThickness="2.1" StrokeLineJoin="Round"
                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4.6,9.5 L8,13 14.5,6.2"/>
               </Grid>
-              <ContentPresenter VerticalAlignment="Center"/>
+              <TextBlock Text="{TemplateBinding Content}" VerticalAlignment="Center" TextWrapping="Wrap"/>
             </DockPanel>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
@@ -70,25 +101,26 @@
                 <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
               </Trigger>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="White"/></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Box" Property="BorderBrush" Value="White"/>
-                <Setter TargetName="Box" Property="BorderThickness" Value="2"/>
-              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="White"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
     <Style TargetType="ScrollBar">
-      <Setter Property="Width" Value="10"/>
+      <Setter Property="Width" Value="12"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ScrollBar">
-            <Track Name="PART_Track" Margin="4,0,0,0" IsDirectionReversed="True" Orientation="Vertical">
+            <Track Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
               <Track.Thumb>
                 <Thumb>
                   <Thumb.Template>
-                    <ControlTemplate TargetType="Thumb"><Border Background="#64646D" Width="6" HorizontalAlignment="Right" Margin="0,1,0,1" CornerRadius="3"/></ControlTemplate>
+                    <ControlTemplate TargetType="Thumb">
+                      <Grid Background="Transparent">
+                        <Border Background="#696E7A" Width="6" CornerRadius="3"/>
+                      </Grid>
+                    </ControlTemplate>
                   </Thumb.Template>
                 </Thumb>
               </Track.Thumb>
@@ -97,16 +129,23 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <Style x:Key="Point" TargetType="Border">
-      <Setter Property="CornerRadius" Value="12"/>
-      <Setter Property="Padding" Value="15,13"/>
-      <Setter Property="Background" Value="#222225"/>
+    <Style x:Key="Notice" TargetType="Border">
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="16,12"/>
+      <Setter Property="Background" Value="#241E1A"/>
+      <Setter Property="BorderBrush" Value="#493326"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style x:Key="Heading" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="25"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="Note" TargetType="TextBlock">
       <Setter Property="TextWrapping" Value="Wrap"/>
       <Setter Property="Foreground" Value="{StaticResource Muted}"/>
       <Setter Property="LineHeight" Value="20"/>
-      <Setter Property="Margin" Value="0,3,0,0"/>
+      <Setter Property="Margin" Value="0,4,0,0"/>
     </Style>
     <Style x:Key="Icon" TargetType="Path">
       <Setter Property="Stroke" Value="{StaticResource Accent}"/>
@@ -117,110 +156,107 @@
       <Setter Property="VerticalAlignment" Value="Top"/>
       <Setter Property="Width" Value="19"/>
       <Setter Property="Height" Value="19"/>
-      <Setter Property="Margin" Value="0,1,13,0"/>
+      <Setter Property="Margin" Value="0,1,12,0"/>
     </Style>
-    <Style x:Key="LinkIcon" TargetType="Path" BasedOn="{StaticResource Icon}">
-      <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-      <Setter Property="StrokeThickness" Value="1.35"/>
-      <Setter Property="Width" Value="16"/>
-      <Setter Property="Height" Value="16"/>
-      <Setter Property="Margin" Value="0,1,6,0"/>
+    <Style x:Key="Footer" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource Surface}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="Padding" Value="24,12,24,20"/>
+      <Setter Property="CornerRadius" Value="0,0,15,15"/>
     </Style>
   </Window.Resources>
-  <Border Background="#19191C" BorderBrush="#303034" BorderThickness="1" CornerRadius="14" Padding="28,25,28,22">
+  <Border Background="#101114" BorderBrush="#393C43" BorderThickness="1" CornerRadius="16">
     <Grid>
       <Grid Name="Overview">
         <Grid.RowDefinitions>
           <RowDefinition Height="*"/>
           <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <ScrollViewer Name="Details" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-          <StackPanel>
+        <ScrollViewer Name="Details" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="4,8,4,0">
+          <StackPanel Margin="20,12,20,12">
             <DockPanel>
-              <Image Name="Brand" Width="50" Height="50" Margin="0,0,15,0" RenderOptions.BitmapScalingMode="HighQuality"
+              <Image Name="Brand" Width="34" Height="34" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality"
                      Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}"/>
-              <StackPanel VerticalAlignment="Center">
-                <DockPanel>
-                  <TextBlock Name="Build" DockPanel.Dock="Right" FontSize="12" Foreground="{StaticResource Muted}"/>
-                  <TextBlock Foreground="{StaticResource Accent}" FontWeight="Bold" FontSize="13"
-                             Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" TextWrapping="Wrap"/>
-                </DockPanel>
-                <TextBlock Name="Heading" TextWrapping="Wrap" FontWeight="Bold" FontSize="23" Margin="0,1,0,0">Установка лаунчера</TextBlock>
-              </StackPanel>
+              <TextBlock Name="Build" DockPanel.Dock="Right" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+              <TextBlock FontWeight="SemiBold" VerticalAlignment="Center"
+                         Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" TextWrapping="Wrap"/>
             </DockPanel>
-            <TextBlock Style="{StaticResource Note}" Margin="0,18,0,18" LineHeight="21">Лаунчер будет доступен только вам. Ярлык появится в меню «Пуск». Настройки и избранное сохранятся.</TextBlock>
-            <Border Style="{StaticResource Point}">
+            <TextBlock Name="Heading" Style="{StaticResource Heading}" Margin="0,16,0,0">Установка лаунчера</TextBlock>
+            <TextBlock Style="{StaticResource Note}" Margin="0,6,0,16">Лаунчер будет доступен только вам. Ярлык появится в меню «Пуск». Настройки и избранное сохранятся.</TextBlock>
+            <Border Style="{StaticResource Notice}">
               <DockPanel>
                 <Path Style="{StaticResource Icon}" Data="M8.2,3 Q9.5,.7 10.8,3 L17.5,15 Q18.4,17 16.3,17 H2.7 Q.6,17 1.5,15 Z M9.5,7 V10.5 M9.5,13.4 V13.6"/>
                 <StackPanel>
-                  <TextBlock FontWeight="Bold">Риск для игрового аккаунта</TextBlock>
+                  <TextBlock FontWeight="SemiBold" Foreground="#FFB77C">Риск для игрового аккаунта</TextBlock>
                   <TextBlock Style="{StaticResource Note}">Это независимый проект. Он не связан с GTA5RP, RAGE Multiplayer, Rockstar Games или Take-Two Interactive. Использование стороннего лаунчера может привести к ограничению доступа или блокировке аккаунта.</TextBlock>
                 </StackPanel>
               </DockPanel>
             </Border>
-            <Border Style="{StaticResource Point}" Margin="0,8,0,0">
+            <DockPanel Margin="0,16,0,0">
+              <Path Style="{StaticResource Icon}" Stroke="{StaticResource Muted}" Data="M1.5,5 Q1.5,3 3.5,3 H7 L9.5,5.5 H15.5 Q17.5,5.5 17.5,7.5 V14 Q17.5,16 15.5,16 H3.5 Q1.5,16 1.5,14 Z"/>
+              <StackPanel>
+                <TextBlock FontWeight="SemiBold">Папка установки</TextBlock>
+                <TextBlock Name="PathText" Style="{StaticResource Note}"/>
+              </StackPanel>
+            </DockPanel>
+            <WrapPanel Margin="-8,10,-8,0">
+              <Button Name="Terms" Style="{StaticResource Link}"
+                      Tag="M3,1.5 H10 L13,4.5 V14.5 H3 Z M9,1.5 V5.5 H13 M5.5,8 H10.5 M5.5,11 H9">Соглашение</Button>
+              <Button Name="Privacy" Style="{StaticResource Link}"
+                      Tag="M8,1 Q11,3 13.5,3.3 V8 Q13.5,12 8,15 Q2.5,12 2.5,8 V3.3 Q5,3 8,1 Z M5.8,7.5 L7.5,9.2 10.5,6.2">Конфиденциальность</Button>
+              <Button Name="Rights" Style="{StaticResource Link}"
+                      Tag="M12.3,5.5 A4.3,4.3 0 1 1 3.7,5.5 A4.3,4.3 0 1 1 12.3,5.5 M5.3,9 L4.5,15 8,13 11.5,15 10.7,9">Права и лицензии</Button>
+            </WrapPanel>
+          </StackPanel>
+        </ScrollViewer>
+        <Border Style="{StaticResource Footer}" Grid.Row="1">
+          <StackPanel>
+            <Border Name="RunningNotice" Visibility="Collapsed" Style="{StaticResource Notice}"
+                    Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite">
               <DockPanel>
-                <Path Style="{StaticResource Icon}" Data="M1.5,5 Q1.5,3 3.5,3 H7 L9.5,5.5 H15.5 Q17.5,5.5 17.5,7.5 V14 Q17.5,16 15.5,16 H3.5 Q1.5,16 1.5,14 Z"/>
+                <Path Style="{StaticResource Icon}" Data="M18,9.5 A8.5,8.5 0 1 1 1,9.5 A8.5,8.5 0 1 1 18,9.5 M9.5,5 V10 M9.5,13 V13.5"/>
                 <StackPanel>
-                  <TextBlock FontWeight="Bold">Папка установки</TextBlock>
-                  <TextBlock Name="PathText" Style="{StaticResource Note}"/>
+                  <TextBlock FontWeight="SemiBold" Foreground="{StaticResource Accent}">Лаунчер уже запущен</TextBlock>
+                  <TextBlock Style="{StaticResource Note}">Закройте окно лаунчера. Если он остался в трее рядом с часами, нажмите правой кнопкой на его значок и выберите «Выход».</TextBlock>
                 </StackPanel>
               </DockPanel>
             </Border>
-            <DockPanel Margin="-3,9,-3,12">
-              <Button Name="Terms" Style="{StaticResource Link}">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource LinkIcon}" Data="M4,12 V3 Q4,1.5 2.5,1.5 Q1,1.5 1,3 V5 H4 M2.5,1.5 H10 Q12,1.5 12,3.5 V11 M4,11 H14.5 V13 Q14.5,14.5 13,14.5 H6 Q4,14.5 4,12 Z M7,5 H9 M7,8 H9"/>
-                  <TextBlock>Соглашение</TextBlock>
-                </StackPanel>
-              </Button>
-              <Button Name="Rights" DockPanel.Dock="Right" Style="{StaticResource Link}">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource LinkIcon}" Data="M12.3,5.5 A4.3,4.3 0 1 1 3.7,5.5 A4.3,4.3 0 1 1 12.3,5.5 M5.3,9 L4.5,15 8,13 11.5,15 10.7,9"/>
-                  <TextBlock>Права и лицензии</TextBlock>
-                </StackPanel>
-              </Button>
-              <Button Name="Privacy" Style="{StaticResource Link}" HorizontalAlignment="Center">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource LinkIcon}" Data="M8,1 Q11,3 13.5,3.3 V8 Q13.5,12 8,15 Q2.5,12 2.5,8 V3.3 Q5,3 8,1 Z M5.8,7.5 L7.5,9.2 10.5,6.2"/>
-                  <TextBlock>Конфиденциальность</TextBlock>
-                </StackPanel>
-              </Button>
-            </DockPanel>
+            <CheckBox Name="Desktop">Создать ярлык на рабочем столе</CheckBox>
+            <CheckBox Name="Agree" IsChecked="True">Я принимаю пользовательское соглашение</CheckBox>
+            <TextBlock Margin="31,0,0,0" Style="{StaticResource Note}" FontSize="13">Настройки хранятся на этом компьютере. Регистрация не требуется.</TextBlock>
+            <Grid Margin="0,16,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="2*"/>
+              </Grid.ColumnDefinitions>
+              <Button Name="Cancel" IsCancel="True" Margin="0,0,12,0">Отмена</Button>
+              <Grid Name="InstallGate" Grid.Column="1">
+                <Button Name="Install" IsEnabled="{Binding IsChecked, ElementName=Agree}" IsDefault="True"
+                        Background="{StaticResource Accent}" Foreground="#1A120C" BorderBrush="Transparent">Установить и запустить</Button>
+              </Grid>
+            </Grid>
           </StackPanel>
-        </ScrollViewer>
-        <StackPanel Grid.Row="1">
-          <Border Height="1" Background="#303034" Margin="0,0,0,11"/>
-          <Border Name="RunningNotice" Visibility="Collapsed" Background="#382B23" CornerRadius="10"
-                  Padding="14,11" Margin="0,0,0,12" AutomationProperties.LiveSetting="Polite">
-            <DockPanel>
-              <Path Style="{StaticResource Icon}" Data="M18,9.5 A8.5,8.5 0 1 1 1,9.5 A8.5,8.5 0 1 1 18,9.5 M9.5,5 V10 M9.5,13 V13.5"/>
-              <StackPanel>
-                <TextBlock FontWeight="SemiBold" Foreground="{StaticResource Accent}">Лаунчер уже запущен</TextBlock>
-                <TextBlock Style="{StaticResource Note}">Закройте окно лаунчера. Если он остался в трее рядом с часами, нажмите правой кнопкой на его значок и выберите «Выход».</TextBlock>
-              </StackPanel>
-            </DockPanel>
-          </Border>
-          <CheckBox Name="Desktop">Создать ярлык на рабочем столе</CheckBox>
-          <CheckBox Name="Agree" IsChecked="True" Margin="0,4,0,0">Я принимаю пользовательское соглашение</CheckBox>
-          <TextBlock Margin="31,1,0,0" Style="{StaticResource Note}" FontSize="13">Настройки хранятся на этом компьютере. Регистрация не требуется.</TextBlock>
-        </StackPanel>
-        <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,18,0,0">
-          <Button Name="Cancel" IsCancel="True" Margin="0,0,10,0">Отмена</Button>
-          <Grid Name="InstallGate">
-            <Button Name="Install" IsEnabled="{Binding IsChecked, ElementName=Agree}" IsDefault="True"
-                    Background="{StaticResource Accent}" Foreground="#1A120C">Установить и запустить</Button>
-          </Grid>
-        </WrapPanel>
+        </Border>
       </Grid>
       <DockPanel Name="Reader" Visibility="Collapsed">
-        <TextBlock Name="DocTitle" DockPanel.Dock="Top" TextWrapping="Wrap" FontSize="21" FontWeight="Bold" Margin="0,0,0,16"/>
-        <Button Name="Back" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,16,0,0">Назад</Button>
-        <Border Style="{StaticResource Point}">
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="24,20">
+          <TextBlock Name="DocTitle" Style="{StaticResource Heading}"/>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Footer}" Padding="24,16">
+          <Button Name="Back" HorizontalAlignment="Left" MinWidth="112">Назад</Button>
+        </Border>
+        <Border Margin="15,8" Padding="5,6,2,6" BorderThickness="2" CornerRadius="8">
+          <Border.Style>
+            <Style TargetType="Border">
+              <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="White"/></Trigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
           <TextBox Name="DocText" Foreground="#E1E2E7" Background="Transparent" TextWrapping="Wrap"
-                   TextBlock.LineHeight="22" Padding="0,0,8,0" IsReadOnly="True" BorderThickness="0"
-                   VerticalScrollBarVisibility="Auto" MaxHeight="390"/>
+                   TextBlock.LineHeight="23" Padding="0,0,6,0" IsReadOnly="True" BorderThickness="0"
+                   VerticalScrollBarVisibility="Auto" MaxHeight="390" AutomationProperties.LabeledBy="{Binding ElementName=DocTitle}"/>
         </Border>
       </DockPanel>
     </Grid>
