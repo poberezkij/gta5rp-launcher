@@ -56,6 +56,35 @@ async function open(page: Page, isolated: boolean, skin = 'original', fragment =
   await page.goto('/' + fragment)
 }
 
+for (const fresh of [true, false]) {
+  test('startup checks legacy storage only for an existing profile, fresh=' + fresh, async ({ page }) => {
+    if (fresh) await page.addInitScript(() => Object.assign(window, { freshProfile: true }))
+    await open(page, false)
+    await expect.poll(() => page.evaluate(() => sessionStorage.calls)).toContain('ready')
+    const calls = await page.evaluate(() => JSON.parse(sessionStorage.calls) as string[])
+    expect(calls.includes('legacy')).toBe(!fresh)
+    expect(await page.evaluate(() => localStorage.getItem('orbitImported'))).toBe(fresh ? '1' : null)
+  })
+}
+
+test('a fresh profile retries import after a failed settings read', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.retry) return
+    Object.assign(window, { freshProfile: true })
+    sessionStorage.damaged = '1'
+  })
+  await open(page, false)
+  await expect.poll(() => page.evaluate(() => sessionStorage.calls)).toContain('ready')
+  expect(await page.evaluate(() => sessionStorage.calls)).not.toContain('legacy')
+  expect(await page.evaluate(() => localStorage.getItem('orbitImported'))).toBeNull()
+  await page.evaluate(() => {
+    sessionStorage.clear()
+    sessionStorage.retry = '1'
+  })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => sessionStorage.calls)).toContain('legacy')
+})
+
 for (const damaged of [true, false]) {
   test('legacy transfer waits for native profile health, damaged=' + damaged, async ({ page }) => {
     if (damaged) await page.addInitScript(() => { sessionStorage.damaged = '1' })

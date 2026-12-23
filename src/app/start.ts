@@ -30,6 +30,7 @@ import { showDialog } from '../features/settings/view.ts'
 declare global {
   interface Window {
     orbitPreview?: boolean
+    freshProfile?: boolean
     uiSmoke?: boolean
     startInTray?: boolean
     safeMode?: boolean

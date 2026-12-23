@@ -99,7 +99,10 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
                 );
             })
     } else {
-        builder.data_directory(migration::profile()?)
+        let profile = migration::profile()?;
+        builder
+            .data_directory(profile.path)
+            .initialization_script(format!("window.freshProfile={};", profile.fresh))
     };
     let w = builder
         .initialization_script(format!(

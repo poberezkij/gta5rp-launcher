@@ -7,25 +7,43 @@ use std::{
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows_core::{w, Interface, PCWSTR};
 
-// The old process keeps WebView2 open until it receives our ready event.
-// Seed a separate profile once, without copying locks, cookies or credentials.
-pub fn profile() -> Result<PathBuf> {
+pub struct Profile {
+    pub path: PathBuf,
+    pub fresh: bool,
+}
+
+pub fn profile() -> Result<Profile> {
     let dest = folder().join(if preview() {
         "TauriPreview"
     } else {
         "TauriWebView"
     });
-    if dest.exists() {
-        return Ok(dest);
+    let legacy = folder().join(if preview() { "Preview" } else { "WebView" });
+    prepare(dest, &legacy)
+}
+
+// The old process keeps WebView2 open until it receives our ready event.
+// Seed a separate profile once, without copying locks, cookies or credentials.
+fn prepare(dest: PathBuf, legacy: &Path) -> Result<Profile> {
+    let mut profile = Profile {
+        path: dest,
+        fresh: false,
+    };
+    let dest = &profile.path;
+    if !matches!(dest.try_exists(), Ok(false)) {
+        return Ok(profile);
     }
     let storage = Path::new(r"EBWebView\Default\Local Storage\leveldb");
-    let source = folder()
-        .join(if preview() { "Preview" } else { "WebView" })
-        .join(storage);
-    if !source.is_dir() {
-        return Ok(dest);
+    let source = legacy.join(storage);
+    match fs::metadata(&source) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            profile.fresh = true;
+            return Ok(profile);
+        }
+        Ok(metadata) if metadata.is_dir() => {}
+        _ => return Ok(profile),
     }
-    let staging = folder().join(format!("Import-{}", uuid::Uuid::new_v4()));
+    let staging = dest.with_file_name(format!("Import-{}", uuid::Uuid::new_v4()));
     let files = staging.join(storage);
     let result = (|| -> Result<()> {
         fs::create_dir_all(&files)?;
@@ -38,7 +56,7 @@ pub fn profile() -> Result<PathBuf> {
                 fs::copy(entry.path(), files.join(entry.file_name()))?;
             }
         }
-        fs::rename(&staging, &dest)?;
+        fs::rename(&staging, dest)?;
         Ok(())
     })();
     if result.is_err() {
@@ -47,7 +65,7 @@ pub fn profile() -> Result<PathBuf> {
             result?;
         }
     }
-    Ok(dest)
+    Ok(profile)
 }
 
 // This generated local page runs on the old launcher's origin in the new profile.
@@ -93,4 +111,29 @@ fn transfer(window: Window) -> Result<bool, String> {
         })
         .map_err(|e| e.to_string())?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_new_profile_without_legacy_storage_can_skip_transfer() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("migration-{}", uuid::Uuid::new_v4()));
+        let dest = root.join("new");
+        let legacy = root.join("old");
+        let storage = Path::new(r"EBWebView\Default\Local Storage\leveldb");
+        assert!(prepare(dest.clone(), &legacy)?.fresh);
+        assert!(!dest.exists());
+        fs::create_dir_all(legacy.join(storage))?;
+        fs::write(legacy.join(storage).join("CURRENT"), "old")?;
+        fs::write(legacy.join(storage).join("LOCK"), "skip")?;
+        assert!(!prepare(dest.clone(), &legacy)?.fresh);
+        assert_eq!(fs::read(dest.join(storage).join("CURRENT"))?, b"old");
+        assert!(!dest.join(storage).join("LOCK").exists());
+        // The previous run may have stopped before the browser imported its data.
+        assert!(!prepare(dest, &root.join("missing"))?.fresh);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
 }

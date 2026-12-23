@@ -91,7 +91,9 @@ async function connect(handler: Receiver) {
     catch { /* Ignore malformed transfers. */ }
     history.replaceState(null, '', location.pathname)
   } else if (!temporaryStorage() && !localStorage.orbitImported && !location.hash) {
-    if (await startupStep(invoke('legacy').catch(() => false))) return
+    // Nothing to transfer on a clean install. Commit the marker only after settings_read.
+    if (window.freshProfile) pending = []
+    else if (await startupStep(invoke('legacy').catch(() => false))) return
   }
   const unsubscribe = await startupStep(runtime.ipc.listen(receive))
   window.addEventListener('pagehide', unsubscribe, { once: true })
