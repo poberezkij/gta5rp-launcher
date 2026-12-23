@@ -16,6 +16,15 @@ test('engineering entry points have working local Markdown links', () => {
   }
 })
 
+function checkCheckout(yaml) {
+  const steps = yaml.split(/^\s*-\s+/m).filter(step => /uses:\s*actions\/checkout@/.test(step))
+  assert.ok(steps.length)
+  for (const step of steps) {
+    assert.match(step, /uses: actions\/checkout@[^\n]+\n\s+with:\s*\n\s+persist-credentials: false\s*$/m)
+    assert.equal(step.match(/persist-credentials:/g)?.length, 1)
+  }
+}
+
 test('workflows use immutable actions and never persist checkout credentials', () => {
   const workflows = globSync('.github/workflows/*.{yml,yaml}')
   assert.ok(workflows.length)
@@ -25,7 +34,8 @@ test('workflows use immutable actions and never persist checkout credentials', (
     assert.doesNotMatch(yaml, /pull_request_target|write-all|contents:\s*write/)
     for (const [, action] of yaml.matchAll(/\buses:\s*(\S+)/g))
       assert.match(action, /^[\w./-]+@[0-9a-f]{40}$/, path)
-    assert.match(yaml, /uses: actions\/checkout@[^\n]+\n\s+with:\s*\n\s+persist-credentials: false/)
+    checkCheckout(yaml)
+    assert.throws(() => checkCheckout(yaml + '\n      - uses: actions/checkout@' + 'a'.repeat(40)))
   }
 })
 
@@ -55,6 +65,12 @@ test('the static site keeps assets and installer links valid at the root and a P
       assert.ok(urls.includes(base + asset) && read('site/' + asset), asset + ' on ' + base)
     }
     assert.ok(urls.includes(mirror), 'installer on ' + base)
+    const fonts = Array.from(read('site/site.css').matchAll(/url\("([^"]+\.woff2)"\)/g),
+      ([, path]) => new URL(path, base + 'site.css').href)
+    for (const subset of ['latin', 'cyrillic']) {
+      const file = 'ui/inter-' + subset + '-wght-normal.woff2'
+      assert.ok(fonts.includes(base + file) && existsSync(new URL('../' + file, import.meta.url)), file + ' on ' + base)
+    }
   }
 })
 

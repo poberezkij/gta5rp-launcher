@@ -19,6 +19,9 @@ export async function checkIsolation() {
     const blocked = await runtime.ipc.invoke('dispatch', { message }).then(() => false, () => true)
     if (!blocked) throw Error('Isolated IPC allowed ' + message)
   }
+  const saveBlocked = await runtime.ipc.invoke('diagnostic_save', { id: 'preview' })
+    .then(() => false, error => String(error) === 'Сохранение отключено в предпросмотре')
+  if (!saveBlocked) throw Error('Unexpected save authorization in preview')
   const request = { serverId: 'server0', edition: 'Legacy', installIfMissing: false }
   const denied = await runtime.ipc.invoke('launch_game', { request })
     .then(() => false, error => String(error) === 'Действие недоступно в безопасном режиме')

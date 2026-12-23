@@ -378,7 +378,7 @@ fn write_report(path: Option<&Path>, report: &Prepared) -> Result<bool, &'static
 pub(crate) async fn diagnostic_save(window: Window, id: String) -> Result<bool, &'static str> {
     allowed(&window)?;
     if crate::preview() {
-        return Err(UNAVAILABLE);
+        return Err("Сохранение отключено в предпросмотре");
     }
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = Guard::enter()?;
