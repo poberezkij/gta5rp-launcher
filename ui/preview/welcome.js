@@ -18,10 +18,15 @@ export async function checkWelcome(panel) {
   if (!check.checked || go.disabled || !panel.open) throw Error('Default agreement controls')
   if (await invoke('agreement', { action: 'status' })) throw Error('Unexpected agreement on preview')
   const refused = await invoke('dispatch', { message: 'watchReleases' }).then(() => false, () => true)
-  for (const command of ['settings_read', 'settings_save']) {
-    const blocked = await invoke(command, command === 'settings_save' ? { expectedRevision: 0, values: {} } : undefined)
-      .then(() => false, () => true)
-    if (!blocked) throw Error('Settings accessible before acceptance')
+  for (const [command, args] of [
+    ['settings_read'], ['settings_save', { expectedRevision: 0, values: {} }],
+    ['settings_recovery'], ['settings_restore', { token: 'preview' }],
+    ['diagnostic_report'], ['diagnostic_close', { id: 'preview' }], ['diagnostic_save', { id: 'preview' }],
+  ]) {
+    const expected = command.startsWith('diagnostic_')
+      ? 'Проверка недоступна. Повторите попытку.' : 'Сначала примите соглашение'
+    const blocked = await invoke(command, args).then(() => false, error => String(error) === expected)
+    if (!blocked) throw Error('Unexpected authorization result for ' + command)
   }
   if (!refused) throw Error('Release monitor started before acceptance')
   await capturePreview('welcome')

@@ -19,6 +19,10 @@ export async function checkIsolation() {
     const blocked = await runtime.ipc.invoke('dispatch', { message }).then(() => false, () => true)
     if (!blocked) throw Error('Isolated IPC allowed ' + message)
   }
+  const request = { serverId: 'server0', edition: 'Legacy', installIfMissing: false }
+  const denied = await runtime.ipc.invoke('launch_game', { request })
+    .then(() => false, error => String(error) === 'Действие недоступно в безопасном режиме')
+  if (!denied) throw Error('Unexpected launch authorization in isolated preview')
   return report({ safeMode: true, previewVerified: true })
 }
 

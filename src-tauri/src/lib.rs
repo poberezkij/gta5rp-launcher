@@ -1,3 +1,5 @@
+#![deny(unused_crate_dependencies)]
+
 use anyhow::{ensure, Context, Result};
 use reqwest::blocking::Client;
 use serde_json::{json, Value};

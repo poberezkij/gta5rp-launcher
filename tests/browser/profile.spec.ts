@@ -121,6 +121,29 @@ test('direct play waits once, leaves external windows alone and stays passive du
   expect(errors).toEqual([])
 })
 
+test('one server poll per two minutes, none while playing on home or in tray', async ({ page }) => {
+  await page.clock.install()
+  const errors = await openLauncher(page, 1100)
+  await expect(page.locator('#status')).toHaveText('666 онлайн')
+  const polls = () => page.evaluate(() => Number(sessionStorage.refreshes || 0))
+  const update = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  expect(await polls()).toBe(0)
+  await page.clock.runFor(120_000)
+  expect(await polls()).toBe(1)
+  await page.clock.runFor(120_000)
+  expect(await polls()).toBe(2)
+  await update({ game: 'Legacy', initialGame: true })
+  await page.clock.runFor(240_000)
+  expect(await polls()).toBe(2)
+  await update({ inTray: true })
+  await update({ game: '' })
+  await page.clock.runFor(240_000)
+  expect(await polls()).toBe(2)
+  expect(errors).toEqual([])
+})
+
 test('active feeds refresh independently and do not poll in the tray', async ({ page }) => {
   await page.clock.install()
   const errors = await openLauncher(page, 1100)
