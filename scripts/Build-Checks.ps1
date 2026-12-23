@@ -1,3 +1,23 @@
+function Get-ReviewSignals($Metrics, [long]$ExeBytes, [long]$DistBytes) {
+    # Compare against a reviewed snapshot, never turn size or branch counts into hard limits.
+    $base = Get-Content "$PSScriptRoot/ReviewBaseline.json" -Raw | ConvertFrom-Json -AsHashtable
+    foreach($key in 'exeBytes','distBytes','crossFeatureEdges'){
+        $now = @{exeBytes=$ExeBytes;distBytes=$DistBytes;crossFeatureEdges=$Metrics.crossFeatureEdges}[$key]
+        if($now -gt $base[$key]){ "$key $($base[$key]) -> $now" }
+    }
+    foreach($entry in $Metrics.mostDecisions){
+        $name=$entry.location -replace '@\d+$',''
+        $before=$base.mostDecisions[$name]
+        if(!$before -or $entry.decisions -gt $before){
+            "Branch count $name $($before ?? 'outside previous top ten') -> $($entry.decisions)"
+        }
+    }
+    foreach($group in $Metrics.identicalBodies){
+        $names=($group -replace '@\d+$','') -join ', '
+        if($names -notin $base.identicalBodies){ "Duplicate bodies $names" }
+    }
+}
+
 function Get-LauncherResource($Events, [string]$PackageId) {
     $outputs = @($Events | Where-Object { $_.reason -ceq 'build-script-executed' -and $_.package_id -ceq $PackageId })
     if ($outputs.Count -ne 1 -or !$outputs[0].out_dir) { throw 'Expected one launcher build-script output from Cargo' }

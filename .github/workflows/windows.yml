@@ -62,17 +62,6 @@ jobs:
         run: npm run test:browser
       - name: Check isolated startup in WebView2
         run: ./scripts/Invoke-LauncherPreview.ps1 -File out/check/GTA5RP-Launcher.exe -SafeMode
-      - name: Verify bundled CSP and record build inputs
-        shell: pwsh
-        run: |
-          node scripts/CheckBundle.mjs
-          if ($LASTEXITCODE) { throw 'Unsafe web bundle' }
-          node scripts/Architecture-Metrics.mjs > out/check/architecture.json
-          if ($LASTEXITCODE) { throw 'Cannot inspect frontend imports' }
-          npm.cmd run sbom
-          if ($LASTEXITCODE) { throw 'Cannot generate frontend SBOM' }
-          Copy-Item src-tauri/Cargo.lock out/check/Cargo.lock
-          (Get-FileHash out/check/GTA5RP-Launcher.exe).Hash + '  GTA5RP-Launcher.exe' | Set-Content out/check/SHA256SUMS -Encoding ascii
       - name: Find the preceding release tag
         id: versions
         run: |
@@ -90,8 +79,11 @@ jobs:
         with:
           path: obj/build-report/${{ steps.versions.outputs.previousCommit }}.json
           key: launcher-sizes-v2-${{ steps.versions.outputs.previousCommit }}
-      - name: Check WebView2 states and compare package size
-        run: ./scripts/Build-Report.ps1 -Smoke -PreviousTag "${{ steps.versions.outputs.previous }}"
+      - name: Check WebView2 states and compare size, startup and tray memory
+        run: |
+          $run = ./scripts/Measure-Launcher.ps1 -File out/check/GTA5RP-Launcher.exe -Runs 3 -SmokeOnly -Tray
+          Copy-Item -LiteralPath $run[0] -Destination out/check/measurements.json
+          ./scripts/Build-Report.ps1 -Smoke -PreviousTag "${{ steps.versions.outputs.previous }}" -Measurements out/check/measurements.json
       - name: Verify previous signed EXE, offline rollback, real upgrade and restart
         env:
           PREVIOUS_TAG: ${{ steps.versions.outputs.previous }}
@@ -116,6 +108,8 @@ jobs:
             out/check/SHA256SUMS
             out/check/architecture.json
             out/check/frontend.cdx.json
+            out/check/rust.cdx.json
+            out/check/measurements.json
             out/check/Cargo.lock
           if-no-files-found: error
           retention-days: 7

@@ -23,6 +23,20 @@ try {
     ./Build.ps1 -OutputDirectory $dir
     $exe = Join-Path $dir 'GTA5RP-Launcher.exe'
     $digest = (Get-FileHash -LiteralPath $exe).Hash
+    $bundle = node scripts/CheckBundle.mjs
+    if ($LASTEXITCODE) { throw 'Unsafe web bundle' }
+    Write-Host $bundle
+    node scripts/Architecture-Metrics.mjs > "$dir/architecture.json"
+    if ($LASTEXITCODE) { throw 'Cannot inspect frontend imports' }
+    $metrics = Get-Content "$dir/architecture.json" -Raw | ConvertFrom-Json
+    $signals = Get-ReviewSignals $metrics (Get-Item $exe).Length ($bundle | ConvertFrom-Json).bytes
+    foreach($signal in $signals){ Write-Warning "Review vs scripts/ReviewBaseline.json - $signal" }
+    npm.cmd run sbom
+    if ($LASTEXITCODE) { throw 'Cannot generate frontend SBOM' }
+    node scripts/RustSbom.mjs
+    if ($LASTEXITCODE) { throw 'Cannot generate Windows Rust SBOM' }
+    Copy-Item src-tauri/Cargo.lock "$dir/Cargo.lock"
+    "$digest  GTA5RP-Launcher.exe" | Set-Content "$dir/SHA256SUMS" -Encoding ascii
     clippy-driver --edition 2021 --emit=metadata -D warnings --out-dir $env:CARGO_TARGET_DIR src-tauri/portable.rs
     if ($LASTEXITCODE) { throw 'Portable Clippy failed' }
     cargo clippy --manifest-path $manifest --locked --release --all-targets -- -D warnings
@@ -58,6 +72,10 @@ try {
         Write-Host "Preview passed. See $report"
     }
     if ($Release) {
+        npm.cmd run test:browser
+        if ($LASTEXITCODE) { throw 'Browser tests failed' }
+        ./scripts/Invoke-LauncherPreview.ps1 -File $exe -SafeMode
+        ./scripts/New-ReleaseBody.ps1 -File $exe -Preview
         $version = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
         $previous = Get-PreviousLauncherTag $version
         if (!$previous) { throw 'No previous release tag. Fetch release tags first.' }

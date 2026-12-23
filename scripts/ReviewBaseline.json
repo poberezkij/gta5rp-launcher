@@ -1,0 +1,20 @@
+{
+  "commit": "af3a59fb9a24f6b22d809f270c3db4f6d7028043",
+  "exeSha256": "934E3B890CBFD09F17AAF5F832D74769DC9BF122D27DCB2E5C83A208841968FF",
+  "exeBytes": 18360320,
+  "distBytes": 1375164,
+  "crossFeatureEdges": 74,
+  "mostDecisions": {
+    "app/events.ts:receive": 52,
+    "domain/hardware.ts:assess": 50,
+    "bridge/ipc.ts:isEvent": 28,
+    "domain/launch.ts:launchView": 25,
+    "domain/remedies.ts:remedy": 17,
+    "features/launch/events.ts:receiveGame": 16,
+    "app/snow.ts:paint": 15,
+    "features/settings/model.ts:gamePane": 15,
+    "domain/hardware.ts:graphicsLevel": 14,
+    "app/intro.ts:opening": 13
+  },
+  "identicalBodies": ["features/news/index.ts:clear, features/updates/index.ts:clear"]
+}

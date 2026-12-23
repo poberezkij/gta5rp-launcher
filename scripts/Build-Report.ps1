@@ -62,14 +62,28 @@ try {
         $lines+="| $label | $n | $before | $delta |"
     }
     $lines+=@('','### Память дерева процессов (МиБ)','')
+    $current=@{tag="v$version";commit=$sha;sizes=$sizes}
     if($Measurements){
         $sample=Get-Content -LiteralPath $Measurements -Raw | ConvertFrom-Json
         if($sample.sha256 -cne (Get-FileHash -LiteralPath $exe.FullName).Hash){throw 'Memory samples are for another EXE'}
+        $current.sample=$sample
         $lines+=@('| Сценарий | Пик физической памяти (private working set) | Пик выделенной памяти (private bytes) |','| --- | ---: | ---: |')
         foreach($run in $sample.measurements){
             $resident=($run.tree.residentMiB | Measure-Object -Maximum).Maximum
             $private=($run.tree.privateMiB | Measure-Object -Maximum).Maximum
             $lines+="| $($run.scenario) | $($resident ?? '—') | $($private ?? '—') |"
+        }
+        if($prior){
+            $baseline=(Get-Content -LiteralPath "$cache/$previousSha.json" -Raw | ConvertFrom-Json).sample
+            if($baseline){
+                $baseline | ConvertTo-Json -Depth 10 | Set-Content "$dir/previous-measurements.json" -Encoding utf8NoBOM
+                $delta=./scripts/Compare-Measurements.ps1 "$dir/previous-measurements.json" $Measurements
+                $lines+=@('','### Изменения по сопоставимым сценариям','','Рост требует проверки на той же машине. Разные раннеры могут давать разный результат.','','| Метрика | Было | Стало | Изменение, % |','| --- | ---: | ---: | ---: |')
+                foreach($d in $delta){
+                    $lines+="| $($d.Metric) | $($d.Before) | $($d.After) | $($d.DeltaPercent) |"
+                    if($d.DeltaPercent -gt 0){Write-Warning "$($d.Metric) +$($d.DeltaPercent)% vs $PreviousTag"}
+                }
+            }else{$lines+='';$lines+='В предыдущем отчёте нет замеров времени и памяти.'}
         }
     }else{$lines+='Замеры памяти не приложены. Используйте -Measurements с результатом Measure-Launcher.ps1.'}
     $lines+=@('','### Короткие проверки','')
@@ -91,7 +105,7 @@ try {
         $sameCommit=$record.commit -ceq $sha -and $record.sha256 -ceq (Get-FileHash -LiteralPath $exe.FullName).Hash
     }
     if(!$changes -and $sameCommit){
-        @{tag="v$version";commit=$sha;sizes=$sizes} | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath "$cache/$sha.json" -Encoding utf8NoBOM
+        $current | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$cache/$sha.json" -Encoding utf8NoBOM
     }else{$lines+='* Базовые замеры сохраняются на чистом дереве после Check.ps1 -Release или в CI.'}
     $lines | Set-Content -LiteralPath "$dir/build-report.md" -Encoding utf8NoBOM
     if($env:GITHUB_STEP_SUMMARY){ $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8NoBOM }

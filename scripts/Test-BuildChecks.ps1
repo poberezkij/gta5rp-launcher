@@ -15,6 +15,13 @@ $temp = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'launcher-build-' + [guid]:
 $null = New-Item -ItemType Directory -Path $temp
 try {
     $version = '1.0.2'
+    $origin=Get-Content "$PSScriptRoot/ReviewBaseline.json" -Raw | ConvertFrom-Json -AsHashtable
+    $metric=@{crossFeatureEdges=$origin.crossFeatureEdges;mostDecisions=@();identicalBodies=@()}
+    if(Get-ReviewSignals $metric $origin.exeBytes $origin.distBytes){throw 'False size warning'}
+    $metric.mostDecisions=@(@{location='test.ts:example@1';decisions=44})
+    $metric.identicalBodies=,('test.ts:first@2','test.ts:second@3')
+    $signals=@(Get-ReviewSignals $metric ($origin.exeBytes+1) ($origin.distBytes+1))
+    if($signals.Count -ne 4 -or 'Duplicate bodies test.ts:first, test.ts:second' -notin $signals){throw 'Missing review signal'}
     $id = "launcher@$version"
     $null = New-Item -ItemType Directory -Path "$temp/actual","$temp/other"
     Set-Content -LiteralPath "$temp/actual/libresource.a" -Value 'right resource'
@@ -93,6 +100,24 @@ try {
     @{tag=$tag;commit=$sha;sizes=@{exe=123}} | ConvertTo-Json | Set-Content -LiteralPath $baseline
     if ((Read-SizeBaseline $baseline $tag $sha).exe -ne 123) { throw 'Missing verified baseline' }
     if (Read-SizeBaseline $baseline $tag ('b' * 40)) { throw 'Accepted different baseline SHA' }
+    $probe=@{sha256='a'*64;measurements=@(
+        @{scenario='cold-1';readyMs=37;startCallMs=5},
+        @{scenario='navigation';feedBytes=@{servers=2;project=3;patches=4};tree=@(@{privateMiB=100;residentMiB=53;cpuSeconds=1})}
+    )}
+    $compare="$PSScriptRoot/Compare-Measurements.ps1"
+    $probe | ConvertTo-Json -Depth 6 | Set-Content "$temp/old.json"
+    $probe.sha256='b'*64
+    $probe.measurements[1].tree[0].privateMiB=120
+    $probe | ConvertTo-Json -Depth 6 | Set-Content "$temp/new.json"
+    $metrics=& $compare "$temp/old.json" "$temp/new.json"
+    if(($metrics | Where-Object Metric -eq 'navigation.peakPrivateMiB').DeltaPercent -ne 20){throw 'Missed memory growth'}
+    $probe.measurements[1].feedBytes.servers=0
+    $probe | ConvertTo-Json -Depth 6 | Set-Content "$temp/new.json"
+    $metrics=& $compare "$temp/old.json" "$temp/new.json" 3>$null
+    if($metrics.Metric -like 'navigation.*' -or 'cold.medianReadyMs' -notin $metrics.Metric){throw 'Compared different navigation workloads'}
+    $probe.navigationSeconds=300
+    $probe | ConvertTo-Json -Depth 6 | Set-Content "$temp/new.json"
+    Assert-Rejection { & $compare "$temp/old.json" "$temp/new.json" } 'same navigation duration'
     Write-Host 'Build inputs, release manifest, published predecessor, download limits, Windows CI and comparison baseline passed.'
 } finally {
     $resolved = (Resolve-Path -LiteralPath $temp).Path
