@@ -13,7 +13,8 @@ import { runtime } from '../../core/runtime.ts'
 import { current, preferredEdition, selectedGame, rememberEdition } from './select.ts'
 import { serverState } from '../servers/state.ts'
 import { updates } from '../updates/state.ts'
-import { beginLaunch, launch } from './session.ts'
+import { showFailure } from '../notifications/controller.ts'
+import { beginLaunch, clearLaunchIssue, launch } from './session.ts'
 import { post, postLaunch } from '../../bridge/commands.ts'
 import { toast, popup, dialog } from '../../core/dom.ts'
 import { render, settings, navigate } from '../../core/navigation.ts'
@@ -36,6 +37,7 @@ function pingText(value: number | null) {
 function selectEdition(value: string) {
   if (launch.pendingServer || launch.launchChecking || launch.gameStarting) return toast('Дождитесь запуска игры')
   if (!isEdition(value) || !launch.games.some((g) => g.edition === value)) return
+  if (selectedGame()?.edition !== value) clearLaunchIssue()
   rememberEdition(value)
   render()
   if (launch.runningEdition) toast(value + ' выбрана для следующего запуска')
@@ -56,19 +58,11 @@ function launchContext() {
 function launchStatus() {
   const { view, target, choice } = launchContext()
   const latency = hasFreshServers(serverState) ? measuredPing(serverState, target) : null
-  const reconnect = !launch.runningEdition && launch.rage && view.phase === 'ready' && launch.reconnect === target?.name
-  const status = {
-    ...view,
-    label: reconnect ? 'Игра завершена' : view.label,
-    action: reconnect ? 'Снова играть' : view.action,
-    disabled: !!view.disabled || blocksLaunch(updates),
-  }
   ui().update({
-    ...status,
-    edition: choice?.edition,
-    multiple: launch.games.length > 1,
-    setup: view.phase === 'setup' && launch.scanned,
-    choosing: !launch.pendingServer && !launch.launchChecking && !launch.gameStarting,
+    ...view,
+    disabled: !!view.disabled || blocksLaunch(updates),
+    edition: view.phase !== 'pending' && choice && launch.games.some(game => game.edition !== choice.edition)
+      ? choice.edition : undefined,
     waiting: !!launch.pendingServer && !!launch.waitId && !launch.runningEdition,
     ping: view.phase === 'ready' ? pingText(latency) : '',
     latency,
@@ -93,9 +87,9 @@ function startLaunch(target: Server, edition: Edition, onceFor?: Edition) {
     void beginLaunch(target.name, () => {
       launchStatus()
       return postLaunch({ serverId: target.id, edition, installIfMissing: install })
-    }, () => {
+    }, message => {
       launchStatus()
-      toast('Нет ответа о запуске. Проверьте RAGE MP перед повторной попыткой.')
+      toast(message)
     })
   }, install ? { server: target.name, edition, repair: launch.rageRepair } : null)
 }
@@ -134,7 +128,12 @@ export function bindLaunch() {
     startLaunch(target, choice.edition)
   }
   ui().bind({
-    play, settings, selectEdition, checkPaths,
+    play, selectEdition, checkPaths,
+    mode() {
+      if (launch.issue && launchContext().view.phase === 'failed') {
+        showFailure(launch.issue.message, launch.issue.source)
+      } else settings()
+    },
     stopWait: async () => {
       if (!launch.runningEdition && launch.pendingServer && launch.waitId) await post('stopWait:' + launch.waitId)
     },

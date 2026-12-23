@@ -98,9 +98,10 @@ function failure(message: string, source = '') {
   })
   savePreference('failures', JSON.stringify(groups))
   noticeCount()
+  const canShow = !dialog.open && !windowState.inTray
+  if (canShow && (source === 'launch' || source === 'timeout')) return showFailure(message, source)
   toast(code + ' · ' + message)
-  if (!dialog.open && !windowState.inTray && ['install', 'launch', 'timeout'].includes(source))
-    showFailure(message, source)
+  if (canShow && source === 'install') showFailure(message, source)
 }
 function showFailure(message: string, source = '') {
   const [code, title, advice, label, action] = remedy(message, source)
@@ -118,4 +119,4 @@ function showFailure(message: string, source = '') {
     },
   })])
 }
-export { failure, noticeCount }
+export { failure, showFailure, noticeCount }

@@ -314,27 +314,27 @@ test('a combined startup snapshot and repeated game polls never hide the launche
   ready()
   selectPage('home')
   Object.assign(updates, { updateProgress: null, updatePhase: '', afterGame: '' })
-  Object.assign(session, { runningEdition: '', lastLaunchTarget: null, cancelledWait: '' })
+  Object.assign(session, { runningEdition: '', cancelledWait: '' })
   disk.set('minimize', 'true')
   disk.set('tray', 'true')
   receive({version:'0.8.72', game:'Legacy', pid:7})
   assert.equal(session.runningEdition, 'Legacy')
   assert.deepEqual(commands, [])
   receive({game:''})
-  assert.equal(session.reconnect, null)
+  assert.equal(get('play').textContent, 'Играть')
   receive({game:'', pending:'Mirror', waitId:'live'})
   receive({game:'Legacy', pid:21})
   receive({game:'Legacy', pid:21})
   assert.deepEqual(commands, ['tray'])
   receive({game:''})
-  assert.equal(session.reconnect, 'Mirror')
+  assert.equal(get('play').textContent, 'Играть')
 })
 
 test('a late startup envelope still updates version and paths without reviving an exited game', () => {
   ready()
   selectPage('home')
   Object.assign(updates, { updateProgress: null, afterGame: '' })
-  Object.assign(session, { runningEdition: '', hasGameStatus: false, lastLaunchTarget: null, cancelledWait: '' })
+  Object.assign(session, { runningEdition: '', hasGameStatus: false, cancelledWait: '' })
   const version = updates.version
   const oldPath = settingsState.hardware.ragePath
   try {
@@ -356,12 +356,11 @@ test('a late startup envelope still updates version and paths without reviving a
 
 test('running status disables Play and never sends an exit or launch command', () => {
   ready()
-  Object.assign(session, {runningEdition:'', gameStarting:false, rageRunning:false, lastLaunchTarget:null,
-    reconnect:null, cancelledWait:''})
+  Object.assign(session, {runningEdition:'', gameStarting:false, rageRunning:false, cancelledWait:''})
   for (const game of ['Legacy','Enhanced']) {
     receive({game})
     assert.equal(get('play').disabled, true)
-    assert.equal(get('play').textContent, 'Игра запущена')
+    assert.equal(get('play').textContent, 'В игре')
     assert.equal(get('play').dataset.phase, 'running')
     play()
     assert.deepEqual(commands, [])
@@ -369,6 +368,32 @@ test('running status disables Play and never sends an exit or launch command', (
     assert.equal(get('play').disabled, false)
     assert.equal(get('play').textContent, 'Играть')
   }
+})
+
+test('a failed attempt leaves details and a single Play action until the next attempt or selection', () => {
+  ready()
+  selectPage('home')
+  const button = get('play')
+  const error = 'Windows не запустила установщик RAGE MP'
+  for (const recovery of ['play', 'server', 'edition']) {
+    play()
+    receive({command:'server', error})
+    get('dialog').close()
+    receive({games, rage:true})
+    receive({game:''})
+    assert.equal(button.disabled, false)
+    assert.equal(button.textContent, 'Играть')
+    assert.equal(button.dataset.label, 'Не удалось открыть RAGE MP')
+    if (recovery === 'play') {
+      play()
+      assert.equal(button.textContent, 'Проверка…')
+      receive({command:'server', error:'Запуск RAGE MP отменён в Windows.'})
+    } else if (recovery === 'server') choose(list[1])
+    else selectEdition('Enhanced')
+    assert.equal(button.textContent, 'Играть')
+    assert.equal(button.dataset.label, 'Готово к запуску')
+  }
+  assert.equal(requests().length, 4)
 })
 
 test('an open RAGE MP client blocks clicks without sending a command to its window', () => {
@@ -393,7 +418,7 @@ test('an idle poll cannot interrupt checks or resume a cancelled wait', () => {
   receive({game:'', cancelled:'w1'})
   receive({game:'', pending:'Mirror', waitId:'w1'})
   assert.equal(session.pendingServer,'')
-  assert.equal(session.retry,true)
+  assert.equal(get('play').textContent, 'Играть')
   receive({game:'', pending:'Eclipse', waitId:'w2'})
   assert.equal(session.pendingServer,'Eclipse')
   receive({game:''})
@@ -605,6 +630,10 @@ test('a late pending event cannot restart a timed out or completed attempt', t =
     const pending = {game:'', pending:'Mirror', waitId:'trial-' + game}
     receive(pending)
     receive({game, timedOut:!game})
+    if (!game) {
+      assert.equal(get('play').textContent, 'Играть')
+      assert.equal(get('play').dataset.label, 'Время ожидания запуска истекло')
+    }
     receive(pending)
     assert.equal(session.pendingServer, '')
     assert.equal(session.runningEdition, game)
@@ -619,7 +648,7 @@ test('Play distinguishes the first server request from a failed connection and r
   selectPage('home')
   updates.updateProgress = null
   Object.assign(serverState, { servers: [], lastRefresh: 0 })
-  Object.assign(session, { runningEdition: '', reconnect: null, rageRunning: false, gameStarting: false, rageInstalling: false })
+  Object.assign(session, { runningEdition: '', rageRunning: false, gameStarting: false, rageInstalling: false })
   launchStatus()
   assert.equal(get('play').dataset.label, 'Получаем список серверов')
   assert.equal(get('play').dataset.phase, 'refresh')

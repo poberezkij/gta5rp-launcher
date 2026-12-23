@@ -7,7 +7,7 @@ import { nextLaunch, type LaunchState } from './state'
 
 interface LaunchActions {
   play(): void
-  settings(): void
+  mode(): void
   selectEdition(edition: string): void
   checkPaths(): void
   stopWait(): Promise<void>
@@ -15,7 +15,7 @@ interface LaunchActions {
 
 let current: LaunchState = {
   phase: 'scanning', label: 'Проверяем установку', hint: '',
-  action: 'Проверка…', disabled: true, multiple: false, setup: false, choosing: false,
+  action: 'Проверка…', disabled: true,
   waiting: false, ping: '',
 }
 export const launch = writable(current)

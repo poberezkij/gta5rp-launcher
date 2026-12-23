@@ -19,9 +19,7 @@ export interface GameStatusState {
   rageRunning: boolean
   rageInstalling: boolean
   rageSetupStage: 'download' | 'confirm' | ''
-  lastLaunchTarget: string | null
-  reconnect: string | null
-  retry: boolean
+  issue: Readonly<{ message: string; source: 'launch' | 'timeout' }> | null
 }
 
 export interface GameStatusEvent {
@@ -76,21 +74,17 @@ export function applyGameStatus(s: GameStatusState, d: unknown) {
   const continuing = pending && pending === s.pendingServer && (!d.waitId || !s.waitId || d.waitId === s.waitId)
   const waitId = pending ? d.waitId || (continuing ? s.waitId : '') : ''
   const changed = s.runningEdition !== d.game || s.pendingServer !== pending
-  const retry = !d.game && !!(d.cancelled || d.timedOut || s.retry)
-  const controlsChanged = s.launchChecking || s.retry !== retry || s.waitId !== waitId || s.gameStarting !== !!d.gameStarting ||
+  const controlsChanged = s.launchChecking || !!d.timedOut || s.waitId !== waitId || s.gameStarting !== !!d.gameStarting ||
     s.rageInstalling !== !!d.rageInstalling || s.rageRunning !== !!d.rageRunning
   const rescan = (s.rageInstalling && !d.rageInstalling) || (!s.rage && !s.rageRunning && !!d.rageRunning)
   const started = !!d.game && !s.runningEdition
-  const ended = !d.game && !!s.runningEdition
   if (d.cancelled) s.cancelledWait = d.cancelled
   else if (s.waitId && !pending) s.cancelledWait = s.waitId
-  s.retry = retry
-  if (started && s.pendingServer) s.lastLaunchTarget = s.pendingServer
-  if (ended) {
-    s.reconnect = s.lastLaunchTarget
-    s.lastLaunchTarget = null
+  if (d.game || pending || d.gameStarting) s.issue = null
+  if (d.timedOut) s.issue = {
+    source: 'timeout',
+    message: 'Уже 90 секунд нет активного клиента RAGE MP. Проверьте вход в игровой магазин и пути к игре.',
   }
-  if (d.game || pending) s.reconnect = null
   s.rageInstalling = !!d.rageInstalling
   s.gameStarting = !!d.gameStarting
   s.rageSetupStage = ''
@@ -99,27 +93,28 @@ export function applyGameStatus(s: GameStatusState, d: unknown) {
   s.waitId = waitId
   s.pendingServer = pending
   s.runningEdition = d.game
-  return { changed, controlsChanged, rescan, started, reconnect: ended && !!s.reconnect }
+  return { changed, controlsChanged, rescan, started }
 }
 
-export function markLaunchFailed(s: GameStatusState) {
+export function markLaunchFailed(s: GameStatusState, message: string | null) {
   s.launchChecking = false
   s.rageSetupStage = ''
   s.pendingServer = ''
-  s.retry = true
+  s.issue = message ? { message, source: 'launch' } : null
 }
 
 // The native dispatch completes after it emits a status or error. Its timing
 // includes download and UAC. Only guard delivery after dispatch has settled.
 export async function watchLaunchResult(
-  s: GameStatusState, dispatch: Promise<void>, onLost: () => void,
+  s: GameStatusState, dispatch: Promise<void>, onLost: (message: string) => void,
 ) {
   const attempt = ++s.launchAttempt
   const waiting = () => s.launchChecking && s.launchAttempt === attempt && !s.waitId && !s.runningEdition
   const recover = () => {
     if (!waiting()) return
-    markLaunchFailed(s)
-    onLost()
+    const message = 'Не удалось получить состояние игры. Проверьте RAGE MP перед повторной попыткой.'
+    markLaunchFailed(s, message)
+    onLost(message)
   }
   try {
     await dispatch

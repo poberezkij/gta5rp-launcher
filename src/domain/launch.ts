@@ -2,6 +2,7 @@ import type { LaunchState } from '../features/launch/state.ts'
 import type { Server } from '../features/servers/model.ts'
 import { isEdition, type Edition, type GameInstallation, type GameStatusState } from './gameStatus.ts'
 import { portalMessage, type ServerFeed } from './portalStatus.ts'
+import { remedy } from './remedies.ts'
 import { freshSample } from './serverFreshness.ts'
 
 export type LaunchView = Pick<LaunchState, 'phase' | 'action' | 'label' | 'hint'> & { disabled?: boolean }
@@ -31,9 +32,9 @@ export function launchView(
 ): LaunchView {
   if (s.runningEdition)
     return {
-      label: 'GTA V ' + s.runningEdition,
-      hint: 'Выбор сервера действует при следующем запуске',
-      action: 'Игра запущена',
+      label: 'Игра запущена',
+      hint: 'GTA V ' + s.runningEdition,
+      action: 'В игре',
       disabled: true,
       phase: 'running',
     }
@@ -52,9 +53,9 @@ export function launchView(
   if (s.pendingServer || s.launchChecking || s.gameStarting || updater) {
     const checking = s.launchChecking && !consent
     return {
-      label: (s.pendingServer ? s.pendingServer + ' · ' : '') + 'Запуск GTA V',
+      label: checking ? 'Проверка запуска' : 'Запуск GTA V',
       hint: consent ? 'Проверьте запрос Windows' : checking ? 'Проверяем файлы и сервер' : 'Ожидаем окно игры',
-      action: checking ? 'Проверка файлов…' : 'Запуск игры…',
+      action: checking ? 'Проверка…' : 'Запуск…',
       phase: 'pending',
       disabled: true,
     }
@@ -114,10 +115,14 @@ export function launchView(
     action: 'Восстановить',
     phase: 'ready',
   }
+  if (s.issue) {
+    const [code, reason] = remedy(s.issue.message, s.issue.source)
+    return { label: reason, hint: 'Подробности · ' + code, action: 'Играть', phase: 'failed' }
+  }
   return {
     label: s.rage ? 'Готово к запуску' : 'Нужен RAGE MP',
     hint: 'GTA V ' + choice.edition + (s.rage ? ' · RAGE MP' : ' · установим при запуске'),
-    action: s.retry ? 'Повторить' : 'Играть',
+    action: 'Играть',
     phase: 'ready',
   }
 }

@@ -188,9 +188,10 @@ function receive(d: OrbitEvent) {
       return receiveNews({ articleId, articleRequest, lines: [] })
     }
     if (d.command?.startsWith('server')) {
-      failLaunch()
+      const cancelled = d.error.includes('отменён в Windows')
+      failLaunch(cancelled ? null : d.error)
       post('scan')
-      if (d.error.includes('отменён в Windows')) {
+      if (cancelled) {
         launchStatus()
         return toast(d.error)
       }

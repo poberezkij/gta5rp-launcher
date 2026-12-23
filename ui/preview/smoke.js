@@ -88,7 +88,7 @@ export async function smoke(receive) {
     for (const gameStarting of [false, true]) {
       receive({...wait, gameStarting})
       const play = $('play')
-      if (!play.disabled || play.dataset.phase !== 'pending' || play.textContent.trim() !== 'Запуск игры…' ||
+      if (!play.disabled || play.dataset.phase !== 'pending' || play.textContent.trim() !== 'Запуск…' ||
           play.scrollWidth > play.clientWidth || !$('stopWait').offsetWidth)
         throw Error('Missing passive launch status or stop waiting action')
     }
@@ -96,7 +96,7 @@ export async function smoke(receive) {
     if ($('stopWait')?.offsetWidth || $('play').disabled) throw Error('Launch wait not cleared')
     for (const game of ['Legacy', 'Enhanced']) {
       receive({game})
-      if (!$('play').disabled || $('play').textContent.trim() !== 'Игра запущена' || $('play').dataset.phase !== 'running')
+      if (!$('play').disabled || $('play').textContent.trim() !== 'В игре' || $('play').dataset.phase !== 'running')
         throw Error('Expected passive game status for ' + game)
       receive({game:''})
       if ($('play').disabled || !$('play').textContent.includes('Играть')) throw Error('Play did not return after exit')

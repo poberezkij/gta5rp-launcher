@@ -27,7 +27,7 @@ test('a late initial game snapshot cannot override a newer exit or open game', (
 test('a process without a game window never triggers the after-launch action', () => {
   const s = checking()
   assert.equal(applyGameStatus(s, { ...poll, gameStarting: true }).started, false)
-  assert.equal(launchView(s, {}, game, true).action, 'Запуск игры…')
+  assert.equal(launchView(s, {}, game, true).action, 'Запуск…')
   assert.equal(applyGameStatus(s, { game: '', gameStarting: true, cancelled: 'w1' }).started, false)
   assert.equal(launchView(s, {}, game, true).disabled, true)
   assert.equal(applyGameStatus(s, poll), null)
@@ -48,7 +48,7 @@ test('late cancellation cannot end another wait and old polls cannot replace a r
   const s = checking()
   applyGameStatus(s, poll)
   applyGameStatus(s, { game: '', cancelled: 'w1' })
-  assert.equal(launchView(s, {}, game, true).action, 'Повторить')
+  assert.equal(launchView(s, {}, game, true).action, 'Играть')
   applyGameStatus(s, { ...poll, waitId: 'w2' })
   assert.equal(applyGameStatus(s, { game: '', cancelled: 'w1' }), null)
   assert.equal(applyGameStatus(s, poll), null)
@@ -57,11 +57,10 @@ test('late cancellation cannot end another wait and old polls cannot replace a r
   for (const late of [poll, { ...poll, waitId: 'w2' }, { game: '', timedOut: true }, { game: '', cancelled: 'w2' }]) {
     assert.equal(applyGameStatus(s, late), null)
     assert.equal(launchView(s, {}, game, true).disabled, true)
-    assert.equal(launchView(s, {}, game, true).action, 'Игра запущена')
+    assert.equal(launchView(s, {}, game, true).action, 'В игре')
   }
-  assert.equal(applyGameStatus(s, { game: '' }).reconnect, true)
-  assert.equal(s.reconnect, 'Mirror')
-  assert.equal(s.retry, false)
+  applyGameStatus(s, { game: '' })
+  assert.equal(launchView(s, {}, game, true).action, 'Играть')
 })
 
 test('malformed native data cannot replace a valid pending launch', () => {
@@ -96,7 +95,7 @@ test('delivery timeout starts after the native command returns, never during con
   assert.equal(s.launchChecking, false)
   assert.equal(s.rageSetupStage, '')
   assert.equal(s.pendingServer, '')
-  assert.equal(launchView(s, {}, game, true).action, 'Повторить')
+  assert.equal(launchView(s, {}, game, true).action, 'Играть')
 })
 
 test('the delivery timer cannot interrupt an accepted launch, GTA V or a later retry', async t => {
@@ -115,12 +114,12 @@ test('the delivery timer cannot interrupt an accepted launch, GTA V or a later r
   }
 })
 
-test('a cancel acknowledgement after the idle poll still refreshes the retry action', () => {
+test('a cancel acknowledgement after the idle poll leaves Play unchanged', () => {
   const s = checking()
   applyGameStatus(s, poll)
   applyGameStatus(s, { game: '' })
   const result = applyGameStatus(s, { game: '', cancelled: 'w1' })
   assert.equal(result.changed, false)
-  assert.equal(result.controlsChanged, true)
-  assert.equal(launchView(s, {}, game, true).action, 'Повторить')
+  assert.equal(result.controlsChanged, false)
+  assert.equal(launchView(s, {}, game, true).action, 'Играть')
 })

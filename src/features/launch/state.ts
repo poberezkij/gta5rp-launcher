@@ -1,14 +1,13 @@
-type Phase = 'scanning' | 'ready' | 'setup' | 'edition' | 'choose' | 'refresh' | 'running' | 'waiting' | 'pending'
+import type { Edition } from '../../domain/gameStatus.ts'
+
+type Phase = 'scanning' | 'ready' | 'failed' | 'setup' | 'edition' | 'choose' | 'refresh' | 'running' | 'waiting' | 'pending'
 export interface LaunchState {
   phase: Phase
   label: string
   hint: string
   action: string
   disabled: boolean
-  edition?: string
-  multiple: boolean
-  setup: boolean
-  choosing: boolean
+  edition?: Edition
   waiting: boolean
   ping: string
   latency?: number | null

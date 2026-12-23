@@ -7,7 +7,7 @@ import { measuredPing, pingSummary } from '../../domain/serverInsights.ts'
 import { localPopulation, showHistory } from './historyController.ts'
 import { hasFreshServers, serverReading } from '../../domain/serverFreshness.ts'
 import { sample } from '../../domain/population.ts'
-import { launch, clearLaunchRetry } from '../launch/session.ts'
+import { launch, clearLaunchIssue } from '../launch/session.ts'
 import { serverState, toggleFavorite, moveInList, setFilters } from './state.ts'
 import { windowState } from '../../core/windowState.ts'
 import { $, content, toast } from '../../core/dom.ts'
@@ -17,7 +17,7 @@ import { current } from '../launch/select.ts'
 
 function choose(item: Pick<Server, 'id'>) {
   if (launch.pendingServer) return toast('Идёт запуск ' + launch.pendingServer)
-  clearLaunchRetry()
+  if (item.id !== current()?.id) clearLaunchIssue()
   savePreference('server', item.id)
   refreshPing()
   if (windowState.page === 'home') render(true)

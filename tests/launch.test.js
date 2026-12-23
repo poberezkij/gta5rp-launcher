@@ -18,7 +18,7 @@ test('the launch button stays stable while the client and the game start', () =>
   const pending = { pendingServer: 'Mirror' }
   const launching = view(pending)
   assert.equal(launching.phase, 'pending')
-  assert.equal(launching.action, 'Запуск игры…')
+  assert.equal(launching.action, 'Запуск…')
   assert.equal(launching.disabled, true)
   const confirmation = view({ ...pending, launchChecking: true, rageSetupStage: 'confirm' })
   assert.equal(confirmation.action, launching.action)
@@ -37,13 +37,14 @@ test('Game, client and server checks lead to the relevant action', () => {
 })
 test('Launching never reports a server connection based on process state alone', () => {
   const s = { pendingServer: 'Mirror', launchChecking: true }
-  assert.equal(view(s).action, 'Проверка файлов…')
+  assert.equal(view(s).action, 'Проверка…')
   s.launchChecking = false
   s.rageRunning = true
   assert.match(view(s).hint, /Ожидаем/)
   assert.equal(view(s).disabled, true)
   const running = view({ ...s, runningEdition: 'Legacy' })
-  assert.equal(running.label, 'GTA V Legacy')
+  assert.equal(running.label, 'Игра запущена')
+  assert.match(running.hint, /GTA V Legacy/)
   assert.doesNotMatch(running.label + running.hint, /Mirror|\d+:\d+/)
 })
 test('Installation requires the game and an online server, and never enables a second launch', () => {
@@ -65,12 +66,13 @@ test('Installation requires the game and an online server, and never enables a s
 })
 test('Both editions disable Play during a session and recover after exit', () => {
   for (const runningEdition of ['Legacy', 'Enhanced']) {
-    const active = view({ runningEdition, rageRunning: true, retry: true }, null, false)
-    assert.equal(active.action, 'Игра запущена')
+    const active = view({ runningEdition, rageRunning: true }, null, false)
+    assert.equal(active.label, 'Игра запущена')
+    assert.equal(active.hint, 'GTA V ' + runningEdition)
+    assert.equal(active.action, 'В игре')
     assert.equal(active.disabled, true)
   }
   assert.equal(view({ rageRunning: true }).phase, 'waiting')
-  assert.equal(view({ retry: true }).action, 'Повторить')
   assert.equal(view({}).action, 'Играть')
 })
 test('Bundled community logos have local SVG paths', () => {
@@ -78,10 +80,8 @@ test('Bundled community logos have local SVG paths', () => {
 })
 
 test('A lingering RAGE client keeps Play passive even after cancelling the wait', () => {
-  for (const retry of [true, false]) {
-    const item = view({ rageRunning: true, retry })
-    assert.equal(item.action,'RAGE MP открыт')
-    assert.equal(item.disabled, true)
-  }
+  const item = view({ rageRunning: true })
+  assert.equal(item.action,'RAGE MP открыт')
+  assert.equal(item.disabled, true)
   assert.equal(view({pendingServer:'Mirror', rageRunning:true}).phase, 'pending')
 })

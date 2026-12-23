@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import {
-  beginLaunch, clearLaunchRetry, failLaunch, launch, receiveStatus, setGames, setRageStatus, setSetupStage,
+  beginLaunch, clearLaunchIssue, failLaunch, launch, receiveStatus, setGames, setRageStatus, setSetupStage,
 } from './session'
 
 it('keeps scan results through recovery and rejects a late setup stage after retry', async () => {
@@ -11,14 +11,15 @@ it('keeps scan results through recovery and rejects a late setup stage after ret
   await beginLaunch('Mirror', async () => {
     expect(launch.pendingServer).toBe('Mirror')
     expect(setSetupStage('download')).toBe(true)
-    failLaunch()
+    failLaunch('Ошибка запуска')
   }, lost)
   expect(launch).toMatchObject({
-    games, scanned: true, rageRepair: true, pendingServer: '', launchChecking: false, rageSetupStage: '', retry: true,
+    games, scanned: true, rageRepair: true, pendingServer: '', launchChecking: false, rageSetupStage: '',
+    issue: { message: 'Ошибка запуска', source: 'launch' },
   })
   expect(setSetupStage('confirm')).toBe(false)
-  clearLaunchRetry()
-  expect(launch.retry).toBe(false)
+  clearLaunchIssue()
+  expect(launch.issue).toBeNull()
 
   setRageStatus(true)
   await beginLaunch('Mirror', async () => {

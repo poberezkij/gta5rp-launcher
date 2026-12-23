@@ -23,9 +23,7 @@ const session: Session = {
   rageInstalling: false,
   rageSetupStage: '',
   runningEdition: '',
-  retry: false,
-  lastLaunchTarget: null,
-  reconnect: null,
+  issue: null,
 }
 
 export const launch: Readonly<Session> = session
@@ -36,14 +34,14 @@ export function setGames(games: readonly GameInstallation[]) {
 }
 
 export function setRageStatus(available: boolean, repair = false) {
+  if (available !== session.rage || repair !== session.rageRepair) clearLaunchIssue()
   session.rage = available
   session.rageRepair = repair
 }
 
-export function beginLaunch(server: string, send: () => Promise<void>, onLost: () => void) {
+export function beginLaunch(server: string, send: () => Promise<void>, onLost: (message: string) => void) {
   session.waitId = ''
-  session.reconnect = null
-  session.retry = false
+  clearLaunchIssue()
   session.launchChecking = true
   session.pendingServer = server
   return watchLaunchResult(session, send(), onLost)
@@ -59,10 +57,10 @@ export function receiveStatus(event: unknown) {
   return applyGameStatus(session, event)
 }
 
-export function failLaunch() {
-  markLaunchFailed(session)
+export function failLaunch(message: string | null) {
+  if (session.launchChecking) markLaunchFailed(session, message)
 }
 
-export function clearLaunchRetry() {
-  session.retry = false
+export function clearLaunchIssue() {
+  session.issue = null
 }
