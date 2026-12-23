@@ -50,7 +50,12 @@ aside>.snow{height:96px}
 }
 /* Stationary snow is masked once in snow.ts. Only moving flakes need a fixed mask. */
 body:not(.still) aside>.snow{mask-image:linear-gradient(#000 6%,#0004 30%,#0001 64%,transparent 76%)}
-body:not(.still) .bannerPage>.snow{mask-image:linear-gradient(#000 30%,#000b 43%,#0001 57%,transparent 64%)}
+/* Stop the moving surface at 64% of the card. Preserve the fade at
+   30%, 43% and 57% of the original height without compositing empty rows. */
+body:not(.still) .bannerPage>.snow{
+  height:64%;
+  mask-image:linear-gradient(#000 46.875%,#000b 67.1875%,#0001 89.0625%,transparent)
+}
 .winterSample{position:relative;height:78px;border-radius:var(--radius);overflow:hidden;background:radial-gradient(ellipse at 70% 115%,#497799,transparent 68%),linear-gradient(110deg,#0f1929,#19324e);margin-bottom:14px}
 .winterSample:after{content:'';position:absolute;inset:0;background:linear-gradient(140deg,#172739,#0b1524);clip-path:polygon(0 60%,12% 90%,23% 69%,30% 84%,40% 55%,56% 89%,68% 66%,74% 77%,85% 43%,100% 86%,100% 100%,0 100%)}
 .winterSample .snow{z-index:1}

@@ -173,7 +173,8 @@ function paint({ ctx, color, sx, sy, repeats }: Surface, count: number, near: bo
   }
 }
 
-// Match the fixed CSS masks in desktop.css. A static surface needs the fade
+// Stops are relative to the full card, before cropping the moving layer
+// in desktop.css. A static surface needs the fade
 // only once, with no separate mask layer composited over the banner.
 function mask({ ctx, width, height }: Surface, sidebar: boolean) {
   const gradient = ctx.createLinearGradient(0, 0, 0, height)

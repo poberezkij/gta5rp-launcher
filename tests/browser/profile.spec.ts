@@ -394,8 +394,11 @@ test('winter snow follows the rounded news card without covering the carousel ga
     const parent = layer.closest('.bannerPage')
     if (!parent || getComputedStyle(parent).clipPath === 'none') return false
     const a = parent.getBoundingClientRect(), b = layer.getBoundingClientRect()
+    // The animation ends at the transparent stop. Still snow uses a single
+    // full-height canvas with its fade baked into the image.
+    const height = a.height * (document.body.classList.contains('still') ? 1 : 0.64)
     return Math.abs(a.x - b.x) < 1 && Math.abs(a.width - b.width) < 1 &&
-      Math.abs(a.y - b.y) < 1 && Math.abs(a.height - b.height) < 1
+      Math.abs(a.y - b.y) < 1 && Math.abs(height - b.height) < 1
   }))
   expect(await contained()).toBe(true)
   await expect(page.locator('aside > .snow')).toHaveCount(1)
