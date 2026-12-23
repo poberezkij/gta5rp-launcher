@@ -88,15 +88,6 @@ body #select:is(:hover,:focus-visible) {background:var(--raised);border-color:va
   content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
   margin:0 8px 2px 0;background:var(--hint);
 }
-footer:has(#play[data-phase=ready],#play.running) #mode b::before {background:var(--good)}
-footer:has(#play[data-phase=setup],#play[data-phase=refresh]) #mode b::before {background:var(--warn)}
-body #play {height:56px}
-#play:enabled {position:relative;overflow:hidden;font-weight:800}
-#play:enabled::after {
-  content:"";position:absolute;inset:0 0 0 auto;width:42px;
-  background:currentColor;pointer-events:none;opacity:.1;
-  clip-path:polygon(48% 0,64% 0,16% 100%,28% 100%,76% 0,92% 0,44% 100%,0 100%);
-}
 body #editions .segments button.chosen {background:var(--raised);box-shadow:inset 0 0 0 1px var(--edge)}
 body #editions .segments {background:var(--bg)}
 @media(max-width:1120px) {
@@ -119,7 +110,6 @@ body #editions .segments {background:var(--bg)}
   #mode b::before {display:none}
   #mode b,#mode small {font-size:11px}
   #select {width:148px}
-  #play:enabled::after {display:none}
 }
 @media(max-width:865px) {
   body {--rail:142px}
@@ -134,7 +124,7 @@ body #editions .segments {background:var(--bg)}
   aside .links button {height:33px;min-height:32px}
   aside strong {margin-block:10px 30px}
   main {padding-bottom:12px;row-gap:10px}
-  body #play,body #select {height:50px}
+  body #select {height:50px}
 }
 @media(max-height:690px) {
   .railTitle,.railCity .skyline {display:none}
@@ -148,12 +138,12 @@ body #editions .segments {background:var(--bg)}
 @media(max-height:610px) {
   body {grid-template-rows:42px minmax(0,1fr) 64px}
   main {padding-bottom:8px;row-gap:6px}
-  body #play,body #select {height:46px}
+  body #select {height:46px}
   body aside nav button,body #community,body #settings {height:30px;min-height:28px}
   aside strong {margin-block:2px 18px}
 }
 @media(forced-colors:active) {
-  .skyline,#play:enabled::after {display:none}
+  .skyline {display:none}
   aside [aria-current=page],.segments button.chosen {outline:1px solid Highlight;outline-offset:-2px}
 }
 body header #quickSearch {

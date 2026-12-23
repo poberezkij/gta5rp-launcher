@@ -1,8 +1,16 @@
 #play{
-  margin-left:auto;width:clamp(155px,17vw,220px);height:52px;padding:0 18px;gap:10px;
+  margin-left:auto;width:clamp(155px,17vw,220px);height:56px;padding:0 18px;gap:10px;
   flex-flow:row;align-items:center;justify-content:center;border-radius:var(--radius);
   font-family:var(--font-display);font-weight:700;font-size:17px;letter-spacing:-.3px;
   background:var(--accent);color:var(--ink,#181009)
+}
+footer:has(#play[data-phase=ready],#play.running) #mode b::before {background:var(--good)}
+footer:has(#play[data-phase=setup],#play[data-phase=refresh]) #mode b::before {background:var(--warn)}
+#play:enabled {position:relative;overflow:hidden;font-weight:800}
+#play:enabled::after {
+  content:"";position:absolute;inset:0 0 0 auto;width:42px;
+  background:currentColor;pointer-events:none;opacity:.1;
+  clip-path:polygon(48% 0,64% 0,16% 100%,28% 100%,76% 0,92% 0,44% 100%,0 100%);
 }
 #play:enabled:hover{filter:brightness(1.09)}
 #play i svg{fill:currentColor;stroke-width:1.5;width:18px;height:18px}
@@ -32,6 +40,12 @@ body #play:enabled:focus-visible,#body .slotSave:focus-visible{
 @media (max-width:960px) {
   #play{width:128px;margin-left:4px;padding:0 6px;font-size:14px;gap:6px}
 }
+@media (max-width:980px), (forced-colors:active) {
+  #play:enabled::after {display:none}
+}
+@media (max-height:780px) {
+  #play{height:50px}
+}
 @media (max-height:610px) {
-  #play{height:44px}
+  #play{height:46px}
 }
