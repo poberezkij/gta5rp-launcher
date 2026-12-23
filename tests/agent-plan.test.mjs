@@ -26,6 +26,14 @@ test("the CLI prints ready-to-delegate roles and project skills for the example"
   assert.match(output, /## Этап 2\n\nTask ID: review\nRole: reviewer\nSkills: code-review\n/);
 });
 
+test("UI review has a separate read-only inspector", () => {
+  const task = {...review, role:"auto", objective:"Аудит интерфейса", depends:[], skills:"auto"};
+  assert.match(plan([task])[0][0], /Role: ux_inspector\nSkills: code-review, ui-ux, apple-hig, accessibility\n/);
+  const write = {...task, files:["src/app/Shell.svelte"]};
+  assert.match(plan([write])[0][0], /Role: frontend\n/);
+  assert.match(plan([{...write, role:"ux_inspector"}])[0][0], /read-only/);
+});
+
 test("auto selection uses task inputs, preserves overrides and avoids read-only authors", () => {
   const task = {...rust, role:"auto", objective:"Проверить сборку", scope:"ядро", files:["src-tauri/src/lib.rs"]};
   const [prompt] = plan([task])[0];
@@ -77,7 +85,7 @@ test("reject invalid plans", () => {
 test("project agents use flat TOML strings and skills declare names", () => {
   assert.match(read(".codex/config.toml"), /^\[agents\]\r?\nmax_threads = 3\r?\nmax_depth = 1\s*$/);
   const agents = readdirSync(new URL("../.codex/agents/", import.meta.url));
-  assert.equal(agents.length, 21);
+  assert.equal(agents.length, 22);
   for (const file of agents) {
     const config = Object.fromEntries(read(".codex/agents/" + file).trim().split(/\r?\n/).map(line => {
       const [key, value] = line.split(" = ");
@@ -85,7 +93,7 @@ test("project agents use flat TOML strings and skills declare names", () => {
     }));
     assert.equal(config.name + ".toml", file);
     assert.ok(config.description && config.developer_instructions);
-    if (file === "reviewer.toml") assert.equal(config.sandbox_mode, "read-only");
+    if (file === "reviewer.toml" || file === "ux_inspector.toml") assert.equal(config.sandbox_mode, "read-only");
   }
   for (const skill of readdirSync(new URL("../.agents/skills/", import.meta.url))) {
     assert.ok(read(".agents/skills/" + skill + "/SKILL.md").replaceAll("\r","").startsWith("---\nname: " + skill + "\n"));

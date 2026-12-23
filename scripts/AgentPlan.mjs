@@ -12,6 +12,7 @@ const skills = readdirSync(new URL("../.agents/skills/", import.meta.url));
 const hints = {
   security: [/безопасност|security|угроз/, ["security-review"]],
   release: [/релиз|выпуск|release/, ["release"]],
+  ux_inspector: [/аудит (?:ui|ux|интерфейса)|ревью (?:ui|ux|интерфейса)|\b(?:ui|ux) (?:review|audit)\b/, ["code-review", "ui-ux", "apple-hig", "accessibility"]],
   reviewer: [/ревью|\breview\b|проверить diff/, ["code-review"]],
   architect: [/архитектур|architecture/, ["architecture"]],
   debugger: [/диагностик|воспроизвести|debug/, ["debugging", "testing"]],
