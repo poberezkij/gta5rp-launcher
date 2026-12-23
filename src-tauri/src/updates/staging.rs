@@ -86,7 +86,9 @@ fn download_file(w: &Window, p: &Package, target: &Path, temp: &Path) -> Result<
         w,
         json!({"progress":0,"phase":"download","total":p.size,"bytes":0,"downloadId":token.to_string()}),
     );
-    let result = transfer::download(w, p, target, &mut file, &state.download);
+    let result = transfer::download(p, target, &mut file, &state.download, |event| {
+        send(w, event)
+    });
     if state.download.finish() {
         return Err(Cancelled.into());
     }

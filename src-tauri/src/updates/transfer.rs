@@ -1,5 +1,5 @@
 //! Signed-package transport. A saved prefix is untrusted until the complete digest matches.
-use super::{digest, send, Cancelled, Package, Window};
+use super::{digest, Cancelled, Package};
 use anyhow::{ensure, Context, Result};
 use reqwest::{
     header::{CONTENT_RANGE, RANGE},
@@ -126,11 +126,16 @@ fn partial_path(target: &Path, p: &Package) -> PathBuf {
     target.with_extension(format!("exe.{}.partial", p.hash))
 }
 
+fn prefix_len(path: &Path, size: u64) -> u64 {
+    path.symlink_metadata()
+        .ok()
+        .filter(|m| m.is_file() && m.file_attributes() & 0x400 == 0 && m.len() < size)
+        .map_or(0, |m| m.len())
+}
+
 fn read_prefix(path: &Path, file: &mut fs::File, size: u64) -> Result<u64> {
-    let Ok(meta) = path.symlink_metadata() else {
-        return Ok(0);
-    };
-    if !meta.is_file() || meta.file_attributes() & 0x400 != 0 || meta.len() >= size {
+    let len = prefix_len(path, size);
+    if len == 0 {
         return Ok(0);
     }
     let Ok(source) = fs::OpenOptions::new()
@@ -141,7 +146,7 @@ fn read_prefix(path: &Path, file: &mut fs::File, size: u64) -> Result<u64> {
     else {
         return Ok(0);
     };
-    let copied = std::io::copy(&mut source.take(meta.len()), file)
+    let copied = std::io::copy(&mut source.take(len), file)
         .context("Не удалось прочитать сохранённую часть обновления")?;
     Ok(copied)
 }
@@ -179,8 +184,9 @@ impl std::fmt::Display for Interrupted {
 impl std::error::Error for Interrupted {}
 
 pub(super) fn save_prefix(temp: &Path, target: &Path, p: &Package) {
-    if fs::metadata(temp).is_ok_and(|m| m.len() > 0 && m.len() < p.size) {
-        let _ = fs::rename(temp, partial_path(target, p));
+    let partial = partial_path(target, p);
+    if prefix_len(temp, p.size) > prefix_len(&partial, p.size) {
+        let _ = fs::rename(temp, partial);
     }
 }
 
@@ -227,15 +233,15 @@ fn request(p: &Package, offset: u64) -> Result<reqwest::RequestBuilder> {
 }
 
 pub(super) fn download(
-    w: &Window,
     p: &Package,
     target: &Path,
     file: &mut fs::File,
     gate: &Download,
+    notify: impl Fn(serde_json::Value),
 ) -> Result<()> {
     let partial = partial_path(target, p);
-    read_prefix(&partial, file, p.size)?;
-    let _ = fs::remove_file(&partial);
+    // Keep the last checkpoint across process exits and interrupted retries.
+    let saved = read_prefix(&partial, file, p.size)?;
     let mut resume = Resume::default();
     let mut invalid = false;
     for attempt in 0..4 {
@@ -243,8 +249,7 @@ pub(super) fn download(
         let offset = file.stream_position()?;
         let source = "GitHub";
         if attempt > 0 {
-            send(
-                w,
+            notify(
                 json!({"progress":(offset*100/p.size).min(99),"phase":"retry","bytes":offset,"total":p.size,"source":source}),
             );
             for _ in 0..(5 << attempt) {
@@ -253,8 +258,7 @@ pub(super) fn download(
             }
         }
         let requested = resume.offset(offset);
-        send(
-            w,
+        notify(
             json!({"progress":(offset*100/p.size).min(99),"phase":"download","bytes":offset,"total":p.size,"source":source}),
         );
         let request = request(p, requested)?;
@@ -277,8 +281,7 @@ pub(super) fn download(
         };
         if start == 0 && offset > 0 {
             reset(file)?;
-            send(
-                w,
+            notify(
                 json!({"progress":0,"phase":"download","bytes":0,"total":p.size,"source":source}),
             );
         }
@@ -289,8 +292,7 @@ pub(super) fn download(
             p.size,
             start,
             |bytes, speed| {
-                send(
-                    w,
+                notify(
                     json!({"progress":(bytes*100/p.size).min(99),"phase":"download","speed":speed as u64,
                 "bytes":bytes,"total":p.size,"source":source,"eta":((p.size-bytes) as f64/speed).ceil() as u64}),
                 );
@@ -302,7 +304,12 @@ pub(super) fn download(
             continue;
         }
         if complete? {
-            if digest(file)? == p.hash {
+            let verified = digest(file)? == p.hash;
+            // A bad complete digest also invalidates the untrusted prefix.
+            if saved > 0 {
+                let _ = fs::remove_file(&partial);
+            }
+            if verified {
                 return Ok(());
             }
             invalid = true;
@@ -542,6 +549,53 @@ mod tests {
         );
     }
     #[test]
+    fn crash_during_resume_keeps_last_saved_bytes() -> Result<()> {
+        const WORKER: &str = "HUB_TEST_RESUME_ID";
+        let package = Package {
+            v: [0; 3],
+            url: String::new(),
+            size: 6,
+            hash: "b".repeat(64),
+        };
+        let fixture = |id: Uuid| std::env::temp_dir().join(format!("resume-{id}"));
+        if let Ok(value) = std::env::var(WORKER) {
+            let dir = fixture(Uuid::parse_str(&value)?);
+            let gate = Download::default();
+            gate.begin();
+            let mut out = fs::File::create_new(dir.join("stage.download"))?;
+            return download(
+                &package,
+                &dir.join("launcher.exe"),
+                &mut out,
+                &gate,
+                |event| {
+                    assert_eq!(event["bytes"], 3);
+                    // Exit before the first network request, without cleanup or unwinding.
+                    std::process::exit(91);
+                },
+            );
+        }
+
+        let id = Uuid::new_v4();
+        let dir = fixture(id);
+        fs::create_dir(&dir)?;
+        let partial = partial_path(&dir.join("launcher.exe"), &package);
+        fs::write(&partial, b"abc")?;
+        let status = std::process::Command::new(std::env::current_exe()?)
+            .args([
+                "--exact",
+                "updates::transfer::tests::crash_during_resume_keeps_last_saved_bytes",
+            ])
+            .env(WORKER, id.to_string())
+            .status()?;
+        let saved = fs::read(&partial);
+        fs::remove_dir_all(dir)?;
+        assert_eq!(status.code(), Some(91));
+        assert_eq!(saved?, b"abc");
+        Ok(())
+    }
+
+    #[test]
     fn resumes_after_disconnect_without_overwriting_other_packages() -> Result<()> {
         let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
         fs::create_dir(&dir)?;
@@ -570,15 +624,21 @@ mod tests {
         ))?);
         drop(f);
         save_prefix(&temp, &target, &p);
+        // A server can ignore Range and disconnect earlier on the retry.
+        fs::write(&temp, b"ab")?;
+        save_prefix(&temp, &target, &p);
+        assert_eq!(fs::read(partial_path(&target, &p))?, b"abc");
+        fs::write(&temp, b"abcd")?;
+        save_prefix(&temp, &target, &p);
         let mut f = fs::File::create_new(&temp)?;
         assert_eq!(
             read_prefix(&partial_path(&target, &other), &mut f, p.size)?,
             0
         );
         let offset = read_prefix(&partial_path(&target, &p), &mut f, p.size)?;
-        assert_eq!(offset, 3);
+        assert_eq!(offset, 4);
         assert!(tauri::async_runtime::block_on(copy_package(
-            &mut response(b"def"),
+            &mut response(b"ef"),
             &gate,
             &mut f,
             6,

@@ -175,10 +175,24 @@ fn read_file(path: &Path) -> Result<Option<Snapshot>> {
     read_bytes(path)?.as_deref().map(parse).transpose()
 }
 
+// A partial restore can leave two valid files in the wrong order. Treat
+// the stale primary as damaged so only explicit recovery can replace it.
+fn check_primary(
+    primary: Result<Option<Snapshot>>,
+    backup: &Result<Option<Snapshot>>,
+) -> Result<Option<Snapshot>> {
+    if matches!((&primary, backup), (Ok(Some(main)), Ok(Some(copy))) if main.revision < copy.revision)
+    {
+        return Err(INVALID);
+    }
+    primary
+}
+
 fn load(dir: &Path) -> Result<Option<Snapshot>> {
-    let primary = read_file(&dir.join(PRIMARY));
+    let backup = read_file(&dir.join(BACKUP));
+    let primary = check_primary(read_file(&dir.join(PRIMARY)), &backup);
     match primary {
-        Ok(None) | Err(INVALID) => match read_file(&dir.join(BACKUP))? {
+        Ok(None) | Err(INVALID) => match backup? {
             Some(mut copy) => {
                 copy.recovered = true;
                 Ok(Some(copy))
@@ -191,12 +205,13 @@ fn load(dir: &Path) -> Result<Option<Snapshot>> {
 
 // Unknown, damaged or migrating preferences must take the regular startup path.
 pub(crate) fn can_defer_window(dir: &Path) -> bool {
-    let Ok(Some(snapshot)) = read_file(&dir.join(PRIMARY)) else {
+    let Ok(Some(snapshot)) = load(dir) else {
         return false;
     };
-    snapshot.values.get("watchSlots").is_none_or(|value| {
-        serde_json::from_str::<Vec<String>>(value).is_ok_and(|slots| slots.is_empty())
-    })
+    !snapshot.recovered
+        && snapshot.values.get("watchSlots").is_none_or(|value| {
+            serde_json::from_str::<Vec<String>>(value).is_ok_and(|slots| slots.is_empty())
+        })
 }
 
 fn replace(path: &Path, snapshot: &Snapshot, overwrite: bool) -> Result<()> {
@@ -275,6 +290,7 @@ fn save_with(
         Some(ref old) if !old.recovered => {
             let backup = dir.join(BACKUP);
             match read_file(&backup) {
+                Ok(Some(copy)) if copy.revision > old.revision => return Err(RECHECK),
                 Ok(_) | Err(INVALID) => write(&backup, old, true)?,
                 Err(reason) => return Err(reason),
             }
@@ -349,6 +365,7 @@ fn inspect(dir: &Path) -> (Health, Option<Originals>) {
         .map_err(|e| *e)
         .and_then(|raw| raw.as_deref().map(parse).transpose());
     let backup = read_file(&dir.join(BACKUP));
+    let primary = check_primary(primary, &backup);
     let health = Health {
         schema: SCHEMA,
         primary: Slot::status(&primary),
@@ -601,6 +618,38 @@ mod tests {
                 prefs("oled")
             );
             assert!(!load(dir).unwrap().unwrap().recovered);
+        });
+    }
+
+    #[test]
+    fn newer_backup_survives_a_stale_primary_until_explicit_restore() {
+        fixture(|dir| {
+            let primary = dir.join(PRIMARY);
+            let backup = dir.join(BACKUP);
+            save(dir, 0, prefs("oled")).unwrap();
+            let stale = fs::read(&primary).unwrap();
+            save(dir, 1, prefs("white")).unwrap();
+            save(dir, 2, prefs("original")).unwrap();
+            let newer = fs::read(&backup).unwrap();
+            fs::write(&primary, &stale).unwrap();
+
+            assert!(save(dir, 1, prefs("original")).is_err());
+            assert_eq!(fs::read(&backup).unwrap(), newer);
+            assert_eq!(fs::read(&primary).unwrap(), stale);
+            assert!(!can_defer_window(dir));
+            let snapshot = load(dir).unwrap().unwrap();
+            assert!(snapshot.recovered);
+            assert_eq!(snapshot.values, prefs("white"));
+            assert_eq!(save(dir, 2, prefs("original")), Err(RECHECK));
+
+            let mut store = Store::default();
+            let check = store.prepare(inspect(dir));
+            assert_eq!(check.health.primary, Slot::Invalid);
+            assert_eq!(check.health.backup, Slot::Valid);
+            store.restore(dir, &check.token.unwrap()).unwrap();
+            assert_eq!(fs::read(&primary).unwrap(), newer);
+            assert_eq!(save(dir, 2, prefs("original")), Ok(3));
+            assert_eq!(fs::read(&backup).unwrap(), newer);
         });
     }
 
