@@ -35,6 +35,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const metadata = execFileSync('cargo', ['metadata', '--locked', '--offline', '--format-version', '1',
     '--filter-platform', 'x86_64-pc-windows-msvc', '--manifest-path', 'src-tauri/Cargo.toml'], { maxBuffer: 32 * 1024 * 1024 })
   const bom = rustBom(JSON.parse(metadata), version)
+  const notices = readFileSync('ui/legal/licenses.txt', 'utf8')
+  for (const pkg of bom.components) {
+    const archive = pkg.name + '-' + pkg.version + '.crate'
+    if (!notices.includes('https://static.crates.io/crates/' + pkg.name + '/' + archive))
+      throw Error('Missing Windows dependency notice for ' + archive)
+  }
   writeFileSync('out/check/rust.cdx.json', JSON.stringify(bom, null, 2) + '\n')
   console.log('Windows Rust SBOM components:', bom.components.length)
 }

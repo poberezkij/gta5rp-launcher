@@ -3,7 +3,7 @@
 Список включает также инструментальные зависимости Windows. Одинаковые тексты сгруппированы. Для каждого пакета Rust указана ссылка на исходный архив соответствующей версии, в том числе для файлов под MPL-2.0. Исходные архивы предоставляются авторами на условиях соответствующих лицензий.
 
 ────────────────────────────────────────
-1 · Microsoft.Web.WebView2 1.0.3800.47 · WebView2Loader.dll · LICENSE.txt
+1 · Microsoft.Web.WebView2 1.0.3800.47 · WebView2LoaderStatic.lib · LICENSE.txt
 
 Copyright (C) Microsoft Corporation. All rights reserved.
 
@@ -34,7 +34,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ────────────────────────────────────────
-2 · Microsoft.Web.WebView2 1.0.3800.47 · WebView2Loader.dll · NOTICE.txt
+2 · Microsoft.Web.WebView2 1.0.3800.47 · WebView2LoaderStatic.lib · NOTICE.txt
 
 NOTICES AND INFORMATION
 Do Not Translate or Localize
@@ -654,6 +654,7 @@ limitations under the License.
     typeid-1.0.3 · LICENSE-MIT
     unicode-ident-1.0.27 · LICENSE-MIT
     zmij-1.0.23 · LICENSE-MIT
+    once_cell-1.21.4 · LICENSE-MIT
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -1039,6 +1040,7 @@ END OF TERMS AND CONDITIONS
     web_atoms-0.3.0 · LICENSE-APACHE
     window-vibrancy-0.8.1 · LICENSE-APACHE
     wry-0.58.2 · LICENSE-APACHE
+    once_cell-1.21.4 · LICENSE-APACHE
 
                               Apache License
                         Version 2.0, January 2004
@@ -1263,6 +1265,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ===============================================================================
+    futures-macro-0.3.34 · LICENSE-MIT
 
 Copyright (c) 2016 Alex Crichton
 Copyright (c) 2017 The Tokio Authors
@@ -2407,6 +2410,7 @@ SOFTWARE.
     utf8_iter-1.1.0 · LICENSE-APACHE
     utf_types-1.0.0 · LICENSE-APACHE
     zeroize-1.9.2 · LICENSE-APACHE
+    serdect-0.4.3 · LICENSE-APACHE
 
 
                                  Apache License
@@ -2969,7 +2973,6 @@ DEALINGS IN THE SOFTWARE.
 
 ────────────────────────────────────────
 45 · crc32fast-1.5.6 · LICENSE-APACHE
-    hex-0.4.3 · LICENSE-APACHE
     json-patch-5.0.0 · LICENSE-APACHE
     native-tls-0.2.18 · LICENSE-APACHE
 
@@ -5990,6 +5993,7 @@ DEALINGS IN THE SOFTWARE.
     futures-sink-0.3.34 · LICENSE-APACHE
     futures-task-0.3.34 · LICENSE-APACHE
     futures-util-0.3.34 · LICENSE-APACHE
+    futures-macro-0.3.34 · LICENSE-APACHE
 
                               Apache License
                         Version 2.0, January 2004
@@ -6598,10 +6602,12 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ────────────────────────────────────────
-88 · hex-0.4.3 · LICENSE-MIT
+88 · vswhom-0.1.0 · LICENSE
+    vswhom-sys-0.1.3 · LICENSE
 
-Copyright (c) 2013-2014 The Rust Project Developers.
-Copyright (c) 2015-2020 The rust-hex Developers
+The MIT License (MIT)
+
+Copyright (c) 2019 nabijaczleweli
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -11085,6 +11091,7 @@ SOFTWARE.
 184 · tokio-native-tls-0.3.1 · LICENSE
     tracing-0.1.45 · LICENSE
     tracing-core-0.1.37 · LICENSE
+    tracing-attributes-0.1.32 · LICENSE
 
 Copyright (c) 2019 Tokio Contributors
 
@@ -12032,7 +12039,7 @@ Creator: Person: Daniel Thompson-Yvetot
     windows-targets-0.52.6 · license-apache-2.0
     windows-threading-0.2.1 · license-apache-2.0
     windows-version-0.1.7 · license-apache-2.0
-    windows_x86_64_gnu-0.52.6 · license-apache-2.0
+    windows_x86_64_msvc-0.52.6 · license-apache-2.0
 
                                  Apache License
                            Version 2.0, January 2004
@@ -12254,7 +12261,7 @@ Creator: Person: Daniel Thompson-Yvetot
     windows-targets-0.52.6 · license-mit
     windows-threading-0.2.1 · license-mit
     windows-version-0.1.7 · license-mit
-    windows_x86_64_gnu-0.52.6 · license-mit
+    windows_x86_64_msvc-0.52.6 · license-mit
 
     MIT License
 
@@ -12302,6 +12309,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ────────────────────────────────────────
 209 · winreg-0.55.0 · LICENSE
+    winreg-0.56.0 · LICENSE
 
 Copyright (c) 2015 Igor Shaula
 
@@ -12431,6 +12439,54 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
+
+────────────────────────────────────────
+214 · serdect-0.4.3 · LICENSE-MIT
+
+MIT License
+
+Copyright (c) 2022-2025 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+────────────────────────────────────────
+215 · zlib-rs-0.6.10 · LICENSE
+
+(C) 2024 Trifecta Tech Foundation
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source distribution.
 
 Исходные архивы Rust
 
@@ -12700,9 +12756,6 @@ https://static.crates.io/crates/hashbrown/hashbrown-0.17.2.crate
 
 heck 0.5.0 · MIT OR Apache-2.0
 https://static.crates.io/crates/heck/heck-0.5.0.crate
-
-hex 0.4.3 · MIT OR Apache-2.0
-https://static.crates.io/crates/hex/hex-0.4.3.crate
 
 hmac 0.13.0 · MIT OR Apache-2.0
 https://static.crates.io/crates/hmac/hmac-0.13.0.crate
@@ -13274,8 +13327,8 @@ https://static.crates.io/crates/windows-threading/windows-threading-0.2.1.crate
 windows-version 0.1.7 · MIT OR Apache-2.0
 https://static.crates.io/crates/windows-version/windows-version-0.1.7.crate
 
-windows_x86_64_gnu 0.52.6 · MIT OR Apache-2.0
-https://static.crates.io/crates/windows_x86_64_gnu/windows_x86_64_gnu-0.52.6.crate
+windows_x86_64_msvc 0.52.6 · MIT OR Apache-2.0
+https://static.crates.io/crates/windows_x86_64_msvc/windows_x86_64_msvc-0.52.6.crate
 
 winnow 1.0.5 · MIT
 https://static.crates.io/crates/winnow/winnow-1.0.5.crate
@@ -13318,3 +13371,27 @@ https://static.crates.io/crates/zerovec-derive/zerovec-derive-0.11.7.crate
 
 zmij 1.0.23 · MIT
 https://static.crates.io/crates/zmij/zmij-1.0.23.crate
+
+futures-macro 0.3.34 · MIT OR Apache-2.0
+https://static.crates.io/crates/futures-macro/futures-macro-0.3.34.crate
+
+once_cell 1.21.4 · MIT OR Apache-2.0
+https://static.crates.io/crates/once_cell/once_cell-1.21.4.crate
+
+serdect 0.4.3 · Apache-2.0 OR MIT
+https://static.crates.io/crates/serdect/serdect-0.4.3.crate
+
+tracing-attributes 0.1.32 · MIT
+https://static.crates.io/crates/tracing-attributes/tracing-attributes-0.1.32.crate
+
+vswhom 0.1.0 · MIT
+https://static.crates.io/crates/vswhom/vswhom-0.1.0.crate
+
+vswhom-sys 0.1.3 · MIT
+https://static.crates.io/crates/vswhom-sys/vswhom-sys-0.1.3.crate
+
+winreg 0.56.0 · MIT
+https://static.crates.io/crates/winreg/winreg-0.56.0.crate
+
+zlib-rs 0.6.10 · Zlib
+https://static.crates.io/crates/zlib-rs/zlib-rs-0.6.10.crate

@@ -4,7 +4,7 @@
 
 ## Команды PowerShell 7.3+
 
-Запускайте из корня, например `./Dev.ps1 doctor`. Для Windows GNU выберите Rust stable x86_64-pc-windows-gnu, MinGW x64 и Node 24. Обёртка использует PATH текущего процесса и настройки scripts/Initialize-Rust.ps1. Глобальных установок нет.
+Запускайте из корня, например `./Dev.ps1 doctor`. Для Windows x64 выберите Rust stable с целью x86_64-pc-windows-msvc, Visual Studio Build Tools с C++ x64 и Windows SDK, Node 24. Обёртка использует PATH текущего процесса и настройки scripts/Initialize-Rust.ps1. Глобальных установок нет.
 
 Если в доверенной локальной копии уже подготовлены переносимые инструменты, добавьте `-Portable`, например `./Dev.ps1 doctor -Portable`. На время команды доступны obj/local (npm.cmd, Gitleaks и плагины Cargo), obj/rust/bin с obj/registry, obj/mingw64/bin и obj/graph-env/Scripts. Флаг не скачивает программы и не загружает локальные сценарии настройки. Проверяйте происхождение этих каталогов перед запуском. Для обычного PATH флаг не нужен.
 

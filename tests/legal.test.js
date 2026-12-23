@@ -45,7 +45,7 @@ test('Accepted terms do not initiate any additional requests', async () => {
 
 test('Windows notices include embedded components and versioned crate archives from the lock file', () => {
   const notices = text('ui/legal/licenses.txt')
-  for (const component of ['WebView2Loader.dll', 'Inter', 'Montserrat', 'Simple Icons', 'Lucide', 'Feather'])
+  for (const component of ['WebView2LoaderStatic.lib', 'windows_x86_64_msvc', 'Inter', 'Montserrat', 'Simple Icons', 'Lucide', 'Feather'])
     assert.ok(notices.includes(component), component)
   for (const font of ['INTER', 'MONTSERRAT']) {
     assert.ok(notices.includes(text('ui/' + font + '-LICENSE.txt').trim()), 'Missing license for ' + font)
