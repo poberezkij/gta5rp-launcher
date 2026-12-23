@@ -27,4 +27,4 @@
 
 После изменения структуры сверяйте свежий отчёт `node scripts/Architecture-Metrics.mjs` с исходным. В mostDecisions указаны ветвления функций без учёта вложенных функций. Для Svelte номер строки отсчитывается от начала блока скрипта. identicalBodies показывает точные повторы тел из нескольких инструкций. Check.ps1 сравнивает эти списки, связи между разделами, размеры EXE и dist с [замерами на af3a59f](scripts/ReviewBaseline.json). Рост попадает в предупреждения. Объясните его в PR. Меняйте исходную точку только после проверки новой сборки и её SHA-256.
 
-[Локальная сверка сборки](docs/releases/verification.md) · [Матрица проверок](docs/testing/TESTING.md) · [Решения](docs/decisions/0001-toolchain.md) · [Реестр](docs/development/tools.md) · [План](ROADMAP.md) · [Отчёт о модернизации](docs/audits/infrastructure-2.md)
+[Локальная сверка сборки](docs/releases/verification.md) · [Матрица проверок](docs/testing/TESTING.md) · [Решения](docs/decisions/0001-toolchain.md) · [Реестр](docs/development/tools.md) · [План](ROADMAP.md) · [Отчёт о модернизации](docs/audits/infrastructure-2.md) · [Итоговый аудит по 28 разделам](docs/audits/final-audit.md)

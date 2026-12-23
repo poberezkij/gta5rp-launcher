@@ -1,6 +1,6 @@
 # Реестр инструментов
 
-[Оркестрация, поиск и сжатие](../ai/README.md) · [Дизайн](../design-system/README.md)
+[Оркестрация, поиск и сжатие](../ai/README.md) · [Продолжение таблицы для дизайна, HIG и Fluent](../design-system/README.md)
 
 Прочерк означает, что версия не выбрана. Отложенные кандидаты оценены по задаче и наличию аналога. Их установщики, лицензии, разрешения, обращения к окружению и сети не аттестованы. Наличие ссылки не разрешает установку.
 
@@ -23,7 +23,7 @@ Gitleaks|8.30.1|[GitHub](https://github.com/gitleaks/gitleaks)|CLI и CI|Сек�
 CodeQL|4.39.7 Action|[GitHub](https://github.com/github/codeql-action)|CI|Статический анализ|codeql.yml|Есть Rust, TS, Actions
 Playwright|1.66.1|[GitHub](https://github.com/microsoft/playwright)|Действует|Edge|test:browser|Проверены темы, клавиатура и восстановление
 Just|-|[GitHub](https://github.com/casey/just)|Отложен|Команды|Dev.ps1|Дублирует PowerShell
-Nextest|0.9.154|[GitHub](https://github.com/nextest-rs/nextest/tree/9849ad24192005e6bea8180681ceb80686fcd5ee)|Локально|Тесты Rust|Dev.ps1 test -Nextest|126 прошли в отдельных процессах, 11 пропущено
+Nextest|0.9.154|[GitHub](https://github.com/nextest-rs/nextest/tree/9849ad24192005e6bea8180681ceb80686fcd5ee)|Локально|Тесты Rust|Dev.ps1 test -Nextest|130 прошли в отдельных процессах, 11 исключены по умолчанию
 Tracing|-|[GitHub](https://github.com/tokio-rs/tracing)|Транзитивно|События|Cargo.lock|В приложении ограниченная очередь кодов без подписчика tracing и свободного текста
 Criterion|-|[GitHub](https://github.com/criterion-rs/criterion.rs)|Кандидат|Микрозамеры|После профиля|Нет выделенной горячей функции
 Flamegraph|-|[GitHub](https://github.com/flamegraph-rs/flamegraph)|Отложен|CPU|Разовый профиль|Потребность в повышении прав не обоснована
@@ -46,9 +46,9 @@ Release Please|-|[GitHub](https://github.com/googleapis/release-please)|Откл
 Git Cliff|-|[GitHub](https://github.com/orhun/git-cliff)|Отложен|История|release-notes.md|Существующий формат читает приложение
 Dependency Cruiser|-|[GitHub](https://github.com/sverweij/dependency-cruiser)|Отложен|Границы|Architecture-Metrics|Есть анализ Svelte и TS
 jscpd|-|[GitHub](https://github.com/kucherenko/jscpd)|Кандидат|Дубликаты|Сначала отчёт|Нет исходного уровня
-cargo-machete|-|[GitHub](https://github.com/bnjbvr/cargo-machete)|Кандидат|Лишние crates|Вручную проверить build.rs|Нужен учёт Windows features
+cargo-machete|-|[GitHub](https://github.com/bnjbvr/cargo-machete)|Кандидат|Лишние crates|deny(unused_crate_dependencies) в lib.rs|Отдельная проверка build.rs и Windows features при изменении манифеста
 cargo-bloat|-|[GitHub](https://github.com/RazrFalcon/cargo-bloat)|Кандидат|Размер DLL|Build-Report|Нужна сборка с символами
-axe-core|4.14.1|[GitHub](https://github.com/dequelabs/axe-core/tree/c3f48c6357ceafa6677492091adbf89a72cad527)|В тестах|Доступность|Edge, Playwright|Найден и исправлен контраст кнопки на двух темах
+axe-core|4.14.1|[GitHub](https://github.com/dequelabs/axe-core/tree/c3f48c6357ceafa6677492091adbf89a72cad527)|В тестах|Доступность|Edge, Playwright|Контраст, фокус, структура шести разделов, диагностика и меню
 Storybook|-|[GitHub](https://github.com/storybookjs/storybook)|Отложен|Витрина|Playwright|Не выявлена задача для отдельной сборки
 React Scan|-|[GitHub](https://github.com/aidenybai/react-scan)|Отклонён|Рендер|Нет|Интерфейс Svelte
 Figma MCP|-|[GitHub](https://github.com/figma/mcp-server-guide)|Отложен|Макет|Нет|Нет подключённого макета
