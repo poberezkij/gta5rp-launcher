@@ -65,6 +65,12 @@ function Get-CleanReleaseCommit([string]$Root) {
     $sha
 }
 
+function Read-ReleaseIndex([string]$Path) {
+    $file = Get-Item -LiteralPath $Path
+    if (!$file.Length -or $file.Length -gt 1MB) { throw 'Invalid release index length' }
+    Get-Content -LiteralPath $file.FullName -Raw -Encoding utf8 | ConvertFrom-Json
+}
+
 function Assert-VerifiedBuild($Record, [string]$Commit, [string]$Tag, [string]$File) {
     if ($Record.commit -cne $Commit -or $Record.tag -cne $Tag -or
         $Record.sha256 -cne (Get-FileHash -LiteralPath $File -ErrorAction Stop).Hash -or

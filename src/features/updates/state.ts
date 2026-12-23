@@ -67,7 +67,7 @@ export function failReleaseCheck(retryAt: OrbitEvent['retryAt'], cached: Release
 export function applyReleaseHistory(history: ReleaseEntry[], event: OrbitEvent) {
   data.releaseFailed = false
   data.releaseRetryAt = 0
-  data.releaseSource = event.releaseSource === 'mirror' ? '5rphub.ru' : 'GitHub'
+  data.releaseSource = 'GitHub'
   data.releases = releaseSnapshot(data.releases, history)
   data.availableVersion = event.available ?? ''
   data.updateSize = event.updateSize ?? null

@@ -26,7 +26,7 @@ fn rollback_package(w: &Window) -> Result<Package> {
     require_recovery(w)?;
     let feed = feed::load(None, installed()).context("Не удалось проверить предыдущие выпуски")?;
     previous(
-        feed.rows.iter().filter_map(|row| feed.package(row, [0; 3])),
+        feed.iter().filter_map(|row| super::verify(row, [0; 3])),
         installed(),
     )
     .context("Предыдущий подписанный выпуск не найден")

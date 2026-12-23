@@ -17,7 +17,7 @@ $commit = git -C $root rev-parse --verify "refs/tags/$Tag^{commit}"
 if ($LASTEXITCODE -or !$commit -or
     $commit -cne (Get-Content -LiteralPath "$dir/commit" -Raw).Trim()) {throw 'Check the tag and the build commit'}
 # A publisher-only fix must not require changing an already pushed release tag.
-git -C $root diff --quiet $commit HEAD -- . ':(exclude)scripts/New-UpdateMirror.ps1' ':(exclude)scripts/Publish-Release.ps1'
+git -C $root diff --quiet $commit HEAD -- . ':(exclude)scripts/New-ReleaseIndex.ps1' ':(exclude)scripts/Publish-Release.ps1'
 if ($LASTEXITCODE) { throw 'Release sources differ from the tagged commit' }
 $null = Get-CleanReleaseCommit $root
 $verified = Get-Content -LiteralPath "$dir/verified-build.json" -Raw | ConvertFrom-Json
@@ -29,11 +29,11 @@ if (!$notes.Replace("`r",'').StartsWith($preview.Replace("`r",'') + "`n`n<!-- la
 }
 
 # Reuse the exact signed envelope in a resumed draft. ECDSA signatures can differ for equal payloads.
-$stage = & "$PSScriptRoot/New-UpdateMirror.ps1" -Tag $Tag -IndexOnly
+$stage = & "$PSScriptRoot/New-ReleaseIndex.ps1" -Tag $Tag
 $index = Join-Path $dir index.json
 if (Test-Path -LiteralPath $index) {
     $expected = Get-Content -LiteralPath "$stage/index.json" -Raw | ConvertFrom-Json
-    $saved = Get-Content -LiteralPath $index -Raw | ConvertFrom-Json
+    $saved = Read-ReleaseIndex $index
     $source = Get-Content -LiteralPath "$root/src-tauri/src/updates.rs" -Raw
     if ($saved.payload -cne $expected.payload -or $source -cnotmatch 'const PUBLIC:\s*&str\s*=\s*"([^"]+)"') {
         throw 'Staged index differs from current release data'
@@ -134,27 +134,13 @@ if ($release.draft) {
 if ($release.draft -or (Invoke-ReleaseApi 'releases/latest').tag_name -cne $Tag) {throw 'Check the current GitHub release'}
 Assert-Release $release
 Write-Host "Published $($release.html_url)"
-# The VPS reads public releases. It never receives GitHub credentials.
-$mirror = 'https://5rphub.ru/launcher/v1'
-$expectedIndex = (Get-FileHash -LiteralPath $index).Hash
-$deadline = [DateTime]::UtcNow.AddMinutes(6)
-do {
-    try {
-        $url = "$mirror/index.json"
-        $check = Join-Path $stage 'public-index.json'
-        Invoke-WebRequest $url -OutFile $check -MaximumRedirection 0 -TimeoutSec 12
-        if ((Get-FileHash -LiteralPath $check).Hash -eq $expectedIndex) {
-            $sha = (Get-FileHash -LiteralPath "$dir/$exe").Hash
-            foreach ($path in "$Tag/$exe",$exe) {
-                $download = Join-Path $stage 'mirror-check.tmp'
-                Invoke-WebRequest "$mirror/$path" -OutFile $download -MaximumRedirection 0 -TimeoutSec 150
-                if ((Get-FileHash -LiteralPath $download).Hash -ne $sha) { throw "Mirror EXE mismatch for $path" }
-                Remove-Item -LiteralPath $download
-            }
-            Write-Host "Mirror verified for $Tag including homepage download"
-            return
-        }
-    } catch { Write-Warning $_.Exception.Message }
-    Start-Sleep -Seconds 10
-} while ([DateTime]::UtcNow -lt $deadline)
-throw "GitHub published $Tag. Mirror not confirmed. Check launcher-mirror.service before repeating."
+# Verify the public downloads independently of authenticated asset metadata.
+. "$PSScriptRoot/Release-Download.ps1"
+$downloads = New-Item -ItemType Directory -Path "$stage/downloads"
+Save-PreviousReleaseFiles $Tag $downloads.FullName
+foreach ($name in $exe,'index.json') {
+    if ((Get-FileHash "$downloads/$name").Hash -cne (Get-FileHash "$dir/$name").Hash) {
+        throw "Public GitHub download mismatch for $name"
+    }
+}
+Write-Host "Verified GitHub downloads for $Tag"

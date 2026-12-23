@@ -30,7 +30,6 @@ fn deferred_install_waits_for_a_second_game_and_reuses_only_verified_bytes() -> 
         v: [0, 8, 69],
         size: 8,
         url: String::new(),
-        mirror: None,
         hash: digest(&mut fs::File::open(&path)?)?,
     };
     let staged = || HeldPackage {
@@ -99,13 +98,39 @@ fn deferred_install_waits_for_a_second_game_and_reuses_only_verified_bytes() -> 
 }
 
 #[test]
+fn legacy_receipts_cannot_authorize_new_packages_or_other_hosts() {
+    let rows: Vec<Value> = serde_json::from_slice(include_bytes!("legacy-receipts.json")).unwrap();
+    let mut row = rows[0].clone();
+    let pkg = verify(&row, [0; 3]).unwrap();
+    assert!(pkg.v < FIRST_V2 && installed() >= FIRST_V2);
+    let tag = row["tag_name"].as_str().unwrap();
+    let message = format!("{REPO}|{tag}|{FILE}|sha256:{}", pkg.hash);
+    let signature = row["body"]
+        .as_str()
+        .unwrap()
+        .split_once("launcher-signature:")
+        .unwrap()
+        .1
+        .split_once(" -->")
+        .unwrap()
+        .0;
+    assert!(verify_signature(false, message.as_bytes(), signature).is_none());
+    row["assets"][0]["browser_download_url"] = json!("https://example.org/GTA5RP-Launcher.exe");
+    assert!(verify(&row, [0; 3]).is_none());
+    row["tag_name"] = json!("v0.9.20");
+    row["assets"][0]["browser_download_url"] = json!(format!(
+        "https://github.com/{REPO}/releases/download/v0.9.20/{FILE}"
+    ));
+    assert!(verify(&row, [0; 3]).is_none());
+}
+
+#[test]
 fn versions() {
     let pack = |v| Package {
         v,
         url: String::new(),
         hash: String::new(),
         size: 1,
-        mirror: None,
     };
     let releases = [[0, 8, 56], [0, 8, 59], [0, 8, 57], [0, 9, 0]];
     assert_eq!(

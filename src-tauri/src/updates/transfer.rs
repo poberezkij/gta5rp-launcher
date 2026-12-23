@@ -184,34 +184,33 @@ pub(super) fn save_prefix(temp: &Path, target: &Path, p: &Package) {
     }
 }
 
-// A broken range response only disqualifies that source for resume. The
-// other source can still deliver the missing bytes of this signed release.
+// Retry from byte zero after a broken range response.
 #[derive(Default)]
 struct Resume {
-    full_only: [bool; 2],
+    full_only: bool,
 }
 
 impl Resume {
-    fn offset(&self, mirror: bool, bytes: u64) -> u64 {
-        if self.full_only[usize::from(mirror)] {
+    fn offset(&self, bytes: u64) -> u64 {
+        if self.full_only {
             0
         } else {
             bytes
         }
     }
 
-    fn reject(&mut self, mirror: bool, status: StatusCode) {
+    fn reject(&mut self, status: StatusCode) {
         if matches!(
             status,
-            StatusCode::RANGE_NOT_SATISFIABLE | StatusCode::PARTIAL_CONTENT
+            StatusCode::OK | StatusCode::RANGE_NOT_SATISFIABLE | StatusCode::PARTIAL_CONTENT
         ) {
-            self.full_only[usize::from(mirror)] = true;
+            self.full_only = true;
         }
     }
 }
 
-fn request(p: &Package, mirror: Option<&str>, offset: u64) -> Result<reqwest::RequestBuilder> {
-    let mut client = reqwest::Client::builder()
+fn request(p: &Package, offset: u64) -> Result<reqwest::RequestBuilder> {
+    let client = reqwest::Client::builder()
         .user_agent(concat!("GTA5RP-Launcher/", env!("CARGO_PKG_VERSION")))
         .https_only(true)
         .connect_timeout(Duration::from_secs(5))
@@ -219,10 +218,7 @@ fn request(p: &Package, mirror: Option<&str>, offset: u64) -> Result<reqwest::Re
         // fail over much sooner than the overall deadline.
         .read_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(300));
-    if mirror.is_some() {
-        client = client.redirect(reqwest::redirect::Policy::none());
-    }
-    let request = client.build()?.get(mirror.unwrap_or(&p.url));
+    let request = client.build()?.get(&p.url);
     Ok(if offset > 0 {
         request.header(RANGE, format!("bytes={offset}-"))
     } else {
@@ -245,16 +241,7 @@ pub(super) fn download(
     for attempt in 0..4 {
         ensure!(!gate.cancelled(), Cancelled);
         let offset = file.stream_position()?;
-        let mirror = if attempt % 2 == 0 {
-            p.mirror.as_deref()
-        } else {
-            None
-        };
-        let source = if mirror.is_some() {
-            "5rphub.ru"
-        } else {
-            "GitHub"
-        };
+        let source = "GitHub";
         if attempt > 0 {
             send(
                 w,
@@ -265,12 +252,12 @@ pub(super) fn download(
                 ensure!(!gate.cancelled(), Cancelled);
             }
         }
-        let requested = resume.offset(mirror.is_some(), offset);
+        let requested = resume.offset(offset);
         send(
             w,
             json!({"progress":(offset*100/p.size).min(99),"phase":"download","bytes":offset,"total":p.size,"source":source}),
         );
-        let request = request(p, mirror, requested)?;
+        let request = request(p, requested)?;
         let Ok(mut src) =
             tauri::async_runtime::block_on(async { gate.wait(request.send()).await })?
         else {
@@ -285,7 +272,7 @@ pub(super) fn download(
             requested,
             p.size,
         ) else {
-            resume.reject(mirror.is_some(), src.status());
+            resume.reject(src.status());
             continue;
         };
         if start == 0 && offset > 0 {
@@ -438,15 +425,19 @@ mod tests {
     }
 
     #[test]
-    fn resume_survives_range_rejection_by_one_host() {
+    fn resume_restarts_only_after_invalid_ranges() {
         let mut resume = Resume::default();
-        resume.reject(true, StatusCode::RANGE_NOT_SATISFIABLE);
-        assert_eq!(resume.offset(true, 400), 0);
-        assert_eq!(resume.offset(false, 400), 400);
-        resume.reject(false, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(resume.offset(false, 400), 400);
-        resume.reject(false, StatusCode::PARTIAL_CONTENT);
-        assert_eq!(resume.offset(false, 400), 0);
+        resume.reject(StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(resume.offset(400), 400);
+        for status in [
+            StatusCode::OK,
+            StatusCode::RANGE_NOT_SATISFIABLE,
+            StatusCode::PARTIAL_CONTENT,
+        ] {
+            let mut resume = Resume::default();
+            resume.reject(status);
+            assert_eq!(resume.offset(400), 0);
+        }
     }
 
     #[test]
@@ -486,7 +477,6 @@ mod tests {
         let p = Package {
             v: [0, 8, 59],
             url: String::new(),
-            mirror: None,
             size: 6,
             hash: "b".repeat(64),
         };

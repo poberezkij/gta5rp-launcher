@@ -12,7 +12,7 @@
 
 | Объект | Происхождение и использование | Что проверить |
 | --- | --- | --- |
-| Знак «5» и текст 5RP Launcher | Комплект владельца проекта. Две палитры SVG и раздельные слои в `ui`, PNG для окна и трея, `launcher.ico` для Windows. Знак сайта в `site/mark.svg` | Сохранить исходные материалы и сведения о создании. Проверка уникальности и прав на знак остаётся отдельной задачей. |
+| Знак «5» и текст 5RP Launcher | Комплект владельца проекта. Две палитры SVG и раздельные слои в `ui`, PNG для окна и трея, `launcher.ico` для Windows | Сохранить исходные материалы и сведения о создании. Проверка уникальности и прав на знак остаётся отдельной задачей. |
 | Montserrat | [Fontsource](https://fontsource.org/fonts/montserrat), пакет `@fontsource/montserrat` 5.3.1, шесть WOFF2 для кириллицы и латиницы, веса 500, 700, 900 | [Текст OFL 1.1](../ui/MONTSERRAT-LICENSE.txt) включён в [уведомления](../ui/legal/licenses.txt). |
 | Inter | Два файла `ui/inter-*-wght-normal.woff2` для латиницы и кириллицы | В сборку включён текст [SIL OFL](../ui/INTER-LICENSE.txt). |
 | Значки интерфейса | Lucide, Feather и Simple Icons в `ui/icons.ts` и `ui/brands.ts` | [Сведения о компонентах](../ui/legal/licenses.txt), [Lucide](../ui/LUCIDE-LICENSE.txt) и [Simple Icons](../ui/SIMPLE-ICONS-LICENSE.md) включены. Отдельно проверить правила брендов. |

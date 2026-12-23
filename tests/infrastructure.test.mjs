@@ -54,24 +54,15 @@ test('Rust SBOM excludes local paths and rejects stale versions or dangling depe
   assert.throws(() => rustBom(metadata, '1.0.0'), /Unknown/)
 })
 
-test('the static site keeps assets and installer links valid at the root and a Pages subpath', () => {
-  const html = read('site/index.html')
-  const mirror = 'https://5rphub.ru/launcher/v1/GTA5RP-Launcher.exe'
-  assert.ok(read('README.md').includes(mirror))
-  assert.match(html, /property="og:image:alt" content="[^"]+"/)
-  for (const base of ['https://5rphub.ru/', 'https://poberezkij.github.io/gta5rp-launcher/']) {
-    const urls = Array.from(html.matchAll(/(?:href|src)="([^"#][^"]*)"/g), m => new URL(m[1], base).href)
-    for (const asset of ['site.css', 'mark.svg']) {
-      assert.ok(urls.includes(base + asset) && read('site/' + asset), asset + ' on ' + base)
-    }
-    assert.ok(urls.includes(mirror), 'installer on ' + base)
-    const fonts = Array.from(read('site/site.css').matchAll(/url\("([^"]+\.woff2)"\)/g),
-      ([, path]) => new URL(path, base + 'site.css').href)
-    for (const subset of ['latin', 'cyrillic']) {
-      const file = 'ui/inter-' + subset + '-wght-normal.woff2'
-      assert.ok(fonts.includes(base + file) && existsSync(new URL('../' + file, import.meta.url)), file + ' on ' + base)
-    }
+test('installation and updates use GitHub Releases without a separate update host', () => {
+  const url = 'https://github.com/poberezkij/gta5rp-launcher/releases/latest/download/GTA5RP-Launcher.exe'
+  for (const file of ['README.md', 'docs/GUIDE.md']) assert.ok(read(file).includes(url))
+  for (const file of ['src-tauri/src/updates/feed.rs', 'src-tauri/src/updates/transfer.rs',
+    'scripts/Publish-Release.ps1', 'src/features/updates/state.ts', 'ui/legal/privacy.txt']) {
+    assert.doesNotMatch(read(file), /GTA5RP_UPDATE_ORIGIN|5rphub[.]ru|launcher\/v1|mirror_root|New-UpdateMirror/i)
   }
+  assert.ok(read('src-tauri/src/updates/feed.rs').includes('https://github.com/{REPO}/releases/latest/download/index.json'))
+  assert.match(read('scripts/Publish-Release.ps1'), /New-ReleaseIndex[.]ps1/)
 })
 
 test('main window receives only the two event permissions', () => {

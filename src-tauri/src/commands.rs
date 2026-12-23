@@ -213,7 +213,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
             state.watch.store(cmd == "watchReleases", Ordering::Release)
         }
         "history" | "manualHistory" => {
-            if updates::history(w, cmd == "manualHistory").is_err() {
+            if updates::history(w).is_err() {
                 updates::report_failure(w)
             }
         }

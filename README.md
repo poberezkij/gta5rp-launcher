@@ -6,11 +6,10 @@
 </p>
 
 <p align="center">
-  <a href="https://5rphub.ru/launcher/v1/GTA5RP-Launcher.exe"><img src="docs/images/download.svg" width="254" alt="Скачать лаунчер для Windows x64"></a>
+  <a href="https://github.com/poberezkij/gta5rp-launcher/releases/latest/download/GTA5RP-Launcher.exe"><img src="docs/images/download.svg" width="254" alt="Скачать лаунчер для Windows x64"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/poberezkij/gta5rp-launcher/releases/latest/download/GTA5RP-Launcher.exe">Скачать с GitHub</a> &nbsp; · &nbsp;
   <a href="https://github.com/poberezkij/gta5rp-launcher/releases/latest">Что нового</a> &nbsp; · &nbsp;
   <a href="#установка">Установка</a> &nbsp; · &nbsp;
   <a href="#помощь">Помощь</a>
@@ -24,7 +23,7 @@
 
 Понадобятся Windows 10 или 11 x64, установленная GTA V и [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-1. Скачайте и откройте **[GTA5RP-Launcher.exe](https://5rphub.ru/launcher/v1/GTA5RP-Launcher.exe)**. Этого файла достаточно для установки.
+1. Скачайте и откройте **[GTA5RP-Launcher.exe](https://github.com/poberezkij/gta5rp-launcher/releases/latest/download/GTA5RP-Launcher.exe)**. Этого файла достаточно для установки.
 2. Прочитайте [соглашение](ui/legal/terms.txt). Если согласны, нажмите **«Установить и запустить»**.
 3. Выберите сервер и издание игры. Нажмите **«Играть»**. Если RAGE MP ещё не установлен, подтвердите **«Установить и играть»** и запрос Windows.
 4. Дождитесь загрузки ресурсов. При первом входе может потребоваться несколько десятков гигабайт. [Файлы GTA5RP общие для всех серверов](https://wiki.gta5rp.com/docs/start/install).
@@ -38,11 +37,13 @@
 
 Прямое подключение меняет [параметры RAGE MP в реестре Windows](docs/GUIDE.md#способы-запуска). Разрешение проекта на такой способ подключения через стороннее приложение не подтверждено.
 
-## Что нового в 0.9.19
+## Что нового в 0.9.20
 
-Разделили данные запуска, серверов, новостей, обновлений, настроек и окна. Профиль и список серверов меняют избранное через один модуль. Если вместе со списком серверов не пришли новости, последняя лента остаётся доступной. Формат настроек сохранён.
+Обновили шесть разделов, настройки и установщик во всех трёх темах. Через Ctrl+K можно открыть раздел или выбрать сервер. В настройках появились центр диагностики и восстановление после сбоя. При первом запуске интерфейс загружается один раз.
 
-[Изменения в 0.9.19](release-notes.md) · [Карта модулей](docs/ARCHITECTURE.md#состояние-интерфейса-с-0919) · [Проверки 0.9.18](docs/audits/0.9.18.md) · [Руководство](docs/GUIDE.md) · [История выпусков](https://github.com/poberezkij/gta5rp-launcher/releases)
+**Переход с 0.9.19 и более ранних версий.** Ключ подписи обновлений сменился. Один раз закройте лаунчер через «Выход» в трее, [скачайте EXE с GitHub](https://github.com/poberezkij/gta5rp-launcher/releases/latest/download/GTA5RP-Launcher.exe) и запустите его. Настройки и избранное сохранятся. Начиная с 0.9.20 обновления снова доступны в приложении.
+
+[Изменения в 0.9.20](release-notes.md) · [Карта модулей](docs/ARCHITECTURE.md#состояние-интерфейса-с-0919) · [Проверки 0.9.18](docs/audits/0.9.18.md) · [Руководство](docs/GUIDE.md) · [История выпусков](https://github.com/poberezkij/gta5rp-launcher/releases)
 
 ## Возможности
 

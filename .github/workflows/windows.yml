@@ -29,8 +29,6 @@ jobs:
           fetch-depth: 0
       - name: Test setup on a clean Windows profile before compiling
         run: pwsh -NoProfile -File ./scripts/Test-Install.ps1 -Fixture
-      - name: Test mirror repairs offline
-        run: python -I -B -m unittest discover -s scripts/mirror -v
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'

@@ -1,3 +1,0 @@
-scripts/mirror/* text eol=lf
-scripts/stage-mirror.sh text eol=lf
-docs/*.nginx.conf.example text eol=lf

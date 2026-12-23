@@ -1,4 +1,6 @@
-const PUBLIC:&str="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUSQ/eaRXSPj2FAGkD0fksNW59DcMIrt2oJLuIRwbaDUwh83LatMATcOs72XjwuYfDk5LHGjgnzALg/URvfdA9Q==";
+const PUBLIC: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEoqObxKAZ1McKYskBI8bfV6B7G9c58rGczGCiOJCTa0e6QsTuTc9egTW5CdO34BrXUns6w04VJvaD+Z54td7+AA==";
+const FIRST_V2: Version = [0, 9, 20];
+const LEGACY_PUBLIC: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUSQ/eaRXSPj2FAGkD0fksNW59DcMIrt2oJLuIRwbaDUwh83LatMATcOs72XjwuYfDk5LHGjgnzALg/URvfdA9Q==";
 use crate::{cache, client, executable, platform, preview, send, State, Window, VERSION};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -52,18 +54,19 @@ fn installed() -> Version {
 pub struct Package {
     v: Version,
     url: String,
-    mirror: Option<String>,
     size: u64,
     hash: String,
 }
-fn verify_signature(message: &[u8], encoded: &str) -> Option<()> {
+fn verify_signature(legacy: bool, message: &[u8], encoded: &str) -> Option<()> {
     let sig = Signature::from_slice(&STANDARD.decode(encoded).ok()?).ok()?;
-    // Parse the built-in key once. Every received signature is still verified.
-    static KEY: std::sync::LazyLock<Option<VerifyingKey>> = std::sync::LazyLock::new(|| {
-        VerifyingKey::from_public_key_der(&STANDARD.decode(PUBLIC).ok()?).ok()
-    });
-    let key = KEY.as_ref()?;
-    key.verify(message, &sig).ok()
+    fn parse(public: &str) -> Option<VerifyingKey> {
+        VerifyingKey::from_public_key_der(&STANDARD.decode(public).ok()?).ok()
+    }
+    use std::sync::LazyLock;
+    static CURRENT: LazyLock<Option<VerifyingKey>> = LazyLock::new(|| parse(PUBLIC));
+    static LEGACY: LazyLock<Option<VerifyingKey>> = LazyLock::new(|| parse(LEGACY_PUBLIC));
+    let key = if legacy { &LEGACY } else { &CURRENT };
+    key.as_ref()?.verify(message, &sig).ok()
 }
 fn verify(release: &Value, current: Version) -> Option<Package> {
     let tag = release["tag_name"].as_str()?;
@@ -91,13 +94,13 @@ fn verify(release: &Value, current: Version) -> Option<Package> {
         .split_once(" -->")?
         .0;
     verify_signature(
+        v < FIRST_V2,
         format!("{REPO}|{tag}|{FILE}|sha256:{hash}").as_bytes(),
         encoded,
     )?;
     Some(Package {
         v,
         url,
-        mirror: None,
         size,
         hash: hash.into(),
     })
@@ -124,7 +127,7 @@ fn release_entry(row: &Value) -> Option<Value> {
     Some(json!({"tag":tag, "date":date, "body":body}))
 }
 
-pub fn history(w: &Window, manual: bool) -> Result<()> {
+pub fn history(w: &Window) -> Result<()> {
     let state = w.state::<State>();
     let _guard = state.release_lock.lock().unwrap();
     let current = installed();
@@ -134,14 +137,13 @@ pub fn history(w: &Window, manual: bool) -> Result<()> {
         .unwrap()
         .as_ref()
         .map_or(current, |pkg| pkg.v);
-    let feed = feed::history(floor, manual)?;
-    let data = &feed.rows;
+    let data = &feed::load(None, floor)?;
     if let Some(proof) = backup::receipt(data, current) {
         *state.rollback_receipt.lock().unwrap() = Some(proof);
     }
     let package = data
         .iter()
-        .filter_map(|r| feed.package(r, current))
+        .filter_map(|r| verify(r, current))
         .max_by_key(|p| p.v);
     let available = package
         .as_ref()
@@ -163,7 +165,7 @@ pub fn history(w: &Window, manual: bool) -> Result<()> {
     *state.package.lock().unwrap() = package;
     send(
         w,
-        json!({"history":items,"releaseSource":feed.source(),"available":available,"updateSize":size,"unsigned":unsigned}),
+        json!({"history":items,"releaseSource":"github","available":available,"updateSize":size,"unsigned":unsigned}),
     );
     Ok(())
 }
@@ -178,7 +180,7 @@ pub fn monitor(w: Window) {
             && !s.hidden.load(Ordering::Acquire)
             && (!s.game.playing() || s.focused.load(Ordering::Acquire))
             && !s.installing.load(Ordering::Acquire)
-            && history(&w, false).is_err()
+            && history(&w).is_err()
         {
             report_failure(&w);
         }
@@ -206,12 +208,10 @@ impl Drop for HeldPackage {
 fn published(tag: &str) -> Result<Package> {
     let feed = feed::load(Some(tag), installed()).context("Не удалось получить выпуск")?;
     let row = feed
-        .rows
         .iter()
         .find(|r| r["tag_name"] == tag)
         .context("Версия не совпадает")?;
-    feed.package(row, [0; 3])
-        .context("Подпись релиза не подтверждена")
+    verify(row, [0; 3]).context("Подпись релиза не подтверждена")
 }
 
 #[derive(Debug)]

@@ -14,6 +14,11 @@ function Assert-Rejection([scriptblock]$Operation, [string]$Expected) {
 $temp = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'launcher-build-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $temp
 try {
+    $index = Join-Path $temp index.json
+    [IO.File]::WriteAllText($index, '{"payload":"test"}' + (' ' * 1MB))
+    Assert-Rejection { Read-ReleaseIndex $index } 'Invalid release index length'
+    [IO.File]::WriteAllText($index, '{"payload":"test"}')
+    if ((Read-ReleaseIndex $index).payload -cne 'test') { throw 'Index read failed' }
     $version = '1.0.2'
     $origin=Get-Content "$PSScriptRoot/ReviewBaseline.json" -Raw | ConvertFrom-Json -AsHashtable
     $metric=@{crossFeatureEdges=$origin.crossFeatureEdges;mostDecisions=@();identicalBodies=@()}

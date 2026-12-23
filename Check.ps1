@@ -47,8 +47,8 @@ try {
         $options += '--include-ignored'
         if (!$InstalledGames) { $options += '--skip','mirror_installations_read_only','--skip','installed_steam_and_rage_read_only' }
         if (!$env:GTA5RP_TEST_INDEX) {
-            Write-Warning 'Skipped staged mirror check. Set GTA5RP_TEST_INDEX to the index next to the version folders.'
-            $options += '--skip','verify_local_mirror_when_staged'
+            Write-Warning 'Skipped staged catalog check. Set GTA5RP_TEST_INDEX to index.json next to the release EXE.'
+            $options += '--skip','verify_local_catalog_when_staged'
         }
         if (!$env:GTA5RP_TEST_RELEASES) {
             Write-Warning 'Skipped backup rotation. Set GTA5RP_TEST_RELEASES to a folder containing the signed 0.9.10 and 0.9.11 releases.'
