@@ -134,6 +134,7 @@
   @media (max-height:650px) {
     .isolated { padding:var(--space-3); gap:var(--space-2) }
   }
+  .isolated :global(.uiButton),.isolated summary,.isolated textarea { scroll-margin-block:var(--space-3) }
   .safeHeading,.actions,.pair { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-2) }
   h1 { font:700 var(--type-page) var(--font-display); margin:0 }
   .facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2) }

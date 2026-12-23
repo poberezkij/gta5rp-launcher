@@ -95,6 +95,8 @@ for (const skin of ['original', 'white', 'oled']) {
     await expect(save).toBeEnabled()
     await expect(center).toBeInViewport()
     await checkAccess(page)
+    await page.evaluate(async () => { await document.fonts.ready })
+    await expect(center).toHaveScreenshot('center-' + skin + '.png', { animations: 'disabled', scale: 'css' })
     await info.attach('diagnostics', { body: await center.screenshot(), contentType: 'image/png' })
     await center.getByText('Содержимое файла JSON').press('Enter')
     await expect(center.locator('textarea')).toHaveValue(await page.evaluate(() => sessionStorage.preview))
@@ -111,6 +113,26 @@ for (const skin of ['original', 'white', 'oled']) {
     await page.keyboard.press('Escape')
     await expect(center).toHaveCount(0)
     await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.calls).filter((s: string) => s === 'diagnostic_close').length)).toBe(2)
+  })
+}
+
+for (const scale of [1.25, 1.5, 2]) {
+  test.describe('isolated diagnostics at ' + scale, () => {
+    test.use({ deviceScaleFactor: scale, viewport: { width: 850, height: 620 }, reducedMotion: 'reduce' })
+    test('actions remain visible and content fits the viewport', async ({ page }) => {
+      await open(page, true)
+      const save = page.getByRole('button', { name: /Сохранить отчёт/ })
+      await expect(save).toBeEnabled()
+      await page.evaluate(async () => { await document.fonts.ready })
+      await expect(save).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('button', { name: 'Закрыть лаунчер' })).toBeInViewport({ ratio: 1 })
+      await page.getByText('Содержимое файла JSON').press('Enter')
+      await page.getByRole('textbox').focus()
+      await expect(page.getByRole('textbox')).toBeInViewport()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await save.focus()
+      await expect(save).toBeInViewport({ ratio: 1 })
+    })
   })
 }
 

@@ -2,7 +2,6 @@
   import { flushSync } from 'svelte'
   import { Button, Icon } from '../../components/ui'
   import GameChecks from './GameChecks.svelte'
-  import Center from './Center.svelte'
   import Services from './Services.svelte'
   import type { DialogModel } from './model'
 
@@ -34,7 +33,13 @@
 </script>
 
 {#if view.kind === 'diagnostic'}
-  <Center temporary={view.temporary} />
+  {#await import('./Center.svelte')}
+    <p role="status">Открываем диагностику…</p>
+  {:then module}
+    <module.default temporary={view.temporary} />
+  {:catch}
+    <p role="alert">Не удалось открыть диагностику. Закройте окно и повторите попытку.</p>
+  {/await}
 {:else if view.kind === 'notice'}
   <p id={view.id}>{view.text}</p>
   {#if view.note}<small>{view.note}</small>{/if}

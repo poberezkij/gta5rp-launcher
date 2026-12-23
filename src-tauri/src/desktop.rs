@@ -74,7 +74,7 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
             )
         })
         .unwrap_or((1200., 760.));
-    let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title(crate::branding::TITLE)
         .decorations(false)
         .visible(isolated && !preview())
@@ -82,22 +82,26 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
         .center()
         .min_inner_size(width.min(960.), height.min(620.))
         .disable_drag_drop_handler()
-        .background_color(tauri::window::Color(16, 16, 18, 255))
-        .incognito(isolated)
-        .data_directory(if isolated {
-            crate::folder().join(if preview() { "SafePreview" } else { "SafeWebView" })
-        } else {
-            migration::profile()?
-        })
-        .on_web_resource_request(move |_, response| {
-            if isolated {
+        .background_color(tauri::window::Color(16, 16, 18, 255));
+    let builder = if isolated {
+        builder
+            .incognito(true)
+            .data_directory(crate::folder().join(if preview() {
+                "SafePreview"
+            } else {
+                "SafeWebView"
+            }))
+            .on_web_resource_request(|_, response| {
                 // The normal HTML policy allows direct CDN images and video embeds.
                 response.headers_mut().append(
                     tauri::http::header::CONTENT_SECURITY_POLICY,
                     tauri::http::HeaderValue::from_static("img-src 'self'; frame-src 'none'"),
                 );
-            }
-        })
+            })
+    } else {
+        builder.data_directory(migration::profile()?)
+    };
+    let w = builder
         .initialization_script(format!(
             "window.orbitPreview={};window.uiSmoke={};window.previewStarted={};window.soak={};window.shortSoak={};window.quickSoak={};window.homeSoak={};window.safeMode={recovery};window.isolatedMode={isolated};window.startInTray={start_in_tray};window.restartSmoke={restart_smoke};",
             preview(),

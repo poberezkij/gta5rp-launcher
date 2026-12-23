@@ -25,7 +25,6 @@ import { migrateServer, repairPreferences } from '../domain/preferences.ts'
 import { initializeSlots } from '../features/servers/slotWatch.ts'
 import { migrateTheme } from '../domain/themes.ts'
 import { mount } from 'svelte'
-import Center from '../features/diagnostics/Center.svelte'
 import { showDialog } from '../features/settings/view.ts'
 
 declare global {
@@ -62,6 +61,7 @@ export async function start() {
     document.body.classList.add('isolated')
     appearance()
     $('intro').hidden = true
+    const { default: Center } = await import('../features/diagnostics/Center.svelte')
     mount(Center, { target: document.body, props: { isolated: true } })
     await startupStep(runtime.ipc.invoke('dispatch', { message: 'ready' }))
     if (preview) await preview.checkIsolation()
