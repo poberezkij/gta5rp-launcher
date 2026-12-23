@@ -29,6 +29,9 @@ enum Event {
     News,
     NewsError,
     CheckingGame,
+    GameStatusUnavailable,
+    RageDownload,
+    RageConfirm,
     LaunchRequested,
     LaunchFailed,
     LaunchCancelled,
@@ -36,7 +39,11 @@ enum Event {
     GameRunning,
     UpdateChecked,
     UpdateError,
+    PreviousChecked,
+    PreviousError,
+    IntegrityChecked,
     Downloading,
+    DownloadRetry,
     Verifying,
     Installing,
     Restarting,
@@ -116,13 +123,21 @@ impl Session {
         }
         if m["unavailable"].is_string() {
             self.record(NewsError);
-        } else if m["project"].is_array() || m["patches"].is_array() {
+        } else if m["news"].is_array() || m["project"].is_array() || m["patches"].is_array() {
             self.record(News);
         }
         if m["checkedPaths"] == true {
             self.record(CheckingGame);
         }
-        if !m["cancelled"].is_null() {
+        if m["gameStatusUnavailable"] == true {
+            self.record(GameStatusUnavailable);
+        }
+        match m["rageSetupStage"].as_str() {
+            Some("download") => self.record(RageDownload),
+            Some("confirm") => self.record(RageConfirm),
+            _ => {}
+        }
+        if m["cancelled"].is_string() {
             self.record(LaunchCancelled);
         }
         if m["timedOut"] == true {
@@ -134,8 +149,14 @@ impl Session {
         if m["uiStall"].is_string() {
             self.record(Stalled);
         }
-        let update = if !m["installError"].is_null() {
+        let event = if m["installError"].is_string() {
             InstallError
+        } else if m["previousError"].is_string() {
+            PreviousError
+        } else if m["previousPatch"].is_string() {
+            PreviousChecked
+        } else if m.get("integrity") == Some(&Value::Null) {
+            IntegrityChecked
         } else if m["releaseError"] == true || m["unsigned"] == true {
             UpdateError
         } else if m["downloadCancelled"] == true {
@@ -150,6 +171,8 @@ impl Session {
             Installing
         } else if m["phase"] == "restart" {
             Restarting
+        } else if m["phase"] == "retry" {
+            DownloadRetry
         } else if m["progress"].is_number() {
             Downloading
         } else if m["history"].is_array() {
@@ -157,9 +180,44 @@ impl Session {
         } else {
             return;
         };
-        self.update = Some(update);
-        self.record(update);
+        // Keep the summary compatible with Center.svelte while retaining the reason in the log.
+        self.update = Some(match event {
+            IntegrityChecked | PreviousChecked => UpdateChecked,
+            PreviousError => UpdateError,
+            DownloadRetry => Downloading,
+            _ => event,
+        });
+        self.record(event);
     }
+    fn prepare(
+        &mut self,
+        paths: &Value,
+        config: &Value,
+        hardware: Environment,
+        cache: Option<u64>,
+        count: Option<usize>,
+        check_ms: u128,
+    ) -> Result<Prepared, &'static str> {
+        self.record(Event::Checked);
+        let data = json!({
+            "schema":1,"version":crate::VERSION,"safeMode":crate::safe_mode(),
+            "environment":{"architecture":std::env::consts::ARCH,"windowsBuild":hardware.windows_build,
+                "ramGiB":hardware.ram_gib.map(band),"logicalProcessors":hardware.logical_processors.map(band)},
+            "settings":{"schema":config["schema"],"primary":config["primary"],"backup":config["backup"]},
+            "clients":clients(paths),"cacheBytes":cache,
+            "network":{"portal":self.portal.map(|(_,ok)|ok),"ageSeconds":self.portal.map(|(time,_)|time.elapsed().as_secs()),
+                "servers":count,"lastPingMs":self.ping},
+            "update":self.update,"operations":self.events,
+            "performance":{"shellReadyMs":self.ready,"checkMs":check_ms}
+        });
+        let report = Prepared {
+            id: uuid::Uuid::new_v4().to_string(),
+            text: serde_json::to_string_pretty(&data).map_err(|_| UNAVAILABLE)?,
+        };
+        self.report = Some(report.clone());
+        Ok(report)
+    }
+
     fn matching(&self, id: &str) -> Result<&Prepared, &'static str> {
         self.report.as_ref().filter(|r| r.id == id).ok_or(EXPIRED)
     }
@@ -222,22 +280,33 @@ fn band(n: u64) -> &'static str {
     }
 }
 
-fn environment() -> Value {
+struct Environment {
+    windows_build: Option<u32>,
+    ram_gib: Option<u64>,
+    logical_processors: Option<u64>,
+}
+
+fn environment() -> Environment {
     let mut mem = MEMORYSTATUSEX {
         dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
         ..Default::default()
     };
     // SAFETY: initialized buffer with its exact length, accessed only on success.
     let ram = (unsafe { GlobalMemoryStatusEx(&mut mem) } != 0)
-        .then(|| band(mem.ullTotalPhys.div_ceil(1 << 30)));
+        .then(|| mem.ullTotalPhys.div_ceil(1 << 30));
     let build = crate::platform::reg(
         winreg::enums::HKEY_LOCAL_MACHINE,
         r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
         "CurrentBuildNumber",
     )
     .and_then(|n| n.parse::<u32>().ok());
-    json!({"architecture":std::env::consts::ARCH,"windowsBuild":build,"ramGiB":ram,
-        "logicalProcessors":std::thread::available_parallelism().ok().map(|n| band(n.get() as u64))})
+    Environment {
+        windows_build: build,
+        ram_gib: ram,
+        logical_processors: std::thread::available_parallelism()
+            .ok()
+            .map(|n| n.get() as u64),
+    }
 }
 
 fn allowed(window: &Window) -> Result<(), &'static str> {
@@ -269,33 +338,25 @@ pub(crate) async fn diagnostic_report(window: Window) -> Result<Prepared, &'stat
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = Guard::enter()?;
         let now = Instant::now();
-        let preview = crate::preview();
-        let checks = if preview {
-            clients(&Value::Null)
+        let paths = if crate::preview() {
+            Value::Null
         } else {
-            clients(&game::checked_paths())
+            game::checked_paths()
         };
-        let config = settings::health();
+        let config = json!(settings::health());
         let hardware = environment();
         let cache = crate::cache::manage(false).ok();
         let state = window.state::<State>();
         let count = state.servers.lock().ok().map(|s| s.len());
         let mut s = SESSION.lock().map_err(|_| UNAVAILABLE)?;
-        s.record(Event::Checked);
-        let data = json!({
-            "schema":1,"version":crate::VERSION,"safeMode":crate::safe_mode(),
-            "environment":hardware,"settings":config,"clients":checks,"cacheBytes":cache,
-            "network":{"portal":s.portal.map(|(_,ok)|ok),"ageSeconds":s.portal.map(|(time,_)|time.elapsed().as_secs()),
-                "servers":count,"lastPingMs":s.ping},
-            "update":s.update,"operations":s.events,
-            "performance":{"shellReadyMs":s.ready,"checkMs":now.elapsed().as_millis()}
-        });
-        let report = Prepared {
-            id: uuid::Uuid::new_v4().to_string(),
-            text: serde_json::to_string_pretty(&data).map_err(|_| UNAVAILABLE)?,
-        };
-        s.report = Some(report.clone());
-        Ok(report)
+        s.prepare(
+            &paths,
+            &config,
+            hardware,
+            cache,
+            count,
+            now.elapsed().as_millis(),
+        )
     })
     .await
     .map_err(|_| UNAVAILABLE)?
@@ -327,6 +388,7 @@ pub(crate) async fn diagnostic_save(window: Window, id: String) -> Result<bool, 
             .set_file_name("5RP-Launcher-diagnostics.json")
             .add_filter("JSON", &["json"])
             .save_file();
+        allowed(&window)?;
         let report = SESSION
             .lock()
             .map_err(|_| UNAVAILABLE)?
@@ -349,55 +411,197 @@ pub(crate) fn diagnostic_close(window: Window, id: String) -> Result<(), &'stati
 mod tests {
     use super::*;
     #[test]
+    fn recovery_result_replaces_stale_error_and_retry_keeps_download_status() {
+        let mut s = Session::new();
+        for (msg, status, event) in [
+            (
+                json!({"installError":"test"}),
+                "installError",
+                "installError",
+            ),
+            (
+                json!({"integrity":null}),
+                "updateChecked",
+                "integrityChecked",
+            ),
+            (
+                json!({"previousError":"test"}),
+                "updateError",
+                "previousError",
+            ),
+            (
+                json!({"previousPatch":"0.8.1","localBackup":true}),
+                "updateChecked",
+                "previousChecked",
+            ),
+            (
+                json!({"progress":25,"phase":"retry"}),
+                "downloading",
+                "downloadRetry",
+            ),
+        ] {
+            s.observe(&msg);
+            assert_eq!(json!(s.update), status);
+            assert_eq!(json!(s.events.back().unwrap().event), event);
+        }
+    }
+
+    #[test]
+    fn setup_and_unavailable_game_status_are_visible_without_launch_failure() {
+        let mut s = Session::new();
+        s.observe(&json!({"rageSetupStage":"download"}));
+        s.observe(&json!({"rageSetupStage":"confirm"}));
+        s.observe(&json!({"gameStatusUnavailable":true}));
+        s.observe(&json!({"gameStatusUnavailable":true}));
+        s.observe(&json!({"game":"Legacy"}));
+        let events: Vec<_> = s.events.iter().map(|entry| entry.event).collect();
+        assert_eq!(
+            json!(events),
+            json!([
+                "rageDownload",
+                "rageConfirm",
+                "gameStatusUnavailable",
+                "gameRunning"
+            ])
+        );
+        assert!(s.update.is_none());
+    }
+
+    #[test]
     fn phase_distinguishes_verification_from_download() {
         let mut s = Session::new();
-        for (phase, expected) in [
-            ("verify", Event::Verifying),
-            ("install", Event::Installing),
-            ("restart", Event::Restarting),
+        for (msg, expected) in [
+            (json!({"history":[],"unsigned":false}), Event::UpdateChecked),
+            (json!({"history":[],"unsigned":true}), Event::UpdateError),
+            (json!({"releaseError":true}), Event::UpdateError),
+            (json!({"progress":0,"phase":"download"}), Event::Downloading),
+            (json!({"downloadCancelled":true}), Event::DownloadCancelled),
+            (json!({"progress":100,"phase":"verify"}), Event::Verifying),
+            (
+                json!({"installDeferred":"1.0.0","packageReady":true}),
+                Event::Verified,
+            ),
+            (json!({"installDeferred":"1.0.0"}), Event::Deferred),
+            (json!({"progress":100,"phase":"install"}), Event::Installing),
+            (json!({"progress":100,"phase":"restart"}), Event::Restarting),
         ] {
-            s.observe(&json!({"progress": 80, "phase":phase}));
+            s.observe(&msg);
             assert!(s.update == Some(expected));
         }
     }
+
     #[test]
-    fn local_snapshot_excludes_payloads_and_limits_history() {
+    fn portal_refresh_resets_ping_and_history_keeps_last_twenty_changes() {
         let mut s = Session::new();
-        let secret = r"C:\Users\Ada\Bearer-SECRET";
-        for _ in 0..30 {
-            s.observe(&json!({"list":[{"name":secret}], "ping":secret,"ms":8}));
-            s.observe(&json!({"installError":secret,"uiStall":secret}));
+        s.record(Event::Ready);
+        for _ in 0..10 {
+            s.observe(&json!({"list":[]}));
+            s.observe(&json!({"list":[]}));
+            s.observe(&json!({"ping":"test","ms":150}));
+            assert_eq!(s.ping, Some("61-150"));
+            s.observe(&json!({"offline":true,"snapshot":{"rows":[]}}));
         }
-        let checks = clients(
-            &json!({"gameDiagnostics":{"rage":secret,"games":[{"edition":"Legacy","dir":secret,"status":"ready"}]}}),
-        );
-        assert_eq!(checks["legacy"], "ready");
-        assert_eq!(checks["rage"], "unknown");
-        assert_eq!(checks.as_object().unwrap().len(), 7);
         assert_eq!(s.events.len(), 20);
-        assert_eq!(s.ping, Some("0-60"));
-        let text = json!([s.events, checks, s.update]).to_string();
-        assert!(!text.contains("Ada") && !text.contains("SECRET"));
+        assert!(s.events.front().unwrap().event == Event::Servers);
+        assert!(matches!(s.portal, Some((_, false))));
+        assert!(s.ping.is_none());
+        s.observe(&json!({"list":[]}));
+        s.observe(&json!({"ping":"test","ms":null}));
+        assert_eq!(s.ping, Some("timeout"));
     }
+
+    #[test]
+    fn full_preview_contains_only_allowed_fields() {
+        let mut s = Session::new();
+        let secret = r"C:\Users\Fixture\PRIVATE";
+        s.observe(&json!({"shellReady":true, "version":secret}));
+        s.observe(&json!({"list":[{"name":secret,"host":secret}], "news":[{"title":secret}]}));
+        s.observe(&json!({"ping":secret,"ms":8}));
+        s.observe(&json!({"unavailable":"project","project":[{"title":secret}],"cached":secret}));
+        s.observe(&json!({"game":"","cancelled":secret,"waitId":secret}));
+        s.observe(&json!({"history":[{"body":secret}],"releaseSource":secret}));
+        s.observe(&json!({"progress":80,"phase":"download","downloadId":secret,"source":secret}));
+        s.observe(&json!({"installError":secret,"uiStall":secret}));
+        let paths = json!({"paths":{"ragePath":secret},"games":[{"dir":secret}],"gameDiagnostics":{
+            "rage":secret,"updater":"incomplete",
+            "games":[{"edition":"Legacy","dir":secret,"status":"ready"},{"edition":"Enhanced","status":"missing"}],
+            "stores":[{"name":"Steam","status":"ready"},{"name":"Epic","status":secret},{"name":"Rockstar","status":"missing"}]
+        }});
+        let config = json!({"schema":1,"primary":"invalid","backup":"valid","token":secret,"values":{"user":secret}});
+        let hardware = Environment {
+            windows_build: Some(22631),
+            ram_gib: Some(14),
+            logical_processors: Some(6),
+        };
+        let report = s
+            .prepare(&paths, &config, hardware, Some(512), Some(1), 15)
+            .unwrap();
+        assert!(!report.text.contains("PRIVATE") && !report.text.contains(&report.id));
+        let data: Value = serde_json::from_str(&report.text).unwrap();
+        let age = data["network"]["ageSeconds"].as_u64().unwrap();
+        let expected = [
+            "ready",
+            "servers",
+            "news",
+            "newsError",
+            "launchCancelled",
+            "updateChecked",
+            "downloading",
+            "stalled",
+            "installError",
+            "checked",
+        ];
+        assert_eq!(s.events.len(), expected.len());
+        for (entry, code) in s.events.iter().zip(expected) {
+            assert_eq!(json!(entry), json!({"at":entry.at,"event":code}));
+        }
+        assert_eq!(
+            data,
+            json!({
+                "schema":1, "version":crate::VERSION, "safeMode":crate::safe_mode(),
+                "environment":{"architecture":std::env::consts::ARCH,"windowsBuild":22631,"ramGiB":"9-16","logicalProcessors":"5-8"},
+                "settings":{"schema":1,"primary":"invalid","backup":"valid"},
+                "clients":{"legacy":"ready","enhanced":"missing","rage":"unknown","updater":"incomplete",
+                    "steam":"ready","epic":"unknown","rockstar":"missing"},
+                "cacheBytes":512,"network":{"portal":true,"ageSeconds":age,"servers":1,"lastPingMs":"0-60"},
+                "update":"installError","operations":s.events,
+                "performance":{"shellReadyMs":s.ready.unwrap(),"checkMs":15}
+            })
+        );
+    }
+
     #[test]
     fn preview_is_exact_cancel_is_empty_and_stale_id_is_rejected() {
         let mut s = Session::new();
-        s.report = Some(Prepared {
-            id: "new".into(),
-            text: "{\"schema\":1}".into(),
-        });
-        s.discard("old");
-        assert!(s.matching("old").is_err());
-        let report = s.matching("new").unwrap();
+        let mut check = |ms| {
+            s.prepare(
+                &Value::Null,
+                &json!({"schema":1,"primary":"missing","backup":"missing"}),
+                Environment {
+                    windows_build: None,
+                    ram_gib: None,
+                    logical_processors: None,
+                },
+                None,
+                None,
+                ms,
+            )
+            .unwrap()
+        };
+        let old = check(1);
+        let new = check(2);
+        s.discard(&old.id);
+        assert!(s.matching(&old.id).is_err());
+        let report = s.matching(&new.id).unwrap();
         let path = std::env::temp_dir().join(format!("{}.json", uuid::Uuid::new_v4()));
         assert!(!write_report(None, report).unwrap());
         assert!(!path.exists());
         assert!(write_report(Some(&path.with_extension("txt")), report).is_err());
         assert!(write_report(Some(&path), report).unwrap());
-        assert!(write_report(Some(&path), report).is_err());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), report.text);
+        assert_eq!(write_report(Some(&path), &old), Err(WRITE_ERROR));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), new.text);
         std::fs::remove_file(path).unwrap();
-        s.discard("new");
-        assert!(s.matching("new").is_err());
+        s.discard(&new.id);
+        assert!(s.matching(&new.id).is_err());
     }
 }
