@@ -101,16 +101,18 @@ try {
     if ((Read-SizeBaseline $baseline $tag $sha).exe -ne 123) { throw 'Missing verified baseline' }
     if (Read-SizeBaseline $baseline $tag ('b' * 40)) { throw 'Accepted different baseline SHA' }
     $probe=@{sha256='a'*64;measurements=@(
-        @{scenario='cold-1';readyMs=37;startCallMs=5},
+        @{scenario='cold-1';readyMs=37;startCallMs=5;coreToProfileMs=10},
         @{scenario='navigation';feedBytes=@{servers=2;project=3;patches=4};tree=@(@{privateMiB=100;residentMiB=53;cpuSeconds=1})}
     )}
     $compare="$PSScriptRoot/Compare-Measurements.ps1"
     $probe | ConvertTo-Json -Depth 6 | Set-Content "$temp/old.json"
     $probe.sha256='b'*64
+    $probe.measurements[0].coreToProfileMs=15
     $probe.measurements[1].tree[0].privateMiB=120
     $probe | ConvertTo-Json -Depth 6 | Set-Content "$temp/new.json"
     $metrics=& $compare "$temp/old.json" "$temp/new.json"
     if(($metrics | Where-Object Metric -eq 'navigation.peakPrivateMiB').DeltaPercent -ne 20){throw 'Missed memory growth'}
+    if(($metrics | Where-Object Metric -eq 'cold.medianCoreToProfileMs').DeltaPercent -ne 50){throw 'Missed startup delay'}
     $probe.measurements[1].feedBytes.servers=0
     $probe | ConvertTo-Json -Depth 6 | Set-Content "$temp/new.json"
     $metrics=& $compare "$temp/old.json" "$temp/new.json" 3>$null

@@ -96,7 +96,16 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds){
                 Write-Warning 'Incomplete preview workload. Do not compare CPU or memory to a populated run.'
             }
         }
-        [pscustomobject]@{scenario=$name;startCallMs=$startCallMs;readyMs=$data.readyMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds;wakeMs=$data.wakeMs;budgetRestored=$data.budgetRestored}
+        # Disposable profiles only. File timestamps bound an interval, not CPU time or a single function.
+        $coreToProfileMs=$null
+        if ($name -like 'cold-*') {
+            $core=@(Get-ChildItem "$dir/GTA5RP Launcher/Runtime/*/orbit_core.dll" -File -ErrorAction SilentlyContinue)
+            $web=Get-Item -LiteralPath "$dir/GTA5RP Launcher/TauriPreview" -ErrorAction SilentlyContinue
+            if($core.Count -eq 1 -and $web -and $web.CreationTimeUtc -ge $core[0].LastWriteTimeUtc){
+                $coreToProfileMs=[math]::Round(($web.CreationTimeUtc-$core[0].LastWriteTimeUtc).TotalMilliseconds)
+            }
+        }
+        [pscustomobject]@{scenario=$name;startCallMs=$startCallMs;readyMs=$data.readyMs;coreToProfileMs=$coreToProfileMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds;wakeMs=$data.wakeMs;budgetRestored=$data.budgetRestored}
     } finally {
         if(!$proc.HasExited){$proc.Kill($true)}
         $proc.Dispose()
@@ -119,5 +128,5 @@ $result=[ordered]@{version=$source.VersionInfo.ProductVersion;sha256=$digest;mea
 if(!$SmokeOnly){$result.navigationSeconds=$NavigationSeconds}
 $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM
 Write-Output "$batch/results.json"
-$measurements|Select-Object scenario,startCallMs,readyMs,elapsedMs
+$measurements|Select-Object scenario,startCallMs,readyMs,coreToProfileMs,elapsedMs
 $measurements[-1].tree|Format-Table sec,processes,privateMiB,residentMiB,cpuSeconds
