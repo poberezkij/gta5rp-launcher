@@ -1,12 +1,28 @@
 #Requires -Version 7.2
 # Timings and private memory of disposable WebView2 profiles. Never start the game.
 param([Parameter(Mandatory)][string]$File, [ValidateRange(1,7)][int]$Runs=3, [switch]$SmokeOnly, [switch]$Tray, [switch]$TrayStartup, [switch]$HomePage, [switch]$LoadedTray,
-    [ValidateSet(50,300,3600)][int]$NavigationSeconds=50, [switch]$RepeatStartup)
+    [ValidateSet(50,300,3600)][int]$NavigationSeconds=50, [switch]$RepeatStartup, [switch]$Gpu,
+    [ValidateRange(500,5000)][int]$SampleIntervalMs=4500)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $batch=New-Item -ItemType Directory -Path "$root/out/check/measure-$([guid]::NewGuid().ToString('N'))"
 $source=Get-Item -LiteralPath $File
 $digest=(Get-FileHash -LiteralPath $source.FullName).Hash
+function Get-WebViewGpuSample([int]$ProcessId) {
+    # Only the GPU process belonging to the measured WebView. Never store
+    # process IDs, adapter names, command lines or other applications' counts.
+    try {
+        $engines=@(Get-CimInstance Win32_PerfRawData_GPUPerformanceCounters_GPUEngine -Filter "Name LIKE 'pid_${ProcessId}_luid_%'" -Property Name,RunningTime,Timestamp_Sys100NS -ErrorAction Stop |
+            Where-Object { $_.Name.StartsWith("pid_${ProcessId}_") })
+        if ($engines.Count) {
+            return [pscustomobject]@{
+                running=($engines | Measure-Object RunningTime -Sum).Sum
+                clock=$engines[0].Timestamp_Sys100NS
+                engines=$engines.Count
+            }
+        }
+    } catch { return $null }
+}
 function Measure-Preview([string]$name,[string]$flags,[int]$seconds,[string]$reuseExe,[string]$reuseProfile){
     $dir=(New-Item -ItemType Directory -Path "$batch/$name").FullName
     $exe=$reuseExe
@@ -28,10 +44,12 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds,[string]$reu
     $proc=[Diagnostics.Process]::Start($start)
     $startCallMs=$clock.ElapsedMilliseconds
     $points=@()
+    $lastGpu=$null
+    $lastGpuId=$null
     try {
         if ($name -in 'navigation','tray','tray-start','home','loaded-tray') {
             # Include only this EXE and its own WebView2 descendants.
-            while(!$proc.WaitForExit(4500) -and $clock.Elapsed.TotalSeconds -lt $seconds){
+            while(!$proc.WaitForExit($SampleIntervalMs) -and $clock.Elapsed.TotalSeconds -lt $seconds){
                 $rows=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -Property ParentProcessId,ProcessId,CommandLine
                 $ids=@($proc.Id)
                 do {
@@ -45,12 +63,14 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds,[string]$reu
                 foreach($r in (Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "Name like 'msedgewebview2%' OR Name like 'GTA5RP-Launcher%'" -Property IDProcess,WorkingSetPrivate)) {
                     if ($r.IDProcess -in $ids) { $resident[[int]$r.IDProcess]=[long]$r.WorkingSetPrivate }
                 }
+                $gpuId=$null
                 $components = @(foreach ($p in $tree) {
                     $role = 'launcher'
                     if ($p.Id -ne $proc.Id) {
                         $role = 'browser'
                         $line = ($rows | Where-Object ProcessId -eq $p.Id).CommandLine
                         if ($line -match '--type=([a-z-]+)') { $role=$Matches[1] }
+                        if ($role -eq 'gpu-process') { $gpuId=$p.Id }
                     }
                     [pscustomobject]@{
                         role=$role
@@ -66,6 +86,18 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds,[string]$reu
                     privateMiB=[math]::Round(($tree|Measure-Object -Property PrivateMemorySize64 -Sum).Sum/1MB,1)
                     cpuSeconds=[math]::Round(($tree|Measure-Object -Property CPU -Sum).Sum,3)
                 })
+                if ($Gpu) {
+                    $current=if ($gpuId) { Get-WebViewGpuSample $gpuId }
+                    # Engine times overlap. Their sum is not device utilization.
+                    $ratio=if ($current -and $lastGpu -and $lastGpuId -eq $gpuId -and
+                        $current.engines -eq $lastGpu.engines -and $current.clock -gt $lastGpu.clock -and
+                        $current.running -ge $lastGpu.running) {
+                        [math]::Round(100*($current.running-$lastGpu.running)/($current.clock-$lastGpu.clock),3)
+                    }
+                    $points[-1] | Add-Member -NotePropertyName gpuEnginePercent -NotePropertyValue $ratio
+                    $lastGpu=$current
+                    $lastGpuId=$gpuId
+                }
             }
         }
         if(!$proc.WaitForExit([int][math]::Max(0,1000*$seconds-$clock.ElapsedMilliseconds))){throw "Timeout in $name"}
@@ -111,6 +143,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds,[string]$reu
             }
         }
         $sample=[ordered]@{scenario=$name;startCallMs=$startCallMs;readyMs=$data.readyMs;coreToProfileMs=$coreToProfileMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds;wakeMs=$data.wakeMs;budgetRestored=$data.budgetRestored}
+        if ($null -ne $data.httpBodyBytes) { $sample.httpBodyBytes=$data.httpBodyBytes }
         # Older binaries do not emit bootstrap stages. Process.Start can overlap main().
         $boot=$data.bootstrap
         $linked=$boot.kind -ceq 'linked'
@@ -157,7 +190,7 @@ if($HomePage){$measurements+=Measure-Preview 'home' '--soak --quick-soak --home-
 if($Tray){$measurements+=Measure-Preview 'tray' '--ui-smoke --tray-smoke' 66}
 if($LoadedTray){$measurements+=Measure-Preview 'loaded-tray' '--soak --quick-soak --home-soak --tray-smoke' 98}
 if($TrayStartup){$measurements+=Measure-Preview 'tray-start' '--ui-smoke --tray-start-smoke' 46}
-$result=[ordered]@{version=$source.VersionInfo.ProductVersion;sha256=$digest;measurements=$measurements}
+$result=[ordered]@{version=$source.VersionInfo.ProductVersion;sha256=$digest;sampleIntervalMs=$SampleIntervalMs;measurements=$measurements}
 if(!$SmokeOnly){$result.navigationSeconds=$NavigationSeconds}
 $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$batch/results.json" -Encoding utf8NoBOM
 Write-Output "$batch/results.json"

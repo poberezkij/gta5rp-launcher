@@ -103,10 +103,7 @@ fn server_document(url: &str) -> Result<String> {
         .send()?
         .error_for_status()?;
     ensure!(response.url().as_str() == url, "Адрес источника изменился");
-    let size = response.content_length();
-    Ok(String::from_utf8(cache::bounded_with_size(
-        response, limit, size,
-    )?)?)
+    Ok(String::from_utf8(cache::http_body(response, limit)?)?)
 }
 
 fn known_servers(state: &State) -> Vec<String> {

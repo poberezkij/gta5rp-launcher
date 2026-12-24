@@ -17,6 +17,7 @@ use std::{
 };
 const MB: u64 = 1024 * 1024;
 static WRITER: Mutex<()> = Mutex::new(());
+static PREVIEW_HTTP_BYTES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 fn root() -> PathBuf {
     folder().join(if preview() { "PreviewCache" } else { "Cache" })
 }
@@ -37,14 +38,24 @@ pub(super) fn bounded_with_size(source: impl Read, max: u64, size: Option<u64>) 
     Ok(bytes)
 }
 
+// Count completed HTTP bodies only. Disk cache hits, URLs and individual
+// requests never enter the preview report.
+pub(super) fn http_body(response: reqwest::blocking::Response, limit: u64) -> Result<Vec<u8>> {
+    let size = response.content_length();
+    let bytes = bounded_with_size(response, limit, size)?;
+    if preview() {
+        PREVIEW_HTTP_BYTES.fetch_add(bytes.len() as u64, std::sync::atomic::Ordering::Relaxed);
+    }
+    Ok(bytes)
+}
+
+pub(super) fn preview_http_bytes() -> u64 {
+    PREVIEW_HTTP_BYTES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn text(url: &str) -> Result<String> {
     let response = client().get(url).send()?.error_for_status()?;
-    let size = response.content_length();
-    Ok(String::from_utf8(bounded_with_size(
-        response,
-        12 * MB,
-        size,
-    )?)?)
+    Ok(String::from_utf8(http_body(response, 12 * MB)?)?)
 }
 
 // Stop at the cache budget while encoding, before allocating an oversized copy.
@@ -318,6 +329,15 @@ pub fn manage(clear: bool) -> Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn http_measurement_keeps_the_response_limit_and_ignores_normal_runs() {
+        let reply =
+            || reqwest::blocking::Response::from(tauri::http::Response::new(b"abc".to_vec()));
+        assert_eq!(http_body(reply(), 3).unwrap(), b"abc");
+        assert!(http_body(reply(), 2).is_err());
+        assert_eq!(preview_http_bytes(), 0);
+    }
     #[test]
     fn encoding_limits_are_in_bytes_and_no_partial_json_is_saved() {
         let data = json!({"title":"Новость"});

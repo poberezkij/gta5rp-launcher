@@ -2,7 +2,7 @@
 use crate::{client, State, Window};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
-use std::{io::Read, sync::atomic::Ordering, time::Duration};
+use std::{sync::atomic::Ordering, time::Duration};
 use tauri::Manager;
 use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
@@ -62,9 +62,7 @@ fn fetch(id: u32, name: &str, range: &str) -> Result<Vec<Sample>> {
         .send()?
         .error_for_status()?;
     ensure!(res.url().as_str() == url);
-    let mut body = Vec::new();
-    res.take(512 * 1024 + 1).read_to_end(&mut body)?;
-    ensure!(body.len() <= 512 * 1024);
+    let body = crate::cache::http_body(res, 512 * 1024)?;
     parse(&body, id, name)
 }
 

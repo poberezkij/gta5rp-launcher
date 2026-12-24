@@ -152,8 +152,7 @@ fn fetch_picture(url: &str, key: [u8; 32]) -> Result<Vec<u8>> {
         }
         return Err(error.into());
     }
-    let size = res.content_length();
-    let bytes = bounded_with_size(res, 5 * MB, size)?;
+    let bytes = super::http_body(res, 5 * MB)?;
     ensure!(image_mime(&bytes).is_some());
     Ok(bytes)
 }

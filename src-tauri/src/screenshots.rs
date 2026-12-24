@@ -137,6 +137,10 @@ fn window_icons_ready(window: &Window) -> bool {
 pub(crate) fn report(window: Window, mut data: Value) {
     if preview() {
         if let Some(row) = data.as_object_mut() {
+            row.insert(
+                "httpBodyBytes".into(),
+                crate::cache::preview_http_bytes().into(),
+            );
             if std::env::args().any(|arg| arg == "--startup-timing") {
                 let millis = |key| std::env::var(key).ok()?.parse::<u64>().ok();
                 row.insert(
