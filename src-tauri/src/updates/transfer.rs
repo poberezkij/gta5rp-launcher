@@ -239,9 +239,35 @@ pub(super) fn download(
     gate: &Download,
     notify: impl Fn(serde_json::Value),
 ) -> Result<()> {
+    download_with(
+        p,
+        target,
+        file,
+        gate,
+        notify,
+        std::thread::sleep,
+        |requested| {
+            let request = request(p, requested)?;
+            let response =
+                tauri::async_runtime::block_on(async { gate.wait(request.send()).await })?;
+            Ok(response.ok().map(|src| (src.content_length(), src)))
+        },
+    )
+}
+
+fn download_with(
+    p: &Package,
+    target: &Path,
+    file: &mut fs::File,
+    gate: &Download,
+    notify: impl Fn(serde_json::Value),
+    sleep: impl Fn(Duration),
+    mut receive: impl FnMut(u64) -> Result<Option<(Option<u64>, reqwest::Response)>>,
+) -> Result<()> {
     let partial = partial_path(target, p);
     // Keep the last checkpoint across process exits and interrupted retries.
-    let saved = read_prefix(&partial, file, p.size)?;
+    let saved = read_prefix(&partial, file, p.size)? > 0;
+    let mut using_saved = saved;
     let mut resume = Resume::default();
     let mut invalid = false;
     for attempt in 0..4 {
@@ -253,7 +279,7 @@ pub(super) fn download(
                 json!({"progress":(offset*100/p.size).min(99),"phase":"retry","bytes":offset,"total":p.size,"source":source}),
             );
             for _ in 0..(5 << attempt) {
-                std::thread::sleep(Duration::from_millis(100));
+                sleep(Duration::from_millis(100));
                 ensure!(!gate.cancelled(), Cancelled);
             }
         }
@@ -261,10 +287,7 @@ pub(super) fn download(
         notify(
             json!({"progress":(offset*100/p.size).min(99),"phase":"download","bytes":offset,"total":p.size,"source":source}),
         );
-        let request = request(p, requested)?;
-        let Ok(mut src) =
-            tauri::async_runtime::block_on(async { gate.wait(request.send()).await })?
-        else {
+        let Some((length, mut src)) = receive(requested)? else {
             continue;
         };
         let Some(start) = response_offset(
@@ -272,13 +295,16 @@ pub(super) fn download(
             src.headers()
                 .get(CONTENT_RANGE)
                 .map(|h| h.to_str().unwrap_or("")),
-            src.content_length(),
+            length,
             requested,
             p.size,
         ) else {
             resume.reject(src.status());
             continue;
         };
+        // A 200 replaces the staged bytes. Even subsequent ranges now
+        // belong to the new response, not the saved prefix on disk.
+        using_saved &= start > 0;
         if start == 0 && offset > 0 {
             reset(file)?;
             notify(
@@ -305,8 +331,7 @@ pub(super) fn download(
         }
         if complete? {
             let verified = digest(file)? == p.hash;
-            // A bad complete digest also invalidates the untrusted prefix.
-            if saved > 0 {
+            if using_saved || (saved && verified) {
                 let _ = fs::remove_file(&partial);
             }
             if verified {
@@ -314,6 +339,9 @@ pub(super) fn download(
             }
             invalid = true;
             reset(file)?;
+        } else {
+            // The new attempt ended early. Let staging keep its progress.
+            invalid = false;
         }
     }
     ensure!(
@@ -501,6 +529,81 @@ mod tests {
         drop(out);
         fs::remove_file(path)?;
         Ok(())
+    }
+
+    #[test]
+    fn bad_full_response_does_not_invalidate_unused_prefix() -> Result<()> {
+        let (interrupted, saved) = retry_after_bad_digest(false, b"ab")?;
+        assert_eq!(saved.as_deref(), Some(&b"abc"[..]));
+        assert!(interrupted);
+        let (interrupted, saved) = retry_after_bad_digest(false, b"abcd")?;
+        assert!(interrupted);
+        assert_eq!(saved.as_deref(), Some(&b"abcd"[..]));
+        Ok(())
+    }
+
+    #[test]
+    fn bad_range_response_invalidates_used_prefix() -> Result<()> {
+        let (interrupted, saved) = retry_after_bad_digest(true, b"ab")?;
+        assert!(interrupted);
+        assert_eq!(saved.as_deref(), Some(&b"ab"[..]));
+        Ok(())
+    }
+
+    fn retry_after_bad_digest(
+        ranged: bool,
+        retry: &'static [u8],
+    ) -> Result<(bool, Option<Vec<u8>>)> {
+        let dir = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir(&dir)?;
+        let target = dir.join("launcher.exe");
+        let package = Package {
+            v: [0; 3],
+            url: String::new(),
+            size: 6,
+            hash: "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721".into(),
+        };
+        let partial = partial_path(&target, &package);
+        fs::write(&partial, b"abc")?;
+        let temp = dir.join("stage.download");
+        let mut file = fs::File::create_new(&temp)?;
+        let gate = Download::default();
+        gate.begin();
+        let mut offsets = Vec::new();
+        let result = download_with(
+            &package,
+            &target,
+            &mut file,
+            &gate,
+            |_| {},
+            |_| {},
+            |offset| {
+                offsets.push(offset);
+                Ok(match offsets.len() {
+                    1 if ranged => Some((
+                        Some(3),
+                        tauri::http::Response::builder()
+                            .status(206)
+                            .header(CONTENT_RANGE, "bytes 3-5/6")
+                            .body(&b"bad"[..])?
+                            .into(),
+                    )),
+                    1 => Some((Some(6), response(b"broken"))),
+                    // A fresh body declares six bytes but the stream ends early.
+                    2 => Some((Some(6), response(retry))),
+                    _ => None,
+                })
+            },
+        );
+        drop(file);
+        let interrupted = result.unwrap_err().is::<Interrupted>();
+        if interrupted {
+            save_prefix(&temp, &target, &package);
+        }
+        let saved = fs::read(&partial).ok();
+        fs::remove_dir_all(dir)?;
+        assert_eq!(offsets, [3, 0, retry.len() as u64, retry.len() as u64]);
+        Ok((interrupted, saved))
     }
 
     #[test]
