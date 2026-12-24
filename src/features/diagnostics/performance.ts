@@ -47,6 +47,8 @@ export function recommendations({ safeMode, clients, network, update, operations
   }
   if (clients.rage === 'missing' || clients.rage === 'incomplete')
     advice.push('Не найдена полная установка RAGE MP. Укажите папку клиента или установите его заново.')
+  else if (clients.rage === 'ready' && clients.updater === 'missing')
+    advice.push('Не найден файл обновления RAGE MP. Восстановите клиент из официального источника.')
   else if (clients.updater === 'incomplete')
     advice.push('Файл обновления RAGE MP не прошёл проверку. Восстановите клиент из официального источника.')
   if (clients.legacy === 'missing' && clients.enhanced === 'missing')

@@ -124,6 +124,23 @@ test('direct play waits once, leaves external windows alone and stays passive du
   expect(errors).toEqual([])
 })
 
+test('cancelling a keyboard wait returns focus unless the user moved it', async ({ page }) => {
+  await openLauncher(page, 850)
+  const play = page.locator('#play')
+  const send = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  for (const waitId of ['first', 'second']) {
+    await play.press('Enter')
+    await send({ game: '', pending: 'Mirror', waitId })
+    await page.locator('#stopWait').press('Enter')
+    if (waitId === 'second') await page.locator('#select').focus()
+    await send({ game: '', cancelled: waitId })
+    await expect(play).toBeEnabled()
+    await expect(waitId === 'first' ? play : page.locator('#select')).toBeFocused({ timeout: 1500 })
+  }
+})
+
 test('cancelled launch, missing IPC reply and game timeout each require a new Play action', async ({ page }) => {
   await page.clock.install()
   const errors = await openLauncher(page, 850)
@@ -137,8 +154,9 @@ test('cancelled launch, missing IPC reply and game timeout each require a new Pl
   await expect(play).toHaveText('Играть')
   await expect(mode).toHaveText('Готово к запуску')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(play).toBeFocused({ timeout: 1500 })
   await page.evaluate(() => { delete sessionStorage.launchFailure })
-  await play.press('Enter')
+  await page.keyboard.press('Enter')
   await expect(play).toHaveText('Проверка…')
   await page.clock.fastForward(10_001)
   await expect(play).toHaveText('Играть')

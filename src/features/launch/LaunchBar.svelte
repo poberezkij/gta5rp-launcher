@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon, Tabs } from '../../components/ui'
+  import { serverRefresh } from '../../app/manualRefresh'
   import { launch, actions } from './index'
 
   const glyphs: Partial<Record<typeof $launch.phase, string>> = {
@@ -14,11 +15,17 @@
     : $launch.latency < 70 ? 'var(--good)' : $launch.latency < 140 ? 'var(--warn)' : 'var(--bad)')
   let stopping = $state(false)
   let play: HTMLButtonElement
+  let stopWait: HTMLButtonElement
+  let wasPending = false
+  const refreshing = $derived($launch.phase === 'refresh' && $serverRefresh)
 
   // A native disabled button loses focus during the check. Restore it before
   // the error dialog opens, unless the user has moved to another control.
   $effect(() => {
-    if (failed && document.activeElement === document.body) play.focus({ preventScroll: true })
+    const restoring = failed || (wasPending && $launch.phase === 'ready')
+    wasPending = $launch.phase === 'pending'
+    if (restoring && (document.activeElement === document.body || document.activeElement === stopWait))
+      play.focus({ preventScroll: true })
   })
 
   async function stop() {
@@ -44,9 +51,10 @@
   {/if}
 </div>
 <div id="waitActions" hidden={!$launch.waiting}>
-  <button id="stopWait" disabled={stopping} aria-busy={stopping} title="Остановить ожидание. RAGE MP и игра останутся открытыми."
+  <button id="stopWait" bind:this={stopWait} disabled={stopping} aria-busy={stopping} title="Остановить ожидание. RAGE MP и игра останутся открытыми."
     onclick={stop}>{stopping ? 'Отмена…' : 'Не ждать'}</button>
 </div>
 <button id="play" bind:this={play} class={{ running: $launch.phase === 'running' }} disabled={$launch.disabled || !$actions}
-  aria-describedby="mode" data-phase={$launch.phase} onclick={() => $actions?.play()}
-  >{#if glyph}<Icon name={glyph} />{/if}{$launch.action}</button>
+  aria-describedby="mode" aria-busy={refreshing} aria-disabled={refreshing || $launch.disabled || !$actions}
+  data-phase={$launch.phase} onclick={() => { if (!refreshing) $actions?.play() }}
+  >{#if refreshing}Обновляем…{:else}{#if glyph}<Icon name={glyph} />{/if}{$launch.action}{/if}</button>

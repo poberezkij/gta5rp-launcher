@@ -72,8 +72,8 @@ fn path_request(cmd: &str) -> Result<Option<&str>> {
 }
 
 fn launch(w: &Window, request: game::LaunchRequest) -> Result<()> {
-    crate::diagnostics::launch(false);
-    launch_checked(w, request).inspect_err(|_| crate::diagnostics::launch(true))
+    crate::diagnostics::launch(None);
+    launch_checked(w, request).inspect_err(|error| crate::diagnostics::launch(Some(error)))
 }
 fn launch_checked(w: &Window, request: game::LaunchRequest) -> Result<()> {
     let state = w.state::<State>();

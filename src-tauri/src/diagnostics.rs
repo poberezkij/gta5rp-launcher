@@ -250,13 +250,23 @@ pub(crate) fn observe(msg: &Value) {
         session.observe(msg);
     }
 }
-pub(crate) fn launch(failed: bool) {
+fn launch_event(error: Option<&anyhow::Error>) -> Event {
+    use windows_sys::Win32::Foundation::ERROR_CANCELLED;
+    let Some(error) = error else {
+        return Event::LaunchRequested;
+    };
+    match error
+        .downcast_ref::<std::io::Error>()
+        .and_then(std::io::Error::raw_os_error)
+    {
+        Some(code) if code == ERROR_CANCELLED as i32 => Event::LaunchCancelled,
+        _ => Event::LaunchFailed,
+    }
+}
+
+pub(crate) fn launch(error: Option<&anyhow::Error>) {
     if let Ok(mut session) = SESSION.lock() {
-        session.record(if failed {
-            Event::LaunchFailed
-        } else {
-            Event::LaunchRequested
-        });
+        session.record(launch_event(error));
     }
 }
 
@@ -430,6 +440,17 @@ pub(crate) fn diagnostic_close(window: Window, id: String) -> Result<(), &'stati
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn review_windows_consent_cancellation_is_not_a_broken_installation() {
+        use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_CANCELLED};
+        let error = |code| {
+            anyhow::Error::from(std::io::Error::from_raw_os_error(code as i32)).context("installer")
+        };
+        assert!(launch_event(None) == Event::LaunchRequested);
+        assert!(launch_event(Some(&error(ERROR_ACCESS_DENIED))) == Event::LaunchFailed);
+        assert!(launch_event(Some(&error(ERROR_CANCELLED))) == Event::LaunchCancelled);
+    }
+
     #[test]
     fn recovery_result_replaces_stale_error_and_retry_keeps_download_status() {
         let mut s = Session::new();

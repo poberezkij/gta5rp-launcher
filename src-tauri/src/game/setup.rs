@@ -168,7 +168,7 @@ impl Setup {
         }
         if ok == 0 {
             if error.raw_os_error() == Some(ERROR_CANCELLED as i32) {
-                anyhow::bail!("Запуск RAGE MP отменён в Windows.")
+                return Err(error).context("Запуск RAGE MP отменён в Windows.");
             }
             return Err(error).context("Windows не запустила установщик RAGE MP");
         }

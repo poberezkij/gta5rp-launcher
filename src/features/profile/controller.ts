@@ -1,3 +1,4 @@
+import { serverRefresh } from '../../app/manualRefresh.ts'
 import type { Server } from '../servers/model.ts'
 import { runtime } from '../../core/runtime.ts'
 import { showDocuments } from '../legal/controller.ts'
@@ -30,7 +31,7 @@ export function showProfile() {
       : launch.pendingServer ? 'Запуск · ' + launch.pendingServer : 'Не запущена',
     edition: !launch.scanned ? 'Проверяем…' : gameForServer(launch.games, preferred)?.edition || (preferred ? preferred + ' недоступна' : 'Не найдено'),
     rage: !launch.scanned ? 'Проверяем…' : launch.rage ? 'Установлен' : launch.rageRepair ? 'Нужно восстановление' : 'Установка при запуске',
-    retry: () => post('refresh'),
+    retry: serverRefresh.start,
     openSettings: settings,
     openServers: () => toggle(true),
     documents: () => showDocuments('privacy'),

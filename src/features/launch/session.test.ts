@@ -8,7 +8,7 @@ it('keeps scan results through recovery and rejects a late setup stage after ret
   setGames(games)
   setRageStatus(false, true)
   const lost = vi.fn()
-  await beginLaunch('Mirror', async () => {
+  await beginLaunch({ id: 'server26', name: 'Mirror' }, 'Legacy', async () => {
     expect(launch.pendingServer).toBe('Mirror')
     expect(setSetupStage('download')).toBe(true)
     failLaunch('Ошибка запуска')
@@ -22,7 +22,7 @@ it('keeps scan results through recovery and rejects a late setup stage after ret
   expect(launch.issue).toBeNull()
 
   setRageStatus(true)
-  await beginLaunch('Mirror', async () => {
+  await beginLaunch({ id: 'server26', name: 'Mirror' }, 'Legacy', async () => {
     receiveStatus({ game: 'Legacy' })
   }, lost)
   expect(setSetupStage('download')).toBe(false)

@@ -3,6 +3,23 @@ use super::{recovery::previous, staging::reusable};
 use uuid::Uuid;
 
 #[test]
+fn review_release_tick_reaches_an_unfocused_game_without_waking_the_tray() {
+    let state = State::default();
+    state.watch.store(true, Ordering::Release);
+    state.game.set_playing(true);
+    state.focused.store(false, Ordering::Release);
+    assert!(release_tick(&state));
+    state.hidden.store(true, Ordering::Release);
+    assert!(!release_tick(&state));
+    state.hidden.store(false, Ordering::Release);
+    state.installing.store(true, Ordering::Release);
+    assert!(!release_tick(&state));
+    state.installing.store(false, Ordering::Release);
+    state.watch.store(false, Ordering::Release);
+    assert!(!release_tick(&state));
+}
+
+#[test]
 fn archive_skips_broken_metadata_and_keeps_public_notes() {
     let mut row = json!({"tag_name":"v0.8.93", "published_at":"2026-12-19", "body":"note <!-- metadata -->", "prerelease":false, "draft":false});
     assert_eq!(release_entry(&row).unwrap()["body"], "note");

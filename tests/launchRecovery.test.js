@@ -260,6 +260,7 @@ test('expired counts and disk snapshots cannot consume a notification or start t
   play()
   assert.deepEqual(commands, ['watchSlots', 'refresh'])
   assert.deepEqual(requests(), [])
+  receive({ offline: true })
   Object.assign(serverState, { lastRefresh: 0, savedAt: Date.now(), offline: true })
   await checkSlots(serverState.servers)
   assert.deepEqual(storedArray('watchSlots'), ['server1'])

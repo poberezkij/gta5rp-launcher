@@ -111,6 +111,37 @@ test('manual refresh joins a pending background read and shows its result', asyn
   await expect(page.locator('#status')).toHaveText('142 онлайн')
 })
 
+test('the footer joins auto-refresh if the selected server has expired', async ({ page }) => {
+  const { reply, commands, servers } = await session(page)
+  await page.clock.fastForward(190_000)
+  await reply({ game: '' })
+  await page.setViewportSize({ width: 850, height: 620 })
+  const play = page.locator('#play')
+  await expect(play).toHaveAccessibleName('Обновить')
+  await play.press('Enter')
+  await expect(play).toHaveAccessibleName('Обновляем…')
+  await expect(play).toHaveAttribute('aria-busy', 'true')
+  await expect(play).toBeFocused()
+  expect(await play.evaluate(el => getComputedStyle(el).outlineColor === getComputedStyle(el).color)).toBe(true)
+  expect(await play.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
+  await page.keyboard.press('Enter')
+  expect((await commands()).filter(command => command === 'refresh')).toEqual(['refresh'])
+  await expect(page.locator('#refresh')).toHaveAttribute('aria-busy', 'true')
+  await servers(142)
+  await expect(page.locator('#play')).toHaveAccessibleName('Играть')
+})
+
+test('first tray restore during play defers initial content and catalog until exit', async ({ page }) => {
+  const { reply, commands } = await session(page)
+  await reply({ inTray: true })
+  await page.evaluate(() => { window.startInTray = true })
+  await reply({ inTray: false })
+  expect(await commands()).toEqual([])
+  await reply({ game: '' })
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  expect((await commands()).sort()).toEqual(['devRefresh', 'history', 'projects'])
+})
+
 test('a manual check while playing satisfies a deferred automatic check', async ({ page }) => {
   const { reply, commands } = await session(page)
   await reply({ releaseCheckDue: true })

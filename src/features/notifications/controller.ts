@@ -8,6 +8,7 @@ import { updates } from '../updates/state.ts'
 import { windowState } from '../../core/windowState.ts'
 import { openArticle } from '../news/controller.ts'
 import { clean } from '../../core/format.ts'
+import { serverRefresh } from '../../app/manualRefresh.ts'
 import { post } from '../../bridge/commands.ts'
 import { navigate } from '../../core/navigation.ts'
 import { journal, showJournal, redactPaths } from '../diagnostics/controller.ts'
@@ -111,6 +112,7 @@ function showFailure(message: string, source = '') {
       dialog.close()
       if (action === 'settings') navigate('settings')
       else if (action === 'history') checkUpdates(true)
+      else if (action === 'refresh') serverRefresh.start()
       else if (action !== 'close') post(action)
     },
     journal() {

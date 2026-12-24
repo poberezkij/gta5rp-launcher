@@ -1,5 +1,5 @@
 import {
-  applyGameStatus, markLaunchFailed, watchLaunchResult, type GameInstallation, type GameStatusState,
+  applyGameStatus, markLaunchFailed, watchLaunchResult, type Edition, type GameInstallation, type GameStatusState,
 } from '../../domain/gameStatus.ts'
 
 interface Session extends GameStatusState {
@@ -39,11 +39,24 @@ export function setRageStatus(available: boolean, repair = false) {
   session.rageRepair = repair
 }
 
-export function beginLaunch(server: string, send: () => Promise<void>, onLost: (message: string) => void) {
+let attempted: { id: string; edition: Edition } | undefined
+
+// A scan or an updated server list can change the default without a user click.
+export function launchFor(serverId?: string, edition?: string): Readonly<Session> {
+  if (session.issue && attempted && (attempted.id !== serverId || attempted.edition !== edition))
+    return { ...session, issue: null }
+  return launch
+}
+
+export function beginLaunch(
+  server: { id: string; name: string }, edition: Edition,
+  send: () => Promise<void>, onLost: (message: string) => void,
+) {
   session.waitId = ''
   clearLaunchIssue()
   session.launchChecking = true
-  session.pendingServer = server
+  attempted = { id: server.id, edition }
+  session.pendingServer = server.name
   return watchLaunchResult(session, send(), onLost)
 }
 

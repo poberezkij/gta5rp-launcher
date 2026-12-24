@@ -172,15 +172,19 @@ pub fn history(w: &Window) -> Result<()> {
 pub fn report_failure(w: &Window) {
     send(w, json!({"releaseError":true,"retryAt":feed::retry_at()}))
 }
+// No network request here. An unfocused game still needs the event so
+// the UI can defer one check until exit. Never wake a hidden WebView.
+fn release_tick(s: &State) -> bool {
+    s.watch.load(Ordering::Acquire)
+        && !s.hidden.load(Ordering::Acquire)
+        && !s.installing.load(Ordering::Acquire)
+}
+
 pub fn monitor(w: Window) {
     let s = w.state::<State>();
     loop {
         std::thread::sleep(feed::interval());
-        if s.watch.load(Ordering::Acquire)
-            && !s.hidden.load(Ordering::Acquire)
-            && (!s.game.playing() || s.focused.load(Ordering::Acquire))
-            && !s.installing.load(Ordering::Acquire)
-        {
+        if release_tick(&s) {
             // Share the in-flight guard, timeout and reconnect handling with manual checks.
             send(&w, json!({"releaseCheckDue":true}));
         }

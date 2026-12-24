@@ -24,6 +24,9 @@ it('keeps waiting in the tray separate and never turns missing stages into zero'
 it('advises only on current failures and allows a single installed edition and store', () => {
   const failed = { ...data, operations: [{ at: 1, event: 'launchFailed' }] }
   expect(recommendations(failed)).toEqual([expect.stringMatching('Запуск не удался')])
+  expect(recommendations({ ...failed, operations: [...failed.operations, { at: 2, event: 'launchCancelled' }] })).toEqual([])
+  expect(recommendations({ ...data, clients: { ...data.clients, updater: 'missing' } }))
+    .toEqual([expect.stringMatching('Восстановите клиент')])
   const operations = [...failed.operations, { at: 2, event: 'gameRunning' }]
   expect(recommendations({ ...data, operations })).toEqual([])
   const offline = { ...data, update: 'updateError', network: { ...data.network, portal: false } }

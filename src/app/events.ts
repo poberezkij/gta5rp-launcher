@@ -54,7 +54,13 @@ function resumeNetwork() {
   if (recoveryPaused()) return
   retryPortal.resume()
   refreshStaleServers()
-  refreshContent()
+  if (window.startInTray) {
+    window.startInTray = false
+    for (const command of ['projects', 'devRefresh']) {
+      observeContent({ command })
+      void post(command)
+    }
+  } else refreshContent()
   const checkDue = catalogDue
   catalogDue = false
   resumeUpdates(updates, localStorage.check !== 'false', checkDue ? 'periodic' : 'resume')
@@ -74,7 +80,7 @@ function receive(d: OrbitEvent) {
   if (d.exitRequested) return post('close')
   if (skipPathResult(d)) return
   if (d.releaseCheckDue) {
-    if (launch.runningEdition) {
+    if (recoveryPaused()) {
       catalogDue = localStorage.check !== 'false'
       return
     }
@@ -102,15 +108,8 @@ function receive(d: OrbitEvent) {
     setInTray(d.inTray)
     if (d.inTray) stopPlayback()
     else {
+      if (window.startInTray) catalogDue = localStorage.check !== 'false'
       resumeNetwork()
-      if (window.startInTray) {
-        window.startInTray = false
-        for (const command of ['projects', 'devRefresh']) {
-          observeContent({ command })
-          void post(command)
-        }
-        if (localStorage.check !== 'false') checkUpdates()
-      }
       resumeBanner()
       if (windowState.page === 'home') render(true)
       refreshPing()

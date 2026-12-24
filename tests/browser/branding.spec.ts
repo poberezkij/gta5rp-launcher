@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { checkAccess } from './accessibility'
 
-async function open(page: Page, skin: string, motion = true) {
+async function open(page: Page, skin: string, motion = true, server = 'server26') {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
     ? route.continue() : route.abort())
-  await page.addInitScript(({ skin, motion }) => {
+  await page.addInitScript(({ skin, motion, server }) => {
     if (window !== window.top) return
-    Object.assign(localStorage, { intro: 'true', motion: String(motion), check: 'false', skin, server: 'server26' })
+    Object.assign(localStorage, { intro: 'true', motion: String(motion), check: 'false', skin, server })
     let send: (event: { payload: unknown }) => void
     window.__TAURI__ = {
       event: { async listen(_, receive) {
@@ -27,7 +27,7 @@ async function open(page: Page, skin: string, motion = true) {
         return undefined
       } },
     }
-  }, { skin, motion })
+  }, { skin, motion, server })
   await page.goto('/')
 }
 
@@ -306,6 +306,26 @@ for (const skin of ['original', 'white', 'oled']) {
     await page.locator('#servers').click()
     await page.locator('.watchServer').first().click()
     await hover('#dismiss')
+  })
+}
+
+for (const change of ['edition', 'server']) {
+  test('automatic ' + change + ' change does not inherit a launch failure', async ({ page }) => {
+    await page.addInitScript(() => { localStorage.directNoticeV1 = 'updater' })
+    await open(page, 'original', false, '')
+    const send = (detail: object) => page.evaluate(payload => {
+      window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+    }, detail)
+    await page.locator('#play').click()
+    await send({ command: 'server', error: 'Windows не запустила установщик RAGE MP' })
+    await expect(page.getByRole('dialog', { name: 'Не удалось открыть RAGE MP' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    const mode = page.locator('#mode')
+    await expect(mode).toHaveAccessibleDescription('Открыть подробности ошибки')
+    if (change === 'edition') await send({ games: [{ edition: 'Enhanced', active: true }], rage: true })
+    else await send({ list: [{ id: 'server1', name: 'Downtown', players: 22, max: 2000, online: true }] })
+    await expect(page.locator('#play')).toHaveAccessibleName('Играть')
+    await expect(mode).toHaveAccessibleDescription('Открыть настройки игры', { timeout: 1500 })
   })
 }
 

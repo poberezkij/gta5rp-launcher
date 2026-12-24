@@ -14,7 +14,8 @@ import { current, preferredEdition, selectedGame, rememberEdition } from './sele
 import { serverState } from '../servers/state.ts'
 import { updates } from '../updates/state.ts'
 import { showFailure } from '../notifications/controller.ts'
-import { beginLaunch, clearLaunchIssue, launch } from './session.ts'
+import { serverRefresh } from '../../app/manualRefresh.ts'
+import { beginLaunch, clearLaunchIssue, launch, launchFor } from './session.ts'
 import { post, postLaunch } from '../../bridge/commands.ts'
 import { toast, popup, dialog } from '../../core/dom.ts'
 import { render, settings, navigate } from '../../core/navigation.ts'
@@ -51,7 +52,7 @@ function launchContext() {
   const missing = fresh && !target
   const view: LaunchView = !launch.scanned && !launch.runningEdition && !launch.gameStarting && !launch.pendingServer
     ? { phase: 'scanning', action: 'Проверка…', label: 'Проверяем установку', hint: 'Ищем GTA V и RAGE MP', disabled: true }
-    : launchView(launch, serverState, choice, ready, missing, preferred)
+    : launchView(launchFor(target?.id, choice?.edition), serverState, choice, ready, missing, preferred)
   return { view, target, choice, preferred }
 }
 
@@ -84,7 +85,7 @@ function startLaunch(target: Server, edition: Edition, onceFor?: Edition) {
   if (!unchanged()) return changed()
   confirmDirect(() => {
     if (!unchanged()) return changed()
-    void beginLaunch(target.name, () => {
+    void beginLaunch(target, edition, () => {
       launchStatus()
       return postLaunch({ serverId: target.id, edition, installIfMissing: install })
     }, message => {
@@ -119,7 +120,7 @@ export function bindLaunch() {
     if (view.disabled) return
     if (view.phase === 'choose') return navigate('servers')
     if (view.phase === 'refresh') {
-      void post('refresh')
+      serverRefresh.start()
       return toast('Обновляем список серверов…')
     }
     if (view.phase === 'setup') return post('pickGame')
