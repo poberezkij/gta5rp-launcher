@@ -19,7 +19,9 @@ function refresh(nextDensity?: number) {
   const light = document.body.classList.contains('light')
   const last = get(weather)
   const playing = document.body.classList.contains('playing')
-  const still = document.body.classList.contains('still')
+  // Keep the winter scene when the launcher has focus during a game, but
+  // leave the GPU to GTA V. Behind the game no snow surfaces are retained.
+  const still = playing || document.body.classList.contains('still')
   const density = nextDensity ?? last.density
   if (active !== last.active || light !== last.light || playing !== last.playing || still !== last.still || density !== last.density)
     flushSync(() => weather.set({ active, light, density, playing, still }))
@@ -69,6 +71,12 @@ export function watchSnow(layer: HTMLDivElement) {
       // Only the sidebar has a palette-dependent snow colour.
       if (current && current.still === next.still && current.playing === next.playing &&
           current.density === next.density && layer.parentElement?.tagName !== 'ASIDE') return
+      // Only the moving mask is cropped. Switching to a still scene changes
+      // the layer height before ResizeObserver delivers the next frame.
+      if (current && current.still !== next.still) {
+        width = layer.clientWidth
+        height = layer.clientHeight
+      }
       current = next
       clearTimeout(timer)
       redraw()
@@ -195,7 +203,7 @@ function resize(layer: HTMLDivElement, available: number, height: number, { dens
   const sidebar = layer.parentElement?.tagName === 'ASIDE'
   const color = light && sidebar ? '#4b83ad' : '#f1faff'
   // Per half of the scrolling texture. Reserve more detail for the foreground.
-  const farScale = Math.min(devicePixelRatio, playing ? 0.5 : 0.7, Math.sqrt((playing ? 64_000 : 96_000) / (width * height)))
+  const farScale = Math.min(devicePixelRatio, 0.7, Math.sqrt(96_000 / (width * height)))
   const nearScale = Math.min(devicePixelRatio, playing ? 0.85 : 1.25, Math.sqrt((playing ? 144_000 : 256_000) / (width * height)))
   const count = Math.min(playing ? 220 : 420, Math.ceil((22 + width * height / 1880) * density * (playing ? 0.48 : 1)))
   const near = Math.ceil(count * 0.31)

@@ -38,16 +38,26 @@ function redrawOldCounts() {
   refreshHistory()
 }
 const hidden = () => windowState.inTray || document.hidden
-const recoveryPaused = () => hidden() || window.navigator?.onLine === false
+const recoveryPaused = () => hidden() || !!launch.runningEdition || window.navigator?.onLine === false
+let catalogDue = false
 const retryPortal = portalRetries(command => {
-  if (command !== 'refresh') observeContent({ command })
+  if (command === 'refresh') return serverRefresh.background()
+  observeContent({ command })
   return post(command)
 }, recoveryPaused)
+function refreshStaleServers() {
+  if (recoveryPaused() || Date.now() - serverState.lastRefresh <= 110000) return
+  redrawOldCounts()
+  if (!retryPortal.waitingForServers()) serverRefresh.background()
+}
 function resumeNetwork() {
   if (recoveryPaused()) return
   retryPortal.resume()
+  refreshStaleServers()
   refreshContent()
-  resumeUpdates(updates, localStorage.check !== 'false')
+  const checkDue = catalogDue
+  catalogDue = false
+  resumeUpdates(updates, localStorage.check !== 'false', checkDue ? 'periodic' : 'resume')
 }
 export function bindPortalRecovery() {
   if (recoveryBound) return
@@ -55,10 +65,7 @@ export function bindPortalRecovery() {
   window.addEventListener('online', resumeNetwork)
   document.addEventListener('visibilitychange', () => {
     // The article and cover deadline can both arrive during the short hide grace period.
-    if (!document.hidden) {
-      resumeBanner()
-      redrawOldCounts()
-    }
+    if (!document.hidden) resumeBanner()
     resumeNetwork()
   })
 }
@@ -67,6 +74,10 @@ function receive(d: OrbitEvent) {
   if (d.exitRequested) return post('close')
   if (skipPathResult(d)) return
   if (d.releaseCheckDue) {
+    if (launch.runningEdition) {
+      catalogDue = localStorage.check !== 'false'
+      return
+    }
     resumeUpdates(updates, !hidden() && localStorage.check !== 'false', 'periodic')
     return
   }
@@ -75,8 +86,10 @@ function receive(d: OrbitEvent) {
   observeService(d)
   const checking = updates.checkingRelease
   if (receiveUpdate(d)) {
-    if (checking && !updates.checkingRelease)
+    if (checking && !updates.checkingRelease) {
+      if (!updates.releaseFailed) catalogDue = false
       resumeUpdates(updates, !recoveryPaused() && localStorage.check !== 'false', 'settled')
+    }
     return
   }
   if (d.alreadyRunning) {
@@ -103,10 +116,6 @@ function receive(d: OrbitEvent) {
       refreshPing()
     }
     document.body.classList.toggle('asleep', windowState.inTray)
-    if (!windowState.inTray && Date.now() - serverState.lastRefresh > 110000) {
-      redrawOldCounts()
-      if (!retryPortal.waitingForServers()) post('refresh')
-    }
     return
   }
   runtime.startupProgress(d, serverState.offline)
@@ -168,7 +177,11 @@ function receive(d: OrbitEvent) {
     return
   }
   if (d.diagnosticSaved) return toast('Сводка сохранена')
-  if (receiveGame(d)) return
+  const wasPlaying = !!launch.runningEdition
+  if (receiveGame(d)) {
+    if (wasPlaying && !launch.runningEdition && recoveryBound) resumeNetwork()
+    return
+  }
   if (d.error) {
     if (d.command?.startsWith('excerpt:')) {
       const [, articleId, articleRequest] = d.command.split(':')

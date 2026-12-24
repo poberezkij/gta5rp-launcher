@@ -29,10 +29,10 @@
 </script>
 
 {#if $weather.active}
-  <div class="snow" aria-hidden="true" {@attach observe}>
+  <div class="snow" class:stationary={$weather.still} aria-hidden="true" {@attach observe}>
     {#if !$weather.still}<canvas width="0" height="0" {@attach release}></canvas>{/if}
     <canvas width="0" height="0" {@attach release}></canvas>
-    {#if !$weather.still && !$weather.playing}
+    {#if !$weather.still}
       {#each visible as ice}
         <span class="crystal" style:left={ice.left + '%'} style:width={ice.size + 'px'}
           style:--pace={ice.speed} style:--phase={ice.phase} style:--spin={ice.spin + 's'}></span>

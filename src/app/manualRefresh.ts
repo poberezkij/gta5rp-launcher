@@ -14,16 +14,16 @@ function manualRefresh(command: 'refresh' | 'devRefresh', label: string) {
     timer = undefined
     busy.set(false)
   }
-  function start() {
+  function request(manual: boolean) {
     if (timer !== undefined) return
     timer = setTimeout(() => {
       finish()
-      toast('Не удалось обновить ' + label + '. Повторите попытку.')
+      if (manual) toast('Не удалось обновить ' + label + '. Повторите попытку.')
     }, 30_000)
-    busy.set(true)
+    if (manual) busy.set(true)
     void post(command)
   }
-  return { subscribe: busy.subscribe, start, finish }
+  return { subscribe: busy.subscribe, start: () => request(true), background: () => request(false), finish }
 }
 
 export const serverRefresh = manualRefresh('refresh', 'список серверов')

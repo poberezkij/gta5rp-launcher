@@ -22,4 +22,5 @@ export function observeDelays(
     }
   })
   observer.observe({ type: 'longtask' })
+  return () => observer.disconnect()
 }

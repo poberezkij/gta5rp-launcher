@@ -127,11 +127,10 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       const stillPlaying = pixels()
       body.classList.remove('still')
       await Promise.resolve()
-      const unmerged = canvases()[1] === front && canvases()[0] !== far
       const playing = pixels()
       const playingCrystals = crystals().length
-      const playingLoop = seamless()
-      const playingBright = bright()
+      const playingAnimation = getComputedStyle(canvases()[0]!).animationName
+      const playingBright = bright(1)
       const previous = [...document.querySelectorAll<HTMLCanvasElement>('.snow canvas')]
       body.classList.add('unfocused')
       await Promise.resolve()
@@ -140,12 +139,16 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
       body.classList.remove('unfocused')
       await Promise.resolve()
       const restored = pixels()
-      const resumed = getComputedStyle(canvases()[0]!).animationPlayState
+      const refocused = getComputedStyle(canvases()[0]!).animationName
+      body.classList.remove('playing')
+      await Promise.resolve()
+      const resumed = canvases().length === 2 && seamless() &&
+        canvases().every(node => getComputedStyle(node).animationPlayState === 'running')
       body.classList.add('asleep')
       await Promise.resolve()
       return { independent, frozen, stillCrystals, playingCrystals,
-        idle, idleBright, idleLoop, playingLoop, paused, speeds, still, staticBright, merged, staticAnimation, staticMask,
-        stillPlaying, unmerged, playing, playingBright, behindGame, released, restored, resumed, tray: pixels() }
+        idle, idleBright, idleLoop, playingAnimation, paused, speeds, still, staticBright, merged, staticAnimation, staticMask,
+        stillPlaying, playing, playingBright, behindGame, released, restored, refocused, resumed, tray: pixels() }
     } finally { body.className = saved }
   })
   expect(snow.idle).toHaveLength(2)
@@ -153,9 +156,9 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
   expect(snow.frozen).toBe(true)
   expect(snow.stillCrystals).toBe(0)
   expect(snow.playingCrystals).toBe(0)
-  expect(snow.playing).toHaveLength(2)
+  expect(snow.playing).toHaveLength(1)
   expect(snow.idleLoop).toBe(true)
-  expect(snow.playingLoop).toBe(true)
+  expect(snow.playingAnimation).toBe('none')
   expect(snow.speeds[0]).not.toBe(snow.speeds[1])
   expect(snow.still).toHaveLength(1)
   expect(snow.stillPlaying).toHaveLength(1)
@@ -167,21 +170,17 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
   expect(snow.staticAnimation).toBe('none')
   expect(snow.staticMask).toBe('none')
   expect(snow.merged).toBe(true)
-  expect(snow.unmerged).toBe(true)
   expect(snow.idle[0]).toBeLessThanOrEqual(192_000)
   expect(snow.idle[1]).toBeLessThanOrEqual(512_000)
-  expect(snow.playing[0]).toBeLessThanOrEqual(128_000)
-  expect(snow.playing[1]).toBeLessThanOrEqual(288_000)
-  for (const [index, area] of snow.playing.entries()) {
-    expect(area).toBeGreaterThan(0)
-    expect(area).toBeLessThan(snow.idle[index]!)
-  }
+  expect(snow.playing).toEqual(snow.stillPlaying)
+  expect(snow.playing[0]).toBeLessThan(snow.idle[1]!)
   expect(snow.idleBright && snow.playingBright).toBe(true)
   expect(snow.paused).toBe('paused')
   expect(snow.behindGame).toBe(0)
   expect(snow.released).toBe(true)
   expect(snow.restored).toEqual(snow.playing)
-  expect(snow.resumed).toBe('running')
+  expect(snow.refocused).toBe('none')
+  expect(snow.resumed).toBe(true)
   expect(snow.tray).toEqual([])
   await page.setViewportSize({ width: 850, height: 620 })
   const active = page.locator('.bannerPage:not([inert])')

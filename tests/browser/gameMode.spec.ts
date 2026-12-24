@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function session(page: Page, watching = false) {
+  await page.clock.install()
+  await page.route('**/*', request => new URL(request.request().url()).hostname === '127.0.0.1'
+    ? request.continue() : request.abort())
+  await page.addInitScript(watch => {
+    if (window !== window.top) return
+    const values = { intro: 'false', check: 'true', ping: 'true', motion: 'false',
+      server: 'server26', watchSlots: watch ? '["server26"]' : '[]' }
+    window.__TAURI__ = {
+      event: { async listen(_, send) {
+        const reply = (event: Event) => send({ payload: (event as CustomEvent<unknown>).detail })
+        window.addEventListener('game-test', reply)
+        return () => window.removeEventListener('game-test', reply)
+      } },
+      core: { async invoke(name, args) {
+        if (name === 'agreement') return true
+        if (name === 'legacy') return false
+        if (name === 'settings_read') return { schema: 1, revision: 1, values }
+        if (name === 'settings_save') return Number((args as { expectedRevision: number }).expectedRevision) + 1
+        if (name === 'dispatch') {
+          const message = (args as { message: string }).message
+          if (/^(refresh$|history$|projects$|devRefresh$|slotsFree:|watchSlots$|stopSlots$|ping:)/.test(message))
+            sessionStorage.sent = (sessionStorage.sent || '') + message + ' '
+        }
+        return undefined
+      } },
+    }
+  }, watching)
+  await page.goto('/')
+  const reply = (detail: object) => page.evaluate(data => {
+    window.dispatchEvent(new CustomEvent('game-test', { detail: data }))
+  }, detail)
+  const commands = () => page.evaluate(() => ((sessionStorage.sent || '') as string).trim().split(' ').filter(Boolean))
+  await expect.poll(commands).toContain('history')
+  const servers = (players: number) => reply({ list: [
+    { id: 'server26', name: 'Mirror', players, max: 2000, online: true },
+  ] })
+  await reply({ history: [] })
+  await reply({ games: [{ edition: 'Legacy', active: true }], rage: true })
+  await servers(2000)
+  await reply({ game: 'Legacy', initialGame: true })
+  await expect(page.locator('#play')).toBeDisabled()
+  await page.evaluate(() => { sessionStorage.sent = '' })
+  return { commands, reply, servers }
+}
+
+test('game defers automatic catalog and failed content reads until exit and refreshes stale servers once', async ({ page }) => {
+  const { reply, commands, servers } = await session(page)
+  await reply({ project: [], unavailable: 'project', portalIssue: 'network' })
+  await reply({ releaseCheckDue: true })
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await page.clock.fastForward(190_000)
+  expect(await commands()).toEqual([])
+  await reply({ game: '' })
+  await reply({ game: '' })
+  const sent = (await commands()).sort()
+  expect(sent).toEqual(['devRefresh', 'history', 'projects', 'refresh'])
+  await servers(123)
+  await expect(page.locator('#play')).toBeEnabled()
+  await expect(page.locator('#status')).toHaveText('123 онлайн')
+})
+
+test('restoring a hidden game after exit requests one server list while a watched slot still notifies exactly once', async ({ page }) => {
+  const { reply, commands, servers } = await session(page, true)
+  await reply({ inTray: true })
+  await page.clock.fastForward(125_000)
+  expect(await commands()).toEqual(['refresh'])
+  await servers(1999)
+  await servers(1998)
+  await expect.poll(commands).toEqual(['refresh', 'slotsFree:server26', 'stopSlots'])
+  await page.clock.fastForward(240_000)
+  await reply({ game: '' })
+  expect(await commands()).toHaveLength(3)
+  await reply({ inTray: false })
+  await reply({ inTray: false })
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  expect((await commands()).filter(s => s === 'refresh')).toHaveLength(2)
+  await servers(111)
+  await expect(page.locator('#play')).toBeEnabled()
+})
+
+test('leaving the game with fresh data does not force a network request', async ({ page }) => {
+  const { reply, commands } = await session(page)
+  await reply({ game: '' })
+  await expect(page.locator('#play')).toBeEnabled()
+  expect(await commands()).toEqual([])
+})
+
+test('a manual check while playing satisfies a deferred automatic check', async ({ page }) => {
+  const { reply, commands } = await session(page)
+  await reply({ releaseCheckDue: true })
+  await page.locator('#updates').click()
+  await page.locator('#updates-tab-launcher').click()
+  await page.locator('#checkRelease').click()
+  await reply({ history: [] })
+  await reply({ game: '' })
+  expect((await commands()).filter(s => s === 'history')).toEqual([])
+})

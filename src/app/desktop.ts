@@ -9,9 +9,10 @@ import { refreshPing } from '../features/launch/controller.ts'
 import { post } from '../bridge/commands.ts'
 import { refreshContent } from './contentRefresh.ts'
 import { canRefresh } from '../features/servers/probes.ts'
+import { serverRefresh } from './manualRefresh.ts'
 
 export function initDesktop() {
-  observeDelays(window.PerformanceObserver, () => ({
+  const stopObserving = observeDelays(window.PerformanceObserver, () => ({
     visible: !document.hidden && !windowState.inTray && (!launch.runningEdition || document.hasFocus()),
     page: windowState.page,
   }), journal)
@@ -19,18 +20,20 @@ export function initDesktop() {
     document.body.classList.toggle('backgrounded', document.hidden)
     document.body.classList.toggle('unfocused', !window.orbitPreview && !document.hasFocus())
   }
-  document.addEventListener('visibilitychange', focusState)
-  window.addEventListener('blur', focusState)
-  window.addEventListener('focus', focusState)
+  const listeners = new AbortController()
+  const { signal } = listeners
+  document.addEventListener('visibilitychange', focusState, { signal })
+  window.addEventListener('blur', focusState, { signal })
+  window.addEventListener('focus', focusState, { signal })
   focusState()
   let lastPoll = Date.now()
-  setInterval(() => {
+  const polling = setInterval(() => {
     const now = Date.now()
     const refreshVisible = canRefresh() && (!launch.runningEdition || windowState.page === 'servers')
     if (now - lastPoll >= 119000 && now - serverState.lastRefresh >= 110000 &&
         (refreshVisible || storedArray('watchSlots').length)) {
       lastPoll = now
-      void post('refresh')
+      serverRefresh.background()
     }
     if (!refreshVisible) return
     refreshContent()
@@ -46,5 +49,10 @@ export function initDesktop() {
       lastScan = Date.now()
       void post('scan')
     }
-  })
+  }, { signal })
+  window.addEventListener('pagehide', () => {
+    clearInterval(polling)
+    listeners.abort()
+    stopObserving?.()
+  }, { once: true })
 }
