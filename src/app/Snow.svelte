@@ -29,7 +29,7 @@
 </script>
 
 {#if $weather.active}
-  <div class="snow" class:stationary={$weather.still} aria-hidden="true" {@attach observe}>
+  <div class={['snow', { stationary: $weather.still }]} aria-hidden="true" {@attach observe}>
     {#if !$weather.still}<canvas width="0" height="0" {@attach release}></canvas>{/if}
     <canvas width="0" height="0" {@attach release}></canvas>
     {#if !$weather.still}
