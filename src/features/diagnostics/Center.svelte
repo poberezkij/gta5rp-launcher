@@ -3,6 +3,8 @@
   import { Button, Icon } from '../../components/ui'
   import { invoke } from '../../core/runtime'
   import { parseDiagnostic, type Diagnostic } from '../../bridge/ipc'
+  import Performance from './Performance.svelte'
+  import { recommendations, summary } from './performance'
 
   let { isolated = false, temporary = false }: { isolated?: boolean; temporary?: boolean } = $props()
   const clients = { legacy: 'GTA V Legacy', enhanced: 'GTA V Enhanced', rage: 'RAGE MP', updater: 'Обновление RAGE MP', steam: 'Steam', epic: 'Epic Games', rockstar: 'Rockstar' }
@@ -21,25 +23,34 @@
   function release(id: string) {
     void invoke('diagnostic_close', { id }).catch(() => {})
   }
-  async function refresh() {
+  async function refresh(measure = false) {
+    if (measure && pending) return
     pending = 'check'
     confirm = undefined
     feedback = ''
     if (snapshot) release(snapshot.id)
-    snapshot = undefined
     try {
-      const result = await invoke('diagnostic_report')
+      const result = await invoke('diagnostic_report', { measure })
       if (disposed) return release(result.id)
-      try { snapshot = { ...result, data: parseDiagnostic(result.text) } }
-      catch { release(result.id); feedback = 'Не удалось прочитать отчёт. Повторите проверку.' }
-    } catch { feedback = 'Проверка недоступна. Попробуйте ещё раз.' }
+      try {
+        const data = parseDiagnostic(result.text)
+        snapshot = { ...result, data }
+        if (measure) feedback = data.performance.resources?.status === 'measured'
+          ? 'Сводка обновлена. ' + summary(data.performance)
+          : 'Сводка обновлена. Замер ресурсов недоступен. Повторите попытку.'
+      } catch {
+        snapshot = undefined
+        release(result.id)
+        feedback = 'Не удалось прочитать отчёт. Повторите проверку.'
+      }
+    } catch { snapshot = undefined; feedback = 'Проверка недоступна. Попробуйте ещё раз.' }
     finally { pending = '' }
   }
   onMount(() => {
     void refresh()
     return () => {
       disposed = true
-      if (snapshot) release(snapshot.id)
+      if (snapshot && pending !== 'check') release(snapshot.id)
     }
   })
   async function save() {
@@ -58,6 +69,7 @@
     try {
       if (confirm) {
         await invoke('settings_restore', { token: confirm })
+        if (disposed) return
         restored = true
         await refresh()
         feedback = 'Копия восстановлена. Закройте и снова откройте лаунчер.'
@@ -85,6 +97,7 @@
   {#if snapshot}
     {const data = $derived(snapshot.data)}
     {const health = $derived(data.settings)}
+    {const advice = $derived(recommendations(data))}
     <div class="facts">
       <div><Icon name="monitor" /><small>Лаунчер</small><b>{data.version}</b></div>
       <div><Icon name="server" /><small>Серверы</small><b>{data.safeMode ? 'Отключены' : data.network.portal === null ? 'Нет данных' : data.network.portal ? data.network.servers ?? 'Нет данных' : 'Нет связи'}</b></div>
@@ -104,9 +117,21 @@
       {/if}
     {:else if health.primary === 'future' || health.backup === 'future'}
       <p>Для этих настроек нужна более новая версия лаунчера. Файлы сохранены.</p>
-    {:else if health.primary === 'invalid' || health.primary === 'unreadable'}
-      <p>Проверьте доступ к файлам. Рабочей копии для восстановления нет.</p>
+    {:else if health.primary === 'unreadable' || health.backup === 'unreadable'}
+      <p>Лаунчеру не удалось прочитать файл настроек или копию. Проверьте доступ к файлам и обновите сводку.</p>
+    {:else if health.primary === 'invalid'}
+      <p>Рабочей копии для восстановления нет. Проверьте файлы настроек.</p>
     {/if}
+    {#if advice.length}
+      <details>
+        <summary>Что проверить <span>{advice.length}</span></summary>
+        <ul>{#each advice as item}<li>{item}</li>{/each}</ul>
+      </details>
+    {/if}
+    <details>
+      <summary>Запуск и ресурсы <span>{summary(data.performance)}</span></summary>
+      <Performance data={data.performance} />
+    </details>
     <details>
       <summary>Игры и клиенты</summary>
       {#each Object.entries(clients) as [key, name]}
@@ -118,11 +143,11 @@
       <summary>Содержимое файла JSON</summary>
       <textarea aria-label="Содержимое отчёта" readonly value={snapshot.text}></textarea>
     </details>
-    <small>В отчёте есть сведения о системе и коды последних операций. Пути, имена и тексты ошибок исключены. Автоматической отправки нет.</small>
+    <small>Отчёт содержит сведения о системе и коды операций. Пути, имена и тексты ошибок исключены. Автоматической отправки нет.</small>
   {/if}
-  <div role="status">{pending === 'check' ? 'Проверяем компоненты…' : pending === 'restore' ? 'Проверяем копию…' : feedback}</div>
+  <div role="status">{pending === 'check' ? snapshot ? 'Измеряем нагрузку и проверяем компоненты…' : 'Проверяем компоненты…' : pending === 'restore' ? 'Проверяем копию…' : feedback}</div>
   <div class="actions">
-    <Button disabled={!!pending} onclick={refresh}><Icon name="refresh-cw" />Обновить</Button>
+    <Button aria-disabled={!!pending} onclick={() => refresh(true)}><Icon name="refresh-cw" />Обновить</Button>
     <Button variant="primary" disabled={!snapshot || !!pending || !!confirm || !!window.orbitPreview} onclick={save}><Icon name="download" />Сохранить отчёт…</Button>
   </div>
 </div>
@@ -147,11 +172,15 @@
   .pair :is([data-state=invalid],[data-state=unreadable])::before { background:var(--bad) }
   .center>details { min-width:0; background:var(--tile); border-radius:var(--control-radius); border:1px solid var(--line); padding:7px 12px }
   .center>details summary { display:flex; gap:8px; align-items:center; justify-content:space-between }
+  summary span { margin-left:auto; color:var(--hint); font-size:var(--type-control); font-weight:500; text-align:right; font-variant-numeric:tabular-nums }
+  ul { display:grid; gap:var(--space-2); padding-inline-start:var(--space-5); margin:var(--space-2) 0; line-height:1.45 }
+  .actions :global([aria-disabled=true]) { cursor:wait; color:var(--hint) }
   .center>details summary::after { content:""; width:7px; height:7px; transform:rotate(45deg); border:solid currentColor; border-width:0 2px 2px 0; margin-bottom:3px }
   .center>details[open] summary::after { transform:rotate(225deg); margin-block:3px 0 }
   .center>details summary:hover { color:var(--accentText) }
   .center [role=alert] { padding:10px 12px; color:var(--text); background:var(--tint); border-left:3px solid var(--accent) }
   @media(max-height:700px) {
+    .center { gap:var(--space-2) }
     .facts div { padding:9px 12px }
     .facts :global(i) { display:none }
     .facts b { font-size:14px }

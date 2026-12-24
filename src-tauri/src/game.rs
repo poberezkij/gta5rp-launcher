@@ -13,6 +13,7 @@ pub use hardware::system;
 pub(crate) use launch::{connect, game_status, stop_waiting, LaunchRequest};
 use library::{edition, local, rage, scan, valid, Game};
 use processes::processes;
+pub(crate) use processes::{named, visit_process_tree};
 use serde_json::{json, Value};
 pub(crate) use session::Session;
 use std::fs;

@@ -137,6 +137,7 @@ fn refresh(w: &Window, cmd: &str) {
     busy.store(false, Ordering::Release);
 }
 fn start(w: &Window) -> Result<()> {
+    diagnostics::mark(diagnostics::Stage::FrontendReady);
     let state = w.state::<State>();
     if safe_mode() {
         state.started.store(true, Ordering::Release);
@@ -313,8 +314,8 @@ fn instance() -> Result<Option<usize>> {
         Ok(Some(h as usize))
     }
 }
-pub fn run() {
-    diagnostics::init();
+pub fn run(started: std::time::Instant) {
+    diagnostics::init(started);
     let instance = instance().expect("Не удалось проверить запущенные экземпляры");
     if instance == Some(0) {
         return;
@@ -421,6 +422,7 @@ pub fn run() {
                 })
                 .build(app)?;
             tray.set_visible(defer && !tray_check)?;
+            diagnostics::mark(diagnostics::Stage::CoreReady);
             if defer {
                 startup::ready();
                 if tray_check {

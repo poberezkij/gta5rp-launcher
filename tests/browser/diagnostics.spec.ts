@@ -17,7 +17,7 @@ async function open(page: Page, isolated: boolean, skin = 'original', fragment =
     window.__TAURI__ = {
       event: { async listen(_, receive) { send = receive; return () => {} } },
       core: { async invoke(name, args) {
-        const input = args as { message?: string; token?: string; id?: string } | undefined
+        const input = args as { message?: string; token?: string; id?: string; measure?: boolean } | undefined
         calls.push(input?.message ?? name)
         sessionStorage.calls = JSON.stringify(calls)
         if (name === 'agreement') return true
@@ -33,16 +33,28 @@ async function open(page: Page, isolated: boolean, skin = 'original', fragment =
           restored = true
         }
         if (name === 'diagnostic_report') {
+          if (typeof input?.measure !== 'boolean') throw Error('missing measurement request flag')
+          if (input.measure) {
+            sessionStorage.samples = String(Number(sessionStorage.samples ?? 0) + 1)
+            if (sessionStorage.slow) await new Promise(resolve => window.addEventListener('finishSample', resolve, { once: true }))
+          }
+          const resources = !input.measure ? { status: 'notRequested' } : sessionStorage.unavailable
+            ? { status: 'unavailable' } : { status: 'measured', processes: 6, privateMiB: 212, cpuPercent: 1.5, intervalMs: 508 }
           const text = JSON.stringify({
             schema: 1, version: '0.9.19', safeMode: isolated, settings: health,
             clients: { legacy: 'ready', enhanced: 'missing', updater: 'ready', rage: 'ready',
               steam: 'ready', epic: 'unknown', rockstar: 'incomplete' },
-            network: { portal: null, ageSeconds: null, servers: null, lastPingMs: null },
-            update: null, performance: { shellReadyMs: 880, checkMs: ++checks },
+            network: { portal: sessionStorage.offline ? false : null, ageSeconds: null, servers: null, lastPingMs: null },
+            update: sessionStorage.offline ? 'installError' : null,
+            operations: [{ event: sessionStorage.offline ? 'launchTimeout' : 'checked', at: 1 }],
+            environment: { architecture: 'x86_64', windowsBuild: 22631, ramGiB: '9-16', logicalProcessors: '5-8' },
+            cacheBytes: 512,
+            performance: { shellReadyMs: 880, checkMs: (input.measure ? 540 : 25) + ++checks,
+              startup: { coreReadyMs: 85, windowStartMs: 85, windowReadyMs: 501, frontendReadyMs: 875 }, resources },
           }, null, 2)
           sessionStorage.preview = text
           reportId = crypto.randomUUID()
-          return { id: reportId, text }
+          return { id: reportId, text: sessionStorage.badReport ? text.replace('"checkMs":', '"token":"PRIVATE", "checkMs":') : text }
         }
         if (name === 'diagnostic_save') {
           if (input?.id !== reportId || Object.keys(args ?? {}).length !== 1) throw Error('unexpected data')
@@ -136,14 +148,101 @@ for (const skin of ['original', 'white', 'oled']) {
     await expect(center).toContainText('Не удалось сохранить')
     await expect(center).not.toContainText('SECRET')
     await page.evaluate(() => { delete sessionStorage.deny; sessionStorage.allow = 'true' })
-    await center.getByRole('button', { name: 'Обновить' }).click()
+    const refresh = center.getByRole('button', { name: 'Обновить' })
+    expect(await page.evaluate(() => sessionStorage.samples)).toBeUndefined()
+    await refresh.press('Enter')
+    await expect(center.getByRole('status')).toContainText('ЦП 1,5 % · 212 МиБ')
+    await expect(refresh).toBeFocused()
+    expect(await page.evaluate(() => sessionStorage.samples)).toBe('1')
     await save.click()
     await expect(center).toContainText('Отчёт сохранён')
     await page.keyboard.press('Escape')
     await expect(center).toHaveCount(0)
+    await expect(button).toBeFocused()
     await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.calls).filter((s: string) => s === 'diagnostic_close').length)).toBe(2)
   })
 }
+
+for (const skin of ['original', 'white', 'oled']) {
+  test('startup, recommendations and measured resources at 850 on ' + skin, async ({ page }, info) => {
+    await page.setViewportSize({ width: 850, height: 620 })
+    await page.addInitScript(() => { sessionStorage.offline = '1' })
+    await open(page, false, skin)
+    await page.locator('#settings').click()
+    await page.locator('[data-pane="launcher"]').click()
+    await page.getByRole('button', { name: 'Открыть диагностику' }).press('Enter')
+    const center = page.locator('.center')
+    const refresh = center.getByRole('button', { name: 'Обновить' })
+    await expect(refresh).toBeInViewport({ ratio: 1 })
+    const advice = center.locator('summary').filter({ hasText: 'Что проверить' })
+    await advice.press('Enter')
+    await expect(center.getByText(/Не удалось получить список серверов/)).toBeVisible()
+    await expect(center.getByText(/Обновление не установлено/)).toBeVisible()
+    await expect(center.getByText(/Окно игры не появилось/)).toBeVisible()
+    await advice.press('Enter')
+    await page.keyboard.press('Tab')
+    const performance = center.locator('summary').filter({ hasText: 'Запуск и ресурсы' })
+    await expect(performance).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(center.getByText(/Нажмите «Обновить»/)).toBeVisible()
+    await expect(center.getByText('416 мс', { exact: true })).toBeVisible()
+    await refresh.press('Enter')
+    await expect(center.getByText('ЦП за 508 мс')).toBeVisible()
+    await expect(center.getByText('212 МиБ', { exact: true })).toBeVisible()
+    await checkAccess(center)
+    await performance.focus()
+    await expect(performance).toBeInViewport({ ratio: 1 })
+    const path = info.outputPath('resources-' + skin + '.png')
+    await page.screenshot({ path })
+    await info.attach('resources-' + skin, { path, contentType: 'image/png' })
+    await page.keyboard.press('Shift+Tab')
+    await expect(advice).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(center).toHaveCount(0)
+  })
+}
+
+test('invalid diagnostic payload cannot be previewed or saved, retry works', async ({ page }) => {
+  await page.addInitScript(() => { sessionStorage.badReport = '1' })
+  await open(page, false)
+  await page.locator('#settings').click()
+  await page.locator('[data-pane="launcher"]').click()
+  await page.getByRole('button', { name: 'Открыть диагностику' }).press('Enter')
+  const center = page.locator('.center')
+  await expect(center.getByRole('status')).toContainText('Не удалось прочитать отчёт')
+  await expect(center.getByRole('button', { name: /Сохранить отчёт/ })).toBeDisabled()
+  await expect(center.locator('textarea')).toHaveCount(0)
+  await expect(center).not.toContainText('PRIVATE')
+  await page.evaluate(() => { delete sessionStorage.badReport })
+  await center.getByRole('button', { name: 'Обновить' }).press('Enter')
+  await expect(center.getByRole('button', { name: /Сохранить отчёт/ })).toBeEnabled()
+})
+
+test('slow or unavailable resource check allows one request and releases late previews', async ({ page }) => {
+  await page.addInitScript(() => { sessionStorage.slow = sessionStorage.unavailable = '1' })
+  await open(page, false)
+  await page.locator('#settings').click()
+  await page.locator('[data-pane="launcher"]').click()
+  await page.getByRole('button', { name: 'Открыть диагностику' }).press('Enter')
+  const center = page.locator('.center')
+  const refresh = center.getByRole('button', { name: 'Обновить' })
+  await expect(refresh).toBeEnabled()
+  await refresh.press('Enter')
+  await expect(refresh).toBeDisabled()
+  await page.keyboard.press('Enter')
+  await expect(center.getByRole('button', { name: /Сохранить отчёт/ })).toBeDisabled()
+  await page.evaluate(() => window.dispatchEvent(new Event('finishSample')))
+  await expect(center.getByRole('status')).toContainText('Замер ресурсов недоступен')
+  expect(await page.evaluate(() => sessionStorage.samples)).toBe('1')
+  await center.locator('summary').filter({ hasText: 'Запуск и ресурсы' }).press('Enter')
+  await expect(center.getByText(/Windows ограничила доступ/)).toBeVisible()
+  await refresh.press('Enter')
+  await expect(refresh).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(center).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event('finishSample')))
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.calls).filter((s: string) => s === 'diagnostic_close').length)).toBe(3)
+})
 
 for (const scale of [1.25, 1.5, 2]) {
   test.describe('isolated diagnostics at ' + scale, () => {

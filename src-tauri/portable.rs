@@ -160,7 +160,7 @@ fn setup() -> io::Result<bool> {
     }
     Ok(true)
 }
-fn launch() -> io::Result<()> {
+fn launch(started: std::time::Instant) -> io::Result<()> {
     if env::args().any(|a| a == "--preview")
         && env::args().any(|a| a == "--test-instance")
         && wake_existing(true)
@@ -171,10 +171,11 @@ fn launch() -> io::Result<()> {
     if !env::args().any(|a| a == "--preview" || a == "--safe-mode") && setup()? {
         return Ok(());
     }
-    orbit_core::run();
+    orbit_core::run(started);
     Ok(())
 }
 fn main() {
+    let started = std::time::Instant::now();
     if env::args().any(|a| a == "--preview") {
         let entry = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -182,7 +183,7 @@ fn main() {
             .as_millis();
         env::set_var("GTA5RP_PREVIEW_START", entry.to_string());
     }
-    if let Err(error) = launch() {
+    if let Err(error) = launch(started) {
         if env::args().any(|a| a == "--preview") {
             let _ = fs::write("rust-preview.json", format!("Startup failed: {error}"));
             std::process::exit(1);

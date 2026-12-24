@@ -196,7 +196,7 @@ function isEvent(value: unknown): value is OrbitEvent {
 }
 
 type Commands = {
-  diagnostic_report: [undefined, { id: string; text: string }]
+  diagnostic_report: [{ measure: boolean }, { id: string; text: string }]
   diagnostic_save: [{ id: string }, boolean]
   diagnostic_close: [{ id: string }, void]
   settings_recovery: [undefined, ConfigHealth & { token: string | null }]
@@ -233,25 +233,80 @@ function health(value: unknown): value is ConfigHealth {
   return record(value) && value.schema === 1 && states.some(v => value.primary === v) && states.some(v => value.backup === v)
 }
 const ticket = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v)
+const milestones = ['coreReadyMs', 'windowStartMs', 'windowReadyMs', 'frontendReadyMs'] as const
+const components = ['legacy', 'enhanced', 'rage', 'updater', 'steam', 'epic', 'rockstar'] as const
+const updateCodes = ['updateChecked', 'updateError', 'installError', 'downloading', 'verifying', 'installing',
+  'restarting', 'downloadCancelled', 'deferred', 'verified']
+const operationCodes = [...updateCodes, 'ready', 'offline', 'servers', 'news', 'newsError', 'checkingGame',
+  'gameStatusUnavailable', 'rageDownload', 'rageConfirm', 'launchRequested', 'launchFailed', 'launchCancelled',
+  'launchTimeout', 'gameRunning', 'previousChecked', 'previousError', 'integrityChecked', 'downloadRetry', 'stalled', 'checked']
+type ResourceSample =
+  | { status: 'notRequested' | 'unavailable' }
+  | { status: 'measured'; processes: number; privateMiB: number; cpuPercent: number; intervalMs: number }
 export type Diagnostic = {
   schema: 1; version: string; safeMode: boolean; settings: ConfigHealth
-  clients: Record<'legacy' | 'enhanced' | 'rage' | 'steam' | 'epic' | 'rockstar' | 'updater', ComponentCheck>
+  clients: Record<typeof components[number], ComponentCheck>
   network: { portal: boolean | null; ageSeconds: number | null; servers: number | null; lastPingMs: string | null }
   update: string | null
-  performance: { shellReadyMs: number | null; checkMs: number }
+  operations?: { at: number; event: string }[]
+  performance: {
+    shellReadyMs: number | null; checkMs: number
+    startup?: Record<typeof milestones[number], number | null>
+    resources?: ResourceSample
+  }
+}
+
+function fields(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  return record(value) && Object.keys(value).every(key => keys.includes(key))
+}
+
+function nullable(value: unknown) {
+  return value === null || count(value)
+}
+
+function validPerformance(data: unknown) {
+  if (!fields(data, ['checkMs', 'shellReadyMs', 'startup', 'resources']) ||
+    !count(data.checkMs) || !nullable(data.shellReadyMs)) return false
+  const { startup, resources } = data
+  if (startup !== undefined) {
+    if (!fields(startup, milestones)) return false
+    let previous = 0
+    for (const ms of [...milestones.map(key => startup[key]), data.shellReadyMs]) {
+      if (ms === null) continue
+      if (!count(ms) || ms < previous) return false
+      previous = ms
+    }
+  }
+  if (resources === undefined) return true
+  if (!record(resources)) return false
+  if (resources.status === 'unavailable' || resources.status === 'notRequested') return fields(resources, ['status'])
+  return resources.status === 'measured' && fields(resources, ['status', 'processes', 'privateMiB', 'cpuPercent', 'intervalMs']) &&
+    count(resources.processes) && resources.processes >= 2 && count(resources.privateMiB) &&
+    count(resources.intervalMs) && resources.intervalMs > 0 &&
+    typeof resources.cpuPercent === 'number' && resources.cpuPercent >= 0 && resources.cpuPercent <= 100
+}
+
+function validEnvironment(value: unknown) {
+  const band = (v: unknown) => v === null || typeof v === 'string' && ['1-4', '5-8', '9-16', '17-32', '33+'].includes(v)
+  return fields(value, ['architecture', 'windowsBuild', 'ramGiB', 'logicalProcessors']) &&
+    value.architecture === 'x86_64' && nullable(value.windowsBuild) && band(value.ramGiB) && band(value.logicalProcessors)
 }
 
 export function parseDiagnostic(text: string): Diagnostic {
   const d: unknown = JSON.parse(text)
-  const nullable = (v: unknown) => v === null || count(v)
-  if (!record(d) || d.schema !== 1 || typeof d.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(d.version)
-    || typeof d.safeMode !== 'boolean' || !health(d.settings) || !record(d.clients)
-    || !record(d.network) || !record(d.performance) || !nullable(d.performance.shellReadyMs)
-    || !count(d.performance.checkMs) || !nullable(d.network.servers) || !nullable(d.network.ageSeconds)
+  if (!fields(d, ['schema', 'version', 'safeMode', 'settings', 'clients', 'network', 'update', 'performance',
+      'environment', 'operations', 'cacheBytes']) || d.schema !== 1 || typeof d.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(d.version)
+    || typeof d.safeMode !== 'boolean' || !fields(d.settings, ['schema', 'primary', 'backup']) || !health(d.settings)
+    || !fields(d.clients, components) || !validPerformance(d.performance)
+    || (d.environment !== undefined && !validEnvironment(d.environment)) || (d.cacheBytes !== undefined && !nullable(d.cacheBytes))
+    || (d.operations !== undefined && !(Array.isArray(d.operations) && d.operations.length <= 20 &&
+      d.operations.every(op => fields(op, ['at', 'event']) && count(op.at) && typeof op.event === 'string' && operationCodes.includes(op.event))))
+    || !fields(d.network, ['portal', 'ageSeconds', 'servers', 'lastPingMs']) || !nullable(d.network.servers) || !nullable(d.network.ageSeconds)
     || !(d.network.portal === null || typeof d.network.portal === 'boolean')
-    || !(d.network.lastPingMs === null || typeof d.network.lastPingMs === 'string')
-    || !(d.update === null || typeof d.update === 'string')) throw Error('Invalid diagnostics')
-  for (const key of ['legacy', 'enhanced', 'rage', 'updater', 'steam', 'epic', 'rockstar'])
+    || !(d.network.lastPingMs === null || typeof d.network.lastPingMs === 'string' &&
+      ['0-60', '61-150', '151+', 'timeout'].includes(d.network.lastPingMs))
+    || !(d.update === null || typeof d.update === 'string' && updateCodes.includes(d.update))) throw Error('Invalid diagnostics')
+  for (const key of components)
     if (!componentStatus(d.clients[key])) throw Error('Invalid client status')
   return d as Diagnostic
 }

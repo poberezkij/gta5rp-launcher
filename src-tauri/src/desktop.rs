@@ -1,6 +1,6 @@
 //! Windows can start the tray icon without a browser. Create the first window
 //! off the tray event handler, then use the normal restore path for its lifetime.
-use crate::{background, migration, preview, State};
+use crate::{background, diagnostics, migration, preview, State};
 use anyhow::Result;
 use std::sync::atomic::{AtomicU8, Ordering};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
@@ -57,6 +57,7 @@ pub(crate) fn open_if_deferred(app: &tauri::AppHandle) -> bool {
 }
 
 pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
+    diagnostics::mark(diagnostics::Stage::WindowStart);
     let state = app.state::<State>();
     let isolated = crate::safe_mode();
     let recovery = state.recovery || isolated;
@@ -129,6 +130,7 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
                 }
         })
         .build()?;
+    diagnostics::mark(diagnostics::Stage::WindowReady);
     crate::platform::set_taskbar_icon(&w);
     let app = app.clone();
     w.on_window_event(move |event| {

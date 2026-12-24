@@ -1,4 +1,6 @@
 //! Volatile session counters. Never store IPC payloads, command arguments or error text.
+mod resources;
+mod timing;
 use crate::{game, settings, State, Window};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -12,6 +14,7 @@ use std::{
     time::Instant,
 };
 use tauri::Manager;
+pub(crate) use timing::Stage;
 use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 
 static SESSION: LazyLock<Mutex<Session>> = LazyLock::new(|| Mutex::new(Session::new()));
@@ -68,6 +71,7 @@ pub(crate) struct Prepared {
 
 struct Session {
     since: Instant,
+    startup: timing::Startup,
     ready: Option<u64>,
     portal: Option<(Instant, bool)>,
     ping: Option<&'static str>,
@@ -80,6 +84,7 @@ impl Session {
     fn new() -> Self {
         Self {
             since: Instant::now(),
+            startup: timing::Startup::default(),
             ready: None,
             portal: None,
             ping: None,
@@ -208,7 +213,8 @@ impl Session {
             "network":{"portal":self.portal.map(|(_,ok)|ok),"ageSeconds":self.portal.map(|(time,_)|time.elapsed().as_secs()),
                 "servers":count,"lastPingMs":self.ping},
             "update":self.update,"operations":self.events,
-            "performance":{"shellReadyMs":self.ready,"checkMs":check_ms}
+            "performance":{"shellReadyMs":self.ready,"checkMs":check_ms,
+                "startup":self.startup,"resources":hardware.resources}
         });
         let report = Prepared {
             id: uuid::Uuid::new_v4().to_string(),
@@ -228,8 +234,16 @@ impl Session {
     }
 }
 
-pub(crate) fn init() {
-    LazyLock::force(&SESSION);
+pub(crate) fn init(started: Instant) {
+    if let Ok(mut session) = SESSION.lock() {
+        session.since = started;
+    }
+}
+pub(crate) fn mark(stage: Stage) {
+    if let Ok(mut session) = SESSION.lock() {
+        let ms = session.since.elapsed().as_millis() as u64;
+        session.startup.mark(stage, ms);
+    }
 }
 pub(crate) fn observe(msg: &Value) {
     if let Ok(mut session) = SESSION.lock() {
@@ -284,9 +298,10 @@ struct Environment {
     windows_build: Option<u32>,
     ram_gib: Option<u64>,
     logical_processors: Option<u64>,
+    resources: resources::Sample,
 }
 
-fn environment() -> Environment {
+fn environment(measure: bool) -> Environment {
     let mut mem = MEMORYSTATUSEX {
         dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
         ..Default::default()
@@ -306,6 +321,7 @@ fn environment() -> Environment {
         logical_processors: std::thread::available_parallelism()
             .ok()
             .map(|n| n.get() as u64),
+        resources: resources::sample(measure),
     }
 }
 
@@ -333,7 +349,10 @@ impl Drop for Guard {
 }
 
 #[tauri::command]
-pub(crate) async fn diagnostic_report(window: Window) -> Result<Prepared, &'static str> {
+pub(crate) async fn diagnostic_report(
+    window: Window,
+    measure: Option<bool>,
+) -> Result<Prepared, &'static str> {
     allowed(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = Guard::enter()?;
@@ -344,8 +363,9 @@ pub(crate) async fn diagnostic_report(window: Window) -> Result<Prepared, &'stat
             game::checked_paths()
         };
         let config = json!(settings::health());
-        let hardware = environment();
         let cache = crate::cache::manage(false).ok();
+        let hardware = environment(measure.unwrap_or(false));
+        allowed(&window)?;
         let state = window.state::<State>();
         let count = state.servers.lock().ok().map(|s| s.len());
         let mut s = SESSION.lock().map_err(|_| UNAVAILABLE)?;
@@ -532,6 +552,12 @@ mod tests {
             windows_build: Some(22631),
             ram_gib: Some(14),
             logical_processors: Some(6),
+            resources: resources::Sample::Measured {
+                processes: 4,
+                private_mib: 128,
+                cpu_percent: 1.5,
+                interval_ms: 500,
+            },
         };
         let report = s
             .prepare(&paths, &config, hardware, Some(512), Some(1), 15)
@@ -565,7 +591,9 @@ mod tests {
                     "steam":"ready","epic":"unknown","rockstar":"missing"},
                 "cacheBytes":512,"network":{"portal":true,"ageSeconds":age,"servers":1,"lastPingMs":"0-60"},
                 "update":"installError","operations":s.events,
-                "performance":{"shellReadyMs":s.ready.unwrap(),"checkMs":15}
+                "performance":{"shellReadyMs":s.ready.unwrap(),"checkMs":15,
+                    "startup":{"coreReadyMs":null,"windowStartMs":null,"windowReadyMs":null,"frontendReadyMs":null},
+                    "resources":{"status":"measured","processes":4,"privateMiB":128,"cpuPercent":1.5,"intervalMs":500}}
             })
         );
     }
@@ -581,6 +609,7 @@ mod tests {
                     windows_build: None,
                     ram_gib: None,
                     logical_processors: None,
+                    resources: resources::Sample::NotRequested,
                 },
                 None,
                 None,

@@ -1,5 +1,26 @@
 import { expect, it, vi } from 'vitest'
-import { desktop } from './ipc'
+import { desktop, parseDiagnostic } from './ipc'
+
+it('allows old reports but rejects invalid resource readings, stages and private fields', () => {
+  const performance = { shellReadyMs: 880, checkMs: 25 }
+  const report = {
+    schema: 1, version: '0.9.24', safeMode: false, performance,
+    settings: { schema: 1, primary: 'valid', backup: 'missing' },
+    network: { portal: null, ageSeconds: null, servers: null, lastPingMs: null },
+    clients: { legacy: 'ready', enhanced: 'missing', rage: 'ready', updater: 'ready',
+      steam: 'ready', epic: 'unknown', rockstar: 'ready' }, update: null,
+  }
+  const resources = { status: 'measured', processes: 4, privateMiB: 128, cpuPercent: 0.3, intervalMs: 501 }
+  const startup = { coreReadyMs: 95, windowStartMs: 95, windowReadyMs: 300, frontendReadyMs: 870 }
+  const parse = (extra: object) => parseDiagnostic(JSON.stringify({ ...report, performance: { ...performance, ...extra } }))
+  expect(parse({})).toEqual(report)
+  expect(parse({ resources, startup }).performance).toEqual({ ...performance, startup, resources })
+  for (const bad of [{ processes: 1 }, { privateMiB: -1 }, { cpuPercent: 101 }, { intervalMs: 0 }, { pid: 3 }])
+    expect(() => parse({ resources: { ...resources, ...bad } })).toThrow()
+  for (const bad of [{ coreReadyMs: -1 }, { frontendReadyMs: 900 }, { windowStartMs: 77 }, { path: 'private' }])
+    expect(() => parse({ startup: { ...startup, ...bad } })).toThrow()
+  expect(() => parseDiagnostic(JSON.stringify({ ...report, token: 'private' }))).toThrow()
+})
 
 it('rejects unexpected native replies and invalid event envelopes', async () => {
   const invoke = vi.fn().mockResolvedValueOnce({ schema: 2, revision: 1, values: {} })

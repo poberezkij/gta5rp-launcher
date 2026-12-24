@@ -42,6 +42,10 @@ impl Processes {
 }
 
 pub(super) fn visit_processes(mut visit: impl FnMut(u32, &[u16])) -> Result<()> {
+    visit_process_tree(|pid, _, name| visit(pid, name))
+}
+
+pub(crate) fn visit_process_tree(mut visit: impl FnMut(u32, u32, &[u16])) -> Result<()> {
     unsafe {
         let raw = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         ensure!(
@@ -54,7 +58,11 @@ pub(super) fn visit_processes(mut visit: impl FnMut(u32, &[u16])) -> Result<()> 
         let mut more = Process32FirstW(handle.0, &mut info);
         ensure!(more != 0, "Не удалось прочитать список процессов");
         while more != 0 {
-            visit(info.th32ProcessID, &info.szExeFile);
+            visit(
+                info.th32ProcessID,
+                info.th32ParentProcessID,
+                &info.szExeFile,
+            );
             more = Process32NextW(handle.0, &mut info);
         }
         ensure!(
@@ -66,7 +74,7 @@ pub(super) fn visit_processes(mut visit: impl FnMut(u32, &[u16])) -> Result<()> 
 }
 
 // The system provides a NUL-terminated buffer. Reject different lengths before comparing.
-pub(super) fn named(buffer: &[u16], exe: &[u8]) -> bool {
+pub(crate) fn named(buffer: &[u16], exe: &[u8]) -> bool {
     buffer.get(exe.len()) == Some(&0)
         && buffer[..exe.len()]
             .iter()
