@@ -158,7 +158,10 @@ fn start(w: &Window) -> Result<()> {
             };
             thread::spawn(move || loop {
                 thread::sleep(Duration::from_secs(interval));
-                if window.emit("preview-tick", ()).is_err() {
+                // The tray probe starts only after navigation has finished.
+                if window.state::<State>().hidden.load(Ordering::Acquire)
+                    || window.emit("preview-tick", ()).is_err()
+                {
                     break;
                 }
             });

@@ -88,6 +88,29 @@ test('leaving the game with fresh data does not force a network request', async 
   expect(await commands()).toEqual([])
 })
 
+test('a partial server list without a blog keeps controls at usable sizes', async ({ page }) => {
+  await page.setViewportSize({ width: 1320, height: 820 })
+  await session(page)
+  await expect(page.locator('#latest')).toBeHidden()
+  const row = page.locator('#short .quick')
+  await expect(row).toHaveCount(1)
+  expect.soft(await row.evaluate(el => el.clientHeight)).toBeLessThanOrEqual(72)
+  expect(await page.locator('.social button').first().evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(32)
+})
+
+test('manual refresh joins a pending background read and shows its result', async ({ page }) => {
+  const { reply, commands, servers } = await session(page)
+  await page.clock.fastForward(190_000)
+  await reply({ game: '' })
+  const refresh = page.locator('#refresh')
+  await refresh.click()
+  expect(await refresh.getAttribute('aria-busy')).toBe('true')
+  expect((await commands()).filter(command => command === 'refresh')).toEqual(['refresh'])
+  await servers(142)
+  await expect(refresh).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('#status')).toHaveText('142 онлайн')
+})
+
 test('a manual check while playing satisfies a deferred automatic check', async ({ page }) => {
   const { reply, commands } = await session(page)
   await reply({ releaseCheckDue: true })

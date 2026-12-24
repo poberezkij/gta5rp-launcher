@@ -46,11 +46,11 @@ const retryPortal = portalRetries(command => {
   return post(command)
 }, recoveryPaused)
 function refreshStaleServers() {
-  if (recoveryPaused() || Date.now() - serverState.lastRefresh <= 110000) return
-  redrawOldCounts()
+  if (Date.now() - serverState.lastRefresh <= 110000) return
   if (!retryPortal.waitingForServers()) serverRefresh.background()
 }
 function resumeNetwork() {
+  redrawOldCounts()
   if (recoveryPaused()) return
   retryPortal.resume()
   refreshStaleServers()

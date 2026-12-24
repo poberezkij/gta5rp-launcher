@@ -10,7 +10,7 @@ function snowPixels(selector) {
   const layers = document.querySelectorAll(selector)
   const canvases = layers[0]?.querySelectorAll('canvas')
   const canvas = canvases?.[0]
-  const still = document.body.classList.contains('still')
+  const still = document.body.matches('.still,.playing')
   if (layers.length !== 1 || canvases.length !== (still ? 1 : 2) || !canvas?.clientWidth || !canvas.clientHeight ||
       getComputedStyle(canvas).pointerEvents !== 'none') throw Error('Snow layer: ' + selector)
   const playing = document.body.classList.contains('playing')
@@ -18,7 +18,7 @@ function snowPixels(selector) {
   if ((still || playing) ? crystals.length > 0 : !crystals.length || crystals.length > 18)
     throw Error('Snow crystal budget: ' + selector)
   const repeat = still ? 1 : 2
-  const limits = still ? [playing ? 144_000 : 256_000] : playing ? [64_000,144_000] : [96_000,256_000]
+  const limits = still ? [playing ? 144_000 : 256_000] : [96_000,256_000]
   for (const [i, layer] of canvases.entries()) {
     const area = layer.width * layer.height
     if (!area || area > limits[i] * repeat) throw Error('Snow texture budget: ' + selector)
@@ -100,19 +100,12 @@ async function checkSnowfall() {
   await pause(150)
   const heroY = () => content.querySelector('.bannerPage:not([inert]) h1').offsetTop
   const beforeSnow = heroY()
-  const firstSnow = snowPixels('.headline .snow')
+  snowPixels('.headline .snow')
   const card = content.querySelector('.bannerPage:not([inert])')
   const snow = card.querySelector(':scope > .snow')
   if (!snow || getComputedStyle(card).clipPath === 'none' || snow.offsetWidth !== card.clientWidth)
     throw Error('Snow must stay inside the news card')
-  if (getComputedStyle(snow).maskImage === 'none')
-    throw Error('Missing moving snow mask')
-  await capture('winter')
   snowPixels('aside>.snow')
-  const secondSnow = snowPixels('.headline .snow')
-  if (firstSnow === secondSnow) throw Error('Frozen snowfall')
-  const canvas = () => document.querySelector('.headline .snow canvas')
-  if (getComputedStyle(canvas()).animationPlayState !== 'running') throw Error('Snow paused with GTA open')
   for (const flag of ['unfocused', 'asleep', 'backgrounded']) {
     const previous = [...document.querySelectorAll('.snow canvas')]
     document.body.classList.add(flag)
@@ -123,11 +116,14 @@ async function checkSnowfall() {
     await Promise.resolve()
     snowPixels('.headline .snow')
     snowPixels('aside>.snow')
-    if (getComputedStyle(canvas()).animationPlayState !== 'running') throw Error('Snow not restored: ' + flag)
   }
   document.body.classList.remove('playing')
   await Promise.resolve()
-  snowPixels('.headline .snow')
+  const firstSnow = snowPixels('.headline .snow')
+  if (getComputedStyle(card.querySelector(':scope > .snow')).maskImage === 'none')
+    throw Error('Missing moving snow mask')
+  await capture('winter')
+  if (firstSnow === snowPixels('.headline .snow')) throw Error('Frozen snowfall')
   const crystal = content.querySelector('.headline .crystal')
   const initial = crystal.getBoundingClientRect().top
   await pause(150)

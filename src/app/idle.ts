@@ -1,15 +1,16 @@
 // After a discrete action the new view can settle quickly. While typing,
 // scrolling or moving the pointer retain the longer idle timeout. Keep
 // one timer and bound how often WebView2 can evict recently used pages.
+const FIRST_IDLE_MS = 2000
 const QUIET_MS = 6000
 const SETTLED_MS = 550
 const MIN_INTERVAL_MS = 4000
 
 export function watchActivity(target: EventTarget, notify: (idle: boolean) => void) {
-  let deadline = performance.now() + QUIET_MS
+  let deadline = performance.now() + FIRST_IDLE_MS
   let nextAllowed = 0
   let idle = false
-  let timeout = setTimeout(check, QUIET_MS)
+  let timeout = setTimeout(check, FIRST_IDLE_MS)
   const events = ['pointermove', 'pointerdown', 'click', 'keydown', 'wheel', 'input', 'focus']
 
   function check() {

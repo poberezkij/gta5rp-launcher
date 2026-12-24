@@ -121,6 +121,19 @@ impl TrayTimer {
         }
     }
 
+    // Wake once at the grace deadline. After it expires normal polling must
+    // continue if slot watches, a transition or a failed probe prevent sleep.
+    fn until_grace(&self, poll: Duration) -> Duration {
+        let remaining = self
+            .0
+            .lock()
+            .ok()
+            .and_then(|since| since.and_then(|time| TRAY_GRACE.checked_sub(time.elapsed())));
+        remaining
+            .filter(|d| !d.is_zero())
+            .map_or(poll, |d| poll.min(d))
+    }
+
     pub(crate) fn ready(&self) -> bool {
         self.0
             .lock()
@@ -246,12 +259,21 @@ pub(crate) fn monitor(window: Window) {
     }
     loop {
         if delivery.subscription == session.subscription() {
-            thread::park_timeout(poll_delay(
+            let hidden = s.hidden.load(Ordering::Acquire);
+            let suspended = s.suspended.load(Ordering::Acquire);
+            let delay = poll_delay(
                 session.pending(),
-                s.hidden.load(Ordering::Acquire),
-                s.suspended.load(Ordering::Acquire),
+                hidden,
+                suspended,
                 session.playing() && !s.focused.load(Ordering::Acquire),
-            ));
+            );
+            thread::park_timeout(
+                if hidden && !suspended && !s.slots.load(Ordering::Acquire) {
+                    s.tray_timer.until_grace(delay)
+                } else {
+                    delay
+                },
+            );
         }
         delivery.subscribe(session.subscription());
         let active = s.rendered.load(Ordering::Acquire)
@@ -396,6 +418,21 @@ mod tests {
         assert!(!timer.ready());
         timer.set(true);
         assert!(!timer.ready());
+    }
+
+    #[test]
+    fn tray_deadline_shortens_one_poll_without_spinning_or_delaying_launch() {
+        let timer = TrayTimer::default();
+        let poll = Duration::from_secs(10);
+        assert_eq!(timer.until_grace(poll), poll);
+        *timer.0.lock().unwrap() =
+            Some(std::time::Instant::now() - TRAY_GRACE + Duration::from_secs(2));
+        let shortened = timer.until_grace(poll);
+        assert!(shortened > Duration::from_secs(1) && shortened <= Duration::from_secs(2));
+        let launch = Duration::from_secs(1);
+        assert_eq!(timer.until_grace(launch), launch);
+        *timer.0.lock().unwrap() = Some(std::time::Instant::now() - TRAY_GRACE);
+        assert_eq!(timer.until_grace(poll), poll);
     }
 
     #[test]

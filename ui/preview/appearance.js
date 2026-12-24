@@ -1,4 +1,6 @@
 import { presets } from '../../src/domain/themes.ts'
+import { invoke } from '../../src/core/runtime.ts'
+import { parseDiagnostic } from '../../src/bridge/ipc.ts'
 import { themeTransition } from '../../src/features/settings/appearance.ts'
 import { $, content } from '../../src/core/dom.ts'
 import { navigate } from '../../src/core/navigation.ts'
@@ -110,5 +112,15 @@ export async function checkDiagnostics() {
   if (!log) throw Error('Journal was not rendered')
   await capture('journal')
   document.querySelector('dialog').close()
-  return { pc, icons, log }
+  const report = await invoke('diagnostic_report', { measure: true })
+  try {
+    const { startup, resources } = parseDiagnostic(report.text).performance
+    const offsets = [startup.coreReadyMs, startup.windowStartMs, startup.windowReadyMs, startup.frontendReadyMs]
+    if (offsets.some((ms, i) => !Number.isFinite(ms) || (i && ms < offsets[i - 1])))
+      throw Error('Missing or unordered startup stages')
+    if (!resources || resources.status === 'notRequested') throw Error('No resource probe')
+    return { pc, icons, log, startup, resources }
+  } finally {
+    await invoke('diagnostic_close', { id: report.id })
+  }
 }
