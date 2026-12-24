@@ -142,6 +142,24 @@ test('first tray restore during play defers initial content and catalog until ex
   expect((await commands()).sort()).toEqual(['devRefresh', 'history', 'projects'])
 })
 
+test('reconnection retries a pending manual check that fails after leaving the game', async ({ page, context }) => {
+  const { reply, commands } = await session(page)
+  await reply({ releaseCheckDue: true })
+  await page.locator('#updates').click()
+  await page.locator('#updates-tab-launcher').click()
+  await page.locator('#checkRelease').click()
+  await context.setOffline(true)
+  await page.waitForFunction(() => !navigator.onLine)
+  await reply({ game: '' })
+  await page.evaluate(() => window.addEventListener('online', () => { sessionStorage.online = 'true' }, { once: true }))
+  await context.setOffline(false)
+  await page.waitForFunction(() => sessionStorage.online === 'true')
+  await reply({ releaseError: true })
+  expect((await commands()).filter(command => command === 'history')).toEqual(['history'])
+  await reply({ history: [] })
+  expect((await commands()).filter(command => command === 'history')).toEqual(['history'])
+})
+
 test('a manual check while playing satisfies a deferred automatic check', async ({ page }) => {
   const { reply, commands } = await session(page)
   await reply({ releaseCheckDue: true })

@@ -61,7 +61,9 @@ function resumeNetwork() {
       void post(command)
     }
   } else refreshContent()
-  const checkDue = catalogDue
+  // A check in flight already covers this tick. Preserve the reconnect
+  // retry if its failure is delivered after the online event.
+  const checkDue = catalogDue && !updates.checkingRelease
   catalogDue = false
   resumeUpdates(updates, localStorage.check !== 'false', checkDue ? 'periodic' : 'resume')
 }
