@@ -1,0 +1,136 @@
+/* The window keeps the same actions at phone widths. Only the active pane scrolls. */
+@media (max-width:819px) {
+  body {
+    --page-inset:var(--space-4);
+    height:100dvh;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;
+  }
+  body header {
+    min-width:0;min-height:62px;gap:8px;
+    padding:8px 14px 8px 8px;
+  }
+  header .navToggle {display:flex;width:42px;height:42px;color:var(--text)}
+  header .navToggle[aria-expanded=true] {color:var(--accentText);background:var(--tint)}
+  header .compactBrand {display:grid;align-content:center;flex:none;margin-right:auto}
+  .compactBrand .launcherLogo {width:clamp(100px,29vw,122px);height:auto}
+  .compactBrand small {color:var(--hint);font-size:10px;font-weight:550;margin-top:-3px}
+  body header #status {font-size:12px;line-height:1.3;margin:0 6px 0 0;min-width:0;text-align:right}
+  body header #status.on:before {margin:0 6px 0 0;box-shadow:none}
+  body header #notices {width:38px;height:38px;margin:0;flex:none}
+  header button[data-go],header:has(#updateNow:not([hidden])) #status {display:none}
+  header #updateNow {max-width:none;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+  header:has(#updateNow:not([hidden])) .compactBrand {display:none}
+  header:has(#updateNow:not([hidden])) .navToggle {margin-right:auto}
+  body #noticeTray {width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 82px)}
+  body #noticeTray>.line {flex-wrap:wrap;gap:6px}
+  body #noticeTray .notice {padding:10px 4px;gap:8px}
+
+  body aside {display:none}
+  body aside.expanded {
+    display:flex;position:fixed;inset:62px auto auto 8px;z-index:20;
+    width:min(320px,100vw - 16px);max-height:calc(100dvh - 74px);
+    padding:10px;overflow:auto;overscroll-behavior:contain;
+    background:var(--side);border:1px solid var(--edge);
+    border-radius:var(--radius);box-shadow:0 12px 30px #0004;
+  }
+  aside.expanded :is(strong,.railCity,.railTitle,.snow) {display:none}
+  body aside.expanded :is(button,#settings,#community) {height:44px;min-height:44px;padding-inline:12px;font-size:14px}
+  aside.expanded .links {margin:8px 0 0;padding:8px 0 0}
+  aside.expanded nav {gap:2px}
+
+  body main {
+    display:flex;flex-direction:column;gap:var(--space-5);
+    min-width:0;min-height:0;padding:0 var(--page-inset) 16px;
+    overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;
+  }
+  main>#content {min-width:0}
+  main.wide {padding-bottom:0;overflow:visible}
+  main.wide #content {min-height:0;flex:1;overflow:auto;padding-bottom:16px}
+  main:not(.wide)>* {flex:none}
+  main:not(.wide) #content {overflow:visible}
+  main:not(.wide) #content:has(>.headline) {container-type:normal}
+  main:not(.wide) .headline {
+    flex:none;height:clamp(290px,calc(52vw + 118px),428px);max-height:none;min-height:0;
+  }
+  main:not(.wide) .headline:not(:has(.bannerTrack)) {height:auto;min-height:170px}
+  .headline .bannerTrack,.headline .bannerPage {padding:18px}
+  .headline .bannerPage h1 {
+    font-size:clamp(20px,5.7vw,28px);line-height:1.14;margin:7px 0 15px;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty;
+  }
+  .headline .bannerPage>b {font-size:12px}
+  .headline .bannerEdge {top:18%}
+  .headline .bannerEdge[data-side=left] {left:2px}
+  .headline .bannerEdge[data-side=right] {right:2px}
+  body .headline .read {min-height:40px;padding-inline:12px;font-size:13px;gap:8px}
+  .headline .dots {right:16px;bottom:22px;gap:0}
+  .headline .dots button {width:25px;height:32px}
+  .headline .dots button:before {max-width:18px}
+  .headline .dots.timed .current:after {inset:calc(50% - 1.5px) 3.5px;height:3px}
+  #content .headline+.line {margin:14px 0 4px;min-height:36px}
+  #content .headline+.line button {min-height:36px;padding:0 2px 0 10px}
+  main #content .fresh {grid-auto-columns:100%;scroll-snap-type:x mandatory}
+  #content .fresh button {min-height:76px;padding:4px 0;scroll-snap-align:start}
+  #content .fresh .newsThumb {width:min(33%,126px)}
+  #content .fresh button>div {font-size:14px;line-height:1.35}
+  #content .fresh small {font-size:12px}
+  body main .summary {overflow:visible}
+  body .summary .line {min-height:40px;margin-bottom:4px}
+  body .summary h2 .openServers {padding:0;min-height:40px}
+  body .summary h2 .openServers i {display:flex}
+  .summary #refresh {width:40px;height:40px}
+  body #short {grid-auto-rows:minmax(50px,auto)}
+  body #short .quick {padding:8px}
+  body #short .quick .quickName {font-size:14px}
+  #short .quick>span {font-size:12px}
+  body main #latest {padding-inline:0}
+  body main .social button {min-height:42px}
+
+  body footer {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-areas:"status status" "server play";gap:6px 10px;
+    padding:6px var(--page-inset) max(12px,env(safe-area-inset-bottom));
+  }
+  body footer #mode {
+    grid-area:status;display:flex;flex-direction:row;align-items:center;justify-content:space-between;
+    min-width:0;height:auto;min-height:32px;gap:6px;padding:2px 0;
+  }
+  footer #mode b,footer #mode small {line-height:1.3;font-size:12px}
+  footer #mode b {flex:none;max-width:100%}
+  body footer #select,body footer #play {margin:0;width:100%;min-width:0;height:52px}
+  body footer #select {grid-area:server;padding-inline:10px 25px}
+  footer #select b {font-size:16px}
+  body footer #play {grid-area:play;padding:0 6px;gap:7px;font-size:16px}
+  body footer #play:not([data-phase=ready],[data-phase=failed]) {font-size:14px;white-space:normal}
+  body footer:has(#editions:not([hidden]),#waitActions:not([hidden])) {
+    grid-template-areas:"status extra" "server play";
+  }
+  footer :is(#editions,#waitActions) {grid-area:extra;width:100%;min-width:0;margin:0}
+  footer:has(#editions:not([hidden]),#waitActions:not([hidden])) #mode {flex-direction:column;align-items:start;gap:2px}
+  footer:has(#editions:not([hidden]),#waitActions:not([hidden])) #mode b {white-space:normal;text-align:left}
+  body footer #editions .segments {width:100%;display:flex}
+  body footer #editions .segments button {min-width:0;flex:1;padding:0 2px;font-size:12px;height:36px}
+  body footer :is(#stopWait,.setupScan) {min-height:36px;width:100%}
+  body .uiModal:not(:has(.fullCover)) {max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}
+  body output {max-width:calc(100vw - 24px)}
+}
+@media (min-width:580px) and (max-width:819px) {
+  main #content .fresh {grid-auto-columns:calc(50% - 5px)}
+  body #short {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+}
+@media (max-width:360px) {
+  body header {gap:4px;padding-inline:4px 10px}
+  body header #status {font-size:11px}
+  .headline .bannerTrack,.headline .bannerPage {padding:14px}
+  .headline .dots {bottom:18px;right:9px}
+  body .headline .read {font-size:12px}
+  footer #mode small {font-size:11px}
+  body footer #editions .segments button {font-size:11px}
+}
+@media (max-height:510px) and (max-width:819px) {
+  body header {min-height:48px;padding-block:2px}
+  body aside.expanded {top:48px;max-height:calc(100dvh - 56px)}
+  body footer {padding-block:3px;row-gap:2px}
+  body footer #play,body footer #select {height:44px}
+}

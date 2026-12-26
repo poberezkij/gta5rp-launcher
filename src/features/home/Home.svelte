@@ -144,7 +144,8 @@
   {#if items.length > 1}
     <div class="line"><h2>Свежее</h2><button onclick={model.all}>Все новости<Icon name="chevron-right" /></button></div>
     <div class="fresh" role="region" aria-label="Свежие новости" bind:this={strip}>
-      {#each model.items as item}
+      <!-- Keep the strip stable during autoplay. The lead story opens the carousel. -->
+      {#each model.items.slice(1) as item}
         <button onclick={() => model.open(item)} title={clean(item.title)}>
           <Thumbnail article={item} />
           <div>{clean(item.title)}<small>{stamp(item.date)}</small></div>

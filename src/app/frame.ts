@@ -22,7 +22,7 @@ export const community = [
   ['vk', 'ВКонтакте'], ['youtube', 'YouTube'],
 ] as const
 export const buttons = [
-  ['min', 'minus', 'Свернуть'], ['max', 'square', 'Размер окна'], ['close', 'x', 'Закрыть'],
+  ['min', 'minus', 'Свернуть'], ['max', 'square', 'Полноэкранный режим (F11)'], ['close', 'x', 'Закрыть'],
 ] as const
 export type Page = typeof pages[number][0] | 'settings'
 type Command = typeof links[number][0] | typeof community[number][0] | typeof buttons[number][0]

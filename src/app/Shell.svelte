@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { flushSync, onMount } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
   import { serverRefresh } from './manualRefresh'
   import { Icon, Modal, Progress, ServerBadge, Toast } from '../components/ui'
   import LaunchBar from '../features/launch/LaunchBar.svelte'
@@ -16,7 +17,7 @@
   import { observeDialogs } from './dialog'
   import Logo from '../branding/Logo.svelte'
   import Skyline from '../branding/Skyline.svelte'
-  import { launcherTitle } from '../domain/identity.ts'
+  import { launcherTitle, projectStatus } from '../domain/identity.ts'
 
   let boot = $state.raw({ step: 0, label: 'Подготовка лаунчера' })
   export function bootProgress(step: number, label: string) { boot = { step, label } }
@@ -26,6 +27,10 @@
   let messages = $state.raw<Notices>()
   const refreshing = $derived($serverRefresh)
   const current = $derived(frame?.page ?? 'home')
+  const narrow = new MediaQuery('(max-width: 819px)')
+  let expanded = $state(false)
+  let toggle: HTMLButtonElement
+  let rail: HTMLElement
   export function notify(message: string) { toast.show(message) }
   export function bind(value: ShellActions) { actions = value }
   export function update(value: Frame) { frame = value }
@@ -33,13 +38,51 @@
 
   onMount(observeDialogs)
   onMount(observeWeather)
+  function closeMenu() {
+    if (!expanded) return
+    expanded = false
+    toggle.focus({ preventScroll: true })
+  }
+  function toggleMenu() {
+    if (expanded) return closeMenu()
+    flushSync(() => { expanded = true })
+    document.getElementById(current)?.focus()
+  }
+  $effect(() => {
+    if (!expanded) return
+    if (!narrow.current) {
+      expanded = false
+      return
+    }
+    function dismiss(event: Event) {
+      const el = event.target
+      if (el instanceof Element && !rail.contains(el) && !toggle.contains(el) && !el.closest('#communityMenu'))
+        expanded = false
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
+    }
+  })
   function go(id: Frame['page'], keyboard: boolean) {
+    closeMenu()
     if (keyboard && id === 'servers' && current !== id) return actions?.select()
     actions?.navigate(id)
     if (keyboard) document.getElementById('content')?.focus({ preventScroll: true })
   }
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented) return
+    if (event.key === 'F11' && actions && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+      event.preventDefault()
+      if (!event.repeat) actions.post('max')
+      return
+    }
+    if (event.key === 'Escape' && expanded) {
+      event.preventDefault()
+      return closeMenu()
+    }
     if (event.key === 'Escape' && !document.querySelector('dialog[open]')) actions?.escape()
     if (event.altKey && event.key === 'F4') actions?.altF4(event)
   }
@@ -54,7 +97,7 @@
     <span id="bootLabel">{boot.label}</span>
   </div>
 </div>
-<aside>
+<aside id="navigationRail" class={{ expanded }} bind:this={rail}>
   <Logo sidebar />
   <span class="railTitle" aria-hidden="true">Навигация</span>
   <nav aria-label="Разделы лаунчера">
@@ -66,7 +109,7 @@
   <div class="links">
     <span class="railTitle" aria-hidden="true">Сервисы</span>
     {#each links as [key, glyph, text]}
-      <button data-go={key} onclick={() => actions?.post(key)}><Icon name={glyph} />{text}<Icon name="external-link" /></button>
+      <button data-go={key} onclick={() => { closeMenu(); actions?.post(key) }}><Icon name={glyph} />{text}<Icon name="external-link" /></button>
     {/each}
   </div>
   <div class="railCity"><Skyline /></div>
@@ -76,12 +119,20 @@
   <Snow compact />
 </aside>
 <header>
+  <button class="navToggle" aria-label="Меню разделов" aria-controls="navigationRail" aria-expanded={expanded}
+    bind:this={toggle} onclick={toggleMenu}>
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d={expanded ? 'M6 6L18 18M6 18L18 6' : 'M3 5H21M3 12H21M3 19H21'} />
+    </svg>
+  </button>
+  <div class="compactBrand" title={launcherTitle}><Logo /><small>{projectStatus}</small></div>
   <span id="status" title={frame?.title} class={{on:frame?.hasData}}
     {@attach node => paintCount(node, refreshing ? undefined : frame?.total, ' онлайн', refreshing ? 'Обновляем…' : frame?.status ?? 'Получаем данные…')}></span>
   <ReleaseControls />
   <NoticesPanel {messages} refresh={() => actions?.noticeCount()} />
   {#each buttons as [key, glyph, label]}
-    <button data-go={key} aria-label={label} title={label} onclick={() => actions?.post(key)}><Icon name={glyph} /></button>
+    <button data-go={key} aria-label={label} title={label} aria-keyshortcuts={key === 'max' ? 'F11' : undefined}
+      onclick={() => actions?.post(key)}><Icon name={glyph} /></button>
   {/each}
 </header>
 <main class={{wide: current !== 'home'}}>

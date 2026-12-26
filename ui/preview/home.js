@@ -89,7 +89,7 @@ export async function checkHome() {
     const story = stories[index % dots.length]
     if ((!source.startsWith('https://i.ytimg.com/vi/') && source !== story.large && source !== story.image) ||
         image.offsetHeight > art.parentElement.clientHeight + 1 ||
-        Math.abs(image.clientWidth * 9 / 16 - image.clientHeight) > 1 ||
+        Math.abs(Math.min(image.clientWidth * 9 / 16, art.parentElement.clientHeight) - image.clientHeight) > 1 ||
         art.offsetTop !== 0 || getComputedStyle(art).filter !== 'none' || art.querySelector('canvas'))
       throw Error('Expected a wide news banner without blur')
   }
@@ -97,11 +97,11 @@ export async function checkHome() {
     const bounds = hero.getBoundingClientRect()
     const visible = [...hero.querySelectorAll('.bannerPage')]
       .map(page => page.getBoundingClientRect())
-      .filter(box => box.right > bounds.left && box.left < bounds.right)
-      .sort((a, b) => a.left - b.left)
-    if (visible.length !== 3 || visible[1].left - visible[0].right < 5 ||
-        visible[2].left - visible[1].right < 5 || hero.querySelectorAll('.bannerPage:not([inert])').length !== 1)
-      throw Error('Carousel edges or spacing')
+      .filter(box => box.right > bounds.left + 1 && box.left < bounds.right - 1)
+    if (visible.length !== 1 || Math.abs(visible[0].width - bounds.width) > 1 ||
+        hero.querySelectorAll('.bannerPage:not([inert])').length !== 1 ||
+        hero.querySelectorAll('.bannerEdge').length !== 2)
+      throw Error('Expected one full-width slide with previous and next controls')
   }
   const quick = [...$('short').children]
   const start = quick.find((el) => el.classList.contains('selected'))
