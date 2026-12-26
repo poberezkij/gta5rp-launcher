@@ -15,7 +15,7 @@ export function renderProfile(target: HTMLElement, view: ProfileModel) {
   })
   if (retry && !retry.isConnected) {
     const next = target.querySelector<HTMLButtonElement>('.favoriteEntry') ?? target.querySelector<HTMLButtonElement>('.favoritePanel button')
-    next?.focus({ preventScroll: true })
+    next?.focus()
   }
 }
 

@@ -138,6 +138,7 @@ test('article retry has a full keyboard target and a live error, cached retry ke
 for (const section of ['profile', 'servers']) {
   test(section + ' restores a useful target when a list retry succeeds', async ({ page }) => {
     const { reply } = await open(page)
+    await reply({ games: [{ edition: 'Legacy' }], rage: true })
     await reply({ offline: true, portalIssue: 'site' })
     await page.locator('#' + section).click()
     const retry = page.locator('#content').getByRole('button', { name: 'Повторить' })
@@ -146,6 +147,7 @@ for (const section of ['profile', 'servers']) {
     await reply({ list: [{ id: 'server26', name: 'Mirror', players: 53, max: 100, online: true }] })
     const target = page.locator(section === 'profile' ? '.favoriteEntry' : '#content .refreshAction')
     await expect(target).toBeFocused({ timeout: 1200 })
+    await expect(target).toBeInViewport({ ratio: 1, timeout: 1200 })
   })
 }
 
