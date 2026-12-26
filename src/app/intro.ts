@@ -59,18 +59,20 @@ export async function opening(skipIntro: boolean) {
     const numeral = imageLayer('star', 'numeral')
     const initials = imageLayer('letters' + suffix, 'initials')
     const word = imageLayer('letters' + suffix, 'word')
-    const full = imageLayer('logo' + suffix)
-    deadline = setTimeout(end, 1200)
-    await Promise.allSettled([numeral.decode(), initials.decode(), word.decode(), full.decode(), brand.decode()])
+    deadline = setTimeout(end, 850)
+    await Promise.allSettled([numeral.decode(), initials.decode(), word.decode(), brand.decode()])
     if (done) return
     const layers = numeral.naturalWidth && initials.naturalWidth && word.naturalWidth
     if (layers) {
       scene.append(numeral, initials, word)
-      run(numeral, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'scale(1)' }], 230)
+      run(numeral, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'scale(1)' }], 160)
       const reveal = [{ opacity: 0, transform: 'translateX(-1%)' }, { opacity: 1, transform: 'none' }]
-      run(initials, reveal, 225, 180)
-      run(word, reveal, 225, 330)
+      run(initials, reveal, 160, 120)
+      run(word, reveal, 160, 220)
     } else {
+      const full = imageLayer('logo' + suffix)
+      await full.decode().catch(() => {})
+      if (done) return
       scene.append(full.naturalWidth ? full : launcherName)
     }
     const dest = (brand.hidden ? $('fallback') : brand).getBoundingClientRect()
@@ -81,7 +83,7 @@ export async function opening(skipIntro: boolean) {
       const dock = 'translate(' + dx + 'px,' + dy + 'px) scale(' + dest.width / src.width + ')'
       const center = 'translate(0%,0%) scale(1)'
       if (!layers) run(scene, [{ opacity: 0 }, { opacity: 1 }], 260)
-      run(curtain, [{ opacity: 1 }, { opacity: 0 }], 300, 680, 'ease-in-out')
+      run(curtain, [{ opacity: 1 }, { opacity: 0 }], 210, 460, 'ease-in-out')
       await run(
         scene,
         [
@@ -91,7 +93,7 @@ export async function opening(skipIntro: boolean) {
           { offset: 0.66, transform: center, easing: glide },
           { offset: 1, transform: dock },
         ],
-        1000,
+        680,
         0,
         'linear',
       ).finished

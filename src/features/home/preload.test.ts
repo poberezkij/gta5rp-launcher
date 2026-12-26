@@ -21,7 +21,7 @@ function environment(playing = false) {
     observe = observe
     disconnect = disconnect
   })
-  return { create, observe, disconnect, resume() { playing = false; wake() } }
+  return { create, observe, disconnect, play() { playing = true; wake() }, resume() { playing = false; wake() } }
 }
 
 it('prepares just the next physical slot after eight seconds, including wraparound', () => {
@@ -34,7 +34,7 @@ it('prepares just the next physical slot after eight seconds, including wraparou
   expect(request).toHaveBeenCalledWith(0)
   vi.runAllTimers()
   expect(request).toHaveBeenCalledOnce()
-  expect(create).not.toHaveBeenCalled()
+  expect(create).toHaveBeenCalledOnce()
   stop()
 })
 
@@ -62,8 +62,29 @@ it('pauses during gameplay and prepares once when the foreground becomes availab
   resume()
   vi.advanceTimersByTime(200)
   expect(request).toHaveBeenCalledWith(2)
-  expect(disconnect).toHaveBeenCalled()
   stop()
+  expect(disconnect).toHaveBeenCalled()
   vi.runAllTimers()
   expect(request).toHaveBeenCalledOnce()
+})
+
+it('drops an already prepared full cover during play and ignores short wake-ups', () => {
+  const { play, resume } = environment()
+  const request = vi.fn()
+  const stop = prepareBanners(4, 0, request)
+  vi.advanceTimersByTime(8000)
+  expect(request.mock.calls).toEqual([[1]])
+  play()
+  play()
+  expect(request.mock.calls).toEqual([[1], [undefined]])
+  resume()
+  vi.advanceTimersByTime(90)
+  play()
+  vi.advanceTimersByTime(5000)
+  expect(request).toHaveBeenCalledTimes(2)
+  resume()
+  vi.advanceTimersByTime(200)
+  expect(request.mock.calls).toEqual([[1], [undefined], [1]])
+  stop()
+  expect(vi.getTimerCount()).toBe(0)
 })

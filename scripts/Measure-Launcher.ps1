@@ -144,6 +144,7 @@ function Measure-Preview([string]$name,[string]$flags,[int]$seconds,[string]$reu
         }
         $sample=[ordered]@{scenario=$name;startCallMs=$startCallMs;readyMs=$data.readyMs;coreToProfileMs=$coreToProfileMs;elapsedMs=$elapsed;tree=$points;samples=$data.samples;feedBytes=$feeds;wakeMs=$data.wakeMs;budgetRestored=$data.budgetRestored}
         if ($null -ne $data.httpBodyBytes) { $sample.httpBodyBytes=$data.httpBodyBytes }
+        if ($null -ne $data.homeReadyMs) { $sample.homeReadyMs=$data.homeReadyMs }
         # Older binaries do not emit bootstrap stages. Process.Start can overlap main().
         $boot=$data.bootstrap
         $linked=$boot.kind -ceq 'linked'

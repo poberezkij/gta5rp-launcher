@@ -508,6 +508,13 @@ test('home keeps only the selected cover and one upcoming slide, and reuses the 
   await page.clock.fastForward(5600)
   await expect(full).toHaveCount(2)
   expect(await publish()).toBe(2)
+  // Starting a game after the warm-up must also release the second large image.
+  await page.evaluate(() => document.body.classList.add('playing'))
+  await expect(full).toHaveCount(1, { timeout: 1000 })
+  await expect(page.locator('.bannerPage:not([inert]) img:not([data-preview])')).toHaveCount(1)
+  await page.evaluate(() => document.body.classList.remove('playing'))
+  await page.clock.fastForward(250)
+  await expect(full).toHaveCount(2)
   await page.locator('.dots button').nth(3).click()
   await expect(page.locator('.bannerPage:not([inert]) .bannerArt')).toHaveAttribute('data-article', 'article4')
   await expect(full).toHaveCount(1)

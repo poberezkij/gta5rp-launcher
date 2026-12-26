@@ -112,6 +112,19 @@ test('Escape dismisses all three logo layers and releases the keyboard', async (
   await expect(page.locator('.prefs')).toBeVisible()
 })
 
+test('the opening does not cover a ready launcher for a full second', async ({ page }) => {
+  await open(page, 'original')
+  const intro = page.locator('#introLogo')
+  await expect(intro.locator('img')).toHaveCount(3)
+  const duration = await intro.evaluate(scene =>
+    scene.getAnimations({ subtree: true }).map(a => a.effect!.getComputedTiming().endTime / a.playbackRate))
+  expect(duration.length).toBeGreaterThan(0)
+  expect(Math.max(...duration)).toBeLessThanOrEqual(700)
+  await expect(page.locator('#intro')).toBeHidden()
+  await expect(intro.locator('img')).toHaveCount(0)
+  await expect(page.locator('#play')).toBeEnabled()
+})
+
 async function openForAccess(page: Page, skin: string) {
   // Keep the decorative canvas out of axe contrast sampling.
   await page.addInitScript(() => { localStorage.season = 'off' })

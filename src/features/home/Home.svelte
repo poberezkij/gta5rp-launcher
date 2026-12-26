@@ -46,7 +46,7 @@
     if (items.length > 1 && incoming === undefined) {
       return prepareBanners(pages.length, active, slot => {
         prepared = slot
-        model.prepare(slot % items.length)
+        if (slot !== undefined) model.prepare(slot % items.length)
       })
     }
     return undefined

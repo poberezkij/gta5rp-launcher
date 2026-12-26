@@ -50,6 +50,7 @@ export async function checkWelcome(panel) {
   if (!panel.open || !go.disabled) throw Error('Viewing documents accepted them')
   check.click()
   if (go.disabled) throw Error('Missing agreement action')
+  if (window.homeSoak) performance.mark('preview-accept')
   go.click()
 }
 
