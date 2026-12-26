@@ -125,25 +125,30 @@ fn refresh_bounds(
     let Ok(mut current) = applied.try_lock() else {
         return;
     };
-    if *current != next {
-        if !matches!(window.is_minimized(), Ok(false)) || window.set_size_constraints(next).is_err()
-        {
-            return;
-        }
-        *current = next;
-    } else if resized.is_none() {
+    let changed = *current != next;
+    if !changed && resized.is_none() {
         return;
     }
     let Some(size) = resized.or_else(|| window.inner_size().ok()) else {
         return;
     };
-    if let Some(target) = constrained_size(size, minimum.to_physical(dpi), screen) {
-        if matches!(window.is_minimized(), Ok(false))
-            && matches!(window.is_maximized(), Ok(false))
-            && matches!(window.is_fullscreen(), Ok(false))
-        {
-            let _ = window.set_size(target);
-        }
+    let target = constrained_size(size, minimum.to_physical(dpi), screen);
+    if !changed && target.is_none() {
+        return;
+    }
+    // Tao's constraint setter sets the inner size and can unmaximize the window.
+    // Leave the previous limits pending until Windows sends the restore event.
+    if !matches!(window.is_minimized(), Ok(false))
+        || !matches!(window.is_maximized(), Ok(false))
+        || !matches!(window.is_fullscreen(), Ok(false))
+    {
+        return;
+    }
+    if changed && window.set_size_constraints(next).is_ok() {
+        *current = next;
+    }
+    if let Some(target) = target {
+        let _ = window.set_size(target);
     }
 }
 
