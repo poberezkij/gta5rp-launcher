@@ -66,6 +66,7 @@ struct State {
     start_in_tray: bool,
     window_gate: desktop::Gate,
     suspended: AtomicBool,
+    visibility_retry: AtomicBool,
     refreshing: [AtomicBool; 3],
     portal: portal::Requests,
     blog: blog::Archive,
@@ -255,7 +256,12 @@ fn suspend(w: &Window, pause: bool) {
         }
     });
     if queued.is_err() {
-        w.state::<State>().suspended.store(false, Ordering::Release);
+        let state = w.state::<State>();
+        if pause {
+            state.suspended.store(false, Ordering::Release);
+        } else {
+            state.visibility_retry.store(true, Ordering::Release);
+        }
     }
 }
 fn hide(w: &Window) -> Result<()> {

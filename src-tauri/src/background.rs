@@ -91,6 +91,21 @@ pub(crate) fn keep_suspended(state: &State, paused: bool) -> bool {
     state.suspended.load(Ordering::Acquire)
 }
 
+fn sync_controller(
+    state: &State,
+    set_visible: impl FnOnce(bool) -> bool,
+    resume: impl FnOnce() -> bool,
+) -> bool {
+    // Resume is also needed to deliver a background event when the controller
+    // cannot change visibility. Retry both on a normal poll, never in a loop.
+    let visibility_ok = set_visible(wants_visible(state));
+    if !resume() || !visibility_ok {
+        state.visibility_retry.store(true, Ordering::Release);
+        return false;
+    }
+    true
+}
+
 // On the UI thread, use the latest tray and slot state even for a late
 // TrySuspend callback. Resume can reset the memory target to normal.
 pub(crate) fn apply_visibility(
@@ -98,13 +113,13 @@ pub(crate) fn apply_visibility(
     controller: &ICoreWebView2Controller,
     resume: Option<&ICoreWebView2_3>,
 ) {
-    unsafe {
-        let _ = controller.SetIsVisible(wants_visible(state));
-        if resume.is_some_and(|view| view.Resume().is_err()) {
-            return;
-        }
+    if sync_controller(
+        state,
+        |visible| unsafe { controller.SetIsVisible(visible).is_ok() },
+        || resume.is_none_or(|view| unsafe { view.Resume().is_ok() }),
+    ) {
+        apply_budget(state, controller);
     }
-    apply_budget(state, controller);
 }
 
 #[derive(Default)]
@@ -166,13 +181,16 @@ fn sync_visibility(window: &Window) {
         suspend(window, false);
     } else {
         let current = window.clone();
-        let _ = window.with_webview(move |web| {
+        let queued = window.with_webview(move |web| {
             let state = current.state::<State>();
             if state.suspended.load(Ordering::Acquire) {
                 return;
             }
             apply_visibility(&state, &web.controller(), None);
         });
+        if queued.is_err() {
+            state.visibility_retry.store(true, Ordering::Release);
+        }
     }
 }
 
@@ -212,6 +230,7 @@ struct Delivery {
     subscription: u64,
     previous: Option<Value>,
     unavailable: bool,
+    retry_timeout: bool,
 }
 
 impl Delivery {
@@ -225,18 +244,29 @@ impl Delivery {
     }
 
     fn changed(&self, status: &Value) -> bool {
-        self.previous.as_ref() != Some(status)
+        self.retry_timeout || self.previous.as_ref() != Some(status)
     }
 
-    fn publish(&mut self, status: Value, emit: impl FnOnce(Value) -> bool) {
+    fn publish(&mut self, mut status: Value, emit: impl FnOnce(Value) -> bool) {
         self.unavailable = false;
         if self.changed(&status) {
             let mut event = status.clone();
             if self.previous.is_none() {
                 event["initialGame"] = Value::Bool(true);
             }
+            // game_status consumes Pending on expiry. A failed emit must not
+            // lose that pulse, nor carry it into a different launch or game.
+            let timeout = status["timedOut"] == true
+                || (self.retry_timeout && status["game"] == "" && suspendable(&status));
+            if timeout {
+                event["timedOut"] = Value::Bool(true);
+                status["timedOut"] = Value::Bool(false);
+            }
             if emit(event) {
                 self.previous = Some(status);
+                self.retry_timeout = false;
+            } else {
+                self.retry_timeout = timeout;
             }
         }
     }
@@ -276,6 +306,13 @@ pub(crate) fn monitor(window: Window) {
             );
         }
         delivery.subscribe(session.subscription());
+        // The caller cleared suspended before scheduling Resume. A transient
+        // dispatch or COM error needs its own retry even if the game probe fails.
+        let retry_visibility = s.visibility_retry.swap(false, Ordering::AcqRel)
+            && !s.suspended.load(Ordering::Acquire);
+        if retry_visibility {
+            suspend(&window, false);
+        }
         let active = s.rendered.load(Ordering::Acquire)
             && !s.hidden.load(Ordering::Acquire)
             && !s.installing.load(Ordering::Acquire)
@@ -290,7 +327,8 @@ pub(crate) fn monitor(window: Window) {
             session.set_playing(playing_game(&status));
             // Deliver transitions (especially game exit and deferred updates)
             // before suspending a stable, hidden view on the next poll.
-            let idle = !delivery.changed(&status)
+            let idle = !retry_visibility
+                && !delivery.changed(&status)
                 && !wants_visible(&s)
                 && !s.installing.load(Ordering::Acquire)
                 && suspendable(&status);
@@ -351,6 +389,60 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_timeout_delivery_retries_only_while_the_client_stays_idle() {
+        let idle = json!({"game":"","gameStarting":false,"rageInstalling":false,
+            "rageRunning":false,"pending":null,"timedOut":false});
+        let mut timeout = idle.clone();
+        timeout["timedOut"] = true.into();
+        let mut delivery = Delivery::default();
+        delivery.subscribe(1);
+        delivery.publish(idle.clone(), |_| true);
+        delivery.publish(timeout.clone(), |_| false);
+        // The game poller has already consumed Pending and cleared timedOut.
+        // The same old idle snapshot must not put a hidden view back to sleep.
+        assert!(delivery.changed(&idle));
+        delivery.publish(idle.clone(), |event| {
+            assert_eq!(event["timedOut"], true);
+            false
+        });
+        delivery.publish(idle.clone(), |event| {
+            assert_eq!(event, timeout);
+            true
+        });
+        delivery.publish(idle.clone(), |_| panic!("duplicate timeout"));
+        delivery.publish(timeout.clone(), |event| event == timeout);
+        assert!(
+            !delivery.changed(&idle),
+            "clearing timedOut is not another transition"
+        );
+
+        for (key, value) in [
+            ("game", json!("Legacy")),
+            ("pending", json!("Mirror")),
+            ("rageRunning", json!(true)),
+            ("gameStarting", json!(true)),
+            ("rageInstalling", json!(true)),
+        ] {
+            delivery.publish(timeout.clone(), |_| false);
+            let mut active = idle.clone();
+            active[key] = value;
+            delivery.publish(active.clone(), |event| {
+                assert_eq!(event, active);
+                true
+            });
+            delivery.publish(idle.clone(), |event| event == idle);
+            assert!(!delivery.changed(&idle));
+        }
+        delivery.publish(timeout, |_| false);
+        delivery.subscribe(2);
+        delivery.publish(idle.clone(), |event| {
+            assert_eq!(event["initialGame"], true);
+            assert_eq!(event["timedOut"], false);
+            true
+        });
+    }
+
+    #[test]
     fn polling_prioritizes_an_active_handoff_and_respects_the_watchdog() {
         for hidden in [false, true] {
             for asleep in [false, true] {
@@ -391,6 +483,31 @@ mod tests {
         state.slots.store(true, Ordering::Release);
         assert!(!keep_suspended(&state, true));
         assert!(!state.suspended.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn a_failed_restore_retries_with_current_visibility_even_after_a_tray_change() {
+        for (visible_ok, resumed_ok) in [(true, false), (false, true)] {
+            let state = State::default();
+            state.hidden.store(true, Ordering::Release);
+            let mut resumed = false;
+            assert!(!sync_controller(
+                &state,
+                |visible| {
+                    assert!(!visible);
+                    visible_ok
+                },
+                || {
+                    resumed = true;
+                    resumed_ok
+                },
+            ));
+            assert!(resumed);
+            assert!(state.visibility_retry.swap(false, Ordering::AcqRel));
+            state.slots.store(true, Ordering::Release);
+            assert!(sync_controller(&state, |visible| visible, || true));
+            assert!(!state.visibility_retry.load(Ordering::Acquire));
+        }
     }
 
     #[test]
