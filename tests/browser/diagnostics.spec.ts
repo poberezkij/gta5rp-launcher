@@ -144,7 +144,10 @@ for (const skin of ['original', 'white', 'oled']) {
     await expect(save).toBeEnabled()
     await expect(center).toBeInViewport()
     await checkAccess(center)
-    await expect(center).toHaveScreenshot('center-' + skin + '.png', { animations: 'disabled', scale: 'css' })
+    // Edge software rendering changes one antialiased pixel on the refresh icon.
+    await expect(center).toHaveScreenshot('center-' + skin + '.png', {
+      animations: 'disabled', scale: 'css', maxDiffPixels: 1,
+    })
     await info.attach('diagnostics', { body: await center.screenshot(), contentType: 'image/png' })
     await center.getByText('Содержимое файла JSON').press('Enter')
     await expect(center.locator('textarea')).toHaveValue(await page.evaluate(() => sessionStorage.preview))
