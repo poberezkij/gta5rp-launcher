@@ -46,4 +46,4 @@
     </div>
   {/each}
 </div>
-<Button disabled={working} onclick={run}>Проверить ещё раз</Button>
+<Button aria-disabled={working} onclick={() => { if (!working) run() }}>Проверить ещё раз</Button>

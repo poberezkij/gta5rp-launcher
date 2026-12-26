@@ -46,21 +46,20 @@
   </span>
 {/snippet}
 
-{#if !data}
-  <div class="pcHead">
+<div class="pcHead">
+  {#if !data}
     <small role="status">Данные об оборудовании ещё не получены.</small>
-    <Button {busy} onclick={refresh}><Icon name="refresh-cw" />{busy ? 'Проверяем…' : 'Обновить'}</Button>
-  </div>
-{:else}
-  <div class="pcHead">
+  {:else}
     <Icon name={!data.scanned ? 'info' : data.tier ? 'circle-check' : 'circle-alert'} />
     <div>
       <small>GTA V {data.edition} · Оценка оборудования</small>
       <b class="verdict">{!data.scanned ? 'Проверяем игру и RAGE MP…'
         : data.tier == null ? 'Нужна дополнительная проверка' : titles[data.tier]}</b>
     </div>
-    <Button {busy} onclick={refresh}><Icon name="refresh-cw" />{busy ? 'Проверяем…' : 'Обновить'}</Button>
-  </div>
+  {/if}
+  <Button aria-disabled={busy} onclick={refresh}><Icon name="refresh-cw" />{busy ? 'Проверяем…' : 'Обновить'}</Button>
+</div>
+{#if data}
   <div class="pcStatus" role="status">
     {@render status('GTA V ' + data.edition, data.installed, 'Не найдено')}
     {@render status('RAGE MP', data.rage, data.rageRepair ? 'Нужно восстановление' : 'Установка при запуске')}

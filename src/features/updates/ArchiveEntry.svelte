@@ -22,6 +22,7 @@
   let body = $state.raw<string[] | undefined>()
   let failed = $state(false)
   let retry = $state(0)
+  let heading: HTMLElement
   $effect(() => {
     body = undefined
     failed = false
@@ -68,7 +69,7 @@
 <div class="entry">
   <time>{summary.date}</time>
   <details open={expanded} ontoggle={toggle}>
-    <summary>
+    <summary bind:this={heading}>
       <div class="flags">
         <b>{'tag' in item ? item.tag : item.date.slice(5, 10).split('-').reverse().join('.')}</b>
         {#if 'id' in item}
@@ -126,7 +127,7 @@
           </button>
         {:else if expanded && failed}
           <p role="status">Не удалось открыть запись. Проверьте обновления журнала.</p>
-          <button class="source" onclick={() => retry++}>Повторить</button>
+          <button class="source" onclick={() => { heading.focus(); retry++ }}>Повторить</button>
         {:else if expanded}
           Загружаем изменения…
         {/if}

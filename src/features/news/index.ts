@@ -16,7 +16,9 @@ export const newsUi = {
     active = undefined
   },
   refresh(id: string, value: Story) {
+    const retry = document.querySelector('.newsText :is(.uiError, .storyStatus) button:focus')
     flushSync(() => active?.refresh(id, value))
+    if (retry && !retry.isConnected) document.getElementById('storyTitle')?.focus()
   },
   stop() { flushSync(() => active?.stop()) },
   cover(src: string, title: string, close: () => void) {

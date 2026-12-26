@@ -219,6 +219,7 @@ test('long headlines, filtered keyboard navigation and archive pagination at com
   await entries.nth(20).press('Enter')
   await detail.getByRole('button', { name: 'Повторить' }).click()
   await expect(detail).toContainText('Полное описание')
+  await expect(entries.nth(20)).toBeFocused({ timeout: 1200 })
   await entries.nth(20).press('Enter')
   await expect(detail).not.toContainText('Полное описание')
   await entries.nth(20).press('Enter')

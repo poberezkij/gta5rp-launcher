@@ -63,6 +63,8 @@ async function open(page: Page, isolated: boolean, skin = 'original', fragment =
         }
         if (name === 'diagnostic_save') {
           if (input?.id !== reportId || Object.keys(args ?? {}).length !== 1) throw Error('unexpected data')
+          if (sessionStorage.waitForSave) await new Promise(resolve =>
+            window.addEventListener('finishSave', resolve, { once: true }))
           if (sessionStorage.deny) throw Error('Bearer SECRET')
           return !!sessionStorage.allow
         }
@@ -146,8 +148,15 @@ for (const skin of ['original', 'white', 'oled']) {
     await info.attach('diagnostics', { body: await center.screenshot(), contentType: 'image/png' })
     await center.getByText('Содержимое файла JSON').press('Enter')
     await expect(center.locator('textarea')).toHaveValue(await page.evaluate(() => sessionStorage.preview))
-    await save.click()
+    await page.evaluate(() => { sessionStorage.waitForSave = '1' })
+    await save.press('Enter')
+    await expect(save).toBeDisabled()
+    await expect(save).toBeFocused({ timeout: 1200 })
+    await page.keyboard.press('Enter')
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.calls).filter((s: string) => s === 'diagnostic_save').length)).toBe(1)
+    await page.evaluate(() => { delete sessionStorage.waitForSave; window.dispatchEvent(new Event('finishSave')) })
     await expect(center).toContainText('Сохранение отменено')
+    await expect(save).toBeFocused()
     await page.evaluate(() => { sessionStorage.deny = 'true' })
     await save.click()
     await expect(center).toContainText('Не удалось сохранить')
@@ -325,13 +334,16 @@ test('isolated mode prevents migration, polls, launch and restore before confirm
   await save.focus()
   await expect(save).toBeInViewport({ ratio: 1 })
   await page.getByText('Игры и клиенты', { exact: true }).click()
-  await offer.click()
-  await page.getByRole('button', { name: 'Отмена' }).click()
-  await expect(offer).toBeVisible()
+  await offer.press('Enter')
+  const cancel = page.getByRole('button', { name: 'Отмена' })
+  await expect(cancel).toBeFocused({ timeout: 1200 })
+  await cancel.press('Enter')
+  await expect(offer).toBeFocused({ timeout: 1200 })
   expect(await page.evaluate(() => sessionStorage.calls)).not.toContain('settings_restore')
   await offer.click()
   await page.getByRole('button', { name: 'Подтвердить восстановление' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Копия восстановлена' })).toBeVisible()
+  await expect(page.locator('#diagnosticStatus')).toBeFocused({ timeout: 1200 })
   const calls: string[] = await page.evaluate(() => JSON.parse(sessionStorage.calls))
   expect(calls.filter(name => !['agreement', 'ready', 'rendered', 'scale:100', 'diagnostic_report',
     'diagnostic_close', 'settings_recovery', 'settings_restore'].includes(name))).toEqual([])

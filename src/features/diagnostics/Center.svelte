@@ -22,6 +22,7 @@
   let pending = $state<'check' | 'restore' | 'save' | 'copy' | ''>('check')
   let manualCopy = $state('')
   let field = $state<HTMLTextAreaElement>()
+  let status: HTMLDivElement
   let feedback = $state('')
   let confirm = $state<string>()
   let restored = $state(false)
@@ -82,7 +83,7 @@
     } finally { pending = '' }
   }
   async function save() {
-    if (!snapshot || pending) return
+    if (!snapshot || pending || confirm || window.orbitPreview) return
     pending = 'save'
     feedback = ''
     try {
@@ -90,8 +91,14 @@
     } catch { feedback = 'Не удалось сохранить отчёт. Обновите сводку и выберите новое имя файла .json.' }
     finally { pending = '' }
   }
+  function offerRecovery() {
+    if (pending) return
+    if (confirm) confirm = undefined
+    else void recover()
+  }
   async function recover() {
     if (!snapshot || pending) return
+    const completing = !!confirm
     pending = 'restore'
     feedback = ''
     try {
@@ -108,6 +115,10 @@
       }
     } catch { confirm = undefined; feedback = 'Не удалось восстановить настройки. Обновите сводку и проверьте доступ к файлам.' }
     finally { pending = '' }
+    if (completing) {
+      await tick()
+      if (!disposed && document.activeElement === document.body) status.focus()
+    }
   }
 </script>
 
@@ -136,13 +147,13 @@
     {#if !restored && health.backup === 'valid' && (health.primary === 'invalid' || health.primary === 'missing')}
       {#if confirm}
         <p>Заменить основные настройки проверенной копией? Повреждённый файл останется на компьютере. Изменения вступят в силу после перезапуска.</p>
-        <div class="actions">
-          <Button disabled={!!pending} onclick={() => confirm = undefined}>Отмена</Button>
-          <Button busy={pending === 'restore'} onclick={recover}>Подтвердить восстановление</Button>
-        </div>
-      {:else}
-        <Button disabled={!!pending} onclick={recover}>Восстановить из копии…</Button>
       {/if}
+      <div class="actions">
+        <Button aria-disabled={!!pending} onclick={offerRecovery}>{confirm ? 'Отмена' : 'Восстановить из копии…'}</Button>
+        {#if confirm}
+          <Button aria-disabled={!!pending} onclick={recover}>Подтвердить восстановление</Button>
+        {/if}
+      </div>
     {:else if health.primary === 'future' || health.backup === 'future'}
       <p>Для этих настроек нужна более новая версия лаунчера. Файлы сохранены.</p>
     {:else if health.primary === 'unreadable' || health.backup === 'unreadable'}
@@ -176,10 +187,10 @@
   {#if manualCopy}
     <textarea aria-label="Сводка для копирования" aria-describedby="diagnosticStatus" bind:this={field} readonly value={manualCopy}></textarea>
   {/if}
-  <div id="diagnosticStatus" role="status">{pending === 'check' ? 'Измеряем нагрузку и проверяем компоненты…' : pending === 'restore' ? 'Проверяем копию…' : feedback}</div>
+  <div id="diagnosticStatus" role="status" tabindex="-1" bind:this={status}>{pending === 'check' ? 'Измеряем нагрузку и проверяем компоненты…' : pending === 'restore' ? 'Проверяем копию…' : feedback}</div>
   <div class="actions">
     <Button aria-disabled={!!pending} onclick={() => refresh(true)}><Icon name="refresh-cw" />Обновить</Button>
-    <Button disabled={!snapshot || !!pending || !!confirm || !!window.orbitPreview} onclick={save}>Сохранить отчёт…</Button>
+    <Button disabled={!snapshot || !!confirm || !!window.orbitPreview} aria-disabled={!!pending || undefined} onclick={save}>Сохранить отчёт…</Button>
     <Button variant="primary" disabled={!snapshot || !!confirm} aria-disabled={!!pending || !snapshot || !!confirm} onclick={copy}>Скопировать сводку</Button>
   </div>
 </div>

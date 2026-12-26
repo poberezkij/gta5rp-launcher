@@ -22,7 +22,9 @@ export const serversUi = {
   show(target: HTMLElement, model: Model, actions: Actions) {
     if (active?.target === target) {
       const { view } = active
+      const retry = target.querySelector('.serverEmpty button[aria-disabled]:focus')
       flushSync(() => view.update(model, actions))
+      if (retry && !retry.isConnected) target.querySelector<HTMLButtonElement>('.refreshAction')?.focus({ preventScroll: true })
       return
     }
     serversUi.clear()

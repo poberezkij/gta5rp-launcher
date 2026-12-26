@@ -6,6 +6,7 @@
 
   let { history, model }: { history: History; model: History['model'] } = $props()
   let plot = $state<Plot>()
+  let controls = $state<HTMLDivElement>()
   const data = $derived($model)
   const series = $derived(data?.series)
   const choices = $derived(history.servers.map(server => ({ server, line: series?.lines.find(row => row.id === server.id) })))
@@ -15,7 +16,7 @@
 <div class="populationPanel" {@attach history.attach} data-server={history.item.id}
   data-period={$model?.series.period} data-source={$model?.series.external ? 'masterlist' : 'local'}>
   {#if data && series}
-    <div class="populationControls">
+    <div class="populationControls" bind:this={controls}>
       <Tabs options={periodsList} value={series.period} label="Период графика" change={history.setPeriod} />
       <button class="savePlot" disabled={!series.points.length || data.loading}
         title={data.loading ? 'Загрузка данных…' : !series.points.length ? 'Нет данных для сохранения' : undefined}
@@ -41,7 +42,10 @@
     <div class="populationFoot">
       <span role="status">{data.source}</span>
       {#if data.failed}
-        <button class="retryPlot" disabled={data.loading} onclick={history.retry}>Повторить загрузку</button>
+        <button class="retryPlot" disabled={data.loading} onclick={() => {
+          controls?.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
+          history.retry()
+        }}>Повторить загрузку</button>
       {/if}
       <span>Местное время</span>
     </div>

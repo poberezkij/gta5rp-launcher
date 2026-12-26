@@ -133,7 +133,7 @@
             <button class="zoomCover" aria-label="Увеличить обложку на весь экран" onclick={zoom}>Увеличить</button>
             <button onclick={() => article && model.open(article.id)}>На сайте<Icon name="arrow-up-right" /></button>
           </div>
-          <h1 id="storyTitle">{clean(article.title)}</h1>
+          <h1 id="storyTitle" tabindex="-1">{clean(article.title)}</h1>
           {#if story?.video}
             {#if clips.length > 1}
               <div class="movieList" role="group" aria-label="Видео в публикации">
