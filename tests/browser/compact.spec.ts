@@ -38,7 +38,8 @@ const list = ['Mirror', 'Downtown', 'Chiliad'].map((name, i) => ({
 
 test('a moved favorite stays above the launch bar', async ({ page }) => {
   const reply = await open(page, 320, 'white')
-  await reply({ games: [{ edition: 'Legacy', active: true }], rage: true, list })
+  await reply({ games: [{ edition: 'Legacy', active: true }], rage: true })
+  await reply({ list })
   await page.getByRole('button', { name: 'Меню разделов' }).click()
   await page.locator('#profile').click()
   await page.getByRole('button', { name: 'Опустить Mirror' }).press('Enter')
@@ -48,7 +49,8 @@ test('a moved favorite stays above the launch bar', async ({ page }) => {
 
 test('the mobile picker selects a server and resizing dismisses the menu', async ({ page }) => {
   const reply = await open(page, 390)
-  await reply({ games: [{ edition: 'Legacy', active: true }], rage: true, list })
+  await reply({ games: [{ edition: 'Legacy', active: true }], rage: true })
+  await reply({ list })
   await page.locator('#select').click()
   await page.locator('.pickServer').filter({ hasText: 'Downtown' }).click()
   await expect(page.locator('#name')).toHaveText('Downtown')
@@ -78,7 +80,8 @@ test('the window button, title double click and F11 use one native action each',
 
 test('the compact cover leaves room for more news and a separate server picker', async ({ page }) => {
   const reply = await open(page, 390)
-  await reply({ games: [{ edition: 'Legacy', active: true }, { edition: 'Enhanced' }], rage: true, list })
+  await reply({ games: [{ edition: 'Legacy', active: true }, { edition: 'Enhanced' }], rage: true })
+  await reply({ list })
   await reply({ project: ['Главная новость', 'Следующая публикация', 'Ещё одна новость'].map((title, i) =>
     ({ id: 'article' + (i + 1), title, date: '2026-12-19' })) })
   const hero = page.locator('.headline')
@@ -102,10 +105,12 @@ for (const [width, skin] of [[320, 'oled'], [390, 'original'], [819, 'white']] a
     const reply = await open(page, width, skin)
     const play = page.locator('#play')
     const menu = page.getByRole('button', { name: 'Меню разделов' })
-    await reply({ offline: true, portalIssue: 'site', project: [], unavailable: 'project' })
+    await reply({ offline: true, portalIssue: 'site' })
+    await reply({ portalIssue: 'site', project: [], unavailable: 'project' })
     await expect(play).toBeInViewport({ ratio: 1 })
     await expect(page.locator('#retryHome')).toBeInViewport({ ratio: 1 })
-    await reply({ games: [{ edition: 'Legacy', active: true }], rage: true, list })
+    await reply({ games: [{ edition: 'Legacy', active: true }], rage: true })
+    await reply({ list })
     await expect(play).toHaveText('Играть')
     await menu.press('Enter')
     await expect(page.locator('#home')).toBeFocused()

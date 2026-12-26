@@ -19,4 +19,6 @@
 @import "./workspace.css";
 @import "./panels.css";
 @import "./compact.css";
+@import "./reading.css";
+@import "./management.css";
 @import "./components.css";

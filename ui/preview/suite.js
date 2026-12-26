@@ -6,6 +6,8 @@ import { newsFeed } from '../../src/features/news/state.ts'
 import { slide } from '../../src/features/home/carousel.ts'
 import { launch } from '../../src/features/launch/session.ts'
 import { $, brand } from '../../src/core/dom.ts'
+import { invoke } from '../../src/core/runtime.ts'
+import { capture, pause } from './common.js'
 import { checkPrompts } from './welcome.js'
 import { checkServers } from './servers.js'
 import { checkSettings } from './settings.js'
@@ -15,6 +17,28 @@ import { checkHome } from './home.js'
 import { checkWinter } from './winter.js'
 import { checkNews } from './news.js'
 import { checkAppearance, checkDiagnostics } from './appearance.js'
+
+async function checkWindowSize() {
+  const normal = [innerWidth, innerHeight]
+  async function waitFor([width, height]) {
+    for (let n = 0; n < 30; n++) {
+      await pause(100)
+      if (Math.abs(innerWidth - width) <= 1 && Math.abs(innerHeight - height) <= 1)
+        return [innerWidth, innerHeight]
+    }
+    throw Error(`Window size ${innerWidth}x${innerHeight}, expected ${width}x${height}`)
+  }
+  const toggle = () => invoke('dispatch', { message: 'max' })
+  await toggle()
+  let fullscreen
+  try {
+    fullscreen = await waitFor([screen.width, screen.height])
+    await capture('fullscreen')
+  } finally {
+    await toggle()
+  }
+  return { normal, fullscreen, restored: await waitFor(normal) }
+}
 
 // The full preview follows the user's navigation order. Each scenario
 // returns only measurements, keeping DOM references local to that screen.
@@ -29,6 +53,7 @@ export async function runSuite(readyMs) {
     document.querySelector('.releaseActions button').click()
   }
   await checkPrompts()
+  const windowSizes = await checkWindowSize()
   await checkServers()
   await checkSettings()
   const navigation = await checkNavigation()
@@ -42,6 +67,7 @@ export async function runSuite(readyMs) {
   const diagnosticsResult = await checkDiagnostics()
   const nodeCounts = await checkProfileGrowth()
   return {
+    windowSizes,
     ...navigation,
     ...home,
     ...appearanceResult,
