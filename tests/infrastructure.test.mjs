@@ -57,10 +57,14 @@ test('Rust SBOM excludes local paths and rejects stale versions or dangling depe
 test('installation and updates use GitHub Releases without a separate update host', () => {
   const url = 'https://github.com/poberezkij/gta5rp-launcher/releases/latest/download/GTA5RP-Launcher.exe'
   for (const file of ['README.md', 'docs/GUIDE.md']) assert.ok(read(file).includes(url))
-  for (const file of ['src-tauri/src/updates/feed.rs', 'src-tauri/src/updates/transfer.rs',
-    'scripts/Publish-Release.ps1', 'src/features/updates/state.ts', 'ui/legal/privacy.txt']) {
-    assert.doesNotMatch(read(file), /GTA5RP_UPDATE_ORIGIN|5rphub[.]ru|launcher\/v1|mirror_root|New-UpdateMirror/i)
+  for (const file of globSync([
+    'src-tauri/src/**/*.rs', 'src-tauri/*.{rs,toml,json,xaml,ps1,html}', 'src/**/*.{ts,svelte,css}',
+    'scripts/**/*.{ps1,py,sh,mjs}', '*.ps1', '.github/workflows/*.{yml,yaml}', 'ui/**/*.{html,js,txt}',
+    'README.md', 'release-notes.md', 'docs/{GUIDE,ARCHITECTURE}.md', 'docs/images/launcher.svg'
+  ])) {
+    assert.doesNotMatch(read(file), /GTA5RP_UPDATE_ORIGIN|5rp[ ._-]*hub|launcher\/v1|mirror_root|(?:New|Publish)-UpdateMirror/i, file)
   }
+  assert.deepEqual(globSync(['site/**/*.*', 'scripts/mirror/**/*.*', 'scripts/*-mirror.sh', 'scripts/*-UpdateMirror.ps1']), [])
   assert.ok(read('src-tauri/src/updates/feed.rs').includes('https://github.com/{REPO}/releases/latest/download/index.json'))
   assert.match(read('scripts/Publish-Release.ps1'), /New-ReleaseIndex[.]ps1/)
 })

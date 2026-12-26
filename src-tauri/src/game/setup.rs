@@ -85,7 +85,7 @@ impl Setup {
     pub fn prepare() -> Result<Self> {
         ensure!(!crate::preview(), "Установка отключена в предпросмотре");
         let root = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("Нет папки приложений")?)
-            .join("5RPHub");
+            .join("Programs");
         ensure!(local(&root), "Нужна локальная папка для RAGE MP");
         let bytes = download()?;
         Self::stage(&root, &bytes).context("Не удалось сохранить установщик RAGE MP. Проверьте свободное место и доступ к папке приложений.")

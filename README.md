@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/images/launcher.svg" alt="5RP Launcher · Неофициальный лаунчер для GTA5RP от 5RP Hub" width="100%"></h1>
+<h1 align="center"><img src="docs/images/launcher.svg" alt="5RP Launcher · Неофициальный лаунчер для GTA5RP" width="100%"></h1>
 
 <p align="center">
   Сравните пинг на восьми серверах GTA5RP и запустите <strong>GTA V Legacy или Enhanced</strong>.<br>
@@ -29,7 +29,7 @@
 4. Дождитесь загрузки ресурсов. При первом входе может потребоваться несколько десятков гигабайт. [Файлы GTA5RP общие для всех серверов](https://wiki.gta5rp.com/docs/start/install).
 
 > [!WARNING]
-> **5RP Launcher — неофициальный лаунчер от 5RP Hub.** Он не связан с GTA5RP, RAGE Multiplayer, Rockstar Games или Take-Two Interactive. Используя сторонний лаунчер, вы принимаете риск ограничения доступа или блокировки аккаунта.
+> **5RP Launcher — неофициальный лаунчер для GTA5RP.** Он не связан с GTA5RP, RAGE Multiplayer, Rockstar Games или Take-Two Interactive. Используя сторонний лаунчер, вы принимаете риск ограничения доступа или блокировки аккаунта.
 >
 > Права на названия, логотипы и материалы сохраняются за их владельцами. [Официальный клиент GTA5RP](https://gta5rp.com/download).
 >

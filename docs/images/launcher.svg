@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="210" viewBox="0 0 1040 210" role="img" aria-labelledby="name">
-  <title id="name">5RP Launcher · Неофициальный лаунчер для GTA5RP от 5RP Hub</title>
+  <title id="name">5RP Launcher · Неофициальный лаунчер для GTA5RP</title>
   <defs>
     <radialGradient id="sun" cx="76%" cy="92%" r="57%">
       <stop stop-color="#ab522b"/>
@@ -48,7 +48,7 @@
         <rect width="32" height="32" rx="7" fill="url(#five-app)"/>
         <path fill="#101114" transform="matrix(.066 0 0 .06748 6.1 5)" d="M71 0H300L284 73H144L134 117C146 114 160 112 177 112C251 112 296 148 296 211C296 281 243 326 157 326H0L17 249H149C179 249 196 237 196 217C196 198 180 188 152 188H30Z"/>
       </svg>
-      <text x="83" y="44" font-size="16" font-weight="700" fill="#f3f4f6" letter-spacing="2">5RP HUB</text>
+      <text x="83" y="44" font-size="16" font-weight="700" fill="#f3f4f6" letter-spacing="2">WINDOWS 10 / 11</text>
       <svg x="44" y="65" width="432" height="80" viewBox="0 9 125 23">
         <defs>
           <linearGradient id="five-logo" x1="13%" y1="97%" x2="95%" y2="2%">

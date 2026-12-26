@@ -32,7 +32,6 @@ mod masterlist;
 mod migration;
 mod platform;
 mod portal;
-mod retired;
 mod screenshots;
 mod settings;
 mod startup;
@@ -335,9 +334,6 @@ pub fn run(started: std::time::Instant) {
     let accepted = legal::accepted();
     if upgraded && !preview() {
         platform::refresh_launcher_icon();
-    }
-    if !preview() && !safe_mode() {
-        retired::cleanup();
     }
     let tray_check =
         !safe_mode() && preview() && std::env::args().any(|arg| arg == "--tray-start-smoke");
