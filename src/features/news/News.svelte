@@ -101,9 +101,11 @@
   }
 </script>
 
-<div class="line">
+<div class="line newsHeading">
   {#if article}<h2>{model.title}</h2>{:else}<h1 class="sectionTitle">{model.title}</h1>{/if}
-  <button onclick={() => model.open('news')}>Все новости<Icon name="arrow-up-right" /></button>
+  <button aria-label="Все новости" title="Все новости" onclick={() => model.open('news')}>
+    <span>Все новости</span><Icon name="arrow-up-right" />
+  </button>
 </div>
 {#if article}
   <div class="newsReader" data-feed={model.feed} data-issue={model.issue} data-selected={article.id}>
@@ -129,7 +131,7 @@
       {#key article.id}
         <div class="newsColumn" data-id={article.id}>
           <div class="line">
-            <h2>{stamp(article.date)}</h2>
+            <time class="storyDate" datetime={article.date.slice(0, 10)}>{stamp(article.date)}</time>
             <button class="zoomCover" aria-label="Увеличить обложку на весь экран" onclick={zoom}>Увеличить</button>
             <button onclick={() => article && model.open(article.id)}>На сайте<Icon name="arrow-up-right" /></button>
           </div>

@@ -1,0 +1,132 @@
+/* Keep the feed and the article on the same surface. */
+#content .newsHeading {flex:none;gap:var(--space-2)}
+#content .newsHeading :is(h1,h2) {font:700 var(--type-page)/1.2 var(--font-display);overflow-wrap:anywhere}
+#content .newsHeading button {flex:none}
+.newsReader .newsIndex {container:news-index / inline-size}
+.newsReader .newsList button {transition:background-color var(--quick),border-color var(--quick)}
+.newsReader .newsList button[aria-pressed=false]:hover {border-color:transparent;background:var(--hover-fill)}
+.newsReader .newsList small {font-size:var(--type-control)}
+.newsReader .newsStory {
+  padding:0 var(--space-2) var(--space-4) clamp(16px,2vw,32px);
+  border-inline-start:1px solid var(--line);border-radius:0;background:none;
+}
+.newsColumn .storyDate {padding:0;margin-right:auto}
+.newsColumn .storyDate::before {display:none}
+.newsColumn h1#storyTitle {font-weight:700;letter-spacing:-.03em;text-wrap:pretty}
+.newsColumn .newsText {max-width:76ch}
+.newsStory .storyStatus {padding:var(--space-3);margin-block:var(--space-2)}
+.newsStory .storyStatus span {flex:1 1 160px}
+.newsStory .storyStatus button {min-height:var(--control-height)}
+@container news-index (max-width:240px) {
+  .newsReader .newsList .newsThumb {display:none}
+  .newsReader .newsList b {font-size:13px}
+}
+/* A short, scrollable index above the story. The article scrolls with the page. */
+@media (max-width:650px) {
+  .newsReader {display:flex;flex-direction:column;flex:none;height:auto;gap:var(--space-4)}
+  .newsReader .newsIndex {gap:var(--space-2)}
+  .newsReader .newsSearch:focus-within {outline-offset:-2px}
+  .newsReader .newsList {
+    --row-height:76px;
+    max-height:calc(2 * var(--row-height));overscroll-behavior:auto;scrollbar-gutter:auto;
+    scroll-snap-type:y proximity;padding:0;
+  }
+  .newsReader .newsList button {
+    min-height:var(--row-height);padding:var(--space-2);gap:var(--space-3);margin:0;scroll-snap-align:start;
+  }
+  .newsReader .newsList b {font-size:13px;-webkit-line-clamp:2}
+  .newsReader .newsList small {margin-top:var(--space-1)}
+  .newsReader .emptyNews {margin-top:var(--space-2)}
+  .newsReader .newsStory {
+    padding:var(--space-3) 0 0;overflow:visible;border:0;border-top:1px solid var(--line);
+  }
+  .newsColumn h1#storyTitle {font-size:clamp(20px,5.5vw,25px);margin:var(--space-2) 0 var(--space-4)}
+  .newsColumn .line button {font-size:var(--type-control);padding-inline:var(--space-1)}
+  #content .newsHeading button {padding-inline:var(--space-2)}
+}
+@media (max-width:650px) and (max-height:620px) {
+  .newsReader .newsList {max-height:var(--row-height)}
+}
+@media (max-width:375px) {
+  #content .newsHeading button span {display:none}
+  .newsColumn .line {column-gap:0}
+}
+
+/* The archive is one list. A single date identifies each expandable entry. */
+.line.top .blogTools button {background:none;gap:var(--space-1)}
+.updatesPanel .archiveBar {padding:0;background:none;gap:var(--space-1)}
+.updatesPanel .archiveBar button {min-height:var(--control-height);border:0}
+.updatesPanel .archiveBar button:hover {background:var(--hover-fill);color:var(--text)}
+.updatesPanel .entry {display:block;border-top:1px solid var(--line);padding:0}
+.updatesPanel .entry::before,.updatesPanel .entry time::before {display:none}
+#content .updatesPanel .entry details {padding:0;background:none;border:0;border-radius:0}
+.updatesPanel .entry summary {padding:var(--space-4) 6px}
+.updatesPanel .entry summary:focus-visible {outline-offset:-2px;background:var(--surface)}
+.entry details summary h2 {margin:var(--space-2) 0 0;transition:color var(--quick)}
+.entry details summary:hover h2 {color:var(--accentText)}
+.entry details .flags {gap:var(--space-2);flex-wrap:wrap}
+.entry details .flags :is(time,span,small) {padding:0;margin-top:0;font-size:var(--type-control)}
+.updatesPanel .entry .flags span {background:none;color:var(--good)}
+.updatesPanel .entry .flags .kind {color:var(--hint);border-left:1px solid var(--edge);padding-left:var(--space-2);border-radius:0}
+.entry details .flags>i {transition:transform var(--enter) var(--ease)}
+.entry details[open] .flags>i {color:var(--accentText)}
+.updatesPanel .entry .topicGrid,.updatesPanel .entry .changes {
+  gap:var(--space-6);margin:0;padding:0;border:0;
+}
+.updatesPanel .entry .topic,.updatesPanel .entry .changes>div {
+  background:none;border:0;padding:0;margin:0 0 var(--space-5);
+}
+.updatesPanel .entry .topicGrid.single {max-width:82ch}
+.updatesPanel .entry .patch {padding-bottom:var(--space-4)}
+.updatesPanel .entry .changes b small {color:var(--hint)}
+#content .entry :is(.topic,.changes) p {
+  margin:0 0 var(--space-2);color:var(--text);font-size:var(--type-body);line-height:1.55;
+}
+.entry :is(.topic,.changes) b {margin-bottom:var(--space-3)}
+#content .entry .topic mark {color:var(--accentText)}
+@media (min-width:1100px) {
+  .updatesPanel .entry {--date-width:clamp(148px,14vw,200px)}
+  .updatesPanel .entry summary {position:relative;padding-inline-start:var(--date-width)}
+  .updatesPanel .entry .flags time {position:absolute;left:6px}
+  .updatesPanel .entry .flags .kind {border:0;padding:0}
+}
+#content .updatesPanel .entry details>:not(summary) {margin-inline:var(--date-width,6px) 6px}
+@media (max-width:730px) {
+  #content .line.top {flex-wrap:wrap;gap:var(--space-2);align-items:center}
+  .line.top>div:first-child {flex-basis:100%}
+  .line.top .blogTools {margin:0 auto 0 0}
+  .line.top .blogTools button {padding-inline:var(--space-1)}
+  .line.top #checkRelease {width:auto;padding-inline:var(--space-2)}
+  .line.top #checkRelease span {display:inline}
+  .updatesPanel .archiveBar {gap:2px;margin-bottom:var(--space-2)}
+  .updatesPanel .archiveBar button {padding-inline:var(--space-2);font-size:var(--type-control)}
+  .updatesPanel .entry .topicGrid {display:block}
+}
+
+/* Reserve the accent surface for the current server. */
+.playerProfile {padding:0 0 var(--space-4);max-width:1200px}
+.playerProfile .profileGrid {grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8)}
+.playerProfile .profilePanel.uiCard {padding:0;border:0;background:none}
+.playerProfile .profilePanel .uiCardHead {margin-bottom:var(--space-3)}
+.playerProfile .uiButton[data-variant=quiet] {
+  min-height:var(--control-height);padding-inline:var(--space-2);color:var(--hint);font-weight:600;
+}
+.profilePanel .gameFact b {overflow-wrap:anywhere}
+.playerProfile .gamePanel {container:game / inline-size}
+.playerProfile .profileServer .serverIdentity b {font-weight:700}
+.playerProfile .profileServer .skyline {width:min(48%,310px)}
+.playerProfile .favoriteEntry[aria-pressed=true]:not(:hover) {background:none}
+.playerProfile .favoriteEntry[aria-pressed=true]:hover {background:var(--hover-fill)}
+@container (max-width:635px) {
+  .playerProfile .profileGrid {grid-template-columns:minmax(0,1fr);gap:var(--space-5)}
+}
+@container (max-width:440px) {
+  .playerProfile>.line h1 {flex-basis:100%}
+  .playerProfile .favoriteLine .favoriteEntry {gap:var(--space-2);padding-inline:var(--space-1)}
+  .playerProfile .uiButton[data-variant=quiet] {padding-inline:var(--space-1);gap:var(--space-1)}
+  .playerProfile .profilePanel .gameFact {gap:var(--space-2);padding-block:var(--space-2)}
+}
+@container game (max-width:440px) {
+  .playerProfile .profileServer .serverIdentity b {font-size:21px}
+  .playerProfile .profileServer .skyline {opacity:.55}
+}

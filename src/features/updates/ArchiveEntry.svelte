@@ -67,11 +67,10 @@
 </script>
 
 <div class="entry">
-  <time>{summary.date}</time>
   <details open={expanded} ontoggle={toggle}>
     <summary bind:this={heading}>
       <div class="flags">
-        <b>{'tag' in item ? item.tag : item.date.slice(5, 10).split('-').reverse().join('.')}</b>
+        <time datetime={item.date.slice(0, 10)}>{summary.date}</time>
         {#if 'id' in item}
           <span class="kind">{item.lines ? 'Dev Blog' : 'Новость'}</span>
         {:else if item.tag === 'v' + model.version}
@@ -83,9 +82,6 @@
       {#if summary.preview !== undefined}<small class="previewPatch">{summary.preview}</small>{/if}
       {#if preview?.first}<small>{preview.first}</small>{/if}
       {#if patch?.intro}<small>{patch.intro}</small>{/if}
-      {#if patch && !patch.blog && patch.topics.length}
-        <div class="tags">{#each patch.topics as topic}<span>{topic.title}</span>{/each}</div>
-      {/if}
     </summary>
     {#if notes}
       {#if notes.count}

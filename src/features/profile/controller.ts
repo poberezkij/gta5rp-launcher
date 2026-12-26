@@ -44,7 +44,7 @@ export function showProfile() {
       swapFavorites(id, adjacent)
       render()
       const position = saved.findIndex(s => s.id === adjacent)
-      content.querySelectorAll<HTMLButtonElement>('.favoriteLine .favoriteEntry')[position]?.focus({ preventScroll: true })
+      content.querySelectorAll<HTMLButtonElement>('.favoriteLine .favoriteEntry')[position]?.focus()
     },
   })
 }

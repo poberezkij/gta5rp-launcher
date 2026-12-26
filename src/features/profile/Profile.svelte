@@ -15,13 +15,13 @@
 <div class="playerProfile">
   <div class="line">
     <h1 class="sectionTitle">Профиль</h1>
-    <Button class="legalLink" onclick={$model.documents}><Icon name="shield-check" />Документы</Button>
-    <Button onclick={$model.cabinet}>Кабинет GTA5RP<Icon name="arrow-up-right" /></Button>
+    <Button variant="quiet" class="legalLink" onclick={$model.documents}><Icon name="shield-check" />Документы</Button>
+    <Button variant="quiet" onclick={$model.cabinet}>Кабинет GTA5RP<Icon name="arrow-up-right" /></Button>
   </div>
   <div class="profileGrid">
-    <Card title="Моя игра" icon="gamepad-2" class="profilePanel gamePanel">
+    <Card title="Моя игра" class="profilePanel gamePanel">
       {#snippet actions()}
-        <Button onclick={$model.openSettings}><Icon name="settings" />Настройки</Button>
+        <Button variant="quiet" onclick={$model.openSettings}><Icon name="settings" />Настройки</Button>
       {/snippet}
       <Button variant="row" class="profileServer" onclick={$model.openServers}>
         <Skyline />
@@ -41,9 +41,9 @@
       <div class="gameFact"><Icon name="monitor" /><small>Издание для запуска</small><b>{$model.edition}</b></div>
       <div class="gameFact"><Icon name="rocket" /><small>RAGE MP</small><b>{$model.rage}</b></div>
     </Card>
-    <Card title="Избранное" icon="star" class="profilePanel favoritePanel">
+    <Card title="Избранное" class="profilePanel favoritePanel">
       {#snippet actions()}
-        <Button onclick={$model.openServers}>Все серверы<Icon name="chevron-right" /></Button>
+        <Button variant="quiet" onclick={$model.openServers}>Все серверы<Icon name="chevron-right" /></Button>
       {/snippet}
       {#each $model.favorites as server, index (server.id)}
         <div class="favoriteLine">
