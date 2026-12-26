@@ -2,8 +2,14 @@
 //! off the tray event handler, then use the normal restore path for its lifetime.
 use crate::{background, diagnostics, migration, preview, State};
 use anyhow::Result;
-use std::sync::atomic::{AtomicU8, Ordering};
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use std::sync::{
+    atomic::{AtomicU8, Ordering},
+    Mutex,
+};
+use tauri::{
+    LogicalSize, LogicalUnit, Manager, PhysicalSize, PhysicalUnit, WebviewUrl,
+    WebviewWindowBuilder, WindowEvent, WindowSizeConstraints,
+};
 
 const ACTIVE: u8 = 0;
 const WAITING: u8 = 1;
@@ -56,6 +62,54 @@ pub(crate) fn open_if_deferred(app: &tauri::AppHandle) -> bool {
     true
 }
 
+fn window_bounds(
+    work: PhysicalSize<u32>,
+    screen: PhysicalSize<u32>,
+    dpi: f64,
+) -> Option<(LogicalSize<f64>, WindowSizeConstraints)> {
+    if work.width == 0
+        || work.height == 0
+        || work.width > screen.width
+        || work.height > screen.height
+        || !dpi.is_normal()
+        || dpi <= 0.
+    {
+        return None;
+    }
+    let work = work.to_logical::<f64>(dpi);
+    let size = LogicalSize::new(work.width.min(1320.), work.height.min(820.));
+    let limits = WindowSizeConstraints {
+        min_width: Some(LogicalUnit(size.width).into()),
+        min_height: Some(LogicalUnit(size.height).into()),
+        // Fullscreen also covers the taskbar.
+        max_width: Some(PhysicalUnit(screen.width).into()),
+        max_height: Some(PhysicalUnit(screen.height).into()),
+    };
+    Some((size, limits))
+}
+
+fn monitor_bounds(m: tauri::Monitor) -> Option<(LogicalSize<f64>, WindowSizeConstraints)> {
+    window_bounds(m.work_area().size, *m.size(), m.scale_factor())
+}
+
+fn refresh_bounds(window: &crate::Window, applied: &Mutex<WindowSizeConstraints>) {
+    let Ok(Some(monitor)) = window.current_monitor() else {
+        return;
+    };
+    let Some((_, next)) = monitor_bounds(monitor) else {
+        return;
+    };
+    // Tao re-applies the current window size when constraints change.
+    if let Ok(mut current) = applied.try_lock() {
+        if *current != next
+            && matches!(window.is_minimized(), Ok(false))
+            && window.set_size_constraints(next).is_ok()
+        {
+            *current = next;
+        }
+    }
+}
+
 pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
     diagnostics::mark(diagnostics::Stage::WindowStart);
     let state = app.state::<State>();
@@ -64,24 +118,22 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
     let start_in_tray = state.start_in_tray;
     let restart_smoke =
         preview() && state.upgraded && std::env::args().any(|a| a == "--restart-smoke");
-    let monitor = app.primary_monitor()?;
-    let (width, height) = monitor
-        .map(|m| {
-            let s = m.work_area().size;
-            let dpi = m.scale_factor();
-            (
-                (s.width as f64 / dpi).min(1320.),
-                (s.height as f64 / dpi).min(820.),
-            )
-        })
-        .unwrap_or((1200., 760.));
+    let fallback = LogicalSize::new(1200., 760.);
+    let (size, limits) = app.primary_monitor()?.and_then(monitor_bounds).unwrap_or((
+        fallback,
+        WindowSizeConstraints {
+            min_width: Some(LogicalUnit(fallback.width).into()),
+            min_height: Some(LogicalUnit(fallback.height).into()),
+            ..Default::default()
+        },
+    ));
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title(crate::branding::TITLE)
         .decorations(false)
         .visible(isolated && !preview())
-        .inner_size(width, height)
+        .inner_size(size.width, size.height)
         .center()
-        .min_inner_size(width.min(960.), height.min(620.))
+        .inner_size_constraints(limits)
         .disable_drag_drop_handler()
         .background_color(tauri::window::Color(16, 16, 18, 255));
     let builder = if isolated {
@@ -133,18 +185,30 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
     diagnostics::mark(diagnostics::Stage::WindowReady);
     crate::platform::set_taskbar_icon(&w);
     let app = app.clone();
+    let applied = Mutex::new(limits);
     w.on_window_event(move |event| {
-        if let tauri::WindowEvent::Focused(focus) = event {
+        if matches!(
+            event,
+            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
+        ) {
+            if let Some(window) = app.get_webview_window("main") {
+                refresh_bounds(&window, &applied);
+            }
+        }
+        if let WindowEvent::Focused(focus) = event {
             let state = app.state::<State>();
             state.focused.store(*focus, Ordering::Release);
             if let Some(window) = app.get_webview_window("main") {
+                if *focus {
+                    refresh_bounds(&window, &applied);
+                }
                 background::memory_preference(&window);
             }
             if *focus {
                 state.game.wake();
             }
         }
-        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        if let WindowEvent::CloseRequested { api, .. } = event {
             if app.state::<State>().installing.load(Ordering::Acquire)
                 || crate::confirm_pending_exit(&app)
             {
@@ -158,6 +222,47 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn minimum_matches_startup_and_maximum_matches_full_screen() {
+        for (work, screen, dpi, expected) in [
+            ((1920, 1040), (1920, 1080), 1., (1320., 820.)),
+            ((1920, 1040), (1920, 1080), 1.25, (1320., 820.)),
+            ((1920, 1020), (1920, 1080), 1.5, (1280., 680.)),
+            ((1366, 728), (1366, 768), 1.25, (1092.8, 582.4)),
+            ((1280, 984), (1280, 1024), 1., (1280., 820.)),
+            ((1366, 728), (1366, 768), 1., (1320., 728.)),
+        ] {
+            let (size, limits) = window_bounds(work.into(), screen.into(), dpi).unwrap();
+            assert_eq!(size, expected.into());
+            assert_eq!(
+                limits.min_width.unwrap().to_logical::<f64>(dpi).0,
+                size.width
+            );
+            assert_eq!(
+                limits.min_height.unwrap().to_logical::<f64>(dpi).0,
+                size.height
+            );
+            assert_eq!(
+                limits.max_width.unwrap().to_physical::<u32>(dpi).0,
+                screen.0
+            );
+            assert_eq!(
+                limits.max_height.unwrap().to_physical::<u32>(dpi).0,
+                screen.1
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_monitor_metrics_do_not_replace_existing_limits() {
+        let screen = (1920, 1080).into();
+        assert!(window_bounds((0, 0).into(), screen, 1.).is_none());
+        assert!(window_bounds(screen, (0, 0).into(), 1.).is_none());
+        assert!(window_bounds(screen, screen, 0.).is_none());
+        assert!(window_bounds(screen, screen, f64::NAN).is_none());
+    }
+
     #[test]
     fn only_one_restore_opens_a_window_and_failure_is_retryable() {
         let gate = Gate::new(true);

@@ -229,13 +229,7 @@ fn handle(w: &Window, cmd: &str) -> Result<()> {
                 }
             }
         }
-        "max" => {
-            if w.is_maximized()? {
-                w.unmaximize()?
-            } else {
-                w.maximize()?
-            }
-        }
+        "max" => w.set_fullscreen(!w.is_fullscreen()?)?,
         "min" => w.minimize()?,
         "autoOn" | "autoOff" | "pickGame" | "pickGame:Legacy" | "pickGame:Enhanced"
         | "pickRage" => game::action(w, cmd)?,
