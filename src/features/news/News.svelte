@@ -52,7 +52,10 @@
   }
 
   function retry() {
-    if (article && !story?.loading) display(model.retry(article.id))
+    if (!article || story?.loading) return
+    const next = model.retry(article.id)
+    // Keep the retry control mounted while the model clears its failed excerpt.
+    display({ ...next, lines: next.lines ?? story?.lines })
   }
 
   function zoom() {
