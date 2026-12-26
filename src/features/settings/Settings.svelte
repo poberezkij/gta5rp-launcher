@@ -71,14 +71,16 @@
         }}
         oninputcapture={event => select(active, event.currentTarget.value)} />
     </div>
-    {#each groups as group (group.id)}
-      {const selected = $derived(!query && active === group.id)}
-      <button type="button" class={{ chosen: selected }} data-pane={group.id}
-        aria-controls={'settings-' + group.id} aria-current={selected ? 'page' : undefined}
-        onclick={() => { if (!selected || value) select(group.id) }}>
-        <Icon name={group.icon} />{group.id === 'developer' ? 'Разработка' : group.title}
-      </button>
-    {/each}
+    <div class="settingsSections">
+      {#each groups as group (group.id)}
+        {const selected = $derived(!query && active === group.id)}
+        <button type="button" class={{ chosen: selected }} data-pane={group.id}
+          aria-controls={'settings-' + group.id} aria-current={selected ? 'page' : undefined}
+          onclick={() => { if (!selected || value) select(group.id) }}>
+          <Icon name={group.icon} />{group.id === 'developer' ? 'Разработка' : group.title}
+        </button>
+      {/each}
+    </div>
   </nav>
 
   <div class="panels" bind:this={panels}>

@@ -1,0 +1,190 @@
+/* Keep the columns aligned across the whole list, including rows without a notification. */
+.serverHead .resultCount {
+  display:inline;
+  padding:0;
+  background:none;
+  font-weight:500;
+}
+.serverTable .serverColumns {min-height:38px}
+.serverTable .serverColumns span:last-child {width:auto;justify-self:center}
+.serverTable .row {
+  margin:0;
+  min-height:clamp(54px,7vh,72px);
+  border:0;
+  border-top:1px solid var(--line);
+  border-radius:0;
+  background:none;
+  transition:background-color var(--quick);
+}
+.serverTable .row:hover {background:var(--surface)}
+.serverTable .row.selected {background:var(--tint);border-color:var(--line)}
+.serverTable .row.selected::before {display:block;pointer-events:none}
+.serverTable .row .serverBadge {padding:0;background:none;width:24px;height:24px}
+.serverTable .row .serverName {padding-right:10px;font-size:var(--type-body)}
+.serverTable .capacityBar {height:4px}
+.serverTable .metricLabel {display:none}
+.serverTable .row .watchServer[aria-pressed=true] {background:var(--soft);color:var(--accentText)}
+.serverTable .row .watchServer:hover {background:var(--raised)}
+.serverPage .tools {display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px}
+.serverPage .tools .segments {border-radius:var(--control-radius)}
+.serverPage .tools .segments .chosen {box-shadow:none}
+body.light #content :is(.serverSearch input,.tools>button[aria-pressed=false],.pref .uiButton,.pref .uiSelect):not(:hover) {
+  background:var(--surface);
+  border-color:var(--edge);
+}
+
+@container (min-width:611px) and (max-width:760px) {
+  .serverTable {--columns:minmax(155px,1.25fr) 1.4fr 1fr var(--trend-col,) var(--ping-col,) var(--actions)}
+}
+@container (max-width:660px) {
+  .serverPage .tools {grid-template-columns:minmax(0,1fr) auto auto}
+  .serverPage .serverSearch {grid-column:1/-1}
+  .serverPage .tools .segments {margin:0 auto 0 0}
+}
+
+/* Narrow rows give the selection and the secondary actions separate hit areas. */
+@container (max-width:610px) {
+  .serverHead {flex-wrap:wrap;gap:2px 8px}
+  .serverHead .refreshAction {margin-left:auto}
+  .serverHead .serverChecked {
+    display:block;
+    order:1;
+    flex-basis:100%;
+    overflow-wrap:anywhere;
+  }
+  .serverHead button:last-child {padding-inline:6px}
+  .serverHead kbd {display:none}
+  .serverPage .tools {margin-block:12px}
+  .serverTable .serverColumns,.serverTable .serverPlaces {display:none}
+  .serverTable .row {
+    grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-rows:auto 38px;
+    padding:4px 0;
+  }
+  .serverTable:has(.dragFavorite) .row {grid-template-columns:34px minmax(0,1fr) auto}
+  .serverTable .row button {scroll-margin-block:8px}
+  .serverTable .pickServer {
+    grid-column:1/-1;
+    grid-template-columns:minmax(0,1fr) 40%;
+    gap:6px 12px;
+    padding:8px 12px;
+    min-height:46px;
+  }
+  .serverTable .row .serverName {padding:0;gap:8px}
+  .serverTable .row .serverCount {
+    row-gap:4px;
+    font-size:12px;
+    text-align:right;
+    white-space:normal;
+    column-gap:6px;
+  }
+  .serverTable .serverCount strong {font-size:13px}
+  .serverTable .serverCount>span:first-child {white-space:nowrap;justify-self:end}
+  .serverTable .trend {grid-column:1;text-align:left;font-size:12px;text-wrap:balance}
+  .serverTable .latency {grid-column:2;text-align:right}
+  .serverTable .metricLabel {display:inline;color:var(--hint);font-weight:500}
+  .serverTable .dragFavorite {
+    position:static;
+    grid-column:1;
+    grid-row:2;
+    margin:0 0 0 6px;
+    height:38px;
+  }
+  .serverTable .row .watchServer {
+    grid-column:2;
+    grid-row:2;
+    justify-self:start;
+    margin-left:6px;
+    padding:0 6px;
+    height:36px;
+    gap:5px;
+    font-size:12px;
+  }
+  .serverTable .watchServer:not(.hasRoom) i {display:flex}
+  .serverTable .serverActions {grid-column:3;grid-row:2;gap:4px;margin-right:4px}
+  .serverTable .serverActions button {width:40px;height:38px}
+}
+@container (max-width:510px) {
+  .serverPage .tools {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .serverPage .tools .segments {grid-column:1/-1;margin:0}
+  .serverPage .tools .segments button {flex:1 0 auto;font-size:12px;min-height:32px}
+  .serverPage .tools>button {font-size:12px}
+  .serverPage .tools>button i {display:flex}
+}
+
+/* Settings are a single list. Only interactive controls need a filled surface. */
+.prefs .paneTitle {margin-bottom:8px;flex-wrap:wrap}
+.prefs .paneTitle h2::before {display:none}
+#content .settingsPane .block {
+  margin:0;
+  padding:0;
+  border:0;
+  border-top:1px solid var(--line);
+  border-radius:0;
+  background:none;
+}
+.prefs .settingsPane .block>.pref {min-height:72px;padding-block:14px}
+.prefs .settingsPane .pref>i,.prefs .settingsPane .block>summary i:first-child {
+  width:20px;
+  background:none;
+  color:var(--hint);
+}
+.prefs .settingsPane .block>summary {min-height:58px;font-size:14px}
+.light .settingsPane .diagnostics {--hint:color-mix(in srgb,var(--text) 75%,var(--surface))}
+#content .prefs :is(button,input,summary,select):focus-visible {outline-offset:-2px}
+#content .prefs .uiSwitch {margin-right:4px}
+#content .prefs .uiSwitch:focus-visible {outline-offset:2px}
+
+@media (max-width:819px) {
+  #content .serverPage .serverHead h1 {font-size:21px}
+  .prefs {grid-template-columns:minmax(0,1fr);gap:16px}
+  .prefs .subnav {
+    position:static;
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    align-items:center;
+    gap:10px 16px;
+    overflow:visible;
+  }
+  #content .prefs .subnav h1 {font-size:21px;margin:0}
+  .prefs .settingsSearch {margin:0}
+  .settingsSections {
+    grid-column:1/-1;
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:4px;
+  }
+  .prefs .subnav button[data-pane] {height:38px;justify-content:center;gap:6px;padding:0 3px;margin:0}
+  .prefs .subnav button.chosen::after {inset:auto 26% 1px;width:auto;height:2px}
+  .prefs .settingsPane .block>.pref {min-height:64px}
+}
+@media (min-width:685px) and (max-width:819px) {
+  .settingsSections {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .settingsSections i {display:none}
+}
+@media (max-width:445px) {
+  .prefs .settingsSearch {grid-column:1/-1}
+  .settingsSections i {display:none}
+}
+@container (max-width:395px) {
+  .prefs .settingsPane .pref:not(:has(>.uiSwitch)) .prefText {flex-basis:100%}
+  .prefs .pref>:is(.segments,.settingActions,.uiButton,.uiSelect) {width:100%}
+  .prefs .pref .segments button,.prefs .pref .settingActions button {flex:1 1 auto}
+  .prefs .pref :is(.uiButton,.uiSelect) {min-height:38px}
+  .prefs .pref .uiButton {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .prefs .diagnostics .pcStatus span {flex-wrap:wrap}
+}
+@media (max-width:480px) {
+  #body .slotEditor label,#body .slotActions {flex-wrap:wrap}
+  #body .populationPanel {overflow-wrap:anywhere}
+  #body .populationControls .segments {width:100%;flex-wrap:wrap}
+  #body .populationControls .segments button {flex:auto;padding-inline:4px}
+  #body .populationMetrics {gap:4px}
+  #body .populationMetrics>div {padding:8px 4px}
+  #body .populationMetrics strong {font-size:16px}
+  #body .weekdaySummary {gap:2px;font-size:11px}
+  #body .weekdaySummary>div {padding-inline:0}
+}
+@media (forced-colors:active) {
+  .settingsSections button[aria-current=page] {text-decoration:underline 2px;text-underline-offset:3px}
+}

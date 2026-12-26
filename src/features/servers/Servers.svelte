@@ -63,11 +63,11 @@
 
 <section class="serverPage" {@attach node => on(node, 'keydown', searchKey)}>
   <div class="serverHead">
-    <h1>Выбор сервера</h1>
+    <h1>Серверы</h1>
     {#if list.length}
       <span class="resultCount" aria-label="Показано серверов" role="status">{filtered.length} из {list.length}</span>
     {/if}
-    <span>{model.checked}</span>
+    <span class="serverChecked">{model.checked}</span>
     <button class="refreshAction" aria-label="Обновить список серверов" title="Обновить список серверов"
       aria-busy={$serverRefresh} aria-disabled={$serverRefresh} onclick={serverRefresh.start}><Icon name="refresh-cw" /></button>
     <button onclick={actions.back}>Назад<kbd>Esc</kbd></button>
@@ -96,7 +96,7 @@
       <span>Сервер</span><span>Онлайн</span><span>Свободно</span>
       {#if withTrend}<span>За 15 мин</span>{/if}
       {#if model.ping}<span>Пинг</span>{/if}
-      <span>График</span>
+      <span>Действия</span>
     </div>
     <div>
       {#each filtered as row (row.server.id)}

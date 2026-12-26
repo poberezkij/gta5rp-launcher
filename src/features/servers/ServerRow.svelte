@@ -44,7 +44,7 @@
 
 <div class={['row', { selected: row.selected }]} data-favorite={row.draggable ? server.id : undefined}>
   <button class="pickServer" onkeydown={moveFocus} aria-pressed={row.selected} onclick={() => actions.choose(server)}>
-    <span class="serverName"><ServerBadge name={server.name} icon={server.icon} /><strong>{server.name}</strong></span>
+    <span class="serverName"><ServerBadge name={server.name} icon={server.icon} /><strong title={server.name}>{server.name}</strong></span>
     <span class="serverCount">
       {#if !row.live}
         {row.previous ? row.previous + ' · ранее' : 'Недоступен'}
@@ -59,20 +59,25 @@
     <span class="serverPlaces">{watch ? '' : '—'}</span>
     {#if withTrend}
       <span class="trend" title={row.delta == null ? 'Нет данных для сравнения' : 'Изменение онлайна за 15 минут'}
-        style:color={row.delta ? row.delta > 0 ? 'var(--good)' : 'var(--warn)' : undefined}>{trend(row.delta)}</span>
+        style:color={row.delta ? row.delta > 0 ? 'var(--good)' : 'var(--warn)' : undefined}>
+        <span class="metricLabel">За 15 мин</span> {trend(row.delta)}
+      </span>
     {/if}
     {#if row.latency}
       <span class="latency" data-latency={server.id} title={row.latency.summary}
-        style:color={'var(--' + ping + ')'}>{latency == null ? '—' : latency + ' мс'}</span>
+        style:color={'var(--' + ping + ')'}>
+        <span class="metricLabel">Пинг</span> {latency == null ? '—' : latency + ' мс'}
+      </span>
     {/if}
   </button>
   {#if row.draggable}<Grip {server} move={actions.move} />{/if}
   {#if watch}
     <button class={['watchServer', { hasRoom: !!remaining }]} {title} aria-pressed={!!row.threshold}
-      aria-label={server.name + ' · ' + (remaining ? 'Свободно мест ' : '') + label + ' · ' + title}
+      aria-label={server.name + ' · ' + (remaining ? 'Свободно ' : '') + label + ' · ' + title}
       aria-haspopup="dialog"
       onclick={() => actions.configureSlots(server, remaining)}>
-      <Icon name="bell" />{label}
+      <Icon name="bell" />
+      <span>{#if remaining}<span class="metricLabel">Свободно</span>{' '}{/if}{label}</span>
     </button>
   {/if}
   <div class="serverActions">
