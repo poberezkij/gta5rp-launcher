@@ -49,3 +49,13 @@ body:not(.still,.asleep) #play[data-phase=pending] i{animation:launchSpin 1.4s l
 @media (max-height:610px) {
   #play{height:46px}
 }
+@media (max-width:819px) {
+  body footer #play {
+    grid-area:play;margin:0;width:100%;min-width:0;height:52px;
+    padding:0 6px;gap:7px;font-size:16px;
+  }
+  body footer #play:not([data-phase=ready],[data-phase=failed]) {font-size:14px;white-space:normal}
+}
+@media (max-height:510px) and (max-width:819px) {
+  body footer #play {height:44px}
+}

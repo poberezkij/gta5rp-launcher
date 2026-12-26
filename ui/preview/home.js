@@ -88,6 +88,7 @@ export async function checkHome() {
     const source = new URL(image.src).searchParams.get('src') || image.src
     const story = stories[index % dots.length]
     if ((!source.startsWith('https://i.ytimg.com/vi/') && source !== story.large && source !== story.image) ||
+        Math.abs(image.clientWidth - art.parentElement.clientWidth) > 1 ||
         image.offsetHeight > art.parentElement.clientHeight + 1 ||
         Math.abs(Math.min(image.clientWidth * 9 / 16, art.parentElement.clientHeight) - image.clientHeight) > 1 ||
         art.offsetTop !== 0 || getComputedStyle(art).filter !== 'none' || art.querySelector('canvas'))

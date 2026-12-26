@@ -65,6 +65,42 @@ test('the mobile picker selects a server and resizing dismisses the menu', async
   await expect(page.locator('#navigationRail')).toBeHidden()
 })
 
+test('menu keyboard navigation restores the opener and cover fills the track', async ({ page }) => {
+  const reply = await open(page, 819)
+  await reply({ list })
+  await reply({ project: ['Главная', 'Вторая'].map((title, i) =>
+    ({ id: 'article' + (i + 1), title, date: '2026-12-19', image: 'https://storage.gta5rp.com/test.jpg' })) })
+  const cover = page.locator('.bannerPage:not([inert]) .bannerArt')
+  await expect(cover).toBeVisible()
+  for (const [width, height] of [[1920, 820], [3440, 1440], [819, 790]]) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(() => cover.evaluate(node => Math.abs(node.parentElement!.clientWidth - node.clientWidth)))
+      .toBeLessThanOrEqual(1)
+  }
+  const menu = page.getByRole('button', { name: 'Меню разделов' })
+  await menu.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('searchbox', { name: 'Поиск сервера' })).toBeFocused({ timeout: 1200 })
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+})
+
+test('the frameless window always offers minimize, fullscreen and close', async ({ page }) => {
+  await open(page, 1320)
+  for (const [width, height] of [[759, 400], [390, 844], [320, 680]]) {
+    await page.setViewportSize({ width, height })
+    for (const action of ['min', 'max', 'close']) {
+      const button = page.locator(`header button[data-go="${action}"]`)
+      await expect(button).toBeInViewport({ ratio: 1, timeout: 1200 })
+      await button.click({ trial: true })
+    }
+    await page.locator('header button[data-go=max]').click()
+    await expect(page.locator('#play')).toBeInViewport({ ratio: 1 })
+  }
+  expect(await page.evaluate(() => sessionStorage.fullscreen)).toBe('xxx')
+})
+
 test('the window button, title double click and F11 use one native action each', async ({ page }) => {
   await open(page, 1320)
   const calls = () => page.evaluate(() => sessionStorage.fullscreen)

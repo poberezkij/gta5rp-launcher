@@ -1,6 +1,6 @@
 /* Keep the carousel track intact, showing a single cover at rest. */
 .headline[tabindex] {--gap:0px;--peek:0px}
-.headline .bannerArt {max-height:100%}
+.headline .bannerArt {width:100%;max-height:100%}
 .headline .bannerTrack {padding:clamp(22px,2.3vw,40px)}
 .headline .bannerPage:after {
   background:linear-gradient(to top,#090a0e 0%,#090a0eec 22%,#090a0e70 48%,transparent 78%);

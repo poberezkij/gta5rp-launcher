@@ -10,13 +10,13 @@
   let unreadOnly = $state(false)
   let summary = $state.raw(new Set<string>())
   const count = $derived(messages?.count ?? 0)
-  const unreadLabel = $derived(count ? 'Непрочитанных уведомлений: ' + count : '')
+  const bellLabel = $derived(count ? 'Уведомления, непрочитанных ' + count : 'Уведомления')
   const rows = $derived(visible && messages ? grouped(messages, summary, unreadOnly) : [])
 
   function position() {
     if (!visible) return
     const box = bell.getBoundingClientRect()
-    tray.style.right = Math.max(8, innerWidth - box.right) + 'px'
+    tray.style.right = Math.max(8, Math.min(innerWidth - box.right, innerWidth - tray.offsetWidth - 8)) + 'px'
     tray.style.top = (bell.closest('header')?.getBoundingClientRect().bottom ?? box.bottom) + 'px'
   }
 
@@ -77,9 +77,8 @@
 
 <svelte:document onpointerdown={outside} onfocusin={outside} />
 <svelte:window onresize={position} onblur={() => hide()} onkeydown={tab} />
-<button id="notices" bind:this={bell} aria-label="Уведомления"
-  aria-describedby={count ? 'unreadLabel' : undefined} title={unreadLabel || 'Уведомления'} aria-controls="noticeTray" aria-expanded={visible} onclick={toggle}>
-  <span id="unreadLabel" hidden>{unreadLabel}</span>
+<button id="notices" bind:this={bell} aria-label={bellLabel}
+  title={bellLabel} aria-controls="noticeTray" aria-expanded={visible} onclick={toggle}>
   <Icon name="bell" /><b id="badge" aria-hidden="true">{messages?.badge || ''}</b>
 </button>
 <section id="noticeTray" class="notices" aria-label="Уведомления" bind:this={tray} hidden={!visible} {@attach popover}>

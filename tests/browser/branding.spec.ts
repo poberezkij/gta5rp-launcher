@@ -540,7 +540,7 @@ test('unread badge clears without resizing or obscuring the bell', async ({ page
   })
   await openForAccess(page, 'white')
   const bell = page.locator('#notices')
-  await expect(bell).toHaveAccessibleDescription('Непрочитанных уведомлений: 10')
+  await expect(bell).toHaveAccessibleName('Уведомления, непрочитанных 10')
   await expect(page.locator('#badge')).toHaveText('10')
   const before = await bell.boundingBox()
   expect(await page.evaluate(() => {
@@ -552,6 +552,7 @@ test('unread badge clears without resizing or obscuring the bell', async ({ page
   await page.locator('[data-notice=mark]').click()
   await page.keyboard.press('Escape')
   await expect(page.locator('#badge')).toBeHidden()
+  await expect(bell).toHaveAccessibleName('Уведомления')
   expect(await bell.boundingBox()).toEqual(before)
 })
 

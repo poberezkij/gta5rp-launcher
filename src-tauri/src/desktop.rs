@@ -92,20 +92,57 @@ fn monitor_bounds(m: tauri::Monitor) -> Option<(LogicalSize<f64>, WindowSizeCons
     window_bounds(m.work_area().size, *m.size(), m.scale_factor())
 }
 
-fn refresh_bounds(window: &crate::Window, applied: &Mutex<WindowSizeConstraints>) {
+// A monitor change or a programmatic resize can bypass WM_GETMINMAXINFO.
+fn constrained_size(
+    size: PhysicalSize<u32>,
+    min: PhysicalSize<u32>,
+    max: PhysicalSize<u32>,
+) -> Option<PhysicalSize<u32>> {
+    if size.width == 0 || size.height == 0 {
+        return None;
+    }
+    let target = PhysicalSize::new(
+        size.width.clamp(min.width, max.width),
+        size.height.clamp(min.height, max.height),
+    );
+    (target != size).then_some(target)
+}
+
+fn refresh_bounds(
+    window: &crate::Window,
+    applied: &Mutex<WindowSizeConstraints>,
+    resized: Option<PhysicalSize<u32>>,
+) {
     let Ok(Some(monitor)) = window.current_monitor() else {
         return;
     };
-    let Some((_, next)) = monitor_bounds(monitor) else {
+    let screen = *monitor.size();
+    let dpi = monitor.scale_factor();
+    let Some((minimum, next)) = monitor_bounds(monitor) else {
         return;
     };
-    // Tao re-applies the current window size when constraints change.
-    if let Ok(mut current) = applied.try_lock() {
-        if *current != next
-            && matches!(window.is_minimized(), Ok(false))
-            && window.set_size_constraints(next).is_ok()
+    // Applying constraints can synchronously trigger another resize.
+    let Ok(mut current) = applied.try_lock() else {
+        return;
+    };
+    if *current != next {
+        if !matches!(window.is_minimized(), Ok(false)) || window.set_size_constraints(next).is_err()
         {
-            *current = next;
+            return;
+        }
+        *current = next;
+    } else if resized.is_none() {
+        return;
+    }
+    let Some(size) = resized.or_else(|| window.inner_size().ok()) else {
+        return;
+    };
+    if let Some(target) = constrained_size(size, minimum.to_physical(dpi), screen) {
+        if matches!(window.is_minimized(), Ok(false))
+            && matches!(window.is_maximized(), Ok(false))
+            && matches!(window.is_fullscreen(), Ok(false))
+        {
+            let _ = window.set_size(target);
         }
     }
 }
@@ -187,20 +224,22 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
     let app = app.clone();
     let applied = Mutex::new(limits);
     w.on_window_event(move |event| {
-        if matches!(
-            event,
-            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
-        ) {
+        let resize = |size| {
             if let Some(window) = app.get_webview_window("main") {
-                refresh_bounds(&window, &applied);
+                refresh_bounds(&window, &applied, size);
             }
+        };
+        match event {
+            WindowEvent::Resized(size) => resize(Some(*size)),
+            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. } => resize(None),
+            _ => {}
         }
         if let WindowEvent::Focused(focus) = event {
             let state = app.state::<State>();
             state.focused.store(*focus, Ordering::Release);
             if let Some(window) = app.get_webview_window("main") {
                 if *focus {
-                    refresh_bounds(&window, &applied);
+                    refresh_bounds(&window, &applied, None);
                 }
                 background::memory_preference(&window);
             }
@@ -251,6 +290,21 @@ mod tests {
                 limits.max_height.unwrap().to_physical::<u32>(dpi).0,
                 screen.1
             );
+        }
+    }
+
+    #[test]
+    fn corrects_out_of_range_sizes_without_touching_minimized_or_valid_windows() {
+        let min = (1320, 820).into();
+        let max = (1920, 1080).into();
+        assert_eq!(constrained_size((390, 500).into(), min, max), Some(min));
+        assert_eq!(constrained_size((4096, 2400).into(), min, max), Some(max));
+        assert_eq!(
+            constrained_size((1280, 900).into(), min, max),
+            Some((1320, 900).into())
+        );
+        for size in [(0, 0), (0, 600), (1320, 820), (1500, 840), (1920, 1080)] {
+            assert_eq!(constrained_size(size.into(), min, max), None);
         }
     }
 

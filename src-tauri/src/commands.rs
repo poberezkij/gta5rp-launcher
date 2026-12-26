@@ -280,6 +280,9 @@ pub(crate) async fn dispatch(window: Window, message: String) -> Result<(), Stri
     authorize_action(crate::safe_mode(), &message)?;
     crate::startup::note(&message);
     if message == "drag" {
+        if window.is_fullscreen().map_err(|e| e.to_string())? {
+            return Ok(());
+        }
         return window.start_dragging().map_err(|e| e.to_string());
     }
     tauri::async_runtime::spawn_blocking(move || {
