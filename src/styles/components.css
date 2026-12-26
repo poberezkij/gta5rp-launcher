@@ -41,6 +41,7 @@ body .uiSwitch:focus-visible {outline-offset:3px}
   color:var(--hint);line-height:1.55;font-size:var(--type-body);overflow-wrap:anywhere}
 .uiMessage>:is(p,span,small) {flex:1 1 160px;margin:0}
 .uiError>i {color:var(--bad)}
+.uiError>i[data-glyph=info] {color:var(--hint)}
 .uiSkeleton span {height:var(--space-3);border-radius:var(--control-radius);width:100%;background:var(--tile)}
 .uiToast span {overflow-wrap:anywhere}
 .updatesPanel {min-width:0}
@@ -67,5 +68,5 @@ body .blogTools button:enabled:not([aria-disabled=true]):hover {background:var(-
 }
 #checkRelease[aria-disabled=true][aria-busy=false] {cursor:default;color:var(--hint);opacity:.6}
 :is(#refresh,#checkRelease,.refreshAction)[aria-busy=true] {color:var(--accentText);cursor:progress}
-body:not(.still,.asleep,.backgrounded) :is(#refresh,#checkRelease,.refreshAction)[aria-busy=true] svg {animation:refreshIndicator 1.2s linear infinite}
+body:not(.still,.asleep,.backgrounded,.unfocused,.playing) :is(#refresh,#checkRelease,.refreshAction)[aria-busy=true] svg {animation:refreshIndicator 1.2s linear infinite}
 @keyframes refreshIndicator {to {transform:rotate(360deg)}}

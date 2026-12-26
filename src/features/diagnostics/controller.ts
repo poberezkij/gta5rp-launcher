@@ -1,4 +1,4 @@
-import { serverRefresh } from '../../app/manualRefresh.ts'
+import { backgroundFeed, serverRefresh } from '../../app/manualRefresh.ts'
 import type { OrbitEvent } from '../../bridge/ipc.ts'
 import { launcherTitle } from '../../domain/identity.ts'
 import type { Machine, Probe, Result } from './model.ts'
@@ -159,7 +159,8 @@ export function showServices() {
         activeCheck = receive
         for (const { key } of probes) {
           if (key === 'refresh') serverRefresh.start()
-          else void post(key)
+          else if (key === 'history') void post(key)
+          else backgroundFeed(key)
         }
         return () => { if (activeCheck === receive) activeCheck = null }
       },

@@ -63,10 +63,11 @@
       {#if !items.length}
         {#if updating}
           <p role="status">Историю можно проверить после завершения обновления.</p>
-        {:else if game ? $blogRefresh || (!model.items && !model.failed) : model.checking}
+        {:else if game ? !model.items && !model.failed : model.checking}
           <Skeleton label="Загружаем историю…" />
         {:else}
           <ErrorState text={model.failed || (!game && !model.items ? 'История ещё не загружена' : 'Не удалось загрузить список')}
+            pending={game && $blogRefresh ? 'Обновляем журнал…' : undefined}
             retry={game ? blogRefresh.start : model.check} />
         {/if}
       {:else}

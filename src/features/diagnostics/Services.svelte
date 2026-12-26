@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flushSync, onMount } from 'svelte'
+  import { FEED_TIMEOUT_MS } from '../../app/manualRefresh'
   import { Button } from '../../components/ui'
   import type { ServiceCheck, Service, Result } from './model'
 
@@ -17,10 +18,11 @@
       flushSync(() => { results[key] = ok })
       if (!pending.size) cancel?.()
     }
+    const stop = check.start(finish)
+    // A retry must not join the expired request that produced "Нет ответа".
     const timer = setTimeout(() => {
       for (const key of pending) finish(key, false)
-    }, 20_000)
-    const stop = check.start(finish)
+    }, FEED_TIMEOUT_MS)
     cancel = () => {
       clearTimeout(timer)
       pending.clear()

@@ -3,7 +3,7 @@ import { windowState } from '../../core/windowState.ts'
 import { serverState } from '../servers/state.ts'
 import { newsFeed } from '../news/state.ts'
 import { content } from '../../core/dom.ts'
-import { post } from '../../bridge/commands.ts'
+import { projectRefresh } from '../../app/manualRefresh.ts'
 import { navigate } from '../../core/navigation.ts'
 import { portalMessage } from '../../domain/portalStatus.ts'
 import { articles, openArticle, feedKey, requestArticle, bannerVideo } from '../news/requests.ts'
@@ -69,7 +69,7 @@ export function homepage() {
     items, feed: feedKey(), initial: slide, changed, left: stripLeft,
     prepare: resumeBanner, suspend: stopCoverTimer,
     saved: !!newsFeed.cacheNews, error: issue || serverState.offline ? portalMessage(issue) : '',
-    open: openArticle, all: () => navigate('news'), retry: () => post('projects'),
+    open: openArticle, all: () => navigate('news'), retry: projectRefresh.start,
   })
   if (items.length) resumeBanner()
 }

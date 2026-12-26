@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Readable } from 'svelte/store'
+  import { serverRefresh } from '../../app/manualRefresh'
   import type { ProfileModel } from './model'
   import Skyline from '../../branding/Skyline.svelte'
   import { Button, Card, EmptyState, ErrorState, Icon, IconButton, ServerBadge, Skeleton } from '../../components/ui'
@@ -66,7 +67,8 @@
         {#if $model.empty === 'loading'}
           <Skeleton label="Ждём список серверов…" />
         {:else if $model.empty === 'offline'}
-          <ErrorState text="Не удалось обновить список серверов" retry={$model.retry} />
+          <ErrorState text="Не удалось обновить список серверов" retry={$model.retry}
+            pending={$serverRefresh ? 'Обновляем список…' : undefined} />
         {:else}
           <EmptyState text={$model.empty === 'missing' ? 'Избранные серверы сейчас недоступны.'
             : 'Нажмите звезду рядом с сервером, чтобы он появился здесь.'} />

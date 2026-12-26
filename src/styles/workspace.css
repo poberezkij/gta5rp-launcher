@@ -56,8 +56,12 @@ body #latest small:last-child {color:var(--accentText)}
 body #latest:hover {background:var(--tile)}
 /* A partial response can omit the blog or all but one server. */
 .social {grid-area:3 / 2}
-.summary:has(#short > .quick):not(:has(#short > :nth-child(8))) {align-self:start;width:100%;max-height:100%}
+.summary:not(:has(#short > :nth-child(8))) {align-self:start;width:100%;max-height:100%}
 #short:not(:has(> :nth-child(8))) {grid-auto-rows:minmax(36px,54px)}
+#short .serverSummaryStatus {
+  align-self:center;text-align:center;text-wrap:balance;
+  font-size:var(--type-control);color:var(--hint);line-height:1.45;
+}
 body .social button {font-size:12px;font-weight:600}
 @media(min-width:1180px) and (min-height:760px) {
   #content .fresh button {min-height:84px;padding:10px}

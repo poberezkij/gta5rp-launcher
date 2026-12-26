@@ -1,7 +1,8 @@
 <script lang="ts">
   import { flushSync, onMount, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { ErrorState, Icon, Input } from '../../components/ui'
+  import { projectRefresh } from '../../app/manualRefresh'
+  import { Button, ErrorState, Icon, Input } from '../../components/ui'
   import { newsMatches } from '../../domain/feed.ts'
   import { clean, stamp } from '../../core/format.ts'
   import { hasCover } from './media'
@@ -51,7 +52,7 @@
   }
 
   function retry() {
-    if (article) display(model.retry(article.id))
+    if (article && !story?.loading) display(model.retry(article.id))
   }
 
   function zoom() {
@@ -152,7 +153,7 @@
                 <span><Icon name="youtube" /><b>Смотреть видео</b></span>
               </button>
             {/if}
-          {:else if !story?.lines}
+          {:else if !story?.lines && hasCover(article)}
             <div class="waiting"></div>
           {:else if hasCover(article)}
             <button class="articleCover" aria-label="Открыть изображение" onclick={zoom}>
@@ -170,17 +171,16 @@
             {/if}
             {#if story?.cached}
               <div class="storyStatus">
-                <Icon name="info" /><span>Сохранённая копия · сайт недоступен</span>
-                <button disabled={story.loading} onclick={retry}>
-                  <Icon name="refresh-cw" />{story.loading ? 'Обновляем…' : 'Обновить'}
-                </button>
+                <Icon name="info" /><span role="status">{story.loading ? 'Обновляем публикацию…' : 'Сохранённая копия · сайт недоступен'}</span>
+                <Button aria-disabled={story.loading} onclick={retry}>
+                  <Icon name="refresh-cw" />Обновить
+                </Button>
               </div>
             {/if}
             {#if !story?.lines}
               <p role="status" class="waiting">Загружаем публикацию…</p>
             {:else if story.lines.length === 0 && !story.video}
-              <p>Описание недоступно.</p>
-              <button onclick={retry}>Повторить</button>
+              <ErrorState text="Описание недоступно." {retry} />
             {:else}
               {#each story.lines as line}<p>{line}</p>{/each}
             {/if}
@@ -190,7 +190,8 @@
     </article>
   </div>
 {:else if model.unavailable}
-  <ErrorState text="Не удалось загрузить новости" retry={() => model.open('projects')} />
+  <ErrorState text="Не удалось загрузить новости" retry={projectRefresh.start}
+    pending={$projectRefresh ? 'Обновляем новости…' : undefined} />
 {:else}
   <p role="status" class="waiting">Загрузка…</p>
 {/if}

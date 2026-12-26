@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { projectRefresh } from '../../app/manualRefresh'
   import { prepareBanners } from './preload'
   import { Icon } from '../../components/ui'
   import { clean, stamp } from '../../core/format.ts'
@@ -87,8 +88,12 @@
 
 {#if !items.length}
   <div class={['headline', model.error ? 'offlineHero' : 'waiting']} data-feed={model.feed}>
-    <h1 class="sectionTitle" aria-live="polite">{model.error || 'Загружаем новости…'}</h1>
-    {#if model.error}<button onclick={model.retry}><Icon name="refresh-cw" />Повторить</button>{/if}
+    <h1 class="sectionTitle" aria-live="polite">{$projectRefresh ? 'Обновляем новости…' : model.error || 'Загружаем новости…'}</h1>
+    {#if model.error}
+      <button onclick={model.retry} aria-disabled={$projectRefresh} aria-busy={$projectRefresh}>
+        <Icon name="refresh-cw" />Повторить
+      </button>
+    {/if}
   </div>
 {:else}
   <!-- Scrollable region handles left/right keys via bindBanner. -->

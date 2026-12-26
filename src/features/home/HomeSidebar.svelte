@@ -4,6 +4,8 @@
   import { sidebar } from './sidebar'
   import { animateCounts, paintCount } from './counter'
 
+  let { status }: { status: string } = $props()
+
   function fill(node: HTMLElement, value: number) {
     const from = node.style.transform
     const to = 'scaleX(' + value / 100 + ')'
@@ -29,5 +31,7 @@
         <i style="width:100%;transform-origin:left center" {@attach node => fill(node, row.load?.percent ?? 0)}></i>
       </div>
     </button>
+  {:else}
+    <span class="serverSummaryStatus" role="status">{status}</span>
   {/each}
 </div>

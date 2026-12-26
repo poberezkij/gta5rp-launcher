@@ -17,7 +17,7 @@ body:is(.backgrounded,.unfocused,.asleep,.playing,:has(dialog[open])) .dots.time
 @keyframes bannerTime{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .waiting{background:linear-gradient(105deg,var(--surface) 35%,color-mix(in srgb,var(--text) 7%,var(--surface)),var(--surface) 65%) 100% 0/260% 100%;border-radius:var(--radius)}
 p.waiting{padding:var(--gutter);min-height:92px;color:var(--hint)}
-body:not(.still) .waiting{animation:loadingSweep 1.6s linear infinite}
+body:not(.still,.unfocused,.playing,.backgrounded,.asleep) .waiting{animation:loadingSweep 1.6s linear infinite}
 @keyframes loadingSweep{to{background-position:-65% 0}}
 body #updateNow.downloading{position:relative;overflow:hidden;opacity:1;min-width:158px}
 #updateNow.downloading:after{content:'';position:absolute;inset:auto 0 0;height:4px;width:var(--progress);background:currentColor;transition:width var(--quick) linear}
@@ -27,9 +27,10 @@ body #updateNow.downloading{position:relative;overflow:hidden;opacity:1;min-widt
 body dialog textarea{width:100%;min-height:94px;padding:12px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);resize:vertical}
 input[type=range]::-webkit-slider-thumb{transition:scale var(--quick) var(--ease)}
 input[type=range]:active::-webkit-slider-thumb{scale:1.25}
-body .offlineHero{background:var(--surface);color:var(--text);gap:12px;justify-content:center;align-items:center}
+body .offlineHero{background:var(--surface);color:var(--text);gap:12px;justify-content:center;align-items:center;text-align:center}
 .offlineHero:after{display:none}
 body .offlineHero button{padding:10px 18px;background:var(--accent);color:#141414}
+body .offlineHero button:not([aria-disabled=true]):hover{background:color-mix(in srgb,var(--accent) 90%,white)}
 @media(max-width:1080px){.panels .pref{flex-wrap:wrap;gap:10px}.pref>.prefText{min-width:0;flex:1 1 180px}.pref small{overflow-wrap:anywhere}}
 
 #waitActions:not([hidden]){display:flex;align-items:center;gap:6px}

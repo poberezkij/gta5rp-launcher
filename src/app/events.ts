@@ -1,6 +1,6 @@
 import type { OrbitEvent } from '../bridge/ipc.ts'
 import { appStorage as localStorage } from '../core/storage.ts'
-import { serverRefresh, blogRefresh } from './manualRefresh.ts'
+import { backgroundFeed, serverRefresh, projectRefresh, blogRefresh } from './manualRefresh.ts'
 import { receiveUpdate } from '../features/updates/events.ts'
 import { receiveGame } from '../features/launch/events.ts'
 import { receiveNews } from '../features/news/events.ts'
@@ -43,7 +43,7 @@ let catalogDue = false
 const retryPortal = portalRetries(command => {
   if (command === 'refresh') return serverRefresh.background()
   observeContent({ command })
-  return post(command)
+  backgroundFeed(command)
 }, recoveryPaused)
 function refreshStaleServers() {
   if (Date.now() - serverState.lastRefresh <= 110000) return
@@ -56,9 +56,9 @@ function resumeNetwork() {
   refreshStaleServers()
   if (window.startInTray) {
     window.startInTray = false
-    for (const command of ['projects', 'devRefresh']) {
+    for (const command of ['projects', 'devRefresh'] as const) {
       observeContent({ command })
-      void post(command)
+      backgroundFeed(command)
     }
   } else refreshContent()
   // A check in flight already covers this tick. Preserve the reconnect
@@ -90,6 +90,7 @@ function receive(d: OrbitEvent) {
     return
   }
   if (d.list || d.offline || (d.error && d.command === 'refresh')) serverRefresh.finish()
+  if (d.project || (d.error && d.command === 'projects')) projectRefresh.finish()
   if (d.patches || (d.error && d.command === 'devRefresh')) blogRefresh.finish()
   observeService(d)
   const checking = updates.checkingRelease

@@ -19,7 +19,9 @@ body :is(.pref>button,.tools>button,.serverSearch input,.subnav input,.uiButton[
 }
 body :is(.serverSearch input,.subnav input){font-weight:500;cursor:text}
 body input::placeholder{color:var(--hint);opacity:1}
-body :is(.pref>button,.tools>button,.uiButton[data-variant=secondary],.uiSelect,#waitActions button):enabled:hover{background:var(--hover-fill);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+body :is(.pref>button,.tools>button,.uiButton[data-variant=secondary],.uiSelect,#waitActions button):enabled:not([aria-disabled=true]):hover{background:var(--hover-fill);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+body :is(.uiError,.storyStatus,.offlineHero) button[aria-disabled=true]{cursor:progress}
+body #content :is(.uiError,.storyStatus) button[aria-disabled=true]{color:var(--hint)}
 body .segments{gap:2px;padding:3px;background:var(--tile);border:1px solid var(--line);border-radius:var(--radius)}
 body .segments button{border-radius:max(0px,calc(var(--control-radius) - 2px));padding:0 10px;justify-content:center;height:29px;font-variant-numeric:tabular-nums;white-space:nowrap}
 body .segments button:not(.chosen):enabled:hover{background:var(--hover-fill);color:var(--text)}

@@ -93,7 +93,7 @@
         <Icon name="refresh-cw" />
       </button>
     </div>
-    <HomeSidebar />
+    <HomeSidebar status={refreshing ? 'Обновляем список…' : frame?.offline ? 'Список недоступен' : 'Получаем список…'} />
   </section>
   <Latest />
   <div class="social">

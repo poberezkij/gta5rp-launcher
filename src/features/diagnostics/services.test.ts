@@ -1,6 +1,7 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { DialogModel, Result } from './model'
 import { observeService, showServices } from './controller.ts'
+import { FEED_TIMEOUT_MS, serverRefresh, blogRefresh, projectRefresh } from '../../app/manualRefresh.ts'
 
 const { post, showDialog } = vi.hoisted(() => ({
   post: vi.fn(async (_command: string) => {}),
@@ -9,6 +10,12 @@ const { post, showDialog } = vi.hoisted(() => ({
 vi.mock('../settings/view.ts', () => ({ showDialog }))
 vi.mock('../updates/releases.ts', () => ({ updateNote: () => '' }))
 vi.mock('../../bridge/commands.ts', () => ({ post }))
+
+afterEach(() => {
+  for (const request of [serverRefresh, projectRefresh, blogRefresh]) request.finish()
+  post.mockClear()
+  vi.useRealTimers()
+})
 
 function start(receive: Result) {
   showServices()
@@ -37,4 +44,18 @@ it('allows a retry and stops delivering a combined response after the dialog clo
   observeService({ offline: true, project: [], patches: [], history: [] })
   expect(old).not.toHaveBeenCalled()
   expect(latest).toHaveBeenCalledExactlyOnceWith('refresh', false)
+})
+
+it('joins pending feed requests and allows another diagnostic run after a missing reply', () => {
+  vi.useFakeTimers()
+  projectRefresh.background()
+  blogRefresh.background()
+  const stop = start(vi.fn<Result>())
+  expect(post.mock.calls.map(([command]) => command)).toEqual(['projects', 'devRefresh', 'refresh', 'history'])
+  stop()
+  serverRefresh.finish()
+  vi.advanceTimersByTime(FEED_TIMEOUT_MS)
+  post.mockClear()
+  start(vi.fn<Result>())()
+  expect(post.mock.calls.map(([command]) => command)).toEqual(['refresh', 'projects', 'devRefresh', 'history'])
 })
