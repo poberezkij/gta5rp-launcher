@@ -85,7 +85,12 @@ export function render(chromeOnly = false, navigating = false) {
   }
 
   const focused = document.activeElement?.id
-  const restore = same && next === 'updates' && (focused === 'checkRelease' || focused === 'refreshBlog')
+  const restore = same && (
+    (next === 'home' && focused === 'retryHome') ||
+    (next === 'news' && focused === 'retryNews') ||
+    (next === 'updates' && (focused === 'checkRelease' || focused === 'refreshBlog' ||
+      focused === 'retryBlog' || focused === 'retryRelease'))
+  )
   const scroll = same && next !== 'home' ? content.scrollTop : 0
   if (mounted === 'home') {
     rememberStrip()

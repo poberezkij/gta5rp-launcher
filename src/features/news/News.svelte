@@ -180,7 +180,8 @@
             {#if !story?.lines}
               <p role="status" class="waiting">Загружаем публикацию…</p>
             {:else if story.lines.length === 0 && !story.video}
-              <ErrorState text="Описание недоступно." {retry} />
+              <ErrorState text="Описание недоступно." {retry}
+                pending={story.loading ? 'Загружаем публикацию…' : undefined} />
             {:else}
               {#each story.lines as line}<p>{line}</p>{/each}
             {/if}
@@ -190,7 +191,7 @@
     </article>
   </div>
 {:else if model.unavailable}
-  <ErrorState text="Не удалось загрузить новости" retry={projectRefresh.start}
+  <ErrorState text="Не удалось загрузить новости" retry={projectRefresh.start} retryId="retryNews"
     pending={$projectRefresh ? 'Обновляем новости…' : undefined} />
 {:else}
   <p role="status" class="waiting">Загрузка…</p>

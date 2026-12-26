@@ -79,6 +79,7 @@
       }
       incoming = slot
       if (slot !== prepared) model.prepare(slot % items.length)
+      prepared = undefined
     })
     bindFreshStrip(strip)
     strip.scrollLeft = model.left
@@ -88,9 +89,11 @@
 
 {#if !items.length}
   <div class={['headline', model.error ? 'offlineHero' : 'waiting']} data-feed={model.feed}>
-    <h1 class="sectionTitle" aria-live="polite">{$projectRefresh ? 'Обновляем новости…' : model.error || 'Загружаем новости…'}</h1>
+    <h1 class="sectionTitle" aria-live="polite" title={!$projectRefresh && model.error || undefined}>
+      {$projectRefresh ? 'Обновляем новости…' : model.error ? 'Не удалось загрузить новости' : 'Загружаем новости…'}
+    </h1>
     {#if model.error}
-      <button onclick={model.retry} aria-disabled={$projectRefresh} aria-busy={$projectRefresh}>
+      <button id="retryHome" onclick={model.retry} aria-disabled={$projectRefresh} aria-busy={$projectRefresh}>
         <Icon name="refresh-cw" />Повторить
       </button>
     {/if}

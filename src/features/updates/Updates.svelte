@@ -67,6 +67,7 @@
           <Skeleton label="Загружаем историю…" />
         {:else}
           <ErrorState text={model.failed || (!game && !model.items ? 'История ещё не загружена' : 'Не удалось загрузить список')}
+            retryId={game ? 'retryBlog' : 'retryRelease'}
             pending={game && $blogRefresh ? 'Обновляем журнал…' : undefined}
             retry={game ? blogRefresh.start : model.check} />
         {/if}

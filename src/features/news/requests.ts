@@ -111,7 +111,8 @@ export function refreshStory(id: string) {
 
 export function selectStory(id: string, force = false) {
   selected = id
-  if (!newsFeed.excerpts[id]?.length && !bannerVideo(id)) clearExcerpt(id)
+  // An explicit retry keeps the existing error and its keyboard target mounted.
+  if (!force && !newsFeed.excerpts[id]?.length && !bannerVideo(id)) clearExcerpt(id)
   if (force || !newsFeed.excerpts[id]) requestArticle(id)
   return story(id)
 }

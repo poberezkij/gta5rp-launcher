@@ -1,3 +1,8 @@
+<script module lang="ts">
+  // The native sampler is exclusive. A closed dialog may still own it.
+  let previousCheck = Promise.resolve()
+</script>
+
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import { Button, Icon } from '../../components/ui'
@@ -33,7 +38,10 @@
     feedback = ''
     if (snapshot) release(snapshot.id)
     try {
-      const result = await invoke('diagnostic_report', { measure: true })
+      const check = previousCheck.then(() => disposed ? undefined : invoke('diagnostic_report', { measure: true }))
+      previousCheck = check.then(() => {}, () => {})
+      const result = await check
+      if (!result) return
       if (disposed) return release(result.id)
       try {
         const data = parseDiagnostic(result.text)

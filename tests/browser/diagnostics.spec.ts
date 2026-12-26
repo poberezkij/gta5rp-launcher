@@ -36,7 +36,12 @@ async function open(page: Page, isolated: boolean, skin = 'original', fragment =
           if (typeof input?.measure !== 'boolean') throw Error('missing measurement request flag')
           if (input.measure) {
             sessionStorage.samples = String(Number(sessionStorage.samples ?? 0) + 1)
-            if (sessionStorage.slow) await new Promise(resolve => window.addEventListener('finishSample', resolve, { once: true }))
+            if (sessionStorage.busy) throw 'Дождитесь текущей проверки.'
+            if (sessionStorage.slow) {
+              sessionStorage.busy = '1'
+              await new Promise(resolve => window.addEventListener('finishSample', resolve, { once: true }))
+              delete sessionStorage.busy
+            }
           }
           const resources = !input.measure ? { status: 'notRequested' } : sessionStorage.unavailable
             ? { status: 'unavailable' } : { status: 'measured', processes: 6, privateMiB: 212, cpuPercent: 1.5, intervalMs: 508 }
@@ -277,8 +282,13 @@ test('slow or unavailable resource check allows one request and releases late pr
   await expect(refresh).toBeDisabled()
   await page.keyboard.press('Escape')
   await expect(center).toHaveCount(0)
+  await page.getByRole('button', { name: 'Открыть диагностику' }).press('Enter')
+  await expect(center).toBeVisible()
+  await page.evaluate(() => { delete sessionStorage.slow })
   await page.evaluate(() => window.dispatchEvent(new Event('finishSample')))
   await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.calls).filter((s: string) => s === 'diagnostic_close').length)).toBe(2)
+  await expect(center.getByRole('status')).toContainText('Замер ресурсов недоступен', { timeout: 1500 })
+  await expect(center.getByRole('button', { name: 'Скопировать сводку' })).toBeEnabled()
 })
 
 for (const scale of [1.25, 1.5, 2]) {
