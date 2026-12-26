@@ -72,7 +72,7 @@ test('menu keyboard navigation restores the opener and cover fills the track', a
     ({ id: 'article' + (i + 1), title, date: '2026-12-19', image: 'https://storage.gta5rp.com/test.jpg' })) })
   const cover = page.locator('.bannerPage:not([inert]) .bannerArt')
   await expect(cover).toBeVisible()
-  for (const [width, height] of [[1920, 820], [3440, 1440], [819, 790]]) {
+  for (const [width, height] of [[1920, 820], [3440, 1440], [819, 790]] as const) {
     await page.setViewportSize({ width, height })
     await expect.poll(() => cover.evaluate(node => Math.abs(node.parentElement!.clientWidth - node.clientWidth)))
       .toBeLessThanOrEqual(1)
@@ -88,7 +88,7 @@ test('menu keyboard navigation restores the opener and cover fills the track', a
 
 test('the frameless window always offers minimize, fullscreen and close', async ({ page }) => {
   await open(page, 1320)
-  for (const [width, height] of [[759, 400], [390, 844], [320, 680]]) {
+  for (const [width, height] of [[759, 400], [390, 844], [320, 680]] as const) {
     await page.setViewportSize({ width, height })
     for (const action of ['min', 'max', 'close']) {
       const button = page.locator(`header button[data-go="${action}"]`)
