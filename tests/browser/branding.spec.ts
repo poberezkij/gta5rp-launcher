@@ -117,7 +117,7 @@ test('the opening does not cover a ready launcher for a full second', async ({ p
   const intro = page.locator('#introLogo')
   await expect(intro.locator('img')).toHaveCount(3)
   const duration = await intro.evaluate(scene =>
-    scene.getAnimations({ subtree: true }).map(a => a.effect!.getComputedTiming().endTime / a.playbackRate))
+    scene.getAnimations({ subtree: true }).map(a => Number(a.effect?.getComputedTiming().endTime) / a.playbackRate))
   expect(duration.length).toBeGreaterThan(0)
   expect(Math.max(...duration)).toBeLessThanOrEqual(700)
   await expect(page.locator('#intro')).toBeHidden()
