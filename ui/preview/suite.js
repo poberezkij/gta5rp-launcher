@@ -20,6 +20,8 @@ import { checkAppearance, checkDiagnostics } from './appearance.js'
 
 async function checkWindowSize() {
   const normal = [innerWidth, innerHeight]
+  if (innerWidth + 1 < Math.min(1320, screen.availWidth) || innerHeight + 1 < Math.min(820, screen.availHeight))
+    throw Error(`Window started below the minimum at ${innerWidth}x${innerHeight}`)
   async function waitFor([width, height]) {
     for (let n = 0; n < 30; n++) {
       await pause(100)

@@ -228,6 +228,9 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
     crate::platform::set_taskbar_icon(&w);
     let app = app.clone();
     let applied = Mutex::new(limits);
+    // The HWND exists while WebView2 is still being built. A resize during
+    // that interval predates our listener, so check the actual client area.
+    refresh_bounds(&w, &applied, w.inner_size().ok());
     w.on_window_event(move |event| {
         let resize = |size| {
             if let Some(window) = app.get_webview_window("main") {
@@ -244,7 +247,7 @@ pub(crate) fn create(app: &tauri::AppHandle) -> Result<()> {
             state.focused.store(*focus, Ordering::Release);
             if let Some(window) = app.get_webview_window("main") {
                 if *focus {
-                    refresh_bounds(&window, &applied, None);
+                    refresh_bounds(&window, &applied, window.inner_size().ok());
                 }
                 background::memory_preference(&window);
             }
