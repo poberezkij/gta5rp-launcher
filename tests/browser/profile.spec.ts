@@ -990,6 +990,27 @@ test('manual game checks isolate retries and show local files separately from ru
   expect(errors).toEqual([])
 })
 
+test('release history retry keeps focus across failures and returns it to Check on success', async ({ page }) => {
+  const errors = await openLauncher(page, 1320)
+  const reply = (detail: object) => page.evaluate(payload => {
+    window.dispatchEvent(new CustomEvent('test-reply', { detail: payload }))
+  }, detail)
+  await page.locator('#updates').click()
+  await page.locator('#updates-tab-launcher').click()
+  await reply({ releaseError: true })
+  const retry = page.locator('#updates-launcher').getByRole('button', { name: 'Повторить' })
+  await retry.press('Enter')
+  await expect(retry).toBeFocused({ timeout: 1200 })
+  await expect(retry).toBeDisabled()
+  await reply({ releaseError: true })
+  await expect(retry).toBeFocused()
+  await expect(retry).toBeEnabled()
+  await retry.press('Enter')
+  await reply({ history: [{ tag: 'v0.9.4', date: '2026-12-20', body: 'Проверка' }] })
+  await expect(page.locator('#checkRelease')).toBeFocused()
+  expect(errors).toEqual([])
+})
+
 test('a stalled update hides stale estimates and a lost cancellation permits a second request', async ({ page }) => {
   await page.clock.install()
   const errors = await openLauncher(page, 1320)

@@ -69,6 +69,7 @@ for (const skin of ['original', 'white', 'oled']) {
     await action.press('Enter')
     await reply({ project: [{ id: 'article1', title: 'Новость', date: '2026-12-19' }] })
     await expect(page.locator('#storyTitle')).toHaveText('Новость')
+    await expect(page.locator('.newsList [aria-pressed=true]')).toBeFocused()
   })
 }
 

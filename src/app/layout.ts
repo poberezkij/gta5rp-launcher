@@ -101,5 +101,14 @@ export function render(chromeOnly = false, navigating = false) {
   mounted = next
   pages[next]()
   if (same && next !== 'home') content.scrollTop = scroll
-  if (restore) document.getElementById(focused)?.focus({ preventScroll: true })
+  if (restore) {
+    // The retry action disappears on success. Stay in the same section.
+    const target = document.getElementById(focused) ??
+      (focused === 'retryRelease' ? document.getElementById('checkRelease')
+        : focused === 'retryBlog' ? document.getElementById('refreshBlog')
+        : focused === 'retryHome' ? content.querySelector<HTMLElement>('.bannerPage:not([inert]) .read')
+        : focused === 'retryNews' ? content.querySelector<HTMLElement>('.newsList [aria-pressed=true]')
+        : null)
+    target?.focus({ preventScroll: true })
+  }
 }
