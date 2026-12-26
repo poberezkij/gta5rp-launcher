@@ -239,6 +239,7 @@ const updateCodes = ['updateChecked', 'updateError', 'installError', 'downloadin
   'restarting', 'downloadCancelled', 'deferred', 'verified']
 const operationCodes = [...updateCodes, 'ready', 'offline', 'servers', 'news', 'newsError', 'checkingGame',
   'gameStatusUnavailable', 'rageDownload', 'rageConfirm', 'launchRequested', 'launchFailed', 'launchCancelled',
+  'launchAccessDenied', 'launchFileMissing', 'launchFileBusy',
   'launchTimeout', 'gameRunning', 'previousChecked', 'previousError', 'integrityChecked', 'downloadRetry', 'stalled', 'checked']
 type ResourceSample =
   | { status: 'notRequested' | 'unavailable' }

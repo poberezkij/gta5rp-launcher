@@ -37,6 +37,9 @@ enum Event {
     RageConfirm,
     LaunchRequested,
     LaunchFailed,
+    LaunchAccessDenied,
+    LaunchFileMissing,
+    LaunchFileBusy,
     LaunchCancelled,
     LaunchTimeout,
     GameRunning,
@@ -251,15 +254,22 @@ pub(crate) fn observe(msg: &Value) {
     }
 }
 fn launch_event(error: Option<&anyhow::Error>) -> Event {
-    use windows_sys::Win32::Foundation::ERROR_CANCELLED;
+    use windows_sys::Win32::Foundation::{
+        ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND,
+        ERROR_SHARING_VIOLATION,
+    };
     let Some(error) = error else {
         return Event::LaunchRequested;
     };
     match error
         .downcast_ref::<std::io::Error>()
         .and_then(std::io::Error::raw_os_error)
+        .and_then(|code| u32::try_from(code).ok())
     {
-        Some(code) if code == ERROR_CANCELLED as i32 => Event::LaunchCancelled,
+        Some(ERROR_CANCELLED) => Event::LaunchCancelled,
+        Some(ERROR_ACCESS_DENIED) => Event::LaunchAccessDenied,
+        Some(ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND) => Event::LaunchFileMissing,
+        Some(ERROR_SHARING_VIOLATION) => Event::LaunchFileBusy,
         _ => Event::LaunchFailed,
     }
 }
@@ -441,13 +451,28 @@ pub(crate) fn diagnostic_close(window: Window, id: String) -> Result<(), &'stati
 mod tests {
     use super::*;
     #[test]
-    fn review_windows_consent_cancellation_is_not_a_broken_installation() {
-        use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_CANCELLED};
+    fn launch_errors_use_only_known_windows_codes_and_preserve_consent_cancellation() {
+        use windows_sys::Win32::Foundation::{
+            ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND,
+            ERROR_SHARING_VIOLATION,
+        };
         let error = |code| {
             anyhow::Error::from(std::io::Error::from_raw_os_error(code as i32)).context("installer")
         };
         assert!(launch_event(None) == Event::LaunchRequested);
-        assert!(launch_event(Some(&error(ERROR_ACCESS_DENIED))) == Event::LaunchFailed);
+        assert!(
+            launch_event(Some(&anyhow::anyhow!("Access denied (os error 5)")))
+                == Event::LaunchFailed
+        );
+        for (code, expected) in [
+            (ERROR_ACCESS_DENIED, "launchAccessDenied"),
+            (ERROR_FILE_NOT_FOUND, "launchFileMissing"),
+            (ERROR_PATH_NOT_FOUND, "launchFileMissing"),
+            (ERROR_SHARING_VIOLATION, "launchFileBusy"),
+            (9999, "launchFailed"),
+        ] {
+            assert_eq!(json!(launch_event(Some(&error(code)))), expected);
+        }
         assert!(launch_event(Some(&error(ERROR_CANCELLED))) == Event::LaunchCancelled);
     }
 

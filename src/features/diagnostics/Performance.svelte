@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Diagnostic } from '../../bridge/ipc'
-  import { duration, startupRows } from './performance'
+  import { duration, startupRows, webviewStatus } from './performance'
 
   let { data }: { data: Diagnostic['performance'] } = $props()
   let sample = $derived(data.resources)
@@ -8,6 +8,7 @@
 
 <div class="performance">
   <b>Лаунчер и дочерние процессы WebView2</b>
+  <dl><dt>WebView2</dt><dd>{webviewStatus(data)}</dd></dl>
   {#if sample?.status === 'measured'}
     <dl>
       <dt>Процессов</dt><dd>{sample.processes}</dd>

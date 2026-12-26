@@ -1,20 +1,22 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { Button, Icon } from '../../components/ui'
   import { invoke } from '../../core/runtime'
   import { parseDiagnostic, type Diagnostic } from '../../bridge/ipc'
   import Performance from './Performance.svelte'
-  import { recommendations, summary } from './performance'
+  import { recommendations, serverCheck, summary } from './performance'
+  import { checks, clipboardSummary } from './summary'
 
   let { isolated = false, temporary = false }: { isolated?: boolean; temporary?: boolean } = $props()
   const clients = { legacy: 'GTA V Legacy', enhanced: 'GTA V Enhanced', rage: 'RAGE MP', updater: 'Обновление RAGE MP', steam: 'Steam', epic: 'Epic Games', rockstar: 'Rockstar' }
-  const checks = { ready: 'Готово', missing: 'Не найдено', incomplete: 'Проверьте файлы', unknown: 'Нет данных' }
   const config = { valid: 'В порядке', missing: 'Нет файла', future: 'Новая версия', unreadable: 'Нет доступа', invalid: 'Повреждён' }
   const stages: Record<string, string> = { updateChecked: 'Проверено', updateError: 'Ошибка проверки', installError: 'Ошибка установки',
     verifying: 'Проверка пакета', installing: 'Установка', restarting: 'Перезапуск',
     verified: 'Пакет проверен', deferred: 'Отложено', downloading: 'Загрузка', downloadCancelled: 'Отменено' }
   let snapshot = $state.raw<{ id: string; text: string; data: Diagnostic }>()
-  let pending = $state<'check' | 'restore' | 'save' | ''>('check')
+  let pending = $state<'check' | 'restore' | 'save' | 'copy' | ''>('check')
+  let manualCopy = $state('')
+  let field = $state<HTMLTextAreaElement>()
   let feedback = $state('')
   let confirm = $state<string>()
   let restored = $state(false)
@@ -23,21 +25,22 @@
   function release(id: string) {
     void invoke('diagnostic_close', { id }).catch(() => {})
   }
-  async function refresh(measure = false) {
-    if (measure && pending) return
+  async function refresh(manual = false) {
+    if (manual && pending) return
     pending = 'check'
     confirm = undefined
+    manualCopy = ''
     feedback = ''
     if (snapshot) release(snapshot.id)
     try {
-      const result = await invoke('diagnostic_report', { measure })
+      const result = await invoke('diagnostic_report', { measure: true })
       if (disposed) return release(result.id)
       try {
         const data = parseDiagnostic(result.text)
         snapshot = { ...result, data }
-        if (measure) feedback = data.performance.resources?.status === 'measured'
-          ? 'Сводка обновлена. ' + summary(data.performance)
-          : 'Сводка обновлена. Замер ресурсов недоступен. Повторите попытку.'
+        if (data.performance.resources?.status !== 'measured')
+          feedback = 'Замер ресурсов недоступен. Повторите попытку.'
+        else if (manual) feedback = 'Сводка обновлена. ' + summary(data.performance)
       } catch {
         snapshot = undefined
         release(result.id)
@@ -53,6 +56,23 @@
       if (snapshot && pending !== 'check') release(snapshot.id)
     }
   })
+  async function copy() {
+    if (!snapshot || pending || confirm) return
+    pending = 'copy'
+    feedback = manualCopy = ''
+    const text = clipboardSummary(snapshot.data)
+    try {
+      await navigator.clipboard.writeText(text)
+      feedback = 'Сводка скопирована.'
+    } catch {
+      if (disposed) return
+      manualCopy = text
+      feedback = 'Нажмите Ctrl+C, чтобы скопировать выделенную сводку.'
+      await tick()
+      field?.focus()
+      field?.select()
+    } finally { pending = '' }
+  }
   async function save() {
     if (!snapshot || pending) return
     pending = 'save'
@@ -100,7 +120,7 @@
     {const advice = $derived(recommendations(data))}
     <div class="facts">
       <div><Icon name="monitor" /><small>Лаунчер</small><b>{data.version}</b></div>
-      <div><Icon name="server" /><small>Серверы</small><b>{data.safeMode ? 'Отключены' : data.network.portal === null ? 'Нет данных' : data.network.portal ? data.network.servers ?? 'Нет данных' : 'Нет связи'}</b></div>
+      <div><Icon name="server" /><small>Серверы</small><b>{serverCheck(data).label}</b></div>
       <div><Icon name="download" /><small>Обновление</small><b>{data.safeMode ? 'Отключено' : stages[data.update ?? ''] ?? 'Нет данных'}</b></div>
     </div>
     <div class="pair"><b>Настройки</b><span data-state={health.primary}>{config[health.primary]}</span></div>
@@ -143,12 +163,16 @@
       <summary>Содержимое файла JSON</summary>
       <textarea aria-label="Содержимое отчёта" readonly value={snapshot.text}></textarea>
     </details>
-    <small>Отчёт содержит сведения о системе и коды операций. Пути, имена и тексты ошибок исключены. Автоматической отправки нет.</small>
+    <small>Сводка содержит результаты проверок. В файле также есть данные о системе и коды операций. Ничего не отправляется автоматически.</small>
   {/if}
-  <div role="status">{pending === 'check' ? snapshot ? 'Измеряем нагрузку и проверяем компоненты…' : 'Проверяем компоненты…' : pending === 'restore' ? 'Проверяем копию…' : feedback}</div>
+  {#if manualCopy}
+    <textarea aria-label="Сводка для копирования" aria-describedby="diagnosticStatus" bind:this={field} readonly value={manualCopy}></textarea>
+  {/if}
+  <div id="diagnosticStatus" role="status">{pending === 'check' ? 'Измеряем нагрузку и проверяем компоненты…' : pending === 'restore' ? 'Проверяем копию…' : feedback}</div>
   <div class="actions">
     <Button aria-disabled={!!pending} onclick={() => refresh(true)}><Icon name="refresh-cw" />Обновить</Button>
-    <Button variant="primary" disabled={!snapshot || !!pending || !!confirm || !!window.orbitPreview} onclick={save}><Icon name="download" />Сохранить отчёт…</Button>
+    <Button disabled={!snapshot || !!pending || !!confirm || !!window.orbitPreview} onclick={save}>Сохранить отчёт…</Button>
+    <Button variant="primary" disabled={!snapshot || !!confirm} aria-disabled={!!pending || !snapshot || !!confirm} onclick={copy}>Скопировать сводку</Button>
   </div>
 </div>
 
